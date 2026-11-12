@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VLIW 컴파일러 · 차례와 읽는 법</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content book">
+      <div class="chapter-no">머리말</div>
+      <h1>VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지</h1>
+
+      <p>이 책은 VLIW 코어를 가진 가속기의 컴파일러를 처음 공부하는 컴파일러 개발자를 위해 썼다. 독자가 IR, basic block, 컴파일러 pass를 안다고 가정하고, 명령 스케줄링과 VLIW는 처음부터 설명한다.</p>
+      <p>이론의 뼈대는 이 분야의 검증된 교과서와 개관 논문에서 가져왔다. 각 장은 그 이론을 정의와 성질, 예제로 세운 뒤, 마지막 절에서 현재의 공개 구현이 그 이론을 실제로 어떻게 구현하는지 보인다. 1장부터 7장까지는 루프 하나를, 8장부터는 DMA·텐서·벡터 엔진이 있는 타일 파이프라인을 실행 예제로 끝까지 쓴다.</p>
+
+      <h2 id="toc">차례</h2>
+      <div class="roadmap">
+        <div class="stage">
+          <h3>제1부 · 기계</h3>
+          <ol>
+            <li><a href="ch01-ilp.html">명령 수준 병렬성과 VLIW</a> <span>— ILP의 정의, 병렬성을 찾고 전달하는 세 방식, VLIW 명령어, 정적 스케줄링의 전제</span></li>
+            <li><a href="ch02-machine.html">기계 모델: 지연·점유·예약표</a> <span>— 지연과 점유, 예약표와 금지 거리, 스케줄의 합법성, 자원 하한</span></li>
+            <li><a href="ch03-contract.html">하드웨어와 컴파일러의 계약</a> <span>— 노출 파이프라인과 interlock, stall의 의미, EQ·LEQ 모델, 명령어 인코딩</span></li>
+          </ol>
+        </div>
+        <div class="stage">
+          <h3>제2부 · 스케줄링</h3>
+          <ol start="4">
+            <li><a href="ch04-deps.html">의존성 그래프</a> <span>— 의존의 종류와 edge 지연, alias, 경로 하한, 반복 사이의 의존</span></li>
+            <li><a href="ch05-list.html">List scheduling</a> <span>— basic block 스케줄링 문제, list scheduling과 우선순위, 자원 자동기계, 최적이 아닌 경우</span></li>
+            <li><a href="ch06-modulo.html">Modulo scheduling</a> <span>— software pipelining, ResMII·RecMII, 반복 modulo 스케줄링, 코드 생성</span></li>
+            <li><a href="ch07-registers.html">레지스터와 값의 수명</a> <span>— 세 가지 수명 계약, MaxLive와 할당, 단계 순서 문제, 회전 레지스터</span></li>
+          </ol>
+        </div>
+        <div class="stage">
+          <h3>제3부 · 가속기</h3>
+          <ol start="8">
+            <li><a href="ch08-tiles.html">타일 파이프라인과 버퍼</a> <span>— 작업 단위의 modulo 스케줄, 두 종류의 edge, 버퍼 수, 최적성 증명</span></li>
+            <li><a href="ch09-async.html">가변 지연·완료 flag·정적 블록</a> <span>— 완료 신호, flag로 시작하는 정적 블록, 유한 큐와 진행성</span></li>
+            <li><a href="ch10-trust.html">검증과 최적성</a> <span>— 검사기의 분리, translation validation, 하한과 정확한 탐색</span></li>
+          </ol>
+        </div>
+        <div class="stage">
+          <h3>제4부 · 현재와 다음</h3>
+          <ol start="11">
+            <li><a href="ch11-sota.html">공개 구현과 연구 지도</a> <span>— 스케줄러 코드를 읽는 법, 구현 지도, 연구 지도, 열린 문제</span></li>
+          </ol>
+        </div>
+        <div class="stage">
+          <h3>부록</h3>
+          <ol type="A">
+            <li><a href="14-lab.html">toy 프로젝트 실습</a> <span>— 직접 구현하는 과제와 심화 과제</span></li>
+            
+            <li value="3"><a href="apC-regions.html">분기를 넘는 스케줄링</a> <span>— trace, superblock, hyperblock, 투기</span></li>
+          </ol>
+        </div>
+      </div>
+
+      <h2 id="sources">이 책이 기대는 자료</h2>
+      <p>표 0.1은 장마다 이론의 기준으로 삼은 자료와, "실제 구현" 절에서 다루는 공개 구현이다. 본문을 읽다가 더 깊이 들어가고 싶으면 이 표의 자료를 장 노트의 안내에 따라 읽으면 된다.</p>
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 0.1 장별 기준 자료와 실제 구현</caption>
+        <thead><tr><th>장</th><th>이론의 기준</th><th>실제 구현</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td>Rau·Fisher 1993 개관 논문; Fisher·Faraboschi·Young 2005, 2장; Hennessy·Patterson 3장·부록 H</td><td>TPU v2·v3, AMD AI Engine, Hexagon</td></tr>
+          <tr><td>2</td><td>Aho 외 <em>Compilers</em> 2판 10.1–10.2절; Kogge 1981</td><td>LLVM TableGen machine model, GCC 파이프라인 설명, Peano hazard 검사</td></tr>
+          <tr><td>3</td><td>HPL-PD 명세(Kathail·Schlansker·Rau); Schlansker·Rau 2000(EPIC)</td><td>TI C6000, Kalray KVX, Hexagon, TPU</td></tr>
+          <tr><td>4</td><td><em>Compilers</em> 10.2절; Allen·Kennedy 2장; Cooper·Torczon</td><td>LLVM <code>ScheduleDAGInstrs</code>, GCC <code>sched-deps</code></td></tr>
+          <tr><td>5</td><td><em>Compilers</em> 10.3절; Cooper·Torczon; Muchnick 17장; Müller 1993, Proebsting·Fraser 1994, Bala·Rubin 1995</td><td>LLVM <code>MachineScheduler</code>·<code>DFAPacketizer</code>, Hexagon, GCC haifa, Peano</td></tr>
+          <tr><td>6</td><td><em>Compilers</em> 10.5절; Allan 외 1995 개관; Lam 1988; Rau 1994; Llosa 외 1996</td><td>LLVM <code>MachinePipeliner</code>, GCC SMS, Peano post-RA pipeliner와 solver</td></tr>
+          <tr><td>7</td><td>Rau 외 1992; HPL-PD; Goodman·Hsu 1988; Castañeda Lozano·Schulte 2019 개관</td><td>LLVM 레지스터 압력 추적, Unison</td></tr>
+          <tr><td>8</td><td>Smith 1982(decoupled access/execute); Moreau 외 VTA</td><td>MLIR-AIR·MLIR-AIE, TPU DMA, Groq TSP</td></tr>
+          <tr><td>9</td><td>VTA dependency queue; TPU sync flag; Piezo</td><td>MLIR-AIE lock, MLIR-AIR token</td></tr>
+          <tr><td>10</td><td>Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux 2020</td><td>Unison, Peano solver, CompCert KVX</td></tr>
+          <tr><td>11</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획</td></tr>
+        </tbody>
+      </table></div>
+      <p>처음 한 권을 고른다면 VLIW 쪽은 Fisher·Faraboschi·Young의 <em>Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools</em>(2005)를, 스케줄링 쪽은 Aho·Lam·Sethi·Ullman의 <em>Compilers</em> 2판 10장 "Instruction-Level Parallelism"을 권한다. 앞의 것은 VLIW를 만든 사람들이 쓴 교과서이고, 뒤의 것은 이 책 2부의 흐름(기계 모델, basic block 스케줄링, 전역 스케줄링, software pipelining)을 정식으로 다룬다. 개관 논문으로는 Rau·Fisher(1993)와 Allan 외의 "Software Pipelining"(ACM Computing Surveys, 1995), 최적화 쪽은 Castañeda Lozano·Schulte의 개관(ACM Computing Surveys, 2019)이 좋다.</p>
+
+      <h2 id="how">읽는 법</h2>
+      <ul>
+        <li>1–2장은 모든 장의 기초다. 2장의 정의와 기호(σ, ℓ, ρ, 조건 (D)·(R))를 이후 모든 장이 그대로 쓴다.</li>
+        <li>아키텍처를 검토하는 목적이면 1 → 2 → 3 → 6 → 8 → 9 → 10장, 컴파일러를 구현하는 목적이면 1장부터 순서대로, 연구 동향이 목적이면 2 → 6 → 7 → 10 → 11장을 권한다.</li>
+        <li>각 장은 개요와 핵심 질문으로 시작해, 번호 붙은 정의·성질·예제·그림으로 진행한다. "곁가지"는 건너뛰어도 흐름이 끊기지 않는다.</li>
+        <li>본문 중간의 연습 문제는 장 끝에 풀이가 있다. 장 끝 연습문제는 ★부터 ★★★까지 난이도를 표시했다.</li>
+        <li>"실습"의 위젯은 본문의 기계와 예제를 브라우저에서 그대로 실행한다. 인터넷 연결 없이 동작하며, 계산은 toy 프로젝트(<code>vliw-lab</code>)의 Python 구현과 같은 결과를 내도록 검사되어 있다.</li>
+      </ul>
+
+      <h2 id="previous">이전 판에 관하여</h2>
+      <p>사이드바 맨 아래의 "이전 판"은 같은 주제를 강의 노트 형식으로 먼저 쓴 13개 장이다. 이 책의 숫자와 출처 일부는 그 판에서 검증한 것을 옮겼으며, 장 노트가 필요한 곳을 가리킨다.</p>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>
