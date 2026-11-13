@@ -22,6 +22,49 @@ async function body(request) {
 export async function allowance(db, key, limit) {
   return !!await db.prepare('INSERT INTO usage(key,count) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET count=count+1 WHERE count < ? RETURNING count').bind(key, limit).first();
 }
+const feedbackUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const feedbackTime = value => typeof value === 'string' && value.length === 24 && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString() === value;
+const feedbackCursor = value => btoa(JSON.stringify(value)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+function publicFeedback(row, reply = false) {
+  if (row.deleted_at) return { id: row.id, updated_at: row.updated_at || row.created_at, deleted_at: row.deleted_at };
+  return { id: row.id, ...(reply ? {} : { page: row.page, revision: row.revision, anchor: JSON.parse(row.anchor), kind: row.kind, replacement: row.replacement, status: row.status }), body: row.body,
+    author: { display_name: row.author_name, github_login: row.github_login || null }, created_at: row.created_at, updated_at: row.updated_at || row.created_at, deleted_at: null };
+}
+export async function exportFeedback(request, db) {
+  const params = new URL(request.url).searchParams;
+  if ([...params.keys()].some(key => !['limit', 'cursor'].includes(key) || params.getAll(key).length !== 1)) problem('내보내기 인자를 확인해 주세요.');
+  const value = params.get('limit') || '25';
+  if (!/^(?:[1-9]|[1-4][0-9]|50)$/.test(value) || params.get('limit') === '') problem('limit은 1~50이어야 합니다.');
+  const limit = Number(value), raw = params.get('cursor');
+  let cursor = [1, new Date(Date.now() - 1).toISOString(), '', '', null, null, false];
+  if (raw !== null) {
+    try {
+      if (!/^[A-Za-z0-9_-]{1,512}$/.test(raw)) throw Error();
+      cursor = JSON.parse(atob(raw.replaceAll('-', '+').replaceAll('_', '/')));
+      if (!Array.isArray(cursor) || cursor.length !== 7 || cursor[0] !== 1 || feedbackCursor(cursor) !== raw || !feedbackTime(cursor[1]) || Date.parse(cursor[1]) > Date.now() + 1000 || !feedbackTime(cursor[2]) || cursor[2] > cursor[1] || !feedbackUUID.test(cursor[3]) || typeof cursor[6] !== 'boolean' || (cursor[6] ? !feedbackTime(cursor[4]) || cursor[4] > cursor[1] || !feedbackUUID.test(cursor[5]) : cursor[4] !== null || cursor[5] !== null)) throw Error();
+    } catch { problem('내보내기 cursor를 확인해 주세요.'); }
+  }
+  const [version, cutoff, created, id, replyCreated, replyId, active] = cursor;
+  const nextThread = (time, key) => db.prepare('SELECT id FROM threads WHERE created_at<=? AND (created_at>? OR (created_at=? AND id>?)) ORDER BY created_at,id LIMIT 1').bind(cutoff, time, time, key).first();
+  const target = active ? { id } : await nextThread(created, id);
+  if (!target) return { schema_version: version, thread: null, replies: [], complete: true, next_cursor: null };
+  const row = await db.prepare('SELECT threads.*,github_accounts.login AS github_login FROM threads LEFT JOIN github_authors ON github_authors.author_id=threads.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE threads.id=?').bind(target.id).first();
+  if (!row || (active && row.created_at !== created) || row.created_at > cutoff) problem('내보내기를 처음부터 다시 시작해 주세요.', 409);
+  const rows = (await db.prepare('SELECT replies.*,github_accounts.login AS github_login FROM replies LEFT JOIN github_authors ON github_authors.author_id=replies.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE thread_id=? AND replies.created_at<=? AND (replies.created_at>? OR (replies.created_at=? AND replies.id>?)) ORDER BY replies.created_at,replies.id LIMIT ?').bind(row.id, cutoff, active ? replyCreated : '', active ? replyCreated : '', active ? replyId : '', limit + 1).all()).results;
+  const result = { schema_version: version, thread: publicFeedback(row), replies: [], complete: true, next_cursor: null };
+  let used = 0;
+  for (const reply of rows.slice(0, limit)) {
+    result.replies.push(publicFeedback(reply, true));
+    if (new TextEncoder().encode(JSON.stringify(result)).length > 240000) { result.replies.pop(); break; }
+    used++;
+  }
+  if (new TextEncoder().encode(JSON.stringify(result)).length > 240000 || (rows.length && !used)) problem('내보내기 레코드가 너무 큽니다.', 413);
+  result.complete = used === rows.length;
+  if (!result.complete) {
+    const last = rows[used - 1]; result.next_cursor = feedbackCursor([version, cutoff, row.created_at, row.id, last.created_at, last.id, true]);
+  } else if (await nextThread(row.created_at, row.id)) result.next_cursor = feedbackCursor([version, cutoff, row.created_at, row.id, null, null, false]);
+  return result;
+}
 export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
   return async function handle(request, env) {
     const url = new URL(request.url), path = url.pathname;
@@ -35,6 +78,7 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
         if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) problem('요청 출처를 확인할 수 없습니다.', 403);
         if (!env.DB) problem('메모 저장소를 준비하고 있습니다.', 503);
         const day = new Date().toISOString().slice(0, 10);
+        if (path === '/api/feedback/export' && request.method === 'GET') return json(await exportFeedback(request, env.DB));
         if (path === '/api/auth/github' && request.method === 'POST') {
           if (!githubReady(env, request)) return startGithub(request, env);
           if (!await allowance(env.DB, `github-login:${day}`, 1000)) problem('오늘은 로그인을 더 시작할 수 없습니다.', 429);

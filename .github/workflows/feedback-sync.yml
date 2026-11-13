@@ -1,0 +1,25 @@
+name: Sync reader feedback
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7 * * * *'
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: sync-reader-feedback
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.READER_FEEDBACK_SYNC == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Mirror public feedback with trusted main code
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/sync_feedback.py
