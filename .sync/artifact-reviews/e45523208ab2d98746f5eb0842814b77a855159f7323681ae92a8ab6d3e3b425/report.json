@@ -1,0 +1,16 @@
+{
+  "base_sha": "0a68450d597676e74536544f3441bafddecc5465",
+  "baseline_sha256": "00124b84ed4746f60510fc422075c1190613177c4990dcb3a494f6b260d5bb72",
+  "changed": [],
+  "conflicts": [
+    "candidate-check-failed"
+  ],
+  "input": {
+    "blob": "34ef6597bf19e3ab6ed3807f2ca1f2d7f1dc5cc7",
+    "commit": "a1ef267b8aa8bee822db8830f2959fbb2f2103a2",
+    "path": "inbox/validation-export.html",
+    "sha256": "e45523208ab2d98746f5eb0842814b77a855159f7323681ae92a8ab6d3e3b425"
+  },
+  "status": "conflict",
+  "version": 1
+}
