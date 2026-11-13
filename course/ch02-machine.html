@@ -46,6 +46,15 @@
         <p>하드웨어 문서의 "latency"가 이 책의 지연과 같다는 보장은 없다. TI C6000 문서는 결과를 쓰기 전에 더 기다려야 하는 cycle 수를 delay slot이라 부른다. 이는 이 책의 지연에서 1을 뺀 값이다. 같은 문서의 functional unit latency는 다음 절에서 정의할 점유에 해당한다. 예컨대 C67x의 32-bit 정수 곱셈 MPYI는 delay slot 8, functional unit latency 4로 적혀 있다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. 이 책의 말로는 지연 9, 점유 4다.</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 지연</span>
+        <p>이 절의 정의는 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch02/Machine.lean</code>에 같은 순서로 적혀 있다.</p>
+        <ul>
+          <li>정의 2.1은 <code>Schedule</code>, 정의 2.2는 <code>Machine.lat</code>과 <code>Machine.completion</code>, 정의 2.3은 <code>Machine.Readable</code>이다.</li>
+          <li><code>axpy_depOk_iff_readable</code>(<code>TinyMachine.lean</code>)은 예제 루프에서 조건 (D)가 정의 2.3의 "결과를 읽을 수 있다"와 같은 말임을 보인다.</li>
+          <li>예제 2.1의 숫자와 "반대 규칙"의 17, 80은 <code>Vliw/Ch02/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+
       <h2 id="occupancy"><span class="sec">2.2</span>점유: 자원을 언제 다시 쓸 수 있는가</h2>
       <div class="def"><span class="head">정의 2.4 (자원과 점유, occupancy)</span>
         <p>자원(resource)은 cycle마다 정해진 수의 연산만 쓸 수 있는 하드웨어 요소다. 실행 유닛, 레지스터 파일의 쓰기 포트, 메모리 bank가 그 예다. 자원 r이 한 cycle에 받아들일 수 있는 양을 용량 c(r)라고 한다. 연산 v가 자원 r을 쓰는 cycle들을 발행 cycle 기준으로 센 것을 v의 r에 대한 점유라고 한다. 점유한 cycle의 개수를 점유 길이라 하며, 혼동이 없으면 "점유 3"처럼 줄여 쓴다.</p>
@@ -99,6 +108,15 @@
       <p>p = 1이면 성질 1.1의 N + 6과 같고, p = 3이면 표 2.1의 3(N − 1) + 7과 같다. 지연을 늘리면 사슬이 한 번 길어질 뿐이어서 반복 수와 상관없이 같은 양이 늘지만, 점유를 늘리면 반복마다 비용이 쌓인다. 반복이 많은 루프에서는 점유가 처리량을 정한다. 다만 한 반복의 결과를 다음 반복이 기다리는 루프에서는 지연도 반복마다 비용이 되는데, 이 경우는 6장에서 다룬다.</p>
       <div class="practice"><span class="head">연습 문제 2.1</span>
         <p>곱셈의 지연이 5이고 점유가 3이면 N = 8의 완료 시간은 얼마인가? 두 효과는 더해지는가, 곱해지는가?</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 점유</span>
+        <p>점유와 성질 2.1은 <code>Machine.lean</code>, <code>Bounds.lean</code>, <code>Attain.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 2.4는 <code>Machine.cap</code>과 <code>Machine.occupancy</code>다.</li>
+          <li>성질 2.1은 <code>axpy_makespan_ge_occupancy</code>다. 모든 N ≥ 1에 대해 증명하며, 증명의 두 단계가 <code>axpy_mul_gap</code>(곱셈의 발행은 서로 p 이상 떨어진다)과 <code>axpy_mul_bound</code>로 나뉘어 있다.</li>
+          <li><code>minMakespan_occupancy</code>는 1 ≤ p ≤ 5이면 하한 p(N − 1) + 7을 실제로 달성하는 합법 스케줄이 있음을 보인다. 표 2.1의 각 행은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
       </div>
 
       <h2 id="reservation"><span class="sec">2.3</span>예약표</h2>
@@ -180,6 +198,15 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p>load가 발행 2 cycle 뒤에 같은 WB 포트를 쓴다고 하자. 곱셈, 덧셈, load 세 연산 사이의 모든 양의 금지 거리를 구하라.</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 예약표와 금지 거리</span>
+        <p>예약표는 <code>Machine.lean</code>, 금지 거리는 <code>Forbidden.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 2.5의 ρ는 연산 종류별 사용 목록 <code>Machine.table</code>에서 정의한 <code>Machine.rho</code>다.</li>
+          <li>정의 2.6은 명제 <code>Forbidden</code>과 그것을 판정하는 함수 <code>isForbidden</code>으로 나누어 적고, <code>isForbidden_iff</code>가 둘이 같음을 보인다.</li>
+          <li><code>not_forbidden_of_legal</code>은 합법 스케줄의 서로 다른 두 연산이 금지 거리에 놓이지 않음을 증명한다. 역이 성립하지 않는 예는 <code>Examples.lean</code>의 <code>twoAdders</code>다.</li>
+        </ul>
+      </div>
+
       <h2 id="schedule"><span class="sec">2.4</span>스케줄과 합법성</h2>
       <p>이제 기계에 관해 컴파일러가 알아야 하는 것을 모아 적을 수 있다. 자원 예약과 데이터 의존을 따로 정의하고 둘을 함께 만족하는 배치를 스케줄로 보는 방식은 Aho 외의 교과서를 따른다<cite data-ref="aho2006" data-loc="10.1–10.2절"></cite>.</p>
       <div class="def"><span class="head">정의 2.7 (기계 모델)</span>
@@ -203,6 +230,15 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p>예제 기계에서 N = 2인 루프를 σ(L<sub>0</sub>) = 0, σ(L<sub>1</sub>) = 0으로 배치하면 (R)을 어긴다. cycle 0에 LD 유닛(용량 1)을 둘이 쓴다. σ(M<sub>0</sub>) = 1로 배치하면 (D)를 어긴다. σ(M<sub>0</sub>) − σ(L<sub>0</sub>) = 1 &lt; ℓ(L<sub>0</sub>, M<sub>0</sub>) = 2다.</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 합법성과 검사기</span>
+        <p><code>Vliw/Ch02/Legal.lean</code>은 명세와 검사기를 따로 적고 정리로 잇는다.</p>
+        <ul>
+          <li>정의 2.8의 조건 (D), (R)과 합법성은 명제 <code>DepOk</code>, <code>ResOk</code>, <code>Legal</code>이다. (R)은 모든 자원과 모든 cycle에 대한 명제라 그대로는 실행할 수 없다.</li>
+          <li><code>check</code>는 예약표에 나오는 자원과 T(σ) 이전의 cycle만 보는 실행 가능한 검사기다. <code>check_iff_legal</code>이 검사기가 참을 내는 것과 합법인 것이 같음을 증명한다.</li>
+          <li>유한한 경우만 봐도 되는 근거가 <code>usage_eq_zero_of_makespan_le</code>와 <code>usage_eq_zero_of_not_mem_usedResources</code>다. 정의 2.9는 <code>Machine.extent</code>와 <code>makespan</code>이다.</li>
+        </ul>
+      </div>
+
       <h2 id="bounds"><span class="sec">2.5</span>자원 하한과 메모리 bank</h2>
       <p>예약표가 있으면 어떤 스케줄도 그보다 짧을 수 없는 <strong>하한(lower bound)</strong>을 얻는다. 결과 9개를 각각 한 번씩 기록하고 포트의 용량이 2라면, 적어도 ⌈9 / 2⌉ = 5 cycle이 필요하다. 일반적으로 각 자원의 총 사용량을 용량으로 나누고 올림하면 된다. 연산 하나가 자원을 3 cycle 쓰면 총 사용량에는 3을 더한다.</p>
       <div class="prop"><span class="head">성질 2.2 (자원 하한)</span>
@@ -224,6 +260,14 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <div class="widget" data-widget="axpy" data-n="8" data-view="bars"></div>
       <div class="practice"><span class="head">실습 2.1</span>
         <p>위 위젯은 막대 보기로 열려 있다. 굵은 막대는 발행부터 완료까지(지연), 그 아래 얇은 띠는 유닛 점유다. <strong>MUL latency</strong>를 5로 바꾸면 곱셈 막대만 길어지고 간격은 그대로임을, <strong>MUL 점유</strong>를 3으로 바꾸면 곱셈 사이가 벌어짐을 확인하라. <strong>x·y 같은 bank</strong>를 켜고 N을 2, 8, 12로 바꾸어 표 2.2를 재현하라.</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 자원 하한</span>
+        <p>성질 2.2와 이 절의 숫자는 <code>Bounds.lean</code>, <code>Attain.lean</code>에 있다.</p>
+        <ul>
+          <li>성질 2.2는 <code>demand_le_cap_mul_makespan</code>(D(r) ≤ c(r)·T(σ))이고, 올림 꼴은 <code>ceilDiv_demand_le_makespan</code>이다. 올림 꼴에는 c(r) ≥ 1이 필요하다.</li>
+          <li><code>minMakespan_shared</code>는 x와 y가 같은 bank에 있을 때 가장 짧은 완료 시간이 정확히 max(N + 6, 2N)임을 보인다.</li>
+        </ul>
       </div>
 
       <h2 id="implementations"><span class="sec">2.6</span>실제 구현: 기계 모델을 적는 법</h2>
