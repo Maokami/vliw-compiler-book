@@ -11,7 +11,7 @@ from pathlib import Path
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = re.compile(r'(?:index|ch\d{2}-[a-z-]+|ap[A-Z]-[a-z-]+|14-lab|references|cheatsheet)\.html')
+PAGE = re.compile(r'(?:index|ch\d{2}-[a-z-]+|ap[A-Z]-[a-z-]+|references|cheatsheet)\.html')
 
 
 def replace_quote(source, exact, replacement):

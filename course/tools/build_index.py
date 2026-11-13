@@ -1,7 +1,7 @@
 """Build assets/cite-index.js: for each bibliography key, where the book cites it.
 
-Run from the vliw-lab root:  python3 course/tools/build_index.py
-Scans book pages (index, ch*, ap*, 14-lab) for <cite data-ref> and records
+Run from the project root:  python3 course/tools/build_index.py
+Scans book pages (index, ch*, ap*) for <cite data-ref> and records
 (page, nearest preceding h2 id, "장 제목 §절") so references.html can list citing places.
 """
 import json
@@ -9,7 +9,7 @@ import os
 import re
 
 COURSE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = re.compile(r"^(index|ch\d\d-[\w-]+|ap[A-Z]-[\w-]+|14-lab|references|cheatsheet)\.html$")
+PAGES = re.compile(r"^(index|ch\d\d-[\w-]+|ap[A-Z]-[\w-]+|references|cheatsheet)\.html$")
 
 
 def main():

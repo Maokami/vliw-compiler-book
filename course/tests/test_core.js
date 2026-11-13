@@ -1,13 +1,10 @@
 /* Acceptance tests for course/assets/engine-core.js.
- * Run from the vliw-lab root:  node course/tests/test_core.js
- * Part 1 asserts the numbers in CONTRACT.md §4/§7. Part 2 runs the Python toy once
- * (python3 -c, cwd = vliw-lab root) over many small configurations and requires the
- * JS port to produce identical schedules, statuses and node counts.
+ * Run from the project root: node course/tests/test_core.js
+ * Asserts the example schedules and lifetime contracts in CONTRACT.md.
  */
 "use strict";
 var assert = require("node:assert");
 var path = require("node:path");
-var cp = require("node:child_process");
 
 var ROOT = path.resolve(__dirname, "..", "..");
 var C = require(path.join(ROOT, "course", "assets", "engine-core.js"));
@@ -48,7 +45,7 @@ test("axpy n=8 MUL occupancy 3 makespan 28", function () {
   var r = axpyRun(8, { mulInterval: 3 });
   assert.strictEqual(C.makespan(r.p.ops, r.m, r.s), 28);
 });
-test("axpy n=8 exact bundles of the list schedule (program order, as the toy prints them)", function () {
+test("axpy n=8 exact bundles of the list schedule (program order)", function () {
   var r = axpyRun(8);
   assert.strictEqual(bundleSets(r.p.ops, r.s, 14),
     "{L0}{L1}{M0,L2}{M1,L3}{M2,L4}{A0,M3,L5}{S0,A1,M4,L6}{S1,A2,M5,L7}{S2,A3,M6}{S3,A4,M7}{S4,A5}{S5,A6}{S6,A7}{S7}");
@@ -218,163 +215,6 @@ test("encoding template without a superset is reported unencodable", function ()
   assert.strictEqual(r.templateOk, false);
   assert.deepStrictEqual(r.unencodable, [0]);
 });
-
-/* ---------------------------------------------------------------- Part 2: Python cross-check */
-var PY = [
-  "import json",
-  "from vliw_lab.model import Machine, Spec, Use, Edge, Op, axpy, dependencies, tiny_machine",
-  "from vliw_lab.schedule import list_schedule, makespan",
-  "from vliw_lab.exact import exact_schedule",
-  "from vliw_lab.modulo import Loop, modulo_schedule, axpy_loop, recurrence_loop",
-  "from vliw_lab.registers import Interval, live_intervals, peak_pressure, allocate",
-  "from vliw_lab.model import LabError",
-  "from vliw_lab.io import load_program",
-  "def mk(shared, occ, mlat, llat=2):",
-  "    specs = {'load': Spec(llat, (Use('LD'),)), 'mul': Spec(mlat, (Use('MUL', duration=occ),)),",
-  "             'add': Spec(1, (Use('ADD'),)), 'store': Spec(1, (Use('ST'),)), 'copy': Spec(1, (Use('ADD'),))}",
-  "    return Machine(specs, {r: 1 for r in ('LD', 'MUL', 'ADD', 'ST', 'bank0', 'bank1')},",
-  "                   banks={'x': 'bank0', 'y': 'bank0' if shared else 'bank1'})",
-  "out = {'list': {}, 'exact': {}, 'modulo': {}, 'rec': {}, 'greedy': {}}",
-  "for n in range(1, 11):",
-  "  for mlat in range(1, 6):",
-  "    for occ in range(1, 4):",
-  "      for sh in (0, 1):",
-  "        for llat in ((1, 2, 3) if n in (3, 7) else (2,)):",
-  "          m = mk(sh, occ, mlat, llat); p = axpy(n); s = list_schedule(p.ops, dependencies(p, m), m)",
-  "          iv = live_intervals(p, m, s)",
-  "          lq = [Interval(i.value, i.start + 1, i.end) for i in iv]  # strict LEQ = toy start + 1",
-  "          def alloc(ivs, k):",
-  "            try:",
-  "              return ('ok', len(set(allocate(ivs, k).values())))",
-  "            except LabError as e:",
-  "              return ('fail', str(e))",
-  "          out['list']['%d,%d,%d,%d,%d' % (n, mlat, occ, sh, llat)] = {'starts': dict(s.starts),",
-  "              'makespan': makespan(p.ops, m, s), 'peak': peak_pressure(iv),",
-  "              'iv': [[i.value, i.start, i.end] for i in iv], 'alloc6': alloc(iv, 6),",
-  "              'peakLeq': peak_pressure(lq), 'ivLeq': [[i.value, i.start, i.end] for i in lq], 'allocLeq4': alloc(lq, 4)}",
-  "for n in (1, 2, 3):",
-  "  for occ in (1, 2):",
-  "    for sh in (0, 1):",
-  "      for budget in (0, 7, 50, 3000):",
-  "        m = mk(sh, occ, 3); p = axpy(n); e = dependencies(p, m)",
-  "        r = exact_schedule(p.ops, e, m, budget)",
-  "        out['exact']['%d,%d,%d,%d' % (n, occ, sh, budget)] = {'status': r.status, 'lower': r.lower_bound,",
-  "            'upper': r.upper_bound, 'nodes': r.nodes, 'starts': dict(r.schedule.starts)}",
-  "g = load_program('examples/greedy-trap.json'); gm = tiny_machine(); ge = dependencies(g, gm)",
-  "for budget in (0, 1, 3, 4, 5, 10, 30, 31, 32, 100000):",
-  "  r = exact_schedule(g.ops, ge, gm, budget)",
-  "  out['greedy'][str(budget)] = {'status': r.status, 'lower': r.lower_bound, 'upper': r.upper_bound,",
-  "      'nodes': r.nodes, 'starts': dict(r.schedule.starts)}",
-  "def res(r):",
-  "  return {'status': r.status, 'ii': r.ii, 'starts': dict(r.starts) if r.starts else None,",
-  "          'res': r.res_mii, 'rec': r.rec_mii, 'nodes': r.nodes, 'opt': r.rate_optimal}",
-  "for mlat in range(1, 6):",
-  "  for occ in range(1, 4):",
-  "    for sh in (0, 1):",
-  "      for st in range(1, 9):",
-  "        for mii in (1, 2, 4, 12):",
-  "          lp = Loop((Op('L', 'load', array='x'), Op('M', 'mul'), Op('A', 'add'), Op('S', 'store', array='y')),",
-  "                    (Edge('L', 'M', 2), Edge('M', 'A', mlat), Edge('A', 'S', 1)))",
-  "          r = modulo_schedule(lp, mk(sh, occ, mlat), mii, st, 200000 if st != 5 else 9)",
-  "          out['modulo']['%d,%d,%d,%d,%d' % (mlat, occ, sh, st, mii)] = res(r)",
-  "for lat in range(1, 6):",
-  "  for d in range(1, 4):",
-  "    for occ in (1, 2):",
-  "      lp = Loop((Op('R', 'mul'), Op('Q', 'add')), (Edge('R', 'R', lat, d), Edge('R', 'Q', lat), Edge('Q', 'R', 1, 1)))",
-  "      r = modulo_schedule(lp, mk(0, occ, lat), 12, 8)",
-  "      out['rec']['%d,%d,%d' % (lat, d, occ)] = res(r)",
-  "print(json.dumps(out))"
-].join("\n");
-
-var py = null;
-try {
-  py = JSON.parse(cp.execFileSync("python3", ["-c", PY], { cwd: path.join(ROOT, "public"), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }));
-} catch (err) {
-  failed++;
-  console.log("FAIL python3 cross-check could not run: " + (err && err.message || err));
-}
-
-function eqStarts(a, b) {
-  var ka = Object.keys(a).sort(), kb = Object.keys(b).sort();
-  if (ka.join() !== kb.join()) return false;
-  return ka.every(function (k) { return a[k] === b[k]; });
-}
-
-if (py) {
-  function allocTuple(a, k) {
-    return a.ok ? ["ok", a.used] : ["fail", "register pressure at cycle " + a.cycle + ": need at least " + a.need +
-      ", have " + k + "; no spill insertion in toy"];
-  }
-  function ivTriples(iv) { return JSON.stringify(iv.map(function (x) { return [x.value, x.start, x.end]; })); }
-  test("cross-check list_schedule starts/makespan + issue intervals/peak/allocate + leq (= toy start+1) vs Python (" + Object.keys(py.list).length + " configs)", function () {
-    var bad = [];
-    Object.keys(py.list).forEach(function (key) {
-      var k = key.split(",").map(Number), want = py.list[key];
-      var m = C.tinyMachine({ mulLat: k[1], mulInterval: k[2], shared: !!k[3], ldLat: k[4] });
-      var p = C.axpy(k[0]), s = C.listSchedule(p.ops, C.dependencies(p, m), m);
-      var iv = C.liveIntervals(p, m, s, "issue"), lq = C.liveIntervals(p, m, s, "leq");
-      var alloc6 = allocTuple(C.allocate(iv, 6), 6), allocLeq4 = allocTuple(C.allocate(lq, 4), 4);
-      if (!eqStarts(s, want.starts)) bad.push(key + " starts");
-      else if (C.makespan(p.ops, m, s) !== want.makespan) bad.push(key + " makespan");
-      else if (C.peakPressure(iv) !== want.peak) bad.push(key + " issue peak");
-      else if (ivTriples(iv) !== JSON.stringify(want.iv)) bad.push(key + " issue intervals");
-      else if (JSON.stringify(alloc6) !== JSON.stringify(want.alloc6)) bad.push(key + " issue alloc " + JSON.stringify(alloc6) + " vs " + JSON.stringify(want.alloc6));
-      else if (C.peakPressure(lq) !== want.peakLeq) bad.push(key + " leq peak");
-      else if (ivTriples(lq) !== JSON.stringify(want.ivLeq)) bad.push(key + " leq intervals");
-      else if (JSON.stringify(allocLeq4) !== JSON.stringify(want.allocLeq4)) bad.push(key + " leq alloc " + JSON.stringify(allocLeq4) + " vs " + JSON.stringify(want.allocLeq4));
-    });
-    assert.deepStrictEqual(bad, []);
-  });
-  test("cross-check exact_schedule on axpy n<=3 vs Python (" + Object.keys(py.exact).length + " configs)", function () {
-    var bad = [];
-    Object.keys(py.exact).forEach(function (key) {
-      var k = key.split(",").map(Number), want = py.exact[key];
-      var m = C.tinyMachine({ mulInterval: k[1], shared: !!k[2] }), p = C.axpy(k[0]);
-      var r = C.exactSchedule(p.ops, C.dependencies(p, m), m, k[3]);
-      if (r.status !== want.status || r.lower !== want.lower || r.upper !== want.upper || r.nodes !== want.nodes || !eqStarts(r.starts, want.starts))
-        bad.push(key + " js=" + [r.status, r.lower, r.upper, r.nodes] + " py=" + [want.status, want.lower, want.upper, want.nodes]);
-    });
-    assert.deepStrictEqual(bad, []);
-  });
-  test("cross-check exact_schedule on greedy-trap across budgets vs Python", function () {
-    var bad = [];
-    Object.keys(py.greedy).forEach(function (b) {
-      var want = py.greedy[b], r = C.exactSchedule(gp.ops, ge, gm, Number(b));
-      if (r.status !== want.status || r.lower !== want.lower || r.upper !== want.upper || r.nodes !== want.nodes || !eqStarts(r.starts, want.starts))
-        bad.push("budget " + b + " js=" + [r.status, r.lower, r.upper, r.nodes] + " py=" + [want.status, want.lower, want.upper, want.nodes]);
-    });
-    assert.deepStrictEqual(bad, []);
-  });
-  function sameModulo(r, want) {
-    return r.status === want.status && r.ii === want.ii && r.resMII === want.res && r.recMII === want.rec &&
-      r.nodes === want.nodes && r.rateOptimal === want.opt &&
-      (want.starts === null ? r.starts === null : r.starts !== null && eqStarts(r.starts, want.starts));
-  }
-  test("cross-check modulo_schedule on axpy variants vs Python (" + Object.keys(py.modulo).length + " configs)", function () {
-    var bad = [];
-    Object.keys(py.modulo).forEach(function (key) {
-      var k = key.split(",").map(Number), want = py.modulo[key];
-      var loop = C.axpyLoop();
-      loop.edges[1].latency = k[0];
-      var m = C.tinyMachine({ mulLat: k[0], mulInterval: k[1], shared: !!k[2] });
-      var r = C.moduloSchedule(loop, m, { maxStages: k[3], maxII: k[4], budget: k[3] !== 5 ? 200000 : 9 });
-      if (!sameModulo(r, want)) bad.push(key + " js=" + [r.status, r.ii, r.nodes] + " py=" + [want.status, want.ii, want.nodes]);
-    });
-    assert.deepStrictEqual(bad, []);
-  });
-  test("cross-check recurrence_bound + modulo_schedule on 2-op recurrences vs Python", function () {
-    var bad = [];
-    Object.keys(py.rec).forEach(function (key) {
-      var k = key.split(",").map(Number), want = py.rec[key];
-      var loop = { ops: [{ id: "R", opcode: "mul" }, { id: "Q", opcode: "add" }],
-        edges: [{ src: "R", dst: "R", latency: k[0], distance: k[1] }, { src: "R", dst: "Q", latency: k[0], distance: 0 },
-                { src: "Q", dst: "R", latency: 1, distance: 1 }] };
-      var r = C.moduloSchedule(loop, C.tinyMachine({ mulLat: k[0], mulInterval: k[2] }), { maxII: 12, maxStages: 8 });
-      if (!sameModulo(r, want)) bad.push(key + " js=" + [r.status, r.ii, r.recMII, r.nodes] + " py=" + [want.status, want.ii, want.rec, want.nodes]);
-    });
-    assert.deepStrictEqual(bad, []);
-  });
-}
 
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

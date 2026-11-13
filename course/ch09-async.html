@@ -32,7 +32,7 @@
       <div class="def"><span class="head">정의 9.1 (명목 지연, 실제 지연, 최악 지연)</span>
         <p>작업 v의 명목 지연 ℓ(v)는 컴파일러가 계획에 쓰는 값이고, 실제 지연 ℓ̂(v)는 어떤 실행에서 v가 시작부터 완료까지 실제로 걸린 cycle 수다. 모든 실행에서 ℓ̂(v) 이상이 되는 값이 있으면 그 가운데 가장 작은 것을 v의 최악 지연이라 하고 ℓ<sub>max</sub>(v)로 쓴다.</p>
       </div>
-      <p>이 장의 예제는 L과 S의 작업 시간에 0부터 7 사이의 정수를 무작위로 더한다. T와 V는 코어 안의 고정 지연 작업이므로 그대로다. 따라서 ℓ<sub>max</sub>(L) = 11, ℓ<sub>max</sub>(S) = 10이다. seed 7의 실제 지연은 표 9.1과 같다.</p>
+      <p>이 장의 예제는 L과 S의 작업 시간에 0부터 7 사이의 정수를 무작위로 더한다. T와 V는 코어 안의 고정 지연 작업이므로 그대로다. 따라서 ℓ<sub>max</sub>(L) = 11, ℓ<sub>max</sub>(S) = 10이다. 앞 판의 seed 7 표본을 고정한 실제 지연은 표 9.1과 같다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 9.1 seed 7의 실제 지연</caption>
         <thead><tr><th>타일</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th></tr></thead>
@@ -151,7 +151,7 @@
         </svg>
         <figcaption>그림 9.2 seed 7 지연에서 완료 토큰으로 실행한 결과(64 cycle). LOAD 줄은 거의 쉬지 않고, tensor 작업 사이의 틈은 모두 load를 기다린 시간이다.</figcaption>
       </figure>
-      <p>seed 하나로는 분포를 알 수 없다. seed 0–99의 100가지 지연에서 토큰 실행의 완료 시간은 54–75 cycle, 평균 64.3이었다. 최악 지연 계획의 84보다 짧지만 명목 지연의 45보다는 길다. 8장에서 남겨 둔 질문에도 답할 수 있다. 같은 100가지 지연에서 평균 완료 시간은 B = 1이 98.7, B = 2가 64.3, B = 3이 62.3이었다. 지연이 흔들리면 세 번째 버퍼가 load를 앞서 내보내 평균 2 cycle을 번다. 더 벌지 못하는 것은 평균 load 시간 4 + 3.5 = 7.5가 tensor의 6보다 길어 LOAD가 병목으로 남기 때문이다.</p>
+      <p>seed 하나로는 분포를 알 수 없다. 앞 판에서 기록한 seed 0–99의 100가지 지연에서 토큰 실행의 완료 시간은 54–75 cycle, 평균 64.3이었다. 최악 지연 계획의 84보다 짧지만 명목 지연의 45보다는 길다. 8장에서 남겨 둔 질문에도 답할 수 있다. 같은 100가지 지연에서 평균 완료 시간은 B = 1이 98.7, B = 2가 64.3, B = 3이 62.3이었다. 지연이 흔들리면 세 번째 버퍼가 load를 앞서 내보내 평균 2 cycle을 번다. 더 벌지 못하는 것은 평균 load 시간 4 + 3.5 = 7.5가 tensor의 6보다 길어 LOAD가 병목으로 남기 때문이다.</p>
       <div class="widget" data-widget="tiles" data-jitter="1" data-mode="tokens"></div>
       <div class="practice"><span class="head">실습 9.1</span>
         <p>위 위젯은 9.1절의 위젯과 같은 지연을 <strong>실행 방식</strong> 완료 토큰으로 실행한다. token 검사가 통과하는 것과 완료 시간을 확인하고, 실행 방식을 정적 계획으로 바꾸어 9.1절의 위반이 다시 나타나는지 보라. 위젯 seed 7은 58 cycle이다(표 9.1의 지연으로는 64). <strong>버퍼 수</strong>를 1, 2, 3으로 바꾸며 완료 시간이 어떻게 변하는지 보라.</p>
@@ -371,7 +371,7 @@ status=deadlock cycles=0</code></pre>
       <div class="notes">
         <p>지연을 숨기는 큐와 교착 방지 정리는 Smith의 decoupled access/execute 논문 확장판의 5절과 6절을 따랐다<cite data-ref="smith1984"></cite>. ISCA 1982 원판도 있다<cite data-ref="smith1982"></cite>. VTA의 dependency queue와 두 실행 문맥은 IEEE Micro 논문의 하드웨어 구성 절에서<cite data-ref="moreau2019"></cite>, TPU의 sync flag는 Hot Chips 32 발표의 메모리 체계 슬라이드에서 옮겼다<cite data-ref="norrie2020"></cite>. MLIR-AIR와 MLIR-AIE의 이름과 동작 설명은 고정 snapshot의 TableGen 정의와 <code>AIRToAIEPass.cpp</code>에서 확인했다<cite data-ref="mlir-air-snapshot"></cite><cite data-ref="mlir-aie-snapshot"></cite>. Piezo는 OOPSLA 2024 논문의 초록 수준에서만 옮겼다<cite data-ref="kim2024"></cite>. safety와 liveness의 구분은 Lamport에서 왔다<cite data-ref="lamport1977"></cite>.</p>
         <p>정적 블록의 진입 조건과 성질 9.3, 다섯 가지 검사의 분류는 이 책의 정리이며 특정 하드웨어 명세가 아니다.</p>
-        <p>숫자의 출처. 위젯이 내는 값(난수 생성기가 표 9.1을 뽑은 생성기와 다름): tiles seed 7의 첫 위반 L1→T1 done=15 start=10과 토큰 실행 58, blockflag 기본값의 48·stall 12·위반 0과 정적 계획 위반 4, queues pipeline 프리셋의 교착@3·7·6.</p>
+        <p>숫자의 출처. 표 9.1의 지연 표본과 100가지 지연의 통계는 앞 판의 실행 기록을 유지한 것이다. 위젯이 내는 값(난수 생성기가 표 9.1을 뽑은 생성기와 다름): tiles seed 7의 첫 위반 L1→T1 done=15 start=10과 토큰 실행 58, blockflag 기본값의 48·stall 12·위반 0과 정적 계획 위반 4, queues pipeline 프리셋의 교착@3·7·6.</p>
         <p>더 읽을 곳. 이전 판 <a href="09-async.html">9장</a>에는 같은 예제의 다른 설명이 있다.</p>
       </div>
 

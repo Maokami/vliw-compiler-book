@@ -1,6 +1,6 @@
 """Structural checks for the course HTML pages (stdlib only).
 
-Run from the vliw-lab root:  python3 course/tests/check_pages.py
+Run from the project root:  python3 course/tests/check_pages.py
 Checks: tag balance, required chrome (sidebar, scripts), h2 ids, local links
 and anchors, widget names against the registry, external script/CSS bans.
 Exit code 1 on any failure. This is a structure check, not a visual review.
@@ -11,7 +11,6 @@ import sys
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROJECT = os.path.dirname(ROOT)
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
         "source", "track", "wbr", "path", "rect", "line", "circle", "polyline",
         "polygon", "use", "stop"}
@@ -19,7 +18,7 @@ CHAPTER_FILES = ["index.html",
                  "ch01-ilp.html", "ch02-machine.html", "ch03-contract.html", "ch04-deps.html",
                  "ch05-list.html", "ch06-modulo.html", "ch07-registers.html", "ch08-tiles.html",
                  "ch09-async.html", "ch10-trust.html", "ch11-sota.html",
-                 "14-lab.html", "apC-regions.html", "apD-code.html", "references.html", "cheatsheet.html",
+                 "apC-regions.html", "references.html", "cheatsheet.html",
                  "01-why-vliw.html", "02-contract.html", "03-dependences.html",
                  "04-list-scheduling.html", "05-modulo.html", "06-registers.html", "07-regions.html",
                  "08-tiles.html", "09-async.html", "10-search.html", "11-validation.html",
@@ -113,6 +112,7 @@ def registered_widgets():
 
 def main():
     failures = 0
+    retired = 0
     pages = {}
     widgets_known = registered_widgets()
     keys_known = bib_keys()
@@ -138,7 +138,7 @@ def main():
         errs += [f"unknown citation key {k!r} line {l}" for k, l in p.cites if k not in keys_known]
         if p.cites and not p.has_bib:
             errs.append("page cites sources but has no .bibliography placeholder")
-        errs += [f"empty <pre class=src> line {l} (run course/tools/embed_code.py)" for l in p.empty_src]
+        errs += [f"empty <pre class=src> line {l}" for l in p.empty_src]
         for w, line in p.widgets:
             if widgets_known and w not in widgets_known:
                 errs.append(f"unknown widget {w!r} line {line}")
@@ -151,12 +151,18 @@ def main():
                     errs.append(f"broken anchor #{frag} line {line}")
                 continue
             full = os.path.normpath(os.path.join(ROOT, target))
-            if not os.path.exists(full) and target.startswith('../'):
-                # Implementation downloads are pinned in public/, independently
-                # of the active Lean rewrite in the implementation repository.
-                full = os.path.normpath(os.path.join(PROJECT, 'public', target[3:]))
             if not os.path.exists(full):
-                errs.append(f"broken link {href} line {line}")
+                # Archived chapters remain byte-for-byte unchanged. Only their
+                # explicitly retired downloads/appendices are informational;
+                # every missing link in the current edition is still an error.
+                legacy = re.match(r"^\d{2}-", name)
+                download = re.match(r"^\.\./(?:vliw_lab|tests|exercises|examples|tools|docs)/", target)
+                appendix = target in ("14-lab.html", "apD-code.html")
+                if legacy and (download or appendix):
+                    print(f"ARCHIVE {name}:{line}: retired link {href}")
+                    retired += 1
+                else:
+                    errs.append(f"broken link {href} line {line}")
             elif frag and target in pages and frag not in pages[target].ids:
                 errs.append(f"broken anchor {href} line {line}")
         status = "OK  " if not errs else "FAIL"
@@ -165,7 +171,7 @@ def main():
             print("     -", e)
         failures += bool(errs)
     print(f"registered widgets: {sorted(widgets_known) or 'none yet'}; bibliography keys: {len(keys_known)}")
-    print(f"pages checked: {len(pages)}, failing: {failures}")
+    print(f"pages checked: {len(pages)}, failing: {failures}; archived retired links: {retired}")
     return 1 if failures else 0
 
 

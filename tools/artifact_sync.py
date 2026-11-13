@@ -14,7 +14,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ARTICLE = re.compile(r'<article\b[^>]*>.*?</article>', re.S)
-PAGE = re.compile(r'(?:index|ch\d{2}-[a-z-]+|ap[A-Z]-[a-z-]+|14-lab|references|cheatsheet)\.html')
+PAGE = re.compile(r'(?:index|ch\d{2}-[a-z-]+|ap[A-Z]-[a-z-]+|references|cheatsheet)\.html')
 ADAPTED = {'course.js', 'w-reservation.js', 'cite-index.js'}
 
 

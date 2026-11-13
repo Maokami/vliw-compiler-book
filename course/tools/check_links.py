@@ -1,6 +1,6 @@
 """Check external links used by the book (network required).
 
-Run from the vliw-lab root:  python3 course/tools/check_links.py [--refs-only]
+Run from the project root:  python3 course/tools/check_links.py [--refs-only]
 Collects URLs from assets/refs.js (url and doi) and from book pages (href="http…"),
 requests each with HEAD then GET, and prints status. Publisher sites that block bots
 (ACM DL, IEEE Xplore, MDPI) often answer 403; those are listed as 'blocked', not
@@ -13,7 +13,7 @@ import urllib.error
 import urllib.request
 
 COURSE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PAGES = re.compile(r"^(index|references|cheatsheet|ch\d\d-[\w-]+|ap[A-Z]-[\w-]+|14-lab)\.html$")
+PAGES = re.compile(r"^(index|references|cheatsheet|ch\d\d-[\w-]+|ap[A-Z]-[\w-]+)\.html$")
 UA = "Mozilla/5.0 (link checker for a local course)"
 
 

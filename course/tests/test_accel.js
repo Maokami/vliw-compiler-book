@@ -1,15 +1,11 @@
 /* Tests for course/assets/engine-accel.js (node, stdlib only).
- * Run from the vliw-lab root:  node course/tests/test_accel.js
- * Toy listings below are copied verbatim from `python3 -m vliw_lab ...` output;
- * a batched python3 call also cross-checks a grid live against vliw_lab.
+ * Run from the project root: node course/tests/test_accel.js
+ * Static timelines are regression fixtures retained from the previous edition.
  */
 "use strict";
 const assert = require("assert");
-const path = require("path");
-const { execFileSync } = require("child_process");
 const A = require("../assets/engine-accel.js");
 
-const ROOT = path.resolve(__dirname, "..", "..");
 let passed = 0, failed = 0;
 const notes = [];
 function test(name, fn) {
@@ -19,8 +15,8 @@ function test(name, fn) {
 function note(s) { notes.push(s); }
 function listing(o) { const r = A.simulateTiles(o); return A.formatTimeline(r.tasks, r.timeline).split("\n"); }
 
-/* ---- verbatim toy output (accelerator.py format_timeline) ---- */
-const TOY = {
+/* ---- fixed example timelines ---- */
+const EXPECTED = {
   STATIC: ["makespan=45 cycles", "L0   LOAD   [  0,  4) after=-", "L1   LOAD   [  4,  8) after=-", "T0   TENSOR [  4, 10) after=L0", "L2   LOAD   [ 10, 14) after=T0", "T1   TENSOR [ 10, 16) after=L1", "V0   VECTOR [ 10, 12) after=T0", "S0   STORE  [ 12, 15) after=V0", "L3   LOAD   [ 16, 20) after=T1", "T2   TENSOR [ 16, 22) after=L2,S0", "V1   VECTOR [ 16, 18) after=T1", "S1   STORE  [ 18, 21) after=V1", "L4   LOAD   [ 22, 26) after=T2", "T3   TENSOR [ 22, 28) after=L3,S1", "V2   VECTOR [ 22, 24) after=T2", "S2   STORE  [ 24, 27) after=V2", "L5   LOAD   [ 28, 32) after=T3", "T4   TENSOR [ 28, 34) after=L4,S2", "V3   VECTOR [ 28, 30) after=T3", "S3   STORE  [ 30, 33) after=V3", "T5   TENSOR [ 34, 40) after=L5,S3", "V4   VECTOR [ 34, 36) after=T4", "S4   STORE  [ 36, 39) after=V4", "V5   VECTOR [ 40, 42) after=T5", "S5   STORE  [ 42, 45) after=V5"],
   SHARED: ["makespan=49 cycles", "L0   DMA    [  0,  4) after=-", "L1   DMA    [  4,  8) after=-", "T0   TENSOR [  4, 10) after=L0", "L2   DMA    [ 10, 14) after=T0", "T1   TENSOR [ 10, 16) after=L1", "V0   VECTOR [ 10, 12) after=T0", "S0   DMA    [ 14, 17) after=V0", "V1   VECTOR [ 16, 18) after=T1", "L3   DMA    [ 17, 21) after=T1", "T2   TENSOR [ 17, 23) after=L2,S0", "S1   DMA    [ 21, 24) after=V1", "V2   VECTOR [ 23, 25) after=T2", "L4   DMA    [ 24, 28) after=T2", "T3   TENSOR [ 24, 30) after=L3,S1", "S2   DMA    [ 28, 31) after=V2", "V3   VECTOR [ 30, 32) after=T3", "L5   DMA    [ 31, 35) after=T3", "T4   TENSOR [ 31, 37) after=L4,S2", "S3   DMA    [ 35, 38) after=V3", "V4   VECTOR [ 37, 39) after=T4", "T5   TENSOR [ 38, 44) after=L5,S3", "S4   DMA    [ 39, 42) after=V4", "V5   VECTOR [ 44, 46) after=T5", "S5   DMA    [ 46, 49) after=V5"],
   BUF1: ["makespan=70 cycles", "L0   LOAD   [  0,  4) after=-", "T0   TENSOR [  4, 10) after=L0", "L1   LOAD   [ 10, 14) after=T0", "V0   VECTOR [ 10, 12) after=T0", "S0   STORE  [ 12, 15) after=V0", "T1   TENSOR [ 15, 21) after=L1,S0", "L2   LOAD   [ 21, 25) after=T1", "V1   VECTOR [ 21, 23) after=T1", "S1   STORE  [ 23, 26) after=V1", "T2   TENSOR [ 26, 32) after=L2,S1", "L3   LOAD   [ 32, 36) after=T2", "V2   VECTOR [ 32, 34) after=T2", "S2   STORE  [ 34, 37) after=V2", "T3   TENSOR [ 37, 43) after=L3,S2", "L4   LOAD   [ 43, 47) after=T3", "V3   VECTOR [ 43, 45) after=T3", "S3   STORE  [ 45, 48) after=V3", "T4   TENSOR [ 48, 54) after=L4,S3", "L5   LOAD   [ 54, 58) after=T4", "V4   VECTOR [ 54, 56) after=T4", "S4   STORE  [ 56, 59) after=V4", "T5   TENSOR [ 59, 65) after=L5,S4", "V5   VECTOR [ 65, 67) after=T5", "S5   STORE  [ 67, 70) after=V5"],
@@ -36,32 +32,32 @@ function allChecksOk(r) {
 }
 
 /* ================= tiles ================= */
-test("defaults: 45 cycles, tensor starts 4,10,16,22,28,34, listing == toy --mode static", () => {
+test("defaults: 45 cycles, tensor starts 4,10,16,22,28,34, default timeline fixture", () => {
   const r = A.simulateTiles({});
   assert.strictEqual(r.options.mode, "static");
   assert.strictEqual(r.makespan, 45);
   assert.deepStrictEqual(r.tensorStarts, [4, 10, 16, 22, 28, 34]);
-  assert.deepStrictEqual(listing({}), TOY.STATIC);
-  assert.deepStrictEqual(listing({ mode: "tokens" }), TOY.STATIC);
+  assert.deepStrictEqual(listing({}), EXPECTED.STATIC);
+  assert.deepStrictEqual(listing({ mode: "tokens" }), EXPECTED.STATIC);
   assert.ok(allChecksOk(r));
   assert.strictEqual(r.steadyInterval, 6);
 });
-test("shared DMA: 49, listing == toy --shared-dma", () => {
-  assert.deepStrictEqual(listing({ shared: 1 }), TOY.SHARED);
+test("shared DMA: 49, shared DMA timeline fixture", () => {
+  assert.deepStrictEqual(listing({ shared: 1 }), EXPECTED.SHARED);
   assert.strictEqual(A.simulateTiles({ shared: 1 }).makespan, 49);
 });
-test("buffers 1: 70, listing == toy", () => {
-  assert.deepStrictEqual(listing({ buffers: 1 }), TOY.BUF1);
+test("buffers 1: 70, timeline fixture", () => {
+  assert.deepStrictEqual(listing({ buffers: 1 }), EXPECTED.BUF1);
   assert.strictEqual(A.simulateTiles({ buffers: 1 }).makespan, 70);
 });
-test("buffers 3: 45, listing == toy", () => {
-  assert.deepStrictEqual(listing({ buffers: 3 }), TOY.BUF3);
+test("buffers 3: 45, timeline fixture", () => {
+  assert.deepStrictEqual(listing({ buffers: 3 }), EXPECTED.BUF3);
 });
 test("lower bound II_tile: 6 (TENSOR) separate, 7 (DMA) shared", () => {
   assert.deepStrictEqual([A.lowerBoundII({}).value, A.lowerBoundII({}).engine], [6, "TENSOR"]);
   assert.deepStrictEqual([A.lowerBoundII({ shared: true }).value, A.lowerBoundII({ shared: true }).engine], [7, "DMA"]);
 });
-test("reuse off: 구간 겹침 검사 reports T0, L2 on x0 (toy --drop-reuse message)", () => {
+test("reuse off: 구간 겹침 검사 reports T0, L2 on x0", () => {
   const r = A.simulateTiles({ reuse: 0 });
   const msg = "buffer lifetime conflict T0, L2: [('x0', 'r', 'w')]";
   assert.strictEqual(r.checks.interval.ok, false);
@@ -97,7 +93,7 @@ test("store-first policy, shared default", () => {
   const r = A.simulateTiles({ shared: 1, policy: "store-first" });
   assert.ok(allChecksOk(r));
   note("shared + store-first makespan: " + r.makespan + " (listing identical to source order: " +
-    (listing({ shared: 1, policy: "store-first" }).join("\n") === TOY.SHARED.join("\n")) + ")");
+    (listing({ shared: 1, policy: "store-first" }).join("\n") === EXPECTED.SHARED.join("\n")) + ")");
   // the policy is a stable reorder of the candidate scan: S tasks are scanned first
   const tasks = A.tileTasks({ shared: true });
   const tl = A.tokenSchedule(tasks, null, { policy: "store-first" });
@@ -130,23 +126,23 @@ test("value lifetime check passes on every valid token schedule of the grid", ()
 });
 
 /* ================= queues ================= */
-test("queues admission depth 1: deadlock at 0, trace == toy", () => {
+test("queues admission depth 1: deadlock at 0, trace fixture", () => {
   const r = A.runQueues(A.queuePreset("admission", "as-is"), 1);
   assert.deepStrictEqual([r.status, r.cycles], ["deadlock", 0]);
-  assert.deepStrictEqual(r.trace, TOY.Q1);
+  assert.deepStrictEqual(r.trace, EXPECTED.Q1);
   assert.strictEqual(r.snapshots.length, r.trace.length + 1);
 });
-test("queues admission depth 2: completed in 3, trace == toy", () => {
+test("queues admission depth 2: completed in 3, trace fixture", () => {
   const r = A.runQueues(A.queuePreset("admission", "as-is"), 2);
   assert.deepStrictEqual([r.status, r.cycles, r.completed], ["completed", 3, ["A0", "A1", "B0"]]);
-  assert.deepStrictEqual(r.trace, TOY.Q2);
+  assert.deepStrictEqual(r.trace, EXPECTED.Q2);
 });
-test("queues admission producer-first depth 1: order B0,A0,A1, completed in 3, trace == toy", () => {
+test("queues admission producer-first depth 1: order B0,A0,A1, completed in 3, trace fixture", () => {
   const cmds = A.queuePreset("admission", "producer-first");
   assert.deepStrictEqual(cmds.map((c) => c.id), ["B0", "A0", "A1"]);
   const r = A.runQueues(cmds, 1);
   assert.deepStrictEqual([r.status, r.cycles], ["completed", 3]);
-  assert.deepStrictEqual(r.trace, TOY.QPF);
+  assert.deepStrictEqual(r.trace, EXPECTED.QPF);
   const last = r.snapshots[r.snapshots.length - 1];
   assert.deepStrictEqual(last.done, ["A0", "A1", "B0"]);
 });
@@ -206,115 +202,6 @@ test("blockflag static mode with defaults has >= 1 violation", () => {
     "; static mode makespan " + r.makespan + ", total stall " + r.totalStall + ", planned T_B " + r.blocks.map((b) => b.start).join(",") +
     ", violations " + r.violations.length + ": " + r.violations.join(" | "));
 });
-
-/* ================= cross-check against vliw_lab (one batched python3 call) ================= */
-const PY = String.raw`
-import json, sys
-import vliw_lab.accelerator as acc
-from vliw_lab.accelerator import tile_tasks, static_schedule, format_timeline, Timeline
-from vliw_lab.queues import Command, run_queues
-from vliw_lab.model import LabError
-req = json.load(sys.stdin)
-out = {"grid": [], "validate": [], "queues": []}
-for g in req["grid"]:
-    tasks = tile_tasks(g["tiles"], g["buffers"], g["shared"], g["reuse"])
-    out["grid"].append(format_timeline(tasks, static_schedule(tasks)))
-real_validate = acc.validate_timeline
-for v in req["validate"]:
-    tasks = tile_tasks(v["tiles"], v["buffers"], v["shared"], v["reuse"])
-    tl = Timeline(v["starts"], v["durations"])
-    try:
-        real_validate(tasks, tl); msg = None
-    except LabError as e:
-        msg = str(e)
-    acc.validate_timeline = lambda t, l: True
-    try:
-        acc.check_tiles(tasks, tl); num = None
-    except LabError as e:
-        num = str(e)
-    finally:
-        acc.validate_timeline = real_validate
-    out["validate"].append({"toy": msg, "num": num})
-for q in req["queues"]:
-    cmds = tuple(Command(c["id"], c["engine"], tuple(c["deps"])) for c in q["commands"])
-    r = run_queues(cmds, q["depth"])
-    out["queues"].append({"status": r.status, "cycles": r.cycles, "completed": list(r.completed), "trace": list(r.trace)})
-print(json.dumps(out))
-`;
-
-(function crossCheck() {
-  const grid = [];
-  for (let tiles = 1; tiles <= 8; tiles++) for (const buffers of [1, 2, 3]) for (const shared of [false, true]) grid.push({ tiles, buffers, shared, reuse: true });
-  const validate = [];
-  const vcases = [];
-  function addTimeline(cfg, tasks, tl) {
-    validate.push({ tiles: cfg.tiles, buffers: cfg.buffers, shared: !!cfg.shared, reuse: cfg.reuse !== false && cfg.reuse !== 0,
-      starts: tl.starts, durations: tl.durations });
-    vcases.push({ cfg, tasks, tl });
-  }
-  for (let seed = 1; seed <= 25; seed++) for (const shared of [0, 1]) for (const buffers of [1, 2, 3]) {
-    const cfg = { tiles: 6, buffers, shared, mode: "static", jitter: 1, seed };
-    const r = A.simulateTiles(cfg);
-    addTimeline(cfg, r.tasks, r.timeline);
-  }
-  for (const cfg of [{ reuse: 0 }, { reuse: 0, shared: 1 }, { reuse: 0, buffers: 3 }, { reuse: 0, mode: "tokens", jitter: 1, seed: 3 },
-    { tiles: 6, buffers: 2, shared: 0, reuse: 1 }, { mode: "tokens", jitter: 1, seed: 11, shared: 1 }]) {
-    const full = Object.assign({ tiles: 6, buffers: 2, shared: 0, reuse: 1 }, cfg);
-    const r = A.simulateTiles(full);
-    addTimeline(full, r.tasks, r.timeline);
-  }
-  const g = A.gapScenario();
-  addTimeline({ tiles: 2, buffers: 1, shared: 0, reuse: 0 }, g.tasks, g.timeline);
-
-  const queues = [];
-  for (const preset of ["admission", "pipeline"]) for (const order of ["as-is", "producer-first"]) for (let depth = 1; depth <= 4; depth++)
-    queues.push({ preset, order, depth, commands: A.queuePreset(preset, order) });
-
-  let py;
-  try {
-    const raw = execFileSync("python3", ["-c", PY], { cwd: path.join(ROOT, "public"), input: JSON.stringify({ grid, validate, queues }), maxBuffer: 64 << 20 });
-    py = JSON.parse(raw.toString("utf8"));
-  } catch (e) {
-    test("python cross-check available", () => { throw new Error("python3 -c failed: " + e.message); });
-    return;
-  }
-  test("cross-check: tile timelines == vliw_lab for tiles 1..8 x buffers 1..3 x shared, reuse on (" + grid.length + " cases)", () => {
-    grid.forEach((cfg, i) => {
-      const r = A.simulateTiles(cfg);
-      assert.strictEqual(A.formatTimeline(r.tasks, r.timeline), py.grid[i], JSON.stringify(cfg));
-    });
-  });
-  test("cross-check: toy validate_timeline first error == JS checks.toy for " + validate.length + " timelines", () => {
-    vcases.forEach((c, i) => {
-      const chk = A.validateTimeline(c.tasks, c.tl);
-      assert.strictEqual(chk.toy.message, py.validate[i].toy, JSON.stringify(c.cfg));
-    });
-  });
-  test("cross-check: numeric execution (toy execute_tiles with validation bypassed) == JS executeTiles", () => {
-    vcases.forEach((c, i) => {
-      const n = A.executeTiles(c.tasks, c.tl), p = py.validate[i].num;
-      if (p === null) assert.ok(n.ok, JSON.stringify(c.cfg) + " " + n.message);
-      else if (p.indexOf("tile output mismatch") === 0) assert.strictEqual(n.message, "tile output mismatch", JSON.stringify(c.cfg));
-      else assert.strictEqual(n.message, p, JSON.stringify(c.cfg));
-    });
-  });
-  test("cross-check: run_queues traces identical for both presets, both orders, depth 1..4", () => {
-    const rows = [];
-    queues.forEach((q, i) => {
-      const r = A.runQueues(q.commands, q.depth), p = py.queues[i];
-      assert.deepStrictEqual({ status: r.status, cycles: r.cycles, completed: r.completed, trace: r.trace }, p, q.preset + "/" + q.order + "/" + q.depth);
-      if (q.preset === "pipeline") rows.push(q.order + " d" + q.depth + "=" + p.status + "@" + p.cycles);
-    });
-    note("python run_queues pipeline: " + rows.join(", "));
-  });
-  const stat = { toyReject: 0, lifetimeOnly: 0 };
-  vcases.forEach((c, i) => {
-    const chk = A.validateTimeline(c.tasks, c.tl);
-    if (py.validate[i].toy) stat.toyReject++;
-    if (chk.toy.ok && !chk.lifetime.ok) stat.lifetimeOnly++;
-  });
-  note("validate cross-check: " + vcases.length + " timelines, toy rejects " + stat.toyReject + ", toy-pass-but-lifetime-fail " + stat.lifetimeOnly);
-})();
 
 console.log("\n" + notes.map((s) => "note: " + s).join("\n"));
 console.log("\n" + passed + " passed, " + failed + " failed");

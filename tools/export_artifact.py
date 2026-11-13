@@ -10,7 +10,7 @@ SNAPSHOT=OUT/'snapshot'
 SNAPSHOT.mkdir(exist_ok=True)
 (SNAPSHOT/'assets').mkdir(exist_ok=True)
 PUBLIC='https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/'
-PAGES=['index.html']+['ch%02d-%s.html'%(i,name) for i,name in enumerate(['ilp','machine','contract','deps','list','modulo','registers','tiles','async','trust','sota'],1)]+['14-lab.html','apC-regions.html','apD-code.html','references.html','cheatsheet.html']
+PAGES=['index.html']+['ch%02d-%s.html'%(i,name) for i,name in enumerate(['ilp','machine','contract','deps','list','modulo','registers','tiles','async','trust','sota'],1)]+['apC-regions.html','references.html','cheatsheet.html']
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr','path','rect','line','circle','polyline','polygon','use','stop'}
 class PublicPage(HTMLParser):
  def __init__(self,text):

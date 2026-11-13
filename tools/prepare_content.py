@@ -43,8 +43,8 @@ def main():
             continue
         digest.update(str(path.relative_to(ROOT)).encode() + path.read_bytes())
     revision = digest.hexdigest()
-    # The original book's public download files remain available, pinned to the
-    # implementation revision recorded in docs/migration.json.
+    # Public site entry points (the root redirect); implementation downloads
+    # were removed from this repository.
     for path in (ROOT / 'public').rglob('*'):
         if path.is_file():
             assets['/' + str(path.relative_to(ROOT / 'public'))] = path.read_text()

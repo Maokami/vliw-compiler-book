@@ -452,7 +452,7 @@ loop:
       </div>
       <p>이 변환은 합산 순서를 바꾼다. 정수의 wrap-around 덧셈은 결합법칙을 만족하므로 결과가 같지만, 부동소수점 덧셈은 그렇지 않다.</p>
       <div class="example"><span class="head">예제 6.10 (binary32에서 순서가 바꾸는 결과)</span>
-        <p>binary32로 x = [10<sup>8</sup>, 1, −10<sup>8</sup>, 1]을 더한다. 10<sup>8</sup>은 binary32로 정확히 표현되지만 10<sup>8</sup> + 1은 10<sup>8</sup>으로 반올림된다(그 근처의 간격이 8이다). 순서대로 더하면 (((0 + 10<sup>8</sup>) + 1) − 10<sup>8</sup>) + 1 = 1이다. 누산기 둘로 짝수 번째와 홀수 번째를 따로 더하면 (10<sup>8</sup> − 10<sup>8</sup>) + (1 + 1) = 2다. 두 값은 Python에서 각 덧셈 결과를 binary32로 반올림해 확인할 수 있다.</p>
+        <p>binary32로 x = [10<sup>8</sup>, 1, −10<sup>8</sup>, 1]을 더한다. 10<sup>8</sup>은 binary32로 정확히 표현되지만 10<sup>8</sup> + 1은 10<sup>8</sup>으로 반올림된다(그 근처의 간격이 8이다). 순서대로 더하면 (((0 + 10<sup>8</sup>) + 1) − 10<sup>8</sup>) + 1 = 1이다. 누산기 둘로 짝수 번째와 홀수 번째를 따로 더하면 (10<sup>8</sup> − 10<sup>8</sup>) + (1 + 1) = 2다. 각 덧셈 뒤에 binary32 반올림을 적용한 결과다.</p>
       </div>
       <p>컴파일러는 언어와 옵션이 재결합을 허락할 때만 이 변환을 스스로 한다. GCC의 <code>-fassociative-math</code>는 부동소수점 연산열의 재결합을 허용하며 계산 결과가 바뀔 수 있다고 문서에 적혀 있고<cite data-ref="gcc-optimize-doc" data-loc="-fassociative-math"></cite>, LLVM IR에서는 명령에 붙은 <code>reassoc</code> 플래그가 같은 허락을 전한다<cite data-ref="llvm-langref" data-loc="Fast-Math Flags · reassoc"></cite>. 수치 계약이 무엇을 허용하는지는 사용자와 라이브러리가 정하고, 컴파일러는 그 허락을 옵션이나 플래그로 받는다.</p>
       <p>두 번째 변환은 pipelining 전에 본체를 펼치는 것이다. 하한의 올림 ⌈ ⌉은 처리량을 버린다. 반복마다 load 3개가 필요하고 LD 포트가 2개이면 ResMII = ⌈3/2⌉ = 2로 반복당 2 cycle이다. 본체를 두 번 펼친 뒤 pipelining하면 펼친 반복 하나에 load 6개, ResMII = 3이므로 원래 반복당 1.5 cycle이다. 순환도 같다. L = 3, D = 2인 순환은 ⌈1.5⌉ = 2를 주지만, 두 번 펼치면 짝수 반복과 홀수 반복이 각각 ⟨3, 1⟩인 독립된 사슬이 되어 펼친 반복당 3, 원래 반복당 1.5다. 8장의 타일 파이프라인에서 간격 6과 7을 번갈아 써서 평균 6.5를 얻는 것도 같은 현상이다.</p>

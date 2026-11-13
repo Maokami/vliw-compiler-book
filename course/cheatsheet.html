@@ -98,7 +98,7 @@ B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
       <h2 id="storage">저장 공간</h2>
       <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>수명 계약 세 가지 <a href="ch07-registers.html">7장</a></h3>
-          <div class="f">toy  [σ(v),       max(완료, 마지막 사용)+1)
+          <div class="f">발행 [σ(v),       max(완료, 마지막 사용)+1)
 LEQ  [σ(v)+1,     max(완료, 마지막 사용)+1)
 EQ   [σ(v)+ℓ(v),  마지막 사용+1)</div>
           <ul><li>AXPY II=1: 9 / 6 / 3개. 차이는 "결과가 언제 기록되는가"의 약속.</li></ul></div>
@@ -132,13 +132,13 @@ T_B = max(필요한 flag들, 앞 블록의 끝)</div>
           <tr><td>greedy-trap</td><td>하한 / list / 최적</td><td class="num">6 / 8 / 7</td><td>5, 10</td></tr>
           <tr><td>AXPY 루프</td><td>II: 기본 / 같은 bank / 곱셈 점유 3</td><td class="num">1 / 2 / 3</td><td>6</td></tr>
           <tr><td>반복 의존 루프</td><td>R(k) → R(k+1), 지연 3, 거리 1의 RecMII</td><td class="num">3</td><td>6</td></tr>
-          <tr><td>AXPY 레지스터</td><td>toy / LEQ / EQ</td><td class="num">9 / 6 / 3</td><td>7</td></tr>
+          <tr><td>AXPY 레지스터</td><td>발행 / LEQ / EQ</td><td class="num">9 / 6 / 3</td><td>7</td></tr>
           <tr><td>타일 6개</td><td>기본 / DMA 공유 / 버퍼 1개</td><td class="num">45 / 49 / 70</td><td>8</td></tr>
-          <tr><td>타일 6개</td><td>DMA 지연 흔들림, 완료 토큰 (toy seed 7)</td><td class="num">64</td><td>9</td></tr>
+          <tr><td>타일 6개</td><td>DMA 지연 흔들림, 완료 토큰 (앞 판의 지연 표본)</td><td class="num">64</td><td>9</td></tr>
           <tr><td>admission 큐</td><td>깊이 1 / 깊이 2</td><td class="num">교착 / 3</td><td>9</td></tr>
         </tbody>
       </table></div>
-      <p>모든 숫자는 toy 프로젝트(<code>vliw-lab</code>)로 재현된다. 명령은 각 장의 장 노트에 있다.</p>
+      <p>고정 지연 예제의 숫자는 각 장의 계산과 시간표를 따른다. 지연이 흔들리는 예의 64 cycle은 앞 판에서 사용한 표본의 결과이며, 현재 위젯의 지연열과는 다르다.</p>
     </article>
   </main>
 </div>

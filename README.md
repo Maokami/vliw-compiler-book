@@ -4,9 +4,8 @@
 
 - 공개 교재: https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/
 - Claude Artifact: https://claude.ai/artifact/HzuiP7qaqf9orN8op7vUmj
-- 구현·실험 저장소: https://github.com/Maokami/vliw-lab (비공개)
 
-`course/`가 교재의 기준 원본이다. 구현 저장소의 Lean 이식과 독립적으로 변경한다. 최초 이전의 커밋·Artifact 해시·충돌 해결은 [migration.json](docs/migration.json)에 기록했다. 문체는 [BOOKSTYLE.md](course/BOOKSTYLE.md)를 따른다.
+`course/`가 교재의 기준 원본이다. 본문과 브라우저 위젯의 계산을 함께 관리한다. 최초 이전의 커밋·Artifact 해시·충돌 해결은 [migration.json](docs/migration.json)에 기록했다. 문체는 [BOOKSTYLE.md](course/BOOKSTYLE.md)를 따른다.
 
 ## Claude로 계속 개선하기
 
@@ -34,7 +33,7 @@ npm run dev
 로컬 미리보기는 http://localhost:9160 이다. 로그인·앱 등록·API 키 없이 동작한다. 메모는 표시 이름만 입력해 남긴다. 문단 옆 버튼과 본문 강조로 메모를 찾고, 모바일 하단 패널에서 읽고 쓸 수 있다.
 
 - [댓글·제안 운영](docs/collaboration.md)
-- `public/`: 기존 공개 사이트에서 제공하던 구현 다운로드 파일의 스냅샷. 현재 Lean 구현을 가리키는 파일이 아니다.
+- `public/`: 교재 첫 화면으로 이동하는 루트 리디렉션.
 - `drizzle/`: 댓글·답글 DB의 추가 전용 마이그레이션. 교재 배포 때 기존 댓글을 초기화하지 않는다.
 
 메모와 답글은 공개이며 표시 이름은 본인 인증을 의미하지 않는다. 수정 제안은 저자가 Git에서 검토해 반영한다. 사이트가 외부 AI를 호출하거나 독자의 구독을 대리 사용하지 않는다.

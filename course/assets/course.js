@@ -24,9 +24,7 @@
     { part: "제4부 · 현재와 다음", items: [
       ["ch11-sota.html", "11", "공개 구현과 연구 지도"]] },
     { part: "부록", items: [
-      ["14-lab.html", "A", "toy 프로젝트 실습"],
-      ["apC-regions.html", "C", "분기를 넘는 스케줄링"],
-      ["apD-code.html", "D", "toy 구현 소스"]] },
+      ["apC-regions.html", "C", "분기를 넘는 스케줄링"]] },
     { part: "참고", items: [
       ["cheatsheet.html", "", "한 장 요약"],
       ["references.html", "", "참고문헌 전체"]] },

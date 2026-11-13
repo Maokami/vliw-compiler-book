@@ -943,13 +943,6 @@
    "3장 · 장 노트"
   ]
  ],
- "boom-execute": [
-  [
-   "ch03-contract.html",
-   "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
-  ]
- ],
  "ti-sprui04-interrupt": [
   [
    "ch03-contract.html",
@@ -1265,13 +1258,6 @@
   ]
  ],
  "svensson2010": [
-  [
-   "ch05-list.html",
-   "notes",
-   "5장 · 장 노트"
-  ]
- ],
- "three-machine-2026-catalog": [
   [
    "ch05-list.html",
    "notes",
