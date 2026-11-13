@@ -84,7 +84,9 @@ try {
 
     const second = await context(), other = second.page;
     await other.goto(githubOrigin + '/course/ch03-contract.html');
-    await other.getByRole('button', { name: '메모 · 제안', exact: true }).click();
+    // Wait for the note count so this also covers the settled, non-empty dock.
+    await other.waitForFunction(() => /^메모 · 제안 \d+$/.test(document.querySelector('.book-collab-toggle')?.textContent || ''));
+    await other.getByRole('button', { name: /^메모 · 제안(?: \d+)?$/ }).click();
     await other.getByRole('button', { name: 'GitHub으로 로그인', exact: true }).click();
     await other.locator('.book-collab-auth .note-github').waitFor();
     const thread = other.locator('.book-collab-thread').filter({ hasText: original });
@@ -96,7 +98,8 @@ try {
     await other.getByRole('button', { name: '모든 기기에서 로그아웃', exact: true }).click();
     await other.getByRole('textbox', { name: '표시할 이름', exact: true }).waitFor();
     await page.reload();
-    await page.getByRole('button', { name: '메모 · 제안', exact: true }).click();
+    await page.waitForFunction(() => /^메모 · 제안 \d+$/.test(document.querySelector('.book-collab-toggle')?.textContent || ''));
+    await page.getByRole('button', { name: /^메모 · 제안(?: \d+)?$/ }).click();
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).waitFor();
     const signedOut = page.locator('.book-collab-thread').filter({ hasText: edited });
     await signedOut.waitFor();
