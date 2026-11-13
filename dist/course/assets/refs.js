@@ -10,6 +10,11 @@
 (function (root) {
   "use strict";
   var R = {
+    "anu-register-file": { type: "doc", authors: "ANU School of Computing",
+      title: "Lab 3: State and Registers", venue: "Computer Architecture",
+      url: "https://comp.anu.edu.au/courses/comp2300/labs/03-registers/",
+      note: "Exercise 5: 레지스터 파일과 write port의 입력(레지스터 선택·데이터·write enable), 포트 수와 한 cycle의 읽기·쓰기 수.",
+      checked: "2026-11-13 Exercise 5 원문 확인" },
     /* ---------- textbooks ---------- */
     "fisher2005": { type: "textbook", authors: "Joseph A. Fisher, Paolo Faraboschi, Cliff Young",
       title: "Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools", venue: "Morgan Kaufmann", year: 2005,

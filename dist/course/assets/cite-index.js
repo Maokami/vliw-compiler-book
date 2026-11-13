@@ -777,6 +777,13 @@
    "6장 · 장 노트"
   ]
  ],
+ "anu-register-file": [
+  [
+   "ch02-machine.html",
+   "reservation",
+   "2장 · 2.3예약표"
+  ]
+ ],
  "kogge1981": [
   [
    "ch02-machine.html",
