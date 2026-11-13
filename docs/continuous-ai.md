@@ -16,7 +16,10 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 - 워크플로: `.github/workflows/continuous-ai.yml`. main에서 수동 실행한다.
 - `CLAUDE_CODE_OAUTH_TOKEN`이 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다.
 - 주간 조사는 `CONTINUOUS_AI_WEEKLY_RESEARCH=true`를 명시적으로 등록할 때만 실행한다.
-  변수가 없으면 예약 이벤트의 job을 실행하지 않는다. 이 변경은 변수를 등록하지 않는다.
+  변수가 없으면 예약 이벤트의 job을 실행하지 않는다. 2026-11-13 첫 수동 조사 실행 성공 후 이 변수를 등록했다.
+- 공식 `claude setup-token`에서 새 토큰을 받아 GitHub secret에 직접 등록했고,
+  [첫 실제 조사](https://github.com/Maokami/vliw-compiler-book/actions/runs/43440888961)에서
+  보고서 생성을 확인했다. 이 실행은 본문을 바꾸거나 PR을 만들지 않았다.
 - 이 설정을 추가한 사실과 GitHub에서 실행을 검증한 사실은 다르다. 토큰 등록, 외부 AI 실행,
   원격 issue/PR 생성, 게시, Sites 배포를 로컬 정책 검사만으로 검증했다고 말하지 않는다.
 
@@ -47,8 +50,8 @@ script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토�
 ## 사용자 설정과 첫 실행
 
 워크플로는 main `8342bf947b75302d31e275d26fd13bd09062c96b`에 반영했고,
-해당 본문 검사·게시와 Sites v13 배포를 확인했다. 실제 Claude AI 실행은 구독 토큰 등록 뒤
-제한된 첫 수동 실행으로 검증한다. 저장소 관리자는 다음 절차로 인증을 연결한다.
+해당 본문 검사·게시와 Sites v13 배포를 확인했다. 실제 Claude AI 인증과 보고서 생성은 위의
+제한된 첫 수동 실행으로 확인했다. 재설정이 필요하면 다음 절차로 인증을 연결한다.
 
 1. Claude 구독과 GitHub CLI에 로그인한 대화형 터미널에서 아래 보조도구를 실행한다.
    도구가 공식 `claude setup-token`을 새로 실행한다. 사용자는 열린 브라우저에서 승인만 한다.
