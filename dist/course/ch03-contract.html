@@ -362,7 +362,15 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
         <p>모든 명령어가 빈 slot을 포함해 모든 slot을 저장하는 형식을 고정 폭 인코딩이라 하고, 이 장에서는 slot 하나 폭의 word를 한 칸으로 세어 프로그램을 명령어 메모리(IMEM)에 담는 데 드는 칸 수를 인코딩 비용으로 잰다.</p>
       </div>
       <p>예를 들어 slot이 4개인 명령어에 연산이 하나만 있으면, 고정 폭은 나머지 세 slot의 NOP도 저장한다. 빈 slot을 생략하는 방식은 실제 연산만 저장하고 묶음의 경계를 따로 표시한다. 또 연속된 빈 cycle은 wait 한 개로 줄일 수 있다. 아래 계산은 이 차이가 같은 시간표의 저장 크기를 얼마나 바꾸는지 보인다.</p>
-      <p>알고리즘 3.1은 같은 시간표를 여러 방식으로 저장했을 때의 크기를 비교하는 간단한 계산 모델이다. 고정 폭이 아닌 방식에서는 연속된 빈 명령어 구간을 wait 한 칸으로 줄이고, mask header는 폭에 관계없이 한 칸으로 센다. 실제 ISA의 bit 수나 fetch 경계 규칙을 모두 계산하는 모델은 아니다.</p>
+      <p>계산에서 비교할 다섯 방식은 다음과 같다. 여기서 칸은 slot 하나 폭의 word다.</p>
+      <ul>
+        <li><strong>고정 폭(fixed).</strong> 모든 cycle의 모든 slot을 저장한다.</li>
+        <li><strong>여러 cycle NOP(wait-N).</strong> 연속된 빈 cycle은 wait 한 칸으로 줄이고, 연산이 있는 cycle은 모든 slot을 저장한다.</li>
+        <li><strong>mask header.</strong> 어느 slot이 찼는지 표시하는 header 한 칸과, 찬 slot의 연산만 저장한다.</li>
+        <li><strong>stop bit.</strong> 실제 연산마다 경계 bit를 붙여 같은 cycle의 묶음이 어디서 끝나는지 표시한다. 연산의 칸 수와 경계 bit 수는 따로 센다.</li>
+        <li><strong>template.</strong> 허용된 slot 조합 가운데 해당 cycle의 연산을 모두 담는 가장 작은 조합을 고른다. 그 조합에서 빈 slot은 NOP으로 채운다.</li>
+      </ul>
+      <p>알고리즘 3.1은 이 다섯 방식의 크기를 비교하는 간단한 계산 모델이다. 고정 폭이 아닌 방식에서는 연속된 빈 명령어 구간을 wait 한 칸으로 줄이고, mask header는 폭에 관계없이 한 칸으로 센다. 실제 ISA의 bit 수나 fetch 경계 규칙을 모두 계산하는 모델은 아니다.</p>
       <div class="algo"><span class="head">알고리즘 3.1 (IMEM 칸 수 세기)</span>
 <pre><code>입력: 명령어 B[0..C−1] (B[t]는 연산이 든 slot의 집합), slot 수 S, 허용 template 목록 P
 fixed ← C·S;  waitN ← mask ← stop ← tmpl ← 0

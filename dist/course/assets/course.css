@@ -272,6 +272,18 @@ dl.terms dd { margin: 0; color: var(--ink-2); }
 .roadmap .stage li span { color: var(--ink-2); }
 
 figure.diagram { margin: 1.6rem 0; }
+.diagram-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.diagram-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.diagram-scroll svg { width: 100%; min-width: 640px; max-width: none; }
+.diagram-hint { display: none; }
+@media (max-width: 640px) {
+  .diagram-hint { display: block; margin: .4rem 0; font-size: 13px; color: var(--ink-3); }
+}
+@media print {
+  .diagram-hint { display: none; }
+  .diagram-scroll { overflow: visible; }
+  .diagram-scroll svg { min-width: 0; }
+}
 figure.diagram svg text, figure.frames svg text { font-family: var(--font); fill: var(--ink); }
 figure.diagram svg .mono, figure.frames svg .mono { font-family: var(--mono); }
 figure.diagram svg .muted, figure.frames svg .muted { fill: var(--ink-3); }
@@ -305,7 +317,7 @@ table.sched tr.hl td { background: var(--key-bg); }
 .def > :last-child, .prop > :last-child, .example > :last-child, .aside > :last-child, .practice > :last-child, .algo > :last-child { margin-bottom: 0; }
 .proof { margin: .5rem 0 0; }
 .proof::before { content: "증명. "; font-weight: 700; font-style: normal; }
-.proof::after { content: " ∎"; }
+.proof:last-child::after, .prop > .proof ~ p:last-child::after { content: " ∎"; }
 .algo pre { margin: .3rem 0 0; background: none; border: 0; padding: 0; }
 .notation { font-family: var(--mono); font-size: .95em; }
 ol.pitfalls > li { margin: .9rem 0; }

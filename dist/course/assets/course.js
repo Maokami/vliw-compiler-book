@@ -84,8 +84,8 @@
   VL.color = function (name) { return "var(--" + name + ")"; };
 
   function currentFile() {
-    var p = location.pathname.split("/").pop();
-    return p === "" ? "index.html" : decodeURIComponent(p);
+    var p = decodeURIComponent(location.pathname.split("/").pop() || "index.html");
+    return /\.html$/.test(p) ? p : p + ".html";
   }
 
   function buildSidebar() {
@@ -283,6 +283,16 @@
     });
   }
 
+  /* Keep diagram labels readable without scrolling captions or frame controls. */
+  function prepareDiagrams() {
+    document.querySelectorAll("figure.diagram svg").forEach(function (svg) {
+      if (svg.parentNode.classList.contains("diagram-scroll")) return;
+      var scroll = VL.h("div", { class: "diagram-scroll", tabindex: "0", role: "region", "aria-label": "도식 가로 스크롤" });
+      svg.before(VL.h("p", { class: "diagram-hint" }, "도식은 좌우로 스크롤할 수 있다."), scroll);
+      scroll.appendChild(svg);
+    });
+  }
+
   /* ---------- step-through figures: <figure class="frames"><div class="frame" data-caption="…">…</div>… ---------- */
   function setupFrames() {
     document.querySelectorAll("figure.frames").forEach(function (fig) {
@@ -336,6 +346,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     slugifyHeadings();
     renderCitations();
+    prepareDiagrams();
     setupFrames();
     readingTime();
     buildSidebar();
