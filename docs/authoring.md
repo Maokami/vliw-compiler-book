@@ -10,7 +10,7 @@ Claude Code에서 다음처럼 요청할 수 있다.
 
 ## Artifact HTML 내보내기 뒤 자동 반영
 
-이 Mac에 설치한 `local.vliw-book.artifact-sync` LaunchAgent가 30초마다 Downloads의 새 `VLIW*.html`을 확인한다. 설치 전에 있던 파일은 가져오지 않는다. 사용자는 Artifact 제목 메뉴에서 **내보내기 → HTML**만 실행하면 된다. Mac이 켜져 있고 사용자 로그인 상태여야 한다. 휴대폰이나 다른 컴퓨터에서 내려받은 파일은 이 Mac의 Downloads로 옮겨야 감지된다.
+이 Mac에 설치한 `local.vliw-book.artifact-sync` LaunchAgent가 30초마다 `~/VLIW-교재-동기화`의 새 `VLIW*.html`을 확인한다. 설치 전에 있던 파일은 가져오지 않는다. 사용자는 Artifact 제목 메뉴에서 **내보내기 → HTML**만 실행하면 된다. Mac이 켜져 있고 사용자 로그인 상태여야 한다. 휴대폰이나 다른 컴퓨터에서 내려받은 파일은 이 Mac의 `~/VLIW-교재-동기화`로 옮겨야 감지된다.
 
 감지 후에는 공통 기준판·현재 원본·새 내보내기를 3방향 병합한다. 깨끗한 main 브랜치일 때만 원본을 반영하고, 빌드·검사·위젯 대조가 통과하면 해당 변경만 Git에 커밋·push한다. 다른 작업자가 편집 중이면 기다린다. 충돌·검사 실패는 `build/artifact-watch-state.json`에 기록하고 게시하지 않는다. 검사에 실패한 자체 변경은 다른 편집을 덮어쓰지 않는 범위에서 복원한다.
 
