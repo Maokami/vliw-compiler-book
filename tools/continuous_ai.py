@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'build/continuous-ai'
 SCHEMA = ROOT / '.github/continuous-ai/schema.json'
 MAX_BYTES = 32000
+EDIT_MODES = {'edit', 'feedback'}
+FEEDBACK_TASK = '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.'
 
 
 def require(condition, message):
@@ -69,17 +71,27 @@ def request_from_env():
     chapter = os.environ.get('CHAPTER', '')
     task = os.environ.get('TASK', '').strip()
     base = os.environ['BASE_SHA']
-    require(mode in ('research', 'edit', 'organize'), 'Unknown task mode')
+    require(mode in ('research', 'edit', 'organize', 'feedback'), 'Unknown task mode')
     require(re.fullmatch('[0-9a-f]{40}', base), 'Invalid base SHA')
     require(0 < len(task) <= 1000, 'Task must be 1..1000 characters')
-    if mode == 'edit':
-        require(re.fullmatch(r'course/ch(?:0[1-9]|1[01])-[a-z]+\.html', chapter), 'Choose one textbook chapter')
+    if mode in EDIT_MODES and (mode == 'edit' or chapter):
+        pattern = r'course/ch(?:0[1-9]|1[01])-[a-z]+\.html' if mode == 'edit' else r'course/(?:index|ch(?:0[1-9]|1[01])-[a-z]+)\.html'
+        require(re.fullmatch(pattern, chapter), 'Choose one permitted textbook page')
         target = ROOT / chapter
         require(target.is_file() and not target.is_symlink(), 'Chapter must be a regular existing file')
     else:
         chapter = ''
-    return {'mode': mode, 'chapter': chapter, 'task': task, 'base_sha': base,
-            'checked_date': os.environ.get('CHECKED_DATE') or dt.datetime.now(dt.timezone.utc).date().isoformat()}
+    request = {'mode': mode, 'chapter': chapter, 'task': task, 'base_sha': base,
+               'checked_date': os.environ.get('CHECKED_DATE') or dt.datetime.now(dt.timezone.utc).date().isoformat()}
+    if mode == 'feedback':
+        issue, digest = os.environ.get('FEEDBACK_ISSUE', ''), os.environ.get('FEEDBACK_SHA', '')
+        require(re.fullmatch(r'[1-9]\d{0,9}', issue), 'Invalid feedback issue')
+        require(re.fullmatch(r'[0-9a-f]{64}', digest), 'Invalid feedback fingerprint')
+        require(task == FEEDBACK_TASK, 'Feedback must use the fixed trusted task')
+        request.update(feedback_issue=int(issue), feedback_sha=digest,
+                       feedback_editable=os.environ.get('FEEDBACK_EDITABLE') == 'true')
+        require(not request['feedback_editable'] or chapter, 'Editable feedback needs one page')
+    return request
 
 
 def github(path, data=None):
@@ -100,12 +112,109 @@ def require_current_main(base):
             'main advanced since this run began; start a new run')
 
 
+def feedback_issue(number):
+    # This imports trusted main code, never a file from an issue or artifact.
+    from sync_feedback import parse_issue, fingerprint as feedback_fingerprint
+    issue = github('/issues/' + str(number))
+    require(issue.get('state') == 'open' and 'pull_request' not in issue, 'Feedback issue must be open')
+    require(issue.get('user', {}).get('login') == 'github-actions[bot]'
+            and issue.get('user', {}).get('type') == 'Bot', 'Feedback must come from the sync workflow')
+    require('book-feedback' in [label.get('name') for label in issue.get('labels', [])], 'Feedback label missing')
+    snapshot = parse_issue(issue.get('body') or '')
+    require(snapshot is not None, 'Invalid feedback snapshot')
+    return issue, snapshot, feedback_fingerprint(snapshot)
+
+
+def feedback_marker(snapshot, digest):
+    return '<!-- book-feedback-ai:' + snapshot['id'] + ':' + digest + ' -->'
+
+
+def feedback_reviewed(number, marker):
+    comments = github(f'/issues/{number}/comments?per_page=100')
+    require(len(comments) < 100, 'Feedback comment limit reached; manual review required')
+    return any(c.get('user', {}).get('login') == 'github-actions[bot]'
+               and (c.get('body') or '').startswith(marker + '\n') for c in comments)
+
+
+def automatic_feedback_budget():
+    # Count proposal job attempts, including failures before a report is posted.
+    # workflow_run is reserved for automatic feedback; manual numbered reviews
+    # remain explicit operator actions. Concurrency serializes admission.
+    since = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    runs = github('/actions/workflows/continuous-ai.yml/runs?event=workflow_run&created=%3E%3D' + since + '&per_page=100')['workflow_runs']
+    if len(runs) >= 100:
+        return False
+    attempts = 0
+    for run in runs:
+        if str(run['id']) == os.environ.get('GITHUB_RUN_ID'):
+            continue
+        jobs = github(f"/actions/runs/{run['id']}/jobs?filter=all&per_page=50")['jobs']
+        if len(jobs) >= 50:
+            return False
+        attempts += sum(job.get('name') == 'propose' and job.get('conclusion') != 'skipped' for job in jobs)
+        if attempts >= 2:
+            return False
+    return True
+
+
+def select_feedback():
+    if os.environ.get('MODE') != 'feedback':
+        outputs(feedback_ready='true')
+        return
+    explicit = os.environ.get('FEEDBACK_ISSUE', '')
+    require(not explicit or re.fullmatch(r'[1-9]\d{0,9}', explicit), 'Invalid feedback issue')
+    require(explicit or os.environ.get('GITHUB_EVENT_NAME') != 'workflow_dispatch', 'Manual feedback requires an issue number')
+    require_current_main(os.environ['BASE_SHA'])
+    if not explicit:
+        if not automatic_feedback_budget():
+            outputs(feedback_ready='false')
+            print('Automatic feedback review daily limit reached; no AI call.')
+            return
+    issues = [{'number': int(explicit)}] if explicit else []
+    if not explicit:
+        for page_number in range(1, 9):
+            batch = github(f'/issues?state=open&labels=book-feedback&per_page=25&page={page_number}&sort=updated&direction=asc')
+            issues.extend(batch)
+            if len(batch) < 25:
+                break
+    for item in issues[:200]:
+        if 'pull_request' in item:
+            continue
+        try:
+            issue, snapshot, digest = feedback_issue(item['number'])
+        except ValueError:
+            if explicit:
+                raise
+            continue
+        marker = feedback_marker(snapshot, digest)
+        if feedback_reviewed(issue['number'], marker):
+            continue
+        page = snapshot.get('page', '')
+        chapter = 'course/' + page if re.fullmatch(r'(?:index|ch(?:0[1-9]|1[01])-[a-z]+)\.html', page) else ''
+        is_test = snapshot.get('body', '').strip().casefold() in {'test', '테스트'}
+        noop = snapshot.get('kind') == 'proposal' and snapshot.get('replacement') == snapshot.get('anchor', {}).get('exact')
+        editable = bool(chapter and not is_test and not noop and not snapshot.get('deleted_at')
+                        and snapshot.get('status') == 'open')
+        outputs(feedback_ready='true', feedback_issue=issue['number'], feedback_sha=digest,
+                feedback_chapter=chapter, feedback_editable=str(editable).lower())
+        print('Selected reader feedback issue:', issue['number'])
+        return
+    outputs(feedback_ready='false')
+    print('No unreviewed feedback snapshot; no AI call.')
+
+
 def prepare(request):
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == request['base_sha'],
             'Checkout does not match trusted workflow SHA')
     require_current_main(request['base_sha'])
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'request.json').write_text(json.dumps(request, ensure_ascii=False, indent=2) + '\n')
+    if request['mode'] == 'feedback':
+        issue, snapshot, digest = feedback_issue(request['feedback_issue'])
+        require(digest == request['feedback_sha'], 'Feedback changed after selection; start a new run')
+        require(not feedback_reviewed(issue['number'], feedback_marker(snapshot, digest)), 'Feedback already reviewed')
+        (OUT / 'feedback-snapshot.json').write_text(json.dumps({'issue_number': issue['number'],
+            'fingerprint': digest, 'snapshot': snapshot}, ensure_ascii=False, indent=2) + '\n')
     if request['mode'] == 'organize':
         snapshot = []
         for pr in github('/pulls?state=open&per_page=25&sort=updated&direction=desc'):
@@ -117,13 +226,15 @@ def prepare(request):
                                  'files_may_be_truncated': len(files) == 50})
         (OUT / 'pr-snapshot.json').write_text(json.dumps({'limit': 25, 'prs': snapshot}, ensure_ascii=False, indent=2) + '\n')
     outputs(schema=json.dumps(json.loads(SCHEMA.read_text()), separators=(',', ':')),
-            base_sha=request['base_sha'], checked_date=request['checked_date'])
+            base_sha=request['base_sha'], checked_date=request['checked_date'], chapter=request['chapter'])
 
 
 def validate_result(result, request):
     schema_check(result, json.loads(SCHEMA.read_text()))
     require(result['mode'] == request['mode'] and result['base_sha'] == request['base_sha'], 'Proposal provenance mismatch')
-    require(request['mode'] == 'edit' or not result['edits'], 'Only edit mode can propose changes')
+    require(request['mode'] in EDIT_MODES or not result['edits'], 'Only editing modes can propose changes')
+    if request['mode'] == 'feedback':
+        require(request['feedback_editable'] or not result['edits'], 'This feedback is report-only')
     for source in result['sources']:
         url = urlsplit(source['url'])
         require(url.scheme == 'https' and url.hostname and '.' in url.hostname
@@ -216,7 +327,9 @@ def fenced(text):
 
 def report(result, request):
     sources = '\n'.join(f"- {s['evidence']}; publication={s['publication_date'] or 'unknown'}; checked={s['checked_date']}: {s['url']}\n{fenced(s['title'] + ': ' + s['claim'])}" for s in result['sources'])
-    return (f"# Continuous AI {request['mode']} proposal\n\nBase: `{request['base_sha']}`\n"
+    origin = (f"Reader feedback: #{request['feedback_issue']}; snapshot `{request['feedback_sha']}`\n\n"
+              if request['mode'] == 'feedback' else '')
+    return (f"# Continuous AI {request['mode']} proposal\n\n{origin}Base: `{request['base_sha']}`\n"
             f"Proposal SHA-256: `{fingerprint(result)}`\n\n"
             f"{fenced(result['title'] + chr(10) + result['summary'])}\n\n{sources}\n\n"
             'AI output requires human verification. Source labels are model-reported, not independently certified.\n')
@@ -233,6 +346,9 @@ def draft(result, request, proposed):
     require(proposed is not None, 'No changes to publish')
     require(fingerprint(result) == os.environ['CHECKED_PROPOSAL_SHA'], 'Candidate check fingerprint mismatch')
     require_current_main(request['base_sha'])
+    if request['mode'] == 'feedback':
+        _, _, digest = feedback_issue(request['feedback_issue'])
+        require(digest == request['feedback_sha'], 'Feedback changed before PR creation; start a new run')
     run = os.environ['GITHUB_RUN_ID']
     require(re.fullmatch(r'\d+', run), 'Invalid run ID')
     branch = 'continuous-ai/' + run
@@ -250,13 +366,16 @@ def draft(result, request, proposed):
     new_commit = github('/git/commits', {'message': 'docs: propose bounded chapter prose clarification',
                                        'tree': tree['sha'], 'parents': [request['base_sha']]})
     require_current_main(request['base_sha'])
+    if request['mode'] == 'feedback':
+        _, _, digest = feedback_issue(request['feedback_issue'])
+        require(digest == request['feedback_sha'], 'Feedback changed while preparing PR; start a new run')
     github('/git/refs', {'ref': 'refs/heads/' + branch, 'sha': new_commit['sha']})
     repo = os.environ['GITHUB_REPOSITORY']
     run_url = f'https://github.com/{repo}/actions/runs/{run}'
     body = (report(result, request) + f'\nCandidate build/tests and desktop/mobile screenshots: {run_url}\n\n'
             'The secret-free candidate job checked this base + proposal fingerprint before PR creation. '
-            'This is not an ordinary exact-PR-head CI result. GITHUB_TOKEN-created PRs do not trigger ordinary PR CI. '
-            'Before merge, a human must trigger Check textbook by closing/reopening this PR or pushing a reviewed commit, '
+            'This is not an ordinary exact-PR-head CI result. Bot-created PR workflows may need a maintainer to approve the workflow run. '
+            'Before merge, approve the pending Check textbook run, or trigger it with a reviewed push or reopen, '
             'then check the current head SHA and rendering artifacts. Keep this PR draft until review is complete. '
             'No approval, merge, or publication was performed by this workflow.\n')
     pr = github('/pulls', {'title': '[Continuous AI] ' + request['chapter'] + ' prose proposal',
@@ -264,8 +383,26 @@ def draft(result, request, proposed):
     print('Created draft PR:', pr['html_url'])
 
 
+def review_feedback(result, request):
+    require(request['mode'] == 'feedback', 'Only feedback reviews can be posted')
+    require_current_main(request['base_sha'])
+    issue, snapshot, digest = feedback_issue(request['feedback_issue'])
+    require(digest == request['feedback_sha'], 'Feedback changed before posting; start a new run')
+    marker = feedback_marker(snapshot, digest)
+    if feedback_reviewed(issue['number'], marker):
+        print('This feedback snapshot already has an AI review.')
+        return
+    body = marker + '\n' + report(result, request)
+    require(len(body.encode()) <= 50000, 'Feedback report exceeds limit')
+    github(f"/issues/{issue['number']}/comments", {'body': body})
+    print('Posted AI review to feedback issue:', issue['number'])
+
+
 def main():
     command = sys.argv[1]
+    if command == 'select-feedback':
+        select_feedback()
+        return
     request = request_from_env()
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == request['base_sha'],
             'Checkout does not match trusted workflow SHA')
@@ -287,6 +424,8 @@ def main():
         outputs(proposal_sha=fingerprint(result), has_edits=str(proposed is not None).lower())
     elif command == 'draft':
         draft(result, request, proposed)
+    elif command == 'review-feedback':
+        review_feedback(result, request)
     else:
         raise ValueError('Unknown command')
 

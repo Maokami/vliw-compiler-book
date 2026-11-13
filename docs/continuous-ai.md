@@ -30,6 +30,21 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 | `research` | 좁은 조사 질문 | 원 출처 최대 6개, 교재와의 전제 차이, 후속 제안 최대 3개를 담은 artifact |
 | `edit` | 한 장의 경로와 구체적인 문장 교정 과제 | 검증된 문장 치환 최대 4개, 후보 검사, 사람 검토용 draft PR 최대 1개 |
 | `organize` | PR 점검의 초점 | 열린 PR 최대 25개의 메타데이터로 오래된 항목·파일 겹침·누락 근거를 보고하는 artifact |
+| `feedback` | 사이트에서 동기화한 이슈 한 건 | 이슈에 검토 보고서를 남기고, 필요한 경우 검사된 작은 수정의 draft PR |
+
+## 독자 의견에서 검토·수정안까지
+
+`Sync reader feedback`가 사이트의 공개 메모·수정 제안·답글을 같은 비공개 GitHub 저장소의 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
+
+동기화 성공 후에는 `CONTINUOUS_AI_FEEDBACK=true`일 때 기존 Claude 구독 workflow가 대기열에서 한 건을 선택한다. 같은 저장소 main의 지정된 동기화 workflow가 완료된 이벤트만 받으며, 그 실행의 SHA가 현재 신뢰한 main과 같아야 한다. 업로드 브랜치·PR의 workflow나 artifact는 인증 권한이 있는 작업으로 실행하지 않는다.
+
+이슈는 동기화 bot의 작성 여부, `book-feedback` 라벨, 고정 JSON 외피와 원문 fingerprint를 대조한다. 본문·인용·이름·답글·제안은 자료다. AI에는 읽기 도구만 주고, 검토 결과는 별도 writer가 변경되지 않은 원래 이슈에 한 번만 댓글로 남긴다. 이름이 같은 다른 이슈나 사람이 만든 이슈에는 기록하지 않는다. 원본 의견이 바뀌면 새 fingerprint로 다시 검토할 수 있다.
+
+자동 검토는 한 실행에 한 건이며, UTC 실행 생성일 기준으로 하루 최대 두 번의 제안 job 시도를 허용한다. 보고서 게시가 실패해도 해당 시도는 예산에 포함한다. 같은 fingerprint의 성공한 재검토는 AI 호출을 건너뛴다. 대기열은 최대 200건의 열린 이슈를 살펴본다. 저장소 관리자는 수동 `feedback` 실행에서 `feedback_issue` 번호를 지정해 별도로 검토할 수 있다. 수동으로 번호를 지정한 실행에는 자동 일일 한도를 적용하지 않으므로 구독 사용량을 고려한다.
+
+`Test`·`테스트`, 원문과 같은 대체문, 삭제된 글과 편집 허용 범위 밖의 페이지는 보고서만 만든다. 나머지도 한 페이지의 짧은 본문 치환 최대 네 개만 허용하고 숫자·코드·마크업 변경은 거부한다. feedback 모드는 첫 화면 `course/index.html`과 1–11장만 수정 후보로 삼는다. 기존 수동 edit 모드의 범위는 1–11장이다.
+
+수정 후보는 secret 없는 별도 job의 빌드·검사·데스크톱/모바일 렌더링을 통과한 뒤, 원문 의견 fingerprint와 현재 main을 다시 대조해 draft PR로 만든다. 검토 댓글 자체가 수정의 승인이나 테스트 결과를 뜻하지 않는다. 사람이 PR과 정확한 head의 CI를 검토해 병합하면 기존 main 검사·본문 게시가 이어진다. AI는 승인·병합·게시하거나 이슈를 자동으로 닫지 않는다.
 
 조사·PR 정리는 issue, 댓글, 라벨, PR을 자동 생성하거나 수정하지 않는다. 정리는 PR마다
 최대 50개 파일명과 본문 앞 2,000자만 읽고, 14일 이상 갱신되지 않은 항목을 점검한다.
@@ -122,10 +137,10 @@ turn/시간 제한은 토큰 수나 금액의 절대 상한이 아니다. 이 �
 
 ## draft PR 이후 게시
 
-기본 `GITHUB_TOKEN`으로 만든 commit/PR은 일반 PR CI를 자동 유발하지 않는다.
+기본 `GITHUB_TOKEN`으로 만든 PR의 CI에는 workflow 실행 승인 배너가 나타날 수 있다.
 따라서 후보 검사의 base SHA + proposal SHA-256 및 screenshot artifact를 PR 본문에 남긴다.
 이는 PR 생성 후 정확한 Git head SHA의 일반 CI 통과와 구별한다.
-사람은 검토 후 PR을 닫았다 다시 열거나 검토한 commit을 push해 `Check textbook`을 실행하고,
+사람은 배너의 workflow 실행을 승인하거나, 검토한 commit을 push하거나 PR을 다시 열어 `Check textbook`을 실행하고,
 현재 head SHA의 성공과 렌더링 artifact를 확인한 뒤 draft 해제·승인·병합한다.
 
 승인된 HTML 변경이 main에 반영되면 기존 `Check textbook`의 성공한 main push를

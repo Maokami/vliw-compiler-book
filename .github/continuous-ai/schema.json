@@ -4,7 +4,7 @@
   "required": ["schema_version", "mode", "base_sha", "title", "summary", "sources", "edits"],
   "properties": {
     "schema_version": {"type": "integer", "const": 1},
-    "mode": {"type": "string", "enum": ["research", "edit", "organize"]},
+    "mode": {"type": "string", "enum": ["research", "edit", "organize", "feedback"]},
     "base_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
     "title": {"type": "string", "minLength": 1, "maxLength": 100},
     "summary": {"type": "string", "minLength": 1, "maxLength": 6000},

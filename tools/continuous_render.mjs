@@ -4,7 +4,8 @@ import { Miniflare } from 'miniflare';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const chapter = process.env.CHAPTER;
-assert.match(chapter, /^course\/ch(?:0[1-9]|1[01])-[a-z]+\.html$/);
+assert.ok(/^course\/ch(?:0[1-9]|1[01])-[a-z]+\.html$/.test(chapter)
+  || (process.env.MODE === 'feedback' && chapter === 'course/index.html'));
 const mf = new Miniflare({ modules: true, scriptPath: 'dist/server/index.js', compatibilityDate: '2026-07-01', d1Databases: ['DB'] });
 const browser = await chromium.launch({ headless: true, ...(process.env.CI ? {} : { channel: 'chrome' }) });
 const evidence = [];

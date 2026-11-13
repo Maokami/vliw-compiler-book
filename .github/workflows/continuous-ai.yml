@@ -5,7 +5,7 @@ on:
       mode:
         description: One bounded task
         type: choice
-        options: [research, edit, organize]
+        options: [research, edit, organize, feedback]
         default: research
         required: true
       task:
@@ -17,6 +17,13 @@ on:
         description: Edit only; exact course/chNN-name.html path (chapters 01 through 11)
         type: string
         required: false
+      feedback_issue:
+        description: Feedback only; required synced GitHub issue number for manual review
+        type: string
+        required: false
+  workflow_run:
+    workflows: [Sync reader feedback]
+    types: [completed]
   # No AI call unless CONTINUOUS_AI_WEEKLY_RESEARCH is explicitly set to 'true'.
   schedule:
     - cron: '23 22 * * 0' # Monday 07:23 Asia/Seoul; GitHub may delay scheduled runs.
@@ -27,12 +34,35 @@ concurrency:
   cancel-in-progress: false
 jobs:
   admission:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CONTINUOUS_AI_WEEKLY_RESEARCH == 'true')
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && vars.CONTINUOUS_AI_WEEKLY_RESEARCH == 'true') ||
+       (github.event_name == 'workflow_run' && vars.CONTINUOUS_AI_FEEDBACK == 'true' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.head_sha == github.sha &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        github.event.workflow_run.path == '.github/workflows/feedback-sync.yml' &&
+        (github.event.workflow_run.event == 'schedule' || github.event.workflow_run.event == 'workflow_dispatch')))
     runs-on: ubuntu-latest
     timeout-minutes: 2
+    permissions:
+      contents: read
+      issues: read
+      actions: read
     outputs:
       configured: ${{ steps.token.outputs.configured }}
+      feedback_ready: ${{ steps.select.outputs.feedback_ready }}
+      feedback_issue: ${{ steps.select.outputs.feedback_issue }}
+      feedback_sha: ${{ steps.select.outputs.feedback_sha }}
+      feedback_chapter: ${{ steps.select.outputs.feedback_chapter }}
+      feedback_editable: ${{ steps.select.outputs.feedback_editable }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
       - name: Check subscription token without exposing it
         id: token
         env:
@@ -44,23 +74,40 @@ jobs:
             echo 'configured=false' >> "$GITHUB_OUTPUT"
             echo 'Claude subscription token is missing; no AI call or repository write was made.' >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Select one unreviewed feedback snapshot, with a daily automatic limit
+        id: select
+        if: steps.token.outputs.configured == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode || 'research' }}
+          BASE_SHA: ${{ github.sha }}
+          FEEDBACK_ISSUE: ${{ inputs.feedback_issue }}
+        run: python3 tools/continuous_ai.py select-feedback
 
   propose:
     needs: admission
-    if: needs.admission.outputs.configured == 'true'
+    if: needs.admission.outputs.configured == 'true' && needs.admission.outputs.feedback_ready == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: read
+      issues: read
     env:
-      MODE: ${{ inputs.mode || 'research' }}
-      TASK: ${{ inputs.task || 'Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions' }}
-      CHAPTER: ${{ inputs.chapter }}
+      MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode || 'research' }}
+      TASK: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'feedback') && '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.' || inputs.task || 'Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions' }}
+      CHAPTER: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'feedback') && needs.admission.outputs.feedback_chapter || inputs.chapter }}
       BASE_SHA: ${{ github.sha }}
+      FEEDBACK_ISSUE: ${{ needs.admission.outputs.feedback_issue }}
+      FEEDBACK_SHA: ${{ needs.admission.outputs.feedback_sha }}
+      FEEDBACK_EDITABLE: ${{ needs.admission.outputs.feedback_editable }}
     outputs:
       base_sha: ${{ steps.prepare.outputs.base_sha }}
       checked_date: ${{ steps.prepare.outputs.checked_date }}
+      chapter: ${{ steps.prepare.outputs.chapter }}
+      feedback_issue: ${{ needs.admission.outputs.feedback_issue }}
+      feedback_sha: ${{ needs.admission.outputs.feedback_sha }}
+      feedback_editable: ${{ needs.admission.outputs.feedback_editable }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -107,22 +154,26 @@ jobs:
             build/continuous-ai/report.md
             build/continuous-ai/proposal.patch
             build/continuous-ai/request.json
+            build/continuous-ai/feedback-snapshot.json
           if-no-files-found: error
           retention-days: 14
 
   candidate-check:
     needs: propose
-    if: inputs.mode == 'edit'
+    if: inputs.mode == 'edit' || inputs.mode == 'feedback' || github.event_name == 'workflow_run'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       contents: read
     env:
-      MODE: edit
-      TASK: ${{ inputs.task }}
-      CHAPTER: ${{ inputs.chapter }}
+      MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode }}
+      TASK: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'feedback') && '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.' || inputs.task }}
+      CHAPTER: ${{ needs.propose.outputs.chapter }}
       BASE_SHA: ${{ needs.propose.outputs.base_sha }}
       CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+      FEEDBACK_ISSUE: ${{ needs.propose.outputs.feedback_issue }}
+      FEEDBACK_SHA: ${{ needs.propose.outputs.feedback_sha }}
+      FEEDBACK_EDITABLE: ${{ needs.propose.outputs.feedback_editable }}
     outputs:
       proposal_sha: ${{ steps.apply.outputs.proposal_sha }}
       has_edits: ${{ steps.apply.outputs.has_edits }}
@@ -181,13 +232,17 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: read
     env:
-      MODE: edit
-      TASK: ${{ inputs.task }}
-      CHAPTER: ${{ inputs.chapter }}
+      MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode }}
+      TASK: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'feedback') && '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.' || inputs.task }}
+      CHAPTER: ${{ needs.propose.outputs.chapter }}
       BASE_SHA: ${{ needs.propose.outputs.base_sha }}
       CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
       CHECKED_PROPOSAL_SHA: ${{ needs.candidate-check.outputs.proposal_sha }}
+      FEEDBACK_ISSUE: ${{ needs.propose.outputs.feedback_issue }}
+      FEEDBACK_SHA: ${{ needs.propose.outputs.feedback_sha }}
+      FEEDBACK_EDITABLE: ${{ needs.propose.outputs.feedback_editable }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -201,3 +256,34 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/continuous_ai.py draft
+
+  feedback-report:
+    needs: propose
+    if: inputs.mode == 'feedback' || github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      issues: write
+    env:
+      MODE: feedback
+      TASK: 검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.
+      CHAPTER: ${{ needs.propose.outputs.chapter }}
+      BASE_SHA: ${{ needs.propose.outputs.base_sha }}
+      CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+      FEEDBACK_ISSUE: ${{ needs.propose.outputs.feedback_issue }}
+      FEEDBACK_SHA: ${{ needs.propose.outputs.feedback_sha }}
+      FEEDBACK_EDITABLE: ${{ needs.propose.outputs.feedback_editable }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ needs.propose.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: continuous-proposal
+          path: build/continuous-ai
+      - name: Post one bounded idempotent review to its unchanged source issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/continuous_ai.py review-feedback
