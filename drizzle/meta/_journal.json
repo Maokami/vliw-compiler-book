@@ -1,1 +1,20 @@
-{"version":"7","dialect":"sqlite","entries":[{"idx":0,"version":"6","when":1794567600000,"tag":"0000_collaboration","breakpoints":true}]}
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1794567600000,
+      "tag": "0000_collaboration",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1794572000000,
+      "tag": "0001_reader_sessions",
+      "breakpoints": true
+    }
+  ]
+}

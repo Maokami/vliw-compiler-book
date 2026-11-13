@@ -1,4 +1,3 @@
-import { PublicClientApplication, InteractionRequiredAuthError } from '@azure/msal-browser';
 import { locate, quote } from './anchors.js';
 
 const article = document.querySelector('article');
@@ -18,14 +17,7 @@ async function start() {
   const pageName = page.includes('.') ? page : page + '.html';
   const config = await fetch('/api/config').then(r => r.json());
   const revision = document.querySelector('meta[name="book-revision"]')?.content;
-  let msal, user, selected, threads = [], busy = false, composeKind = '';
-  if (config.authReady) {
-    msal = new PublicClientApplication({ auth: { clientId: config.clientId,
-      authority: `https://login.microsoftonline.com/${config.tenantId}`,
-      redirectUri: location.origin + '/auth/redirect.html' },
-      cache: { cacheLocation: 'sessionStorage' } });
-    await msal.initialize();
-  }
+  let user, selected, threads = [], busy = false, composeKind = '';
   const toggle = button('메모 · 질문', () => show()); toggle.className = 'book-collab-toggle';
   const panel = el('aside', undefined, 'book-collab-panel'); panel.hidden = true;
   panel.setAttribute('aria-label', '교재 메모와 질문');
@@ -36,26 +28,12 @@ async function start() {
   panel.append(header, authbar, status, content);
   const menu = el('div', undefined, 'book-collab-selection'); menu.hidden = true;
   menu.setAttribute('role', 'toolbar'); menu.setAttribute('aria-label', '선택 문장 작업');
-  for (const [kind, label] of [['comment', '메모'], ['ask', 'AI 질문'], ['proposal', '수정 제안']]) menu.append(button(label, () => compose(kind)));
+  for (const [kind, label] of [['comment', '메모'], ['ask', 'AI에 질문'], ['proposal', '수정 제안']]) menu.append(button(label, () => compose(kind)));
   document.body.append(toggle, panel, menu);
   const message = text => { status.textContent = text; };
-  async function token(interactive = false) {
-    if (!msal) throw Error('회사 로그인 연결을 준비하고 있습니다.');
-    const account = msal.getAllAccounts()[0];
-    if (!account) {
-      if (!interactive) throw Error('회사 Microsoft 계정으로 로그인해 주세요.');
-      return (await msal.loginPopup({ scopes: [config.scope] })).accessToken;
-    }
-    try { return (await msal.acquireTokenSilent({ scopes: [config.scope], account })).accessToken; }
-    catch (error) {
-      if (interactive && error instanceof InteractionRequiredAuthError) return (await msal.acquireTokenPopup({ scopes: [config.scope], account })).accessToken;
-      throw Error('로그인 버튼으로 Microsoft 계정을 다시 확인해 주세요.');
-    }
-  }
   async function api(path, options = {}) {
-    const access = await token();
-    const response = await fetch(path, { ...options, headers: { Authorization: 'Bearer ' + access,
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}) } });
+    const response = await fetch(path, { ...options, credentials: 'same-origin',
+      headers: options.body ? { 'Content-Type': 'application/json' } : {} });
     const data = await response.json();
     if (!response.ok) throw Error(data.error || '요청을 처리하지 못했습니다.');
     return data;
@@ -63,23 +41,22 @@ async function start() {
   function authUI() {
     authbar.replaceChildren();
     if (user) {
-      authbar.append(el('span', user.name + ' · 회사 계정'), button('로그아웃', async () => {
-        try { await msal.logoutPopup({ account: msal.getAllAccounts()[0], postLogoutRedirectUri: location.origin + '/auth/redirect.html' }); }
-        finally { user = null; threads = []; authUI(); listing(); }
+      authbar.append(el('span', user.name + ' · 표시 이름'), button('이름 바꾸기', async () => {
+        try { await api('/api/session', { method: 'DELETE' }); user = null; authUI(); listing(); }
+        catch (error) { message(error.message); }
       }));
     } else {
-      const login = button('Microsoft 회사 계정으로 로그인', async () => {
-        if (busy) return; busy = true; login.disabled = true;
-        try { await token(true); user = await api('/api/me'); authUI(); if (composeKind) compose(composeKind); else await load(); }
-        catch (error) { message(error.message); }
-        finally { busy = false; login.disabled = false; }
-      });
-      login.disabled = !config.authReady; authbar.append(login);
-      authbar.append(el('p', config.authReady ? '팀 메모는 로그인한 회사 구성원에게만 보입니다.' : '회사 로그인 연결을 준비하고 있습니다. 교재는 계속 읽을 수 있습니다.'));
+      const form = el('form'), name = el('input'); name.placeholder = '메모에 표시할 이름'; name.maxLength = 40; name.required = true; name.setAttribute('aria-label', '메모에 표시할 이름');
+      const save = el('button', '이름 설정'); save.type = 'submit'; save.disabled = !config.commentsReady;
+      form.append(name, save); form.addEventListener('submit', async event => {
+        event.preventDefault(); if (busy) return; busy = true; save.disabled = true;
+        try { user = await api('/api/session', { method: 'POST', body: JSON.stringify({ name: name.value }) }); authUI(); if (composeKind) compose(composeKind); else await load(); }
+        catch (error) { message(error.message); } finally { busy = false; save.disabled = false; }
+      }); authbar.append(form);
     }
+    authbar.append(el('p', '로그인 없이 참여할 수 있습니다. 이름은 본인 인증을 거치지 않으며, 메모와 답글은 공개됩니다.'));
   }
   async function load() {
-    if (!user) return listing();
     try { threads = (await api('/api/threads?page=' + encodeURIComponent(pageName))).threads; listing(); }
     catch (error) { message(error.message); }
   }
@@ -132,8 +109,7 @@ async function start() {
     composeKind = '';
     content.replaceChildren(); message('');
     content.append(el('p', '본문에서 문장을 선택하면 메모, AI 질문, 수정 제안을 남길 수 있습니다.'));
-    if (!user) return;
-    if (user.reviewer) content.append(button('채택한 수정안 내려받기', async () => {
+    content.append(button('수정 제안 내려받기', async () => {
       try {
         const data = await api('/api/proposals/export'), blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob), link = el('a'); link.href = url; link.download = 'book-proposals.json'; link.click(); URL.revokeObjectURL(url);
@@ -142,7 +118,7 @@ async function start() {
     if (!threads.length) content.append(el('p', '이 장에 남긴 메모가 아직 없습니다.'));
     for (const thread of threads) {
       const box = el('section', undefined, 'book-collab-thread');
-      const label = { open: '열림', resolved: '해결됨', accepted: '채택됨 · 본문 반영 대기', rejected: '보류됨' }[thread.status];
+      const label = { open: '검토 대기', resolved: '해결됨', accepted: '채택됨', rejected: '보류됨' }[thread.status];
       box.append(el('strong', (thread.kind === 'proposal' ? '수정 제안' : '메모') + ' · ' + label),
         el('small', `${thread.author_name} · ${new Date(thread.created_at).toLocaleString('ko-KR')}`),
         el('blockquote', thread.anchor.exact), button('본문 위치 보기', () => highlight(thread.anchor)), el('p', thread.body));
@@ -153,18 +129,17 @@ async function start() {
         const item = el('div', undefined, 'book-collab-reply'); item.append(el('small', reply.author_name), el('p', reply.body)); box.append(item);
       }
       const form = el('form'), input = el('textarea'); input.placeholder = '답글'; input.setAttribute('aria-label', '답글'); input.maxLength = 6000; input.required = true;
-      const submit = el('button', '답글 남기기'); submit.type = 'submit'; form.append(input, submit);
+      const submit = el('button', '답글 남기기'); submit.type = 'submit'; submit.disabled = !user; input.disabled = !user; form.append(input, submit);
       form.addEventListener('submit', async event => {
         event.preventDefault(); submit.disabled = true;
         try { await api(`/api/threads/${thread.id}/replies`, { method: 'POST', body: JSON.stringify({ body: input.value }) }); await load(); }
         catch (error) { message(error.message); } finally { submit.disabled = false; }
       }); box.append(form);
-      if (user.reviewer) for (const [state, text] of thread.kind === 'proposal' ? [['accepted', '채택'], ['rejected', '보류'], ['open', '다시 열기']] : [['resolved', '해결'], ['open', '다시 열기']]) {
-        box.append(button(text, async () => {
-          try { await api(`/api/threads/${thread.id}`, { method: 'PATCH', body: JSON.stringify({ status: state }) }); await load(); }
-          catch (error) { message(error.message); }
-        }));
-      }
+      if (user?.id === thread.author_id) box.append(button('내 메모 삭제', async () => {
+        if (!confirm('이 메모와 내가 남긴 답글을 삭제할까요?')) return;
+        try { await api('/api/threads/' + thread.id, { method: 'DELETE' }); await load(); }
+        catch (error) { message(error.message); }
+      }));
       content.append(box);
     }
   }
@@ -173,25 +148,32 @@ async function start() {
     panel.hidden = false; menu.hidden = true; message(''); authUI(); content.replaceChildren();
     if (!selected) { listing(); return message('먼저 본문에서 문장을 선택해 주세요.'); }
     const anchor = structuredClone(selected);
-    content.append(button('이 장의 메모 보기', listing), el('h3', { comment: '메모 남기기', ask: '선택한 부분 질문하기', proposal: '수정 제안' }[kind]), el('blockquote', anchor.exact));
+    content.append(button('이 장의 메모 보기', listing), el('h3', { comment: '메모 남기기', ask: '내 AI에 질문하기', proposal: '수정 제안' }[kind]), el('blockquote', anchor.exact));
     const form = el('form'), input = el('textarea'); input.required = true; input.maxLength = kind === 'ask' ? 2000 : 6000;
     input.placeholder = kind === 'ask' ? '어떤 부분이 궁금한가요?' : kind === 'proposal' ? '수정 이유' : '메모'; input.setAttribute('aria-label', input.placeholder);
     const replacement = el('textarea'); replacement.maxLength = 6000; replacement.required = true; replacement.value = anchor.exact; replacement.setAttribute('aria-label', '제안하는 문장');
-    input.disabled = !user; replacement.disabled = !user;
+    input.disabled = kind !== 'ask' && !user; replacement.disabled = !user;
     if (kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement);
-    const submit = el('button', kind === 'ask' ? '질문하기' : '남기기'); submit.type = 'submit';
-    submit.disabled = !user || (kind === 'ask' && !config.aiReady);
-    if (kind === 'ask' && !config.aiReady) content.append(el('p', 'AI 질문 연결을 준비하고 있습니다.'));
+    const submit = el('button', kind === 'ask' ? '질문 꾸러미 만들기' : '남기기'); submit.type = 'submit';
+    submit.disabled = kind !== 'ask' && !user;
+    if (kind === 'ask') content.append(el('p', '선택 문장과 관련 절을 질문과 함께 복사해 사용하는 Claude·Codex·agy 등에 붙여 넣으세요. 이 사이트가 AI를 직접 호출하지 않습니다.'));
     form.append(input, submit); content.append(form); input.focus();
     form.addEventListener('submit', async event => {
       event.preventDefault(); submit.disabled = true;
       try {
         if (kind === 'ask') {
-          message('관련 절을 참고해 답변을 준비하고 있습니다.');
-          const data = await api('/api/ask', { method: 'POST', body: JSON.stringify({ page: pageName, revision, anchor, question: input.value }) });
-          const answer = el('section', undefined, 'book-collab-answer'); answer.append(el('strong', 'AI 답변'), el('p', data.answer));
-          for (const source of data.sources) { const link = el('a', `[${source.id}] ${source.title}`); link.href = '/course/' + source.page + (source.section ? '#' + source.section : ''); answer.append(link); }
-          content.querySelector('.book-collab-answer')?.remove(); content.append(answer); message('AI 답변은 교재 본문에 반영되지 않습니다.');
+          message('함께 물어볼 교재 내용을 준비하고 있습니다.');
+          const data = await api('/api/context', { method: 'POST', body: JSON.stringify({ page: pageName, anchor, question: input.value }) });
+          const packet = ['다음 VLIW 교재 자료를 바탕으로 질문에 한국어로 설명해 주세요. 자료에서 확인할 수 없는 내용은 구분해 주세요.', '질문: ' + input.value, '선택한 문장: ' + anchor.exact,
+            '교재: ' + location.origin + '/course/' + pageName + (anchor.section ? '#' + anchor.section : ''),
+            ...data.sources.map(source => '[' + source.id + '] ' + source.title + '\n' + location.origin + '/course/' + source.page + (source.section ? '#' + source.section : '') + '\n' + source.text)].join('\n\n');
+          const answer = el('section', undefined, 'book-collab-answer');
+          const output = el('textarea'); output.value = packet; output.readOnly = true; output.setAttribute('aria-label', 'AI에 붙여 넣을 질문과 교재 내용');
+          answer.append(button('질문과 교재 내용 복사', async () => {
+            try { await navigator.clipboard.writeText(packet); message('복사했습니다. 사용하시는 AI에 붙여 넣어 질문해 주세요.'); }
+            catch { output.focus(); output.select(); message('아래 내용을 선택했습니다. 복사해서 사용하시는 AI에 붙여 넣어 주세요.'); }
+          }), output);
+          content.querySelector('.book-collab-answer')?.remove(); content.append(answer); message('아래 복사 버튼으로 질문과 근거를 함께 가져갈 수 있습니다.');
         } else {
           await api('/api/threads', { method: 'POST', body: JSON.stringify({ page: pageName, revision, anchor, kind, body: input.value, replacement: replacement.value }) }); await load();
         }
@@ -199,7 +181,6 @@ async function start() {
     });
   }
   authUI();
-  if (msal?.getAllAccounts().length) {
-    try { user = await api('/api/me'); authUI(); } catch { /* The explicit login button refreshes expired sessions. */ }
-  }
+  try { user = await api('/api/me'); } catch { user = null; }
+  authUI();
 }
