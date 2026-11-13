@@ -140,7 +140,7 @@ return σ</code></pre>
 
       <h3 id="walkthrough"><span class="sec">5.2.1</span>greedy-trap을 한 cycle씩 배치하기</h3>
       <p>이제 <a href="ch04-deps.html#bounds">4장의 greedy-trap</a>에 알고리즘 5.1을 적용한다. copy 셋은 ADD, 곱셈 셋은 MUL, store 셋은 ST를 쓰고 각 유닛은 하나다. 높이가 큰 연산을 먼저 검사하고, 높이가 같으면 위상 순서의 번호(rank)가 작은 쪽을 고른다. 이 프로그램의 rank 순서는 n0, n2, n1, n3, n5, n4, s0, s2, s1이다.</p>
-      <p>그림 5.1는 이 선택을 한 cycle씩 따라간 것이다. 아직 배치하지 않은 연산 가운데 ready인 것만 후보가 되고, 같은 자원을 쓰는 후보가 여럿이면 먼저 고른 연산이 그 자원을 가져간다.</p>
+      <p>그림 5.1은 이 선택을 한 cycle씩 따라간 것이다. 아직 배치하지 않은 연산 가운데 ready인 것만 후보가 되고, 같은 자원을 쓰는 후보가 여럿이면 먼저 고른 연산이 그 자원을 가져간다.</p>
       <figure class="diagram frames wide">
         <div class="frame" data-caption="cycle 0: ready는 n0(h 6)와 n2(h 5)다. 높이가 큰 n0가 ADD를 가져가고, n2는 ADD가 차 있어 다음 cycle로 넘어간다. 성질 5.5(나)에 따라 이 순간 완료 시간 8 이상이 확정된다.">
           <svg viewBox="0 0 640 224" role="img" aria-label="greedy-trap list scheduling, cycle 0까지 배치한 slot 표">
@@ -285,7 +285,7 @@ return σ</code></pre>
       <div class="def"><span class="head">정의 5.4 (slack)</span>
         <p>H = max<sub>v</sub> h(v)라 하자. 연산 v의 slack은 slack(v) = (H − h(v)) − e(v)다. 여기서 e(v)는 가장 이른 시각(정의 4.8)이고, H − h(v)는 자원 제약을 무시하고 완료 시간을 H로 정했을 때 v를 발행할 수 있는 가장 늦은 시각이다.</p>
       </div>
-      <p>slack이 0인 연산은 자원이 무한하더라도 늦출 수 없는 연산, 곧 임계 경로 위의 연산이다. 두 시각은 모두 자원을 무시하고 계산한 값이다. 표 5.3는 greedy-trap(그림 4.3)에 네 키를 넣은 결과다.</p>
+      <p>slack이 0인 연산은 자원이 무한하더라도 늦출 수 없는 연산, 곧 임계 경로 위의 연산이다. 두 시각은 모두 자원을 무시하고 계산한 값이다. 표 5.3은 greedy-trap(그림 4.3)에 네 키를 넣은 결과다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 5.3 greedy-trap에서 우선순위 키에 따른 list scheduling 결과 (toy <code>list_schedule(priority=…)</code>로 재현)</caption>
         <thead><tr><th>키</th><th class="num">n0</th><th class="num">n2</th><th>cycle 0의 선택</th><th class="num">완료 시간</th><th>보지 못하는 것</th></tr></thead>
@@ -312,7 +312,7 @@ return σ</code></pre>
       <h2 id="hazard"><span class="sec">5.4</span>자원 검사: 예약표에서 자동기계로</h2>
       <p>5.2절의 복잡도에서 cycle마다 되풀이되는 비용은 검사였다. 알고리즘 5.1의 검사는 예약표(정의 2.5)의 칸마다 used를 조회하고, 지금 cycle만이 아니라 미래의 cycle까지 본다. 먼저 2.3절의 금지 거리(정의 2.6)가 실제 스케줄에서 어떻게 나타나는지 예제로 확인한다.</p>
       <div class="example"><span class="head">예제 5.3 (쓰기 포트가 막는 발행)</span>
-        <p>예제 기계에 레지스터 파일의 쓰기 포트 WB(용량 1)를 더한다. 2.3절의 관례대로 결과는 완료되는 cycle, 곧 offset ℓ(v)에 WB를 쓴다. load는 offset 2, 곱셈은 offset 3, 덧셈과 copy는 offset 1이다. 프로그램은 곱셈 m = 2 × 3, load l0 = x[0], l1 = x[1], 그리고 세 결과를 y[0], y[1], y[2]에 쓰는 store s0, s1, s2다. 표 5.4은 두 기계의 list 스케줄이다.</p>
+        <p>예제 기계에 레지스터 파일의 쓰기 포트 WB(용량 1)를 더한다. 2.3절의 관례대로 결과는 완료되는 cycle, 곧 offset ℓ(v)에 WB를 쓴다. load는 offset 2, 곱셈은 offset 3, 덧셈과 copy는 offset 1이다. 프로그램은 곱셈 m = 2 × 3, load l0 = x[0], l1 = x[1], 그리고 세 결과를 y[0], y[1], y[2]에 쓰는 store s0, s1, s2다. 표 5.4는 두 기계의 list 스케줄이다.</p>
       </div>
       <div class="tbl-wrap"><table class="sched">
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem;font-family:var(--font)">표 5.4 쓰기 포트 WB가 있는 기계와 예제 기계의 list 스케줄 (toy <code>compile … --machine</code>으로 재현)</caption>
