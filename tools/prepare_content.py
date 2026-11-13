@@ -74,7 +74,6 @@ def main():
                     '<link rel="stylesheet" href="/collab/collab.css">'
                     '<script type="module" src="/collab/client.js"></script></head>', 1)
         assets['/course/' + name] = source
-    assets['/auth/redirect.html'] = '<!doctype html><html lang="ko"><meta charset="utf-8"><title>로그인 연결</title><script type="module" src="/collab/redirect.js"></script><p>Microsoft 로그인을 연결하고 있습니다.</p></html>'
     build = ROOT / 'build'
     build.mkdir(exist_ok=True)
     (build / 'assets.json').write_text(json.dumps(assets, ensure_ascii=False))

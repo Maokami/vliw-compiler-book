@@ -35,17 +35,23 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('export', type=Path)
     parser.add_argument('--apply', action='store_true')
+    parser.add_argument('--accept', action='append', default=[], help='Proposal ID explicitly selected after review; repeat for multiple proposals')
     args = parser.parse_args()
+    if args.apply and not args.accept:
+        parser.error('--apply requires at least one explicitly reviewed --accept ID')
     exported = json.loads(args.export.read_text())
     log = ROOT / 'docs/applied-proposals.json'
     applied = json.loads(log.read_text()) if log.exists() else []
     known = {p['id'] for p in applied}
     originals, proposed, pending = {}, {}, []
-    for item in exported['proposals']:
+    selected = [p for p in exported['proposals'] if p['id'] in args.accept]
+    if set(args.accept) - {p['id'] for p in selected}:
+        raise ValueError('Selected proposal ID not present in export')
+    for item in selected:
         if item['id'] in known:
             continue
-        if item.get('kind') != 'proposal' or item.get('status') != 'accepted' or not PAGE.fullmatch(item['page']):
-            raise ValueError('Only accepted proposals for known textbook pages are allowed')
+        if item.get('kind') != 'proposal' or item.get('status') not in {'open', 'accepted'} or not PAGE.fullmatch(item['page']):
+            raise ValueError('Only reviewed proposals for known textbook pages are allowed')
         name = item['page']; path = ROOT / 'course' / name
         source = proposed.get(name, path.read_text())
         originals.setdefault(name, path.read_text())
@@ -56,11 +62,11 @@ def main():
     review = ROOT / 'build/proposal-review'; review.mkdir(parents=True, exist_ok=True)
     for name, source in proposed.items():
         (review / (name + '.patch')).write_text(''.join(difflib.unified_diff(originals[name].splitlines(True), source.splitlines(True), fromfile='course/' + name, tofile='course/' + name)))
-    report = {'changed': sorted(proposed), 'manual_review': pending, 'applied': False}
+    report = {'available': [{'id': p['id'], 'page': p['page'], 'reason': p['body']} for p in exported['proposals']], 'changed': sorted(proposed), 'manual_review': pending, 'applied': False}
     if args.apply and not pending:
         for name, source in proposed.items():
             (ROOT / 'course' / name).write_text(source)
-        applied.extend({'id': p['id'], 'page': p['page'], 'revision': p['revision']} for p in exported['proposals'] if p['id'] not in known)
+        applied.extend({'id': p['id'], 'page': p['page'], 'revision': p['revision']} for p in selected if p['id'] not in known)
         log.write_text(json.dumps(applied, ensure_ascii=False, indent=2) + '\n')
         report['applied'] = True
     (review / 'report.json').write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n')

@@ -22,3 +22,5 @@
 .book-collab-answer{margin-top:16px;border-top:2px solid #9cb39e;padding-top:12px}
 .book-collab-selection{position:fixed;z-index:230;background:#fffefa;border:1px solid #c1cfc3;border-radius:8px;padding:4px;box-shadow:0 4px 20px #16302420}
 @media print{.book-collab-toggle,.book-collab-panel,.book-collab-selection{display:none!important}}
+
+.book-collab-panel input{display:block;width:100%;box-sizing:border-box;font:inherit;border:1px solid #c1cfc3;border-radius:6px;padding:8px;margin:8px 0;background:#fff;color:#293a35}
