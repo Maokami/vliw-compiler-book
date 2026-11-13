@@ -195,6 +195,11 @@
   ],
   [
    "ch03-contract.html",
+   "stall",
+   "3장 · 3.3stall의 두 의미"
+  ],
+  [
+   "ch03-contract.html",
    "eq-leq",
    "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
   ],
@@ -890,6 +895,18 @@
    "11장 · 장 노트"
   ]
  ],
+ "hexagon-v73-prm": [
+  [
+   "ch03-contract.html",
+   "exposed",
+   "3장 · 3.2노출 파이프라인과 interlock"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ]
+ ],
  "hennessy1983": [
   [
    "ch03-contract.html",
@@ -924,6 +941,13 @@
    "ch03-contract.html",
    "notes",
    "3장 · 장 노트"
+  ]
+ ],
+ "boom-execute": [
+  [
+   "ch03-contract.html",
+   "eq-leq",
+   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
   ]
  ],
  "ti-sprui04-interrupt": [
@@ -1013,7 +1037,7 @@
    "4장 · 장 노트"
   ]
  ],
- "cppreference-restrict": [
+ "c11-n1570": [
   [
    "ch04-deps.html",
    "memory",
@@ -1133,18 +1157,6 @@
    "5장 · 장 노트"
   ]
  ],
- "svensson2010": [
-  [
-   "ch05-list.html",
-   "problem",
-   "5장 · 5.1basic block 스케줄링 문제"
-  ],
-  [
-   "ch05-list.html",
-   "notes",
-   "5장 · 장 노트"
-  ]
- ],
  "muller1993": [
   [
    "ch05-list.html",
@@ -1250,6 +1262,20 @@
    "ch07-registers.html",
    "notes",
    "7장 · 장 노트"
+  ]
+ ],
+ "svensson2010": [
+  [
+   "ch05-list.html",
+   "notes",
+   "5장 · 장 노트"
+  ]
+ ],
+ "three-machine-2026-catalog": [
+  [
+   "ch05-list.html",
+   "notes",
+   "5장 · 장 노트"
   ]
  ],
  "graham1966": [
