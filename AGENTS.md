@@ -17,4 +17,4 @@
 
 - 사용자가 2026-11-13 GitHub 로그인·Continuous AI 설정과 push·배포·감지기 재개를 승인했다. 기존 `/Users/jaeho/projects/vliw-lab/sites/vliw-compiler-book` 작업 트리는 계속 건드리지 않고, 별도로 연 배포 checkout을 사용한다.
 - 게시할 때는 GitHub의 최신 교재 변경을 먼저 반영한다. 본문 저장소(R2)가 Sites에 내장된 HTML보다 우선하므로, 원본이 서로 다른 판을 게시하지 않는다.
-- `local.vliw-book.artifact-sync`는 깨끗한 canonical main과 원격 반영을 확인한 뒤 재개한다. 충돌이나 다른 편집자의 미커밋 변경은 덮어쓰지 않는다.
+- 클라우드 가져오기를 검증한 뒤 `local.vliw-book.artifact-sync`는 중지 상태로 유지한다. 로컬 방식으로 전환할 때만 명시적으로 재개하고, 두 감지기를 동시에 운영하지 않는다. 충돌이나 다른 편집자의 미커밋 변경은 덮어쓰지 않는다.
