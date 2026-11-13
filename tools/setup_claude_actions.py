@@ -65,14 +65,16 @@ def secret_exists(env, deadline):
 
 
 def plain(raw):
-    text = ANSI.sub('', raw.decode('utf-8', errors='replace'))
-    return re.sub(r'\r+\n', '\n', text).replace('\r', '\n')
+    # A cursor/erase command starts another Ink frame; never join its contents.
+    text = ANSI.sub(lambda match: '' if re.fullmatch(r'\x1b\[[0-?]*[ -/]*m', match.group()) else '\n\n',
+                    raw.decode('utf-8', errors='replace'))
+    return re.sub(r'\r+\n', '\n', text).replace('\r', '\n\n')
 
 
 def approval_urls(raw):
     """Only an official authorization URL with public OAuth parameters is displayable."""
     allowed = {'code', 'client_id', 'response_type', 'redirect_uri', 'scope',
-               'code_challenge', 'code_challenge_method', 'state', 'orgUUID'}
+               'code_challenge', 'code_challenge_method', 'state', 'orgUUID', 'expires_in'}
     urls = set()
     for url in re.findall(r'https://claude\.ai/oauth/authorize\?[^\s<>"\x1b]+(?=[\s<>"\x1b])', plain(raw)):
         parts = urlsplit(url)
@@ -80,17 +82,45 @@ def approval_urls(raw):
         if (parts.netloc != 'claude.ai' or parts.fragment or not set(query) <= allowed
                 or not {'client_id', 'state', 'code_challenge'} <= set(query)
                 or query.get('response_type') != ['code']
-                or ('code' in query and query['code'] != ['true']) or 'sk-ant-' in url):
+                or ('code' in query and query['code'] != ['true'])
+                or ('expires_in' in query and (len(query['expires_in']) != 1
+                    or not query['expires_in'][0].isdigit()
+                    or not 60 <= int(query['expires_in'][0]) <= 31622400))
+                or 'sk-ant-' in url):
             continue
         urls.add(url)
     return urls
 
 
+def safe_prompts(raw):
+    """Explain known UI states without relaying account details or CLI text."""
+    text = plain(raw).lower()
+    prompts = set()
+    for needle, message in (
+        ('press enter', 'Claude CLI가 Enter 입력을 기다립니다.'),
+        ('choose the text style', 'Claude CLI가 터미널 스타일 선택을 기다립니다. 기본값은 Enter입니다.'),
+        ('select login method', 'Claude CLI가 로그인 방식을 기다립니다. Claude 구독 계정을 선택해 주세요.'),
+        ('paste code', '브라우저에 표시된 코드를 이 터미널에 붙여 넣고 Enter를 누르세요.'),
+    ):
+        if needle in text:
+            prompts.add(message)
+    # Diagnose format changes using names from a fixed vocabulary, never values.
+    known = {'code', 'client_id', 'response_type', 'redirect_uri', 'scope', 'state',
+             'code_challenge', 'code_challenge_method', 'orgUUID', 'expires_in', 'login_hint'}
+    for url in re.findall(r'https://claude\.ai/oauth/authorize\?[^\s<>"\x00-\x20\x1b]+', raw.decode('utf-8', errors='replace')):
+        keys = set(parse_qs(urlsplit(url).query))
+        names = ', '.join(sorted(keys & known))
+        prompts.add('공식 Claude 승인 요청 감지 (항목명만): ' + names
+                    + ('; 추가 항목 있음' if keys - known else ''))
+    return prompts
+
+
 def extract_token(raw):
     # Parse only after successful child exit. Blank-delimited, token-only blocks
     # tolerate ANSI colors and wrapped lines without consuming surrounding prose.
-    tokens = set()
-    for block in re.split(r'\n[ \t]*\n', plain(raw)):
+    text = plain(raw)
+    tokens = set(re.findall(r'(?<![A-Za-z0-9_-])sk-ant-oat01-[A-Za-z0-9_-]{64,512}(?![A-Za-z0-9_-])', text))
+    for block in re.split(r'\n[ \t]*\n', text):
         lines = [line.strip() for line in block.strip().splitlines()]
         if not lines or not lines[0].startswith('sk-ant-oat01-'):
             continue
@@ -100,10 +130,16 @@ def extract_token(raw):
             continue
         value = ''.join(lines)
         if re.fullmatch(r'sk-ant-oat01-[A-Za-z0-9_-]{64,512}', value):
-            tokens.add(value.encode())
-    if len(tokens) != 1:
-        raise SetupError('새 토큰 출력을 안전하게 식별하지 못했습니다. 등록하지 않았습니다.')
-    return tokens.pop()
+            tokens.add(value)
+    candidates = sorted(tokens, key=len, reverse=True)
+    if (not candidates or 'sk-ant-oat01-' in candidates[0][12:]
+            or not all(candidates[0].startswith(value) for value in candidates)):
+        # Format diagnostics contain counts only, never source text or token bits.
+        raise SetupError('새 토큰 출력을 안전하게 식별하지 못했습니다. 등록하지 않았습니다. '
+                         + '(출력 bytes=' + str(len(raw)) + ', 접두사 수='
+                         + str(text.count('sk-ant-oat01-')) + ', 후보 길이='
+                         + str(sorted(len(value) for value in tokens)) + ')')
+    return candidates[0].encode()
 
 
 def capture_token(env, deadline, input_fd, emit=print, command=('claude', 'setup-token')):
@@ -118,6 +154,7 @@ def capture_token(env, deadline, input_fd, emit=print, command=('claude', 'setup
     exited = False
     status = None
     seen_urls = set()
+    seen_prompts = set()
     enter_prompt_shown = False
     try:
         # Avoid software wrapping in the official CLI; parser also accepts wrapped tokens.
@@ -125,7 +162,10 @@ def capture_token(env, deadline, input_fd, emit=print, command=('claude', 'setup
         if os.isatty(input_fd):
             saved_terminal = termios.tcgetattr(input_fd)
             hidden = list(saved_terminal)
-            hidden[3] &= ~(termios.ECHO | termios.ECHONL)
+            hidden[3] &= ~(termios.ECHO | termios.ECHONL | termios.ICANON)
+            hidden[6] = list(saved_terminal[6])
+            hidden[6][termios.VMIN] = 1
+            hidden[6][termios.VTIME] = 0
             termios.tcsetattr(input_fd, termios.TCSANOW, hidden)
         emit('브라우저에서 Claude 구독 승인을 완료해 주세요. 코드가 나오면 이 터미널에 붙여넣고 Enter를 누르세요. 입력은 표시되지 않습니다.')
         live_input = input_fd
@@ -144,6 +184,9 @@ def capture_token(env, deadline, input_fd, emit=print, command=('claude', 'setup
                 raw.extend(chunk)
                 if len(raw) > MAX_OUTPUT:
                     raise SetupError('CLI 출력 한도를 초과해 등록하지 않고 중단했습니다.')
+                for message in sorted(safe_prompts(raw) - seen_prompts):
+                    emit(message)
+                    seen_prompts.add(message)
                 for url in sorted(approval_urls(raw) - seen_urls):
                     emit('Claude 승인 링크: ' + url)
                     seen_urls.add(url)

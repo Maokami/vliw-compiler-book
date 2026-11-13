@@ -38,11 +38,31 @@ class SetupTests(unittest.TestCase):
                 helper.extract_token(invalid)
             self.assertNotIn(TOKEN.decode(), str(caught.exception))
 
+    def test_ink_frames_are_boundaries_and_partial_redraws_use_only_complete_token(self):
+        for output in (b'Created: ' + TOKEN + b'\x1b[2KDone',
+                       TOKEN[:85] + b'\x1b[2K' + TOKEN + b'\n'):
+            self.assertEqual(helper.extract_token(output), TOKEN)
+        with self.assertRaises(helper.SetupError):
+            helper.extract_token(TOKEN[:60] + b'\x1b[2K' + TOKEN[60:])
+        with self.assertRaises(helper.SetupError):
+            helper.extract_token(TOKEN + TOKEN)
+
     def test_only_public_official_approval_url_is_displayable(self):
         self.assertEqual(helper.approval_urls((URL + '\n').encode()), {URL})
+        long_lived = URL + '&expires_in=31536000'
+        self.assertEqual(helper.approval_urls((long_lived + '\n').encode()), {long_lived})
         for unsafe in (URL.replace('claude.ai', 'claude.ai.evil.invalid'), URL + '&access_token=private',
-                       URL + '&code=secret-code', URL.replace('https:', 'http:'), URL + '#private'):
+                       URL + '&code=secret-code', URL.replace('https:', 'http:'), URL + '#private',
+                       URL + '&expires_in=private', URL + '&expires_in=999999999'):
             self.assertEqual(helper.approval_urls((unsafe + '\n').encode()), set())
+
+    def test_prompt_diagnostics_never_relay_query_values_or_unknown_key_text(self):
+        output = (URL + '&login_hint=private@example.invalid&private_key_name=secret-value\nPress Enter').encode()
+        messages = '\n'.join(helper.safe_prompts(output))
+        self.assertIn('Enter', messages)
+        self.assertIn('login_hint', messages)
+        for private in ('private@example.invalid', 'secret-value', 'private_key_name', 'public-state'):
+            self.assertNotIn(private, messages)
 
     def test_real_pty_fake_child_gets_tty_and_hidden_input(self):
         read_fd, write_fd = os.pipe()
