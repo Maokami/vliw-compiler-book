@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARTICLE = re.compile(r'<article\b[^>]*>.*?</article>', re.S)
 PAGE = re.compile(r'(?:index|ch\d{2}-[a-z-]+|ap[A-Z]-[a-z-]+|references|cheatsheet)\.html')
 ADAPTED = {'course.js', 'w-reservation.js', 'cite-index.js'}
+RETIRED_PAGES = {'14-lab.html', 'apD-code.html'}
 
 
 def extract(path):
@@ -23,7 +24,7 @@ def extract(path):
     text = raw.decode('utf-8')
     files = {}
     for name, body in re.findall(r'<template id="template-([^"]+)">(.*?)</template>', text, re.S):
-        if not PAGE.fullmatch(name) or name in files:
+        if (not PAGE.fullmatch(name) and name not in RETIRED_PAGES) or name in files:
             raise ValueError(f'Unexpected or duplicate page: {name}')
         articles = ARTICLE.findall(body)
         if len(articles) != 1:
@@ -57,6 +58,11 @@ def prepare(root, baseline, incoming):
     changes, conflicts = {}, []
     for name, new in incoming['files'].items():
         old = baseline['files'].get(name)
+        if name in RETIRED_PAGES:
+            # Old exports may retain these pages, but retired routes never return.
+            if old != new:
+                conflicts.append('retired:' + name)
+            continue
         if old == new:
             continue
         target = root / 'course' / name
@@ -75,7 +81,7 @@ def prepare(root, baseline, incoming):
         changes[name] = (original, result)
         if conflict:
             conflicts.append(name)
-    missing = sorted(set(baseline['files']) - set(incoming['files']))
+    missing = sorted(set(baseline['files']) - set(incoming['files']) - RETIRED_PAGES)
     conflicts.extend('deleted:' + n for n in missing)
     return changes, conflicts
 
