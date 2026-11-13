@@ -1,0 +1,41 @@
+# 교재 편집과 동기화
+
+## 기준 원본
+
+이 저장소의 `course/`가 기준 원본이다. Artifact는 Claude와 함께 읽고 고치는 별도 작업본이다. 댓글·답글·수정 제안은 D1 DB에 저장하고, 원본·기능·스키마는 Git에 기록한다. Git의 본문 복원은 DB의 메모를 삭제하지 않는다.
+
+Claude Code에서 다음처럼 요청할 수 있다.
+
+> 이 저장소의 course/BOOKSTYLE.md를 읽고 3장 도입을 개선해 줘. 도식과 위젯, 정의 번호와 링크를 보존하고 변경분을 검증해 줘.
+
+## Artifact의 수정을 Git으로 가져오기
+
+1. Artifact 제목 메뉴에서 **내보내기 → HTML**을 선택한다. PDF나 Markdown은 위젯·원본 구조를 보존하는 이전 형식이 아니다.
+2. `python3 tools/artifact_sync.py "교재.html"`로 비교한다.
+3. `build/import-review/report.json`과 `.patch`를 읽는다.
+4. 충돌이 없으면 같은 명령에 `--apply`를 붙인다. 이 명령은 마지막 공통 Artifact, 현재 Git 원본, 새 Artifact를 3방향 비교한다.
+5. 구조 검사와 `npm run build && npm test` 후 변경분을 커밋하고 게시한다.
+
+충돌은 한쪽이 삭제한 코드 블록을 다른 쪽이 수정한 경우에도 발생한다. 해결본은 별도 디렉터리에 같은 상대 경로로 두고 `--resolved build/resolved --apply`로 반영한다. 충돌 하나라도 남으면 모든 원본과 공통 기준판을 그대로 둔다. 삭제된 장, 새 장, Artifact 전용 탐색 코드의 변경은 수동 검토 대상으로 표시한다.
+
+가져오기는 `<article>`과 이름이 정해진 자산만 다룬다. Artifact의 라우터·HTML 포장·변환된 `course.js`가 실제 사이트의 탐색·인증·협업 코드를 덮어쓰지 않는다. 코드 자산을 바꾼 경우 해당 위젯 검사를 함께 실행한다.
+
+## Git 원본을 다시 Artifact에 반영하기
+
+```sh
+npm run artifact:export
+```
+
+`build/artifact/book.html`이 장별 탐색을 포함한 독립 실행형 교재다. 기존 Artifact를 이 파일로 업데이트하면 같은 Artifact 링크를 유지할 수 있다. 게시가 완료된 뒤 아래 명령으로 양쪽의 공통 기준판을 기록한다.
+
+```sh
+python3 tools/artifact_sync.py build/artifact/book.html --record-baseline
+```
+
+이 명령은 실제 Artifact를 게시하지 않는다. 게시 전 실행하면 아직 공유하지 않은 내용을 공통 기준으로 착각하므로 게시 후에만 실행한다. Artifact 고유의 댓글은 외부 교재 DB로 자동 이전하지 않는다.
+
+## 구현과의 연결 및 복원
+
+`public/`의 Python 구현과 본문의 구현 인용은 최초 이전 시점의 스냅샷이다. `vliw-lab`의 Lean 이식이 진행되어도 자동으로 교체하지 않는다. 새 구현의 출력·예제·인용을 대조한 뒤 교재와 스냅샷을 함께 갱신하고 참조 커밋을 기록한다.
+
+잘못된 편집은 해당 교재 커밋에 `git revert <commit>`을 적용하고 검사·재게시한다. DB는 유지되며, 원래 문장을 다시 찾을 수 없는 댓글은 이전 판 메모로 표시한다. Sites 배포 이력으로 되돌리는 경우에도 그 배포의 원본 커밋을 확인한다.

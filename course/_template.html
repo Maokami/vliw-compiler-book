@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHAPTER TITLE · VLIW 컴파일러 교재</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content">
+      <div class="kicker">PART · 장 번호</div>
+      <h1>장 제목: 독자의 마찰을 담은 한 줄</h1>
+      <p class="lede">이 장이 답할 하나의 질문을 구체적인 예로 시작합니다.</p>
+
+      <dl class="chapter-meta">
+        <dt>선행</dt><dd>앞 장 링크와 이미 안다고 가정하는 것</dd>
+        <dt>목표</dt><dd>읽고 나서 새로 계산·구분·설명할 수 있는 것</dd>
+        <dt>범위 밖</dt><dd>이 장에서 의도적으로 다루지 않는 것과 어디서 다루는지</dd>
+        <dt>toy</dt><dd><code>vliw_lab/xxx.py</code>, 실행 명령</dd>
+      </dl>
+
+      <h2 id="first-section">첫 절</h2>
+      <p>본문…</p>
+
+      <div class="callout def"><span class="label">정의 · Initiation interval (II)</span>
+        <p>…</p></div>
+
+      <details class="predict">
+        <summary>예측: latency 8, 매 cycle 발행 가능한 연산 10개를 독립적으로 실행하면 첫 issue부터 마지막 완료까지 몇 cycle인가?</summary>
+        <p>답과 그 계산. 질문은 summary에 두고, 펼치면 답이 보입니다.</p>
+      </details>
+
+      <div class="widget" data-widget="axpy" data-n="8"></div>
+
+      <h2 id="refs">참고 자료</h2>
+      <ol class="refs"><li>…</li></ol>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>
