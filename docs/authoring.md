@@ -8,6 +8,15 @@ Claude Code에서 다음처럼 요청할 수 있다.
 
 > 이 저장소의 course/BOOKSTYLE.md를 읽고 3장 도입을 개선해 줘. 도식과 위젯, 정의 번호와 링크를 보존하고 변경분을 검증해 줘.
 
+## Mac 없이 HTML을 올리는 클라우드 경로
+
+[GitHub HTML 보관함과 클라우드 가져오기](cloud-artifact.md)를 사용하면 Mac이 꺼져 있어도
+native HTML 하나를 비공개 `artifact-inbox/inbox/`에 웹으로 업로드해 3방향 병합·검사·draft PR을
+받을 수 있다. 일반 문장 교정은 검사 후 본문 draft PR로, 도식·속성·위젯·자산 구조 변경이나
+충돌은 incoming HTML의 `.txt` 사본과 보고서를 담은 검토용 draft PR로 보존한다.
+원본 main·사이트 URL·메모 DB는 유지하고, 사람의 채택 뒤 기존 main 검사와 게시 경로를 쓴다.
+이 아래의 Mac LaunchAgent 경로는 별도 로컬 선택지이며 클라우드 설정만으로 중단하거나 재개하지 않는다.
+
 ## Artifact HTML 내보내기 뒤 자동 반영
 
 이 Mac에 설치한 `local.vliw-book.artifact-sync` LaunchAgent가 30초마다 `~/VLIW-교재-동기화`의 새 `VLIW*.html`을 확인한다. 설치 전에 있던 파일은 가져오지 않는다. 사용자는 Artifact 제목 메뉴에서 **내보내기 → HTML**만 실행하면 된다. Mac이 켜져 있고 사용자 로그인 상태여야 한다. 휴대폰이나 다른 컴퓨터에서 내려받은 파일은 이 Mac의 `~/VLIW-교재-동기화`로 옮겨야 감지된다.

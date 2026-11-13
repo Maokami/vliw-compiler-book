@@ -9,7 +9,7 @@
 
 ## Claude로 계속 개선하기
 
-Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 웹/앱 Artifact에서 수정했다면 이 Mac의 `~/VLIW-교재-동기화` 폴더에 HTML로 내보낸다. 설치된 감지기가 병합·검사·Git 기록을 하고, GitHub 검사 통과 후 본문이 자동 게시된다. 수동으로 가져올 때는 아래 명령을 사용한다. 두 방식은 [편집 안내](docs/authoring.md)에 정리했다.
+Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 웹/앱 Artifact에서 수정했다면 HTML을 내보내 [비공개 GitHub 보관함](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. 클라우드가 3방향 병합·검사 후 검토용 draft PR을 만들고, 사람이 병합하면 GitHub 검사 통과 후 본문이 게시된다. 이 경로는 Mac이 꺼져 있어도 동작한다. 기존 로컬 폴더를 쓰는 방법과 수동 가져오기는 [편집 안내](docs/authoring.md)에 정리했다.
 
 ```sh
 python3 tools/artifact_sync.py "내보낸 교재.html"
@@ -33,6 +33,8 @@ npm run dev
 로컬 미리보기는 http://localhost:9160 이다. 기본 메모 기능은 로그인·앱 등록·API 키 없이 동작한다. 메모는 표시 이름만 입력해 남긴다. 문단 옆 버튼과 본문 강조로 메모를 찾고, 모바일 하단 패널에서 읽고 쓸 수 있다.
 
 - [댓글·제안 운영](docs/collaboration.md)
+- [사이트 의견 → GitHub 동기화](docs/feedback-sync.md): 공개 메모·답글·제안을 이슈에서 검토하고 Continuous AI의 보고서·수정안과 연결한다.
+- [클라우드 HTML 가져오기](docs/cloud-artifact.md): main과 분리된 데이터 전용 보관함, 3방향 병합·검사·draft PR.
 - [GitHub 선택 로그인 설정](docs/github-login.md): 공개 열람과 이름으로 참여를 유지하며, 연결한 계정으로 다른 기기에서도 본인 메모를 관리한다. 실제 로그인은 GitHub 앱 등록과 서버 환경 변수 설정 후 사용할 수 있다.
 - [Continuous AI 운영](docs/continuous-ai.md): Claude 구독을 쓰는 문헌 조사·본문 수정안·PR 현황 보고. AI의 수정안은 검사 후 draft PR로 검토하며 자동 병합하지 않는다. 별도의 Actions 인증 설정이 필요하다.
 - `public/`: 교재 첫 화면으로 이동하는 루트 리디렉션.
