@@ -1,5 +1,6 @@
 import { build } from 'esbuild';
-import { mkdir, writeFile, readFile, cp } from 'node:fs/promises';
+import { mkdir, writeFile, readFile, cp, rm } from 'node:fs/promises';
+await rm('dist', { recursive: true, force: true });
 await mkdir('dist/server', { recursive: true });
 await mkdir('dist/.openai', { recursive: true });
 await build({ entryPoints: ['app/client.js'], bundle: true, format: 'esm', outfile: 'build/client.js', minify: true });
