@@ -46,19 +46,33 @@ script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토�
 
 ## 사용자 설정과 첫 실행
 
-아래는 저장소 관리자가 별도로 수행하는 절차다. 현재 중단 요청이 해제되고 canonical
-원본과 다른 편집 결과의 대조가 끝난 뒤에 워크플로를 원격에 반영한다.
+워크플로는 main `8342bf947b75302d31e275d26fd13bd09062c96b`에 반영했고,
+해당 본문 검사·게시와 Sites v13 배포를 확인했다. 실제 Claude AI 실행은 구독 토큰 등록 뒤
+제한된 첫 수동 실행으로 검증한다. 저장소 관리자는 다음 절차로 인증을 연결한다.
 
-1. 개인 터미널에서 Claude 구독으로 로그인한 공식 CLI의 `claude setup-token`을 실행한다.
-   기존 CLI credential 파일을 읽거나 복사하지 않는다.
-2. GitHub 저장소 `Maokami/vliw-compiler-book`의 Settings → Secrets and variables →
-   Actions → New repository secret에서 이름을 `CLAUDE_CODE_OAUTH_TOKEN`으로 등록한다.
-   생성 토큰은 이 비밀 입력란에만 넣고 채팅·Git·로그·브라우저 코드에 붙여 넣지 않는다.
+1. Claude 구독과 GitHub CLI에 로그인한 대화형 터미널에서 아래 보조도구를 실행한다.
+   도구가 공식 `claude setup-token`을 새로 실행한다. 사용자는 열린 브라우저에서 승인만 한다.
+   브라우저에 코드가 나오면 같은 터미널에 붙여 넣고 Enter를 누른다. 입력은 표시되지 않는다.
+
+   ```sh
+   python3 tools/setup_claude_actions.py
+   ```
+
+2. 새 토큰은 자식 CLI가 성공 종료한 뒤 process memory에서만 읽어
+   `Maokami/vliw-compiler-book`의 `CLAUDE_CODE_OAUTH_TOKEN` secret에 stdin으로 전달한다.
+   토큰 복사·GitHub 설정 화면 입력은 필요 없다. 보조도구는 기존 CLI credential 파일을 직접
+   읽거나 토큰을 재사용하지 않으며 API 키 환경도 제거한다. 원문 CLI 출력과 토큰은 표시하지
+   않고 공식 claude.ai 승인 URL·고정 상태만 보여 준다. 파일·명령행 인자·환경 변수에 새 토큰을
+   넣지 않는다. 15분 제한과 취소 시 자식 정리를 적용한다. 기존 secret이 있으면 덮어쓰지 않고
+   건너뛴다. 등록 후에는 secret 이름의 존재만 확인하며 토큰의 실제 AI 사용 가능성은 첫 workflow로
+   별도 검증한다. CLI 출력 형식이 달라 안전하게 식별할 수 없으면 등록하지 않고 중단한다.
 3. 편집 모드를 쓸 때는 Settings → Actions → General → Workflow permissions의
    “Allow GitHub Actions to create and approve pull requests”가 허용되어야 한다.
    이 UI 설정명에 approve가 포함되어 있어도 이 워크플로는 승인하지 않는다.
    조직 정책이 PR 생성을 막으면 patch artifact를 내려받아 사람이 검토 후 draft PR을 만든다.
-   2026-11-13 저장소 조회에서는 `can_approve_pull_request_reviews=false`였다. 이 설정은 이번에 변경하지 않았다.
+   2026-11-13 실제 설정에서 이 옵션을 허용했다. 기본 workflow 권한은 `read`로 유지하고,
+   draft writer job에만 `contents: write`·`pull-requests: write`를 부여한다.
+   GitHub의 UI는 생성과 승인을 한 옵션으로 묶지만 이 워크플로는 승인 API를 호출하지 않는다.
 4. Actions → Continuous textbook proposals → Run workflow에서 main과 mode를 선택한다.
    예: `edit`, `chapter=course/ch02-machine.html`,
    `task=지연과 점유를 구분하는 기존 문장 하나를 더 명확히 한다. 숫자는 보존한다.`
@@ -126,8 +140,10 @@ Artifact 읽기와 전체 소스 저장 기능이 기술되어 있으나,
 2026-11-13의 설치본 2.1.323·Max 로그인 제한 탐색에서는 Artifact 도구가 노출되지 않았다.
 따라서 export 없는 자동 읽기·polling은 현재 검증되지 않았다. 공식 도구가 실제로 제공되고
 읽기 검증이 끝난 뒤 선택적인 입력 adapter로 검토할 수 있다. 비공개 API는 추가하지 않는다.
-현재 Sites/Artifact 동기화 중단 요청과 `local.vliw-book.artifact-sync` 비활성 상태를 보존한다.
-다른 편집자의 최종 원본을 canonical에 대조·반영하기 전에는 watcher·push·게시를 재개하지 않는다.
+본문 게시와 Sites v13 배포는 승인된 원본으로 재개했다. 이전 export의 퇴역 페이지
+호환성 수정 `7ad9d31`의 검사·본문 게시 후 Artifact watcher도 재개했다. watcher는 미커밋
+편집이 있으면 깨끗한 canonical main이 될 때까지 기다리는 보호를 유지한다. 인증 보조도구는
+watcher·게시·Sites 배포를 실행하지 않는다.
 
 ## 로컬 검증
 
