@@ -60,7 +60,7 @@ async function connectIdentity(request, db, attempt, profile) {
   ]);
   return results[3].meta.changes ? cookie(request, token) : null;
 }
-export async function finishGithub(request, env, githubFetch = fetch) {
+export async function finishGithub(request, env, githubFetch = fetch, report = entry => console.warn(JSON.stringify(entry))) {
   if (!githubReady(env, request)) return error('GitHub 로그인을 지금 사용할 수 없습니다.', 503);
   const url = new URL(request.url), state = url.searchParams.get('state'), browser = readCookie(request, oauthCookieName);
   if (!state || !/^[0-9a-f]{64}$/.test(state) || !browser || !/^[0-9a-f]{64}$/.test(browser)) return error('로그인 요청을 확인할 수 없습니다. 다시 시작해 주세요.', 400);
@@ -69,17 +69,31 @@ export async function finishGithub(request, env, githubFetch = fetch) {
   if (!attempt || attempt.session_hash !== await sessionHash(request)) return error('로그인 요청이 만료되었거나 브라우저 세션이 바뀌었습니다. 다시 시작해 주세요.', 400);
   if (url.searchParams.has('error')) return finished(attempt.return_to, 'denied');
   const code = url.searchParams.get('code'); if (!code || code.length > 512) return error('로그인 응답을 확인할 수 없습니다.', 400);
+  const fail = (stage, status = 0) => {
+    // Only fixed categories and HTTP status; never log codes, tokens, profiles or errors.
+    report({ event: 'github_oauth_failed', stage, status });
+    return finished(attempt.return_to, 'failed');
+  };
+  let stage = 'exchange';
   try {
     const tokenResponse = await githubFetch('https://github.com/login/oauth/access_token', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback, code_verifier: attempt.verifier }) });
-    if (!tokenResponse.ok) return finished(attempt.return_to, 'failed');
+    if (!tokenResponse.ok) return fail('exchange_http', tokenResponse.status);
     const token = await tokenResponse.json();
+    if (token.error) {
+      const known = new Set(['incorrect_client_credentials', 'bad_verification_code', 'redirect_uri_mismatch']);
+      return fail(known.has(token.error) ? 'exchange_' + token.error : 'exchange_error', tokenResponse.status);
+    }
     // Reject inherited broad grants if this OAuth app was previously used for another purpose.
-    if (token.error || typeof token.access_token !== 'string' || !token.access_token || token.token_type?.toLowerCase() !== 'bearer' || typeof token.scope !== 'string' || token.scope.trim()) return finished(attempt.return_to, 'failed');
+    if (typeof token.access_token !== 'string' || !token.access_token || token.token_type?.toLowerCase() !== 'bearer') return fail('token_format', tokenResponse.status);
+    if (typeof token.scope !== 'string') return fail('token_scope_missing', tokenResponse.status);
+    if (token.scope.trim()) return fail('token_scope_broad', tokenResponse.status);
+    stage = 'profile';
     const profileResponse = await githubFetch('https://api.github.com/user', { redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10', 'User-Agent': 'vliw-compiler-book' } });
-    if (!profileResponse.ok) return finished(attempt.return_to, 'failed');
+    if (!profileResponse.ok) return fail('profile_http', profileResponse.status);
     const profile = await profileResponse.json();
-    if (!Number.isSafeInteger(profile.id) || profile.id <= 0 || typeof profile.login !== 'string' || !/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(profile.login) || profile.type !== 'User') return finished(attempt.return_to, 'failed');
+    if (!Number.isSafeInteger(profile.id) || profile.id <= 0 || typeof profile.login !== 'string' || !/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(profile.login) || profile.type !== 'User') return fail('profile_format', profileResponse.status);
+    stage = 'ownership';
     const readerCookie = await connectIdentity(request, env.DB, attempt, profile);
-    return finished(attempt.return_to, readerCookie ? 'ok' : 'failed', readerCookie);
-  } catch { return finished(attempt.return_to, 'failed'); }
+    return readerCookie ? finished(attempt.return_to, 'ok', readerCookie) : fail('ownership_rejected');
+  } catch { return fail('exception_' + stage); }
 }

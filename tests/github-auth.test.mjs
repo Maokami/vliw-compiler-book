@@ -17,7 +17,7 @@ async function fixture(run) {
     const DB = await mf.getD1Database('DB');
     const journal = JSON.parse(await readFile('drizzle/meta/_journal.json', 'utf8'));
     for (const entry of journal.entries) await DB.exec((await readFile('drizzle/' + entry.tag + '.sql', 'utf8')).replaceAll('--> statement-breakpoint', '').replaceAll('\n', ' '));
-    const env = { DB, GITHUB_CLIENT_ID: 'mock-client', GITHUB_CLIENT_SECRET: 'mock-server-secret' }, calls = [];
+    const env = { DB, GITHUB_CLIENT_ID: 'mock-client', GITHUB_CLIENT_SECRET: 'mock-server-secret' }, calls = [], failures = [];
     let identity = profile(), tokenScope = '', external = null;
     const handler = makeHandler({ githubFetch: async (url, options) => {
       calls.push({ url, options });
@@ -26,7 +26,7 @@ async function fixture(run) {
       assert.equal(url, 'https://api.github.com/user');
       assert.equal(options.headers.Authorization, 'Bearer mock-only-oauth-token');
       return Response.json(identity);
-    } });
+    }, githubReport: entry => failures.push(entry) });
     async function req(path, method = 'GET', value, cookies = '', origin = githubOrigin) {
       return handler(new Request(githubOrigin + path, { method, headers: { Cookie: cookies, Origin: origin, 'Content-Type': 'application/json' }, ...(value === undefined ? {} : { body: JSON.stringify(value) }) }), env);
     }
@@ -46,7 +46,7 @@ async function fixture(run) {
     async function login(cookies = '', p = profile()) { identity = p; return finish(await begin(cookies)); }
     const me = async cookies => (await req('/api/me', 'GET', undefined, cookies)).json();
     const notes = async () => (await (await req('/api/threads?page=ch03-contract.html')).json()).threads;
-    await run({ DB, env, calls, req, guest, begin, finish, login, me, notes, setIdentity: value => { identity = value; }, setScope: value => { tokenScope = value; }, setExternal: value => { external = value; } });
+    await run({ DB, env, calls, failures, req, guest, begin, finish, login, me, notes, setIdentity: value => { identity = value; }, setScope: value => { tokenScope = value; }, setExternal: value => { external = value; } });
   } finally { await mf.dispose(); }
 }
 
@@ -195,6 +195,31 @@ test('cancellation, upstream errors, broad grants and invalid profiles never cla
   }
   app.setExternal(async () => { throw new TypeError('network unavailable'); });
   assert.match((await app.login(guest.cookie)).headers.get('Location'), /github_login=failed/);
+  assert.deepEqual(await app.me(guest.cookie), guest.user);
+  assert.equal((await app.DB.prepare('SELECT count(*) AS n FROM github_accounts').first()).n, 0);
+}));
+
+test('OAuth failure diagnostics identify the stage without credentials or profile data', () => fixture(async app => {
+  const guest = await app.guest();
+  const secret = 'private-token-or-code-not-for-logs';
+  const cases = [
+    { token: { error: 'incorrect_client_credentials', error_description: secret }, stage: 'exchange_incorrect_client_credentials', status: 200 },
+    { token: { error: secret, error_description: secret }, stage: 'exchange_error', status: 200 },
+    { token: { access_token: secret, token_type: 'bearer' }, stage: 'token_scope_missing', status: 200 },
+    { token: { access_token: secret, token_type: 'bearer', scope: 'repo' }, stage: 'token_scope_broad', status: 200 },
+    { profileStatus: 401, stage: 'profile_http', status: 401 },
+    { throws: true, stage: 'exception_profile', status: 0 },
+  ];
+  for (const c of cases) {
+    app.setExternal(async url => {
+      if (url.endsWith('/access_token')) return Response.json(c.token || { access_token: secret, token_type: 'bearer', scope: '' });
+      if (c.throws) throw new Error(secret);
+      return Response.json({ message: secret }, { status: c.profileStatus || 200 });
+    });
+    assert.match((await app.login(guest.cookie)).headers.get('Location'), /github_login=failed/);
+    assert.deepEqual(app.failures.at(-1), { event: 'github_oauth_failed', stage: c.stage, status: c.status });
+  }
+  assert.ok(!JSON.stringify(app.failures).includes(secret));
   assert.deepEqual(await app.me(guest.cookie), guest.user);
   assert.equal((await app.DB.prepare('SELECT count(*) AS n FROM github_accounts').first()).n, 0);
 }));

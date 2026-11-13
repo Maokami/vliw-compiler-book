@@ -22,7 +22,7 @@ async function body(request) {
 export async function allowance(db, key, limit) {
   return !!await db.prepare('INSERT INTO usage(key,count) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET count=count+1 WHERE count < ? RETURNING count').bind(key, limit).first();
 }
-export function makeHandler({ githubFetch = fetch } = {}) {
+export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
   return async function handle(request, env) {
     const url = new URL(request.url), path = url.pathname;
     try {
@@ -40,7 +40,7 @@ export function makeHandler({ githubFetch = fetch } = {}) {
           if (!await allowance(env.DB, `github-login:${day}`, 1000)) problem('오늘은 로그인을 더 시작할 수 없습니다.', 429);
           return startGithub(request, env, await body(request));
         }
-        if (path === '/api/auth/github/callback' && request.method === 'GET') return finishGithub(request, env, githubFetch);
+        if (path === '/api/auth/github/callback' && request.method === 'GET') return finishGithub(request, env, githubFetch, githubReport);
         if (path === '/api/session' && request.method === 'POST') {
           const data = await body(request);
           if (!clean(data.name, 40)) problem('표시할 이름을 40자 이내로 입력해 주세요.');
