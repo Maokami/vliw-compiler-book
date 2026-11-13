@@ -18,7 +18,7 @@ async function start() {
   const pageName = page.includes('.') ? page : page + '.html';
   const config = await fetch('/api/config').then(r => r.json());
   const revision = document.querySelector('meta[name="book-revision"]')?.content;
-  let msal, user, selected, threads = [], busy = false;
+  let msal, user, selected, threads = [], busy = false, composeKind = '';
   if (config.authReady) {
     msal = new PublicClientApplication({ auth: { clientId: config.clientId,
       authority: `https://login.microsoftonline.com/${config.tenantId}`,
@@ -70,7 +70,7 @@ async function start() {
     } else {
       const login = button('Microsoft 회사 계정으로 로그인', async () => {
         if (busy) return; busy = true; login.disabled = true;
-        try { await token(true); user = await api('/api/me'); authUI(); await load(); }
+        try { await token(true); user = await api('/api/me'); authUI(); if (composeKind) compose(composeKind); else await load(); }
         catch (error) { message(error.message); }
         finally { busy = false; login.disabled = false; }
       });
@@ -129,6 +129,7 @@ async function start() {
     first[0].parentElement.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
   function listing() {
+    composeKind = '';
     content.replaceChildren(); message('');
     content.append(el('p', '본문에서 문장을 선택하면 메모, AI 질문, 수정 제안을 남길 수 있습니다.'));
     if (!user) return;
@@ -168,6 +169,7 @@ async function start() {
     }
   }
   function compose(kind) {
+    composeKind = kind;
     panel.hidden = false; menu.hidden = true; message(''); authUI(); content.replaceChildren();
     if (!selected) { listing(); return message('먼저 본문에서 문장을 선택해 주세요.'); }
     const anchor = structuredClone(selected);
@@ -175,6 +177,7 @@ async function start() {
     const form = el('form'), input = el('textarea'); input.required = true; input.maxLength = kind === 'ask' ? 2000 : 6000;
     input.placeholder = kind === 'ask' ? '어떤 부분이 궁금한가요?' : kind === 'proposal' ? '수정 이유' : '메모'; input.setAttribute('aria-label', input.placeholder);
     const replacement = el('textarea'); replacement.maxLength = 6000; replacement.required = true; replacement.value = anchor.exact; replacement.setAttribute('aria-label', '제안하는 문장');
+    input.disabled = !user; replacement.disabled = !user;
     if (kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement);
     const submit = el('button', kind === 'ask' ? '질문하기' : '남기기'); submit.type = 'submit';
     submit.disabled = !user || (kind === 'ask' && !config.aiReady);

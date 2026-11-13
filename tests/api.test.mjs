@@ -70,6 +70,7 @@ test('persistent discussions, replies, reviewer-only transitions and AI requests
     assert.equal((await allowance(DB, 'test-limit', 1)), true);
     assert.equal((await allowance(DB, 'test-limit', 1)), false);
     assert.ok(retrieve('ch03-contract.html', 'EQ LEQ', '레지스터')[0].page.startsWith('ch'));
+    assert.ok(retrieve('ch03-contract.html', 'latency toy', '레지스터').every(s => !/^\d{2}-/.test(s.page)));
   } finally { await mf.dispose(); }
 });
 test('public reading works without credentials; team APIs fail closed when unconfigured', async () => {

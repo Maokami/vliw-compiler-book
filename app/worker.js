@@ -38,7 +38,10 @@ export async function allowance(db, key, limit) {
 }
 export function retrieve(page, question, selected) {
   const words = [...new Set((question + ' ' + selected).toLowerCase().match(/[\p{L}\p{N}_]{2,}/gu) || [])].slice(0, 100);
-  return corpus.sections.map(s => ({ ...s, score: (s.page === page ? 3 : 0) + words.reduce((n, w) => n + (s.text.toLowerCase().includes(w) ? 1 : 0), 0) }))
+  return corpus.sections.filter(s => s.page === page || /^(?:ch\d{2}-|ap[A-Z]-|14-lab\.|index\.|references\.|cheatsheet\.)/.test(s.page)).map(s => {
+    const lower = s.text.toLowerCase();
+    return { ...s, score: (s.page === page ? 3 : 0) + words.reduce((n, w) => n + (lower.includes(w) ? 1 : 0), 0) };
+  })
     .sort((a, b) => b.score - a.score).slice(0, 6).map((s, i) => ({ ...s, id: 'S' + (i + 1) }));
 }
 export function makeHandler({ auth = authenticate, upstream = fetch } = {}) {
