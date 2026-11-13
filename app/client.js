@@ -1,186 +1,189 @@
 import { locate, quote } from './anchors.js';
-
+import { authorHue, rangeAt, sectionFor } from './note-view.js';
 const article = document.querySelector('article');
-if (article) start().catch(error => console.warn('Collaboration unavailable:', error.message));
-
-function el(tag, text, className) {
-  const node = document.createElement(tag);
-  if (text !== undefined) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
-function button(text, action) {
-  const node = el('button', text); node.type = 'button'; node.addEventListener('click', action); return node;
-}
+if (article) start().catch(error => console.warn('Notes unavailable:', error.message));
+function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
+function button(text, action, cls) { const n = el('button', text, cls); n.type = 'button'; n.addEventListener('click', action); return n; }
+function avatar(name, id) { const n = el('span', Array.from(name || '?')[0], 'note-avatar'); n.style.setProperty('--hue', authorHue(id)); n.setAttribute('aria-hidden', 'true'); return n; }
 async function start() {
-  const page = location.pathname.split('/course/')[1]?.split('/').at(-1) || 'index.html';
-  const pageName = page.includes('.') ? page : page + '.html';
+  const rawPage = location.pathname.split('/course/')[1]?.split('/').at(-1) || 'index.html';
+  const page = rawPage.includes('.') ? rawPage : rawPage + '.html';
   const config = await fetch('/api/config').then(r => r.json());
   const revision = document.querySelector('meta[name="book-revision"]')?.content;
-  let user, selected, threads = [], busy = false, composeKind = '';
-  const toggle = button('메모 · 질문', () => show()); toggle.className = 'book-collab-toggle';
-  const panel = el('aside', undefined, 'book-collab-panel'); panel.hidden = true;
-  panel.setAttribute('aria-label', '교재 메모와 질문');
-  const header = el('header'), title = el('strong', '함께 읽기');
-  header.append(title, button('닫기', () => { panel.hidden = true; toggle.focus(); }));
-  const status = el('p', '', 'book-collab-status'); status.setAttribute('role', 'status');
-  const authbar = el('div', undefined, 'book-collab-auth'), content = el('div', undefined, 'book-collab-body');
-  panel.append(header, authbar, status, content);
-  const menu = el('div', undefined, 'book-collab-selection'); menu.hidden = true;
-  menu.setAttribute('role', 'toolbar'); menu.setAttribute('aria-label', '선택 문장 작업');
-  for (const [kind, label] of [['comment', '메모'], ['ask', 'AI에 질문'], ['proposal', '수정 제안']]) menu.append(button(label, () => compose(kind)));
-  document.body.append(toggle, panel, menu);
+  let user = null, threads = [], selected, activeBlock = null, view = 'list', draftKind = '', blocks = [], markers = [], blockThreads = new Map(), paintQueued = false, hoverTimer;
+  const marked = new Map(), highlightNames = new Set();
+  document.body.classList.add('book-notes-enabled');
+  const dock = button('메모 · 제안', () => { activeBlock = null; listing(); open(); }, 'book-collab-toggle');
+  const panel = el('aside', undefined, 'book-collab-panel'); panel.hidden = true; panel.setAttribute('aria-label', '메모와 수정 제안');
+  const header = el('header'), heading = el('strong', '함께 읽기'), close = button('닫기', () => { panel.hidden = true; dock.focus(); });
+  header.append(heading, close);
+  const auth = el('div', undefined, 'book-collab-auth'), status = el('p', '', 'book-collab-status'), content = el('div', undefined, 'book-collab-body'); status.setAttribute('role', 'status');
+  panel.append(header, auth, status, content);
+  const toolbar = el('div', undefined, 'book-collab-selection'); toolbar.hidden = true; toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', '선택 문장 작업');
+  toolbar.append(button('메모 남기기', () => compose('comment')), button('수정 제안', () => compose('proposal')));
+  const rail = el('div', undefined, 'note-rail'), preview = el('div', undefined, 'note-preview'); preview.hidden = true; preview.setAttribute('aria-label', '이 문단의 메모');
+  const highlightStyle = el('style'); document.head.append(highlightStyle);
+  document.body.append(dock, panel, toolbar, rail, preview);
   const message = text => { status.textContent = text; };
   async function api(path, options = {}) {
-    const response = await fetch(path, { ...options, credentials: 'same-origin',
-      headers: options.body ? { 'Content-Type': 'application/json' } : {} });
-    const data = await response.json();
-    if (!response.ok) throw Error(data.error || '요청을 처리하지 못했습니다.');
-    return data;
+    const r = await fetch(path, { ...options, credentials: 'same-origin', headers: options.body ? { 'Content-Type': 'application/json' } : {} });
+    const d = await r.json(); if (!r.ok) throw Error(d.error || '요청을 처리하지 못했습니다.'); return d;
   }
-  function authUI() {
-    authbar.replaceChildren();
-    if (user) {
-      authbar.append(el('span', user.name + ' · 표시 이름'), button('이름 바꾸기', async () => {
-        try { await api('/api/session', { method: 'DELETE' }); user = null; authUI(); listing(); }
-        catch (error) { message(error.message); }
-      }));
-    } else {
-      const form = el('form'), name = el('input'); name.placeholder = '메모에 표시할 이름'; name.maxLength = 40; name.required = true; name.setAttribute('aria-label', '메모에 표시할 이름');
-      const save = el('button', '이름 설정'); save.type = 'submit'; save.disabled = !config.commentsReady;
-      form.append(name, save); form.addEventListener('submit', async event => {
-        event.preventDefault(); if (busy) return; busy = true; save.disabled = true;
-        try { user = await api('/api/session', { method: 'POST', body: JSON.stringify({ name: name.value }) }); authUI(); if (composeKind) compose(composeKind); else await load(); }
-        catch (error) { message(error.message); } finally { busy = false; save.disabled = false; }
-      }); authbar.append(form);
-    }
-    authbar.append(el('p', '로그인 없이 참여할 수 있습니다. 이름은 본인 인증을 거치지 않으며, 메모와 답글은 공개됩니다.'));
-  }
-  async function load() {
-    try { threads = (await api('/api/threads?page=' + encodeURIComponent(pageName))).threads; listing(); }
-    catch (error) { message(error.message); }
-  }
-  function show() { panel.hidden = false; menu.hidden = true; authUI(); load(); }
-  function setSelection() {
-    const selection = getSelection();
-    if (!selection?.rangeCount || selection.isCollapsed) return false;
-    const range = selection.getRangeAt(0);
-    if (!article.contains(range.startContainer) || !article.contains(range.endContainer)) return false;
-    const parent = range.commonAncestorContainer.nodeType === 1 ? range.commonAncestorContainer : range.commonAncestorContainer.parentElement;
-    if (parent.closest('[data-widget],[data-reservation-demo]')) return false;
-    const before = document.createRange(); before.selectNodeContents(article); before.setEnd(range.startContainer, range.startOffset);
-    const start = before.toString().length, end = start + range.toString().length;
-    if (end - start < 2 || end - start > 2000 || !range.toString().trim()) return false;
-    let section = '';
-    for (const heading of article.querySelectorAll('h2[id]')) {
-      if (heading.compareDocumentPosition(parent) & Node.DOCUMENT_POSITION_FOLLOWING || heading === parent || heading.contains(parent)) section = heading.id;
-    }
-    selected = quote(article.textContent, start, end, section);
-    const rect = range.getBoundingClientRect();
-    menu.style.left = Math.max(8, Math.min(rect.left, innerWidth - 250)) + 'px';
-    menu.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - 52)) + 'px';
-    return true;
-  }
-  document.addEventListener('pointerup', event => {
-    if (panel.contains(event.target) || menu.contains(event.target)) return;
-    setTimeout(() => { menu.hidden = !setSelection(); }, 0);
-  });
-  // Keyboard selection has the same actions without requiring a pointer.
-  document.addEventListener('keyup', event => {
-    if (event.shiftKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) menu.hidden = !setSelection();
-    if (event.key === 'Escape') { menu.hidden = true; panel.hidden = true; }
-  });
-  function highlight(anchor) {
-    const hit = locate(article.textContent, anchor);
-    if (!['exact', 'moved'].includes(hit.status)) return message('본문이 바뀌어 원래 위치를 확정할 수 없습니다. 아래 인용문을 참고해 주세요.');
-    const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
-    let node, offset = 0, first, last;
-    while ((node = walker.nextNode())) {
-      if (!first && hit.start < offset + node.length) first = [node, hit.start - offset];
-      if (hit.end <= offset + node.length) { last = [node, hit.end - offset]; break; }
-      offset += node.length;
-    }
-    if (!first || !last) return;
-    const range = document.createRange(); range.setStart(...first); range.setEnd(...last);
-    const selection = getSelection(); selection.removeAllRanges(); selection.addRange(range);
-    first[0].parentElement.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }
-  function listing() {
-    composeKind = '';
-    content.replaceChildren(); message('');
-    content.append(el('p', '본문에서 문장을 선택하면 메모, AI 질문, 수정 제안을 남길 수 있습니다.'));
-    content.append(button('수정 제안 내려받기', async () => {
-      try {
-        const data = await api('/api/proposals/export'), blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob), link = el('a'); link.href = url; link.download = 'book-proposals.json'; link.click(); URL.revokeObjectURL(url);
-      } catch (error) { message(error.message); }
-    }));
-    if (!threads.length) content.append(el('p', '이 장에 남긴 메모가 아직 없습니다.'));
-    for (const thread of threads) {
-      const box = el('section', undefined, 'book-collab-thread');
-      const label = { open: '검토 대기', resolved: '해결됨', accepted: '채택됨', rejected: '보류됨' }[thread.status];
-      box.append(el('strong', (thread.kind === 'proposal' ? '수정 제안' : '메모') + ' · ' + label),
-        el('small', `${thread.author_name} · ${new Date(thread.created_at).toLocaleString('ko-KR')}`),
-        el('blockquote', thread.anchor.exact), button('본문 위치 보기', () => highlight(thread.anchor)), el('p', thread.body));
-      if (thread.replacement) box.append(el('div', thread.replacement, 'book-collab-replacement'));
-      const hit = locate(article.textContent, thread.anchor);
-      if (hit.status === 'missing' || hit.status === 'ambiguous') box.append(el('p', '이전 판의 메모 · 원래 문장 위치를 다시 확인해 주세요.', 'book-collab-stale'));
-      for (const reply of thread.replies) {
-        const item = el('div', undefined, 'book-collab-reply'); item.append(el('small', reply.author_name), el('p', reply.body)); box.append(item);
-      }
-      const form = el('form'), input = el('textarea'); input.placeholder = '답글'; input.setAttribute('aria-label', '답글'); input.maxLength = 6000; input.required = true;
-      const submit = el('button', '답글 남기기'); submit.type = 'submit'; submit.disabled = !user; input.disabled = !user; form.append(input, submit);
-      form.addEventListener('submit', async event => {
-        event.preventDefault(); submit.disabled = true;
-        try { await api(`/api/threads/${thread.id}/replies`, { method: 'POST', body: JSON.stringify({ body: input.value }) }); await load(); }
-        catch (error) { message(error.message); } finally { submit.disabled = false; }
-      }); box.append(form);
-      if (user?.id === thread.author_id) box.append(button('내 메모 삭제', async () => {
-        if (!confirm('이 메모와 내가 남긴 답글을 삭제할까요?')) return;
-        try { await api('/api/threads/' + thread.id, { method: 'DELETE' }); await load(); }
-        catch (error) { message(error.message); }
-      }));
-      content.append(box);
-    }
-  }
-  function compose(kind) {
-    composeKind = kind;
-    panel.hidden = false; menu.hidden = true; message(''); authUI(); content.replaceChildren();
-    if (!selected) { listing(); return message('먼저 본문에서 문장을 선택해 주세요.'); }
-    const anchor = structuredClone(selected);
-    content.append(button('이 장의 메모 보기', listing), el('h3', { comment: '메모 남기기', ask: '내 AI에 질문하기', proposal: '수정 제안' }[kind]), el('blockquote', anchor.exact));
-    const form = el('form'), input = el('textarea'); input.required = true; input.maxLength = kind === 'ask' ? 2000 : 6000;
-    input.placeholder = kind === 'ask' ? '어떤 부분이 궁금한가요?' : kind === 'proposal' ? '수정 이유' : '메모'; input.setAttribute('aria-label', input.placeholder);
-    const replacement = el('textarea'); replacement.maxLength = 6000; replacement.required = true; replacement.value = anchor.exact; replacement.setAttribute('aria-label', '제안하는 문장');
-    input.disabled = kind !== 'ask' && !user; replacement.disabled = !user;
-    if (kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement);
-    const submit = el('button', kind === 'ask' ? '질문 꾸러미 만들기' : '남기기'); submit.type = 'submit';
-    submit.disabled = kind !== 'ask' && !user;
-    if (kind === 'ask') content.append(el('p', '선택 문장과 관련 절을 질문과 함께 복사해 사용하는 Claude·Codex·agy 등에 붙여 넣으세요. 이 사이트가 AI를 직접 호출하지 않습니다.'));
-    form.append(input, submit); content.append(form); input.focus();
-    form.addEventListener('submit', async event => {
-      event.preventDefault(); submit.disabled = true;
-      try {
-        if (kind === 'ask') {
-          message('함께 물어볼 교재 내용을 준비하고 있습니다.');
-          const data = await api('/api/context', { method: 'POST', body: JSON.stringify({ page: pageName, anchor, question: input.value }) });
-          const packet = ['다음 VLIW 교재 자료를 바탕으로 질문에 한국어로 설명해 주세요. 자료에서 확인할 수 없는 내용은 구분해 주세요.', '질문: ' + input.value, '선택한 문장: ' + anchor.exact,
-            '교재: ' + location.origin + '/course/' + pageName + (anchor.section ? '#' + anchor.section : ''),
-            ...data.sources.map(source => '[' + source.id + '] ' + source.title + '\n' + location.origin + '/course/' + source.page + (source.section ? '#' + source.section : '') + '\n' + source.text)].join('\n\n');
-          const answer = el('section', undefined, 'book-collab-answer');
-          const output = el('textarea'); output.value = packet; output.readOnly = true; output.setAttribute('aria-label', 'AI에 붙여 넣을 질문과 교재 내용');
-          answer.append(button('질문과 교재 내용 복사', async () => {
-            try { await navigator.clipboard.writeText(packet); message('복사했습니다. 사용하시는 AI에 붙여 넣어 질문해 주세요.'); }
-            catch { output.focus(); output.select(); message('아래 내용을 선택했습니다. 복사해서 사용하시는 AI에 붙여 넣어 주세요.'); }
-          }), output);
-          content.querySelector('.book-collab-answer')?.remove(); content.append(answer); message('아래 복사 버튼으로 질문과 근거를 함께 가져갈 수 있습니다.');
-        } else {
-          await api('/api/threads', { method: 'POST', body: JSON.stringify({ page: pageName, revision, anchor, kind, body: input.value, replacement: replacement.value }) }); await load();
-        }
-      } catch (error) { message(error.message); } finally { submit.disabled = false; }
+  function open() { preview.hidden = true; toolbar.hidden = true; panel.hidden = false; authUI(); }
+  function authUI(edit = false) {
+    auth.replaceChildren();
+    if (user && !edit) { auth.append(avatar(user.name, user.id), el('span', user.name), button('이름 변경', () => authUI(true), 'note-quiet')); return; }
+    const form = el('form'), input = el('input'); input.placeholder = '표시할 이름'; input.setAttribute('aria-label', '표시할 이름'); input.required = true; input.maxLength = 40; input.value = user?.name || '';
+    const submit = el('button', user ? '변경' : '이름 설정'); submit.type = 'submit'; submit.disabled = !config.commentsReady; form.append(input, submit);
+    if (user) form.append(button('취소', () => authUI()));
+    auth.append(form, el('small', '로그인 없이 참여합니다. 메모는 공개되며 이름은 본인 인증을 거치지 않습니다.'));
+    form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true;
+      try { user = await api('/api/session', { method: 'POST', body: JSON.stringify({ name: input.value }) }); authUI(); if (view === 'compose') compose(draftKind); else await refresh(); }
+      catch (error) { message(error.message); } finally { submit.disabled = false; }
     });
   }
-  authUI();
-  try { user = await api('/api/me'); } catch { user = null; }
-  authUI();
+  function blockFor(node) { const element = node?.nodeType === 1 ? node : node?.parentElement; return element?.closest('[data-note-block]') || null; }
+  function anchorFor(block) {
+    const before = document.createRange(); before.selectNodeContents(article); before.setEnd(block, 0);
+    const start = before.toString().length, end = start + Math.min(block.textContent.length, 1800);
+    return quote(article.textContent, start, end, sectionFor(article, block));
+  }
+  function chooseBlock(block) { activeBlock = block; selected = anchorFor(block); }
+  function chooseSelection() {
+    const s = getSelection(); if (!s?.rangeCount || s.isCollapsed) return false;
+    const r = s.getRangeAt(0); if (!article.contains(r.startContainer) || !article.contains(r.endContainer)) return false;
+    const block = blockFor(r.startContainer); if (!block || !s.toString().trim()) return false;
+    if (s.toString().length > 2000) { message('한 번에 2,000자 이내의 문장을 선택해 주세요.'); return false; }
+    const before = document.createRange(); before.selectNodeContents(article); before.setEnd(r.startContainer, r.startOffset);
+    const start = before.toString().length;
+    selected = quote(article.textContent, start, start + r.toString().length, sectionFor(article, block)); activeBlock = block;
+    const rect = r.getBoundingClientRect(); toolbar.style.left = Math.max(8, Math.min(rect.left, innerWidth - 235)) + 'px'; toolbar.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - 60)) + 'px';
+    return true;
+  }
+  document.addEventListener('selectionchange', () => { if (!getSelection()?.isCollapsed) setTimeout(() => { if (chooseSelection()) toolbar.hidden = false; }, 80); });
+  document.addEventListener('pointerup', e => {
+    if (panel.contains(e.target) || toolbar.contains(e.target) || rail.contains(e.target) || preview.contains(e.target)) return;
+    setTimeout(() => { toolbar.hidden = !chooseSelection(); if (toolbar.hidden && e.pointerType === 'touch') { const b = blockFor(e.target); if (b) { chooseBlock(b); for (const m of markers) m.classList.toggle('active', m._block === b); } } }, 0);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { panel.hidden = true; toolbar.hidden = true; preview.hidden = true; } });
+  function jump(thread) {
+    const hit = locate(article.textContent, thread.anchor);
+    if (!['exact', 'moved'].includes(hit.status)) return message('원래 문장이 바뀌었습니다. 저장된 인용문을 참고해 주세요.');
+    const r = rangeAt(article, hit.start, hit.end); if (!r) return;
+    let node = r.startContainer.parentElement; for (let p = node; p; p = p.parentElement) if (p.tagName === 'DETAILS') p.open = true;
+    node.scrollIntoView({ block: 'center', behavior: 'smooth' }); activeBlock = blockFor(node); selected = thread.anchor;
+  }
+  async function refresh() {
+    const d = await api('/api/threads?page=' + encodeURIComponent(page)); threads = d.threads; decorate();
+    if (view === 'list') listing();
+  }
+  function authorLine(name, id, created, updated) {
+    const line = el('div', undefined, 'note-author'); line.append(avatar(name, id), el('strong', name));
+    if (created) { const t = el('time', new Date(created).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (updated && updated !== created ? ' · 수정됨' : '')); t.dateTime = created; line.append(t); }
+    return line;
+  }
+  function actions(row, reply = false) {
+    const bar = el('div', undefined, 'note-actions');
+    if (user?.id !== row.author_id || row.deleted_at) return bar;
+    bar.append(button('수정', () => edit(row, reply), 'note-quiet'), button('삭제', async () => {
+      if (!confirm(reply ? '이 답글을 삭제할까요?' : '이 메모를 삭제할까요? 다른 독자의 답글은 남습니다.')) return;
+      try { await api((reply ? '/api/replies/' : '/api/threads/') + row.id, { method: 'DELETE' }); await refresh(); }
+      catch (error) { message(error.message); }
+    }, 'note-quiet'));
+    return bar;
+  }
+  function listing(focusId) {
+    view = 'list'; draftKind = ''; message(''); content.replaceChildren();
+    heading.textContent = activeBlock ? '이 문단의 메모' : '전체 메모';
+    const tabs = el('div', undefined, 'note-filters');
+    tabs.append(button('전체 ' + threads.length, () => { activeBlock = null; listing(); }, !activeBlock ? 'selected' : ''), button('이 문단', () => { if (!activeBlock && selected) activeBlock = blockFor(rangeAt(article, selected.start, selected.end)?.startContainer); listing(); }, activeBlock ? 'selected' : ''));
+    content.append(tabs);
+    if (selected) { const add = el('div', undefined, 'note-add'); add.append(button('＋ 메모', () => compose('comment')), button('수정 제안', () => compose('proposal'))); content.append(add); }
+    else content.append(el('p', '문장을 선택하거나 문단 옆 ＋ 버튼을 눌러 메모를 남기세요.', 'note-hint'));
+    const visible = activeBlock ? blockThreads.get(activeBlock) || [] : threads;
+    if (!visible.length) content.append(el('p', '아직 메모가 없습니다. 첫 의견을 남겨 보세요.', 'note-empty'));
+    for (const thread of visible) {
+      const box = el('section', undefined, 'book-collab-thread'); box.dataset.thread = thread.id; box.style.setProperty('--hue', authorHue(thread.author_id));
+      box.append(authorLine(thread.author_name, thread.author_id, thread.created_at, thread.updated_at));
+      if (thread.kind === 'proposal') box.append(el('span', '수정 제안', 'note-kind'));
+      const cited = button(thread.anchor.exact, () => jump(thread), 'note-quote'); cited.title = '본문 위치 보기'; box.append(cited);
+      box.append(el('p', thread.deleted_at ? '작성자가 삭제한 메모입니다.' : thread.body, thread.deleted_at ? 'note-deleted' : 'note-text'));
+      if (thread.replacement && !thread.deleted_at) box.append(el('div', thread.replacement, 'book-collab-replacement'));
+      const hit = locate(article.textContent, thread.anchor); if (!['exact', 'moved'].includes(hit.status)) box.append(el('small', '이전 판의 메모 · 원래 문장이 바뀌었습니다.', 'book-collab-stale'));
+      box.append(actions(thread));
+      for (const reply of thread.replies) { const item = el('div', undefined, 'book-collab-reply'); item.dataset.reply = reply.id; item.append(authorLine(reply.author_name, reply.author_id, reply.created_at, reply.updated_at), el('p', reply.body, 'note-text'), actions(reply, true)); box.append(item); }
+      const form = el('form', undefined, 'note-reply-form'), input = el('textarea'); input.placeholder = user ? '답글을 남겨 보세요' : '위에서 이름을 설정하면 답글을 남길 수 있습니다'; input.setAttribute('aria-label', '답글'); input.required = true; input.maxLength = 6000; input.disabled = !user; input.rows = 2;
+      const submit = el('button', '답글 남기기'); submit.type = 'submit'; submit.disabled = !user; form.append(input, submit); box.append(form);
+      form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { await api('/api/threads/' + thread.id + '/replies', { method: 'POST', body: JSON.stringify({ body: input.value }) }); await refresh(); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
+      content.append(box);
+    }
+    const exportButton = button('수정 제안 내려받기', async () => {
+      try { const data = await api('/api/proposals/export'); const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' })); const a = el('a'); a.href = url; a.download = 'book-proposals.json'; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); } catch (error) { message(error.message); }
+    }, 'note-export'); content.append(exportButton);
+    if (focusId) requestAnimationFrame(() => content.querySelector('[data-thread="' + focusId + '"]')?.scrollIntoView({ block: 'nearest' }));
+  }
+  function compose(kind) {
+    if (!selected) return;
+    view = 'compose'; draftKind = kind; open(); message(''); content.replaceChildren(); heading.textContent = kind === 'proposal' ? '수정 제안' : '메모 남기기';
+    content.append(button('‹ 메모로 돌아가기', () => listing(), 'note-quiet'), el('blockquote', selected.exact, 'note-compose-quote'));
+    const anchor = structuredClone(selected), form = el('form'), input = el('textarea'); input.maxLength = 6000; input.required = true; input.rows = 5; input.placeholder = kind === 'proposal' ? '수정 이유를 적어 주세요' : '의견이나 질문을 남겨 주세요'; input.setAttribute('aria-label', kind === 'proposal' ? '수정 이유' : '메모'); input.disabled = !user;
+    const replacement = el('textarea'); replacement.rows = 5; replacement.value = anchor.exact; replacement.required = true; replacement.maxLength = 6000; replacement.setAttribute('aria-label', '제안하는 문장'); replacement.disabled = !user;
+    if (kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement, el('label', '수정 이유'));
+    const submit = el('button', kind === 'proposal' ? '제안 남기기' : '메모 남기기'); submit.type = 'submit'; submit.disabled = !user; form.append(input, submit); content.append(form);
+    form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { const r = await api('/api/threads', { method: 'POST', body: JSON.stringify({ page, revision, anchor, kind, body: input.value, replacement: replacement.value }) }); view = 'list'; await refresh(); listing(r.id); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
+    panel.scrollTop = 0; if (user) input.focus();
+  }
+  function edit(row, reply) {
+    view = 'edit'; open(); message(''); content.replaceChildren(); heading.textContent = reply ? '답글 수정' : row.kind === 'proposal' ? '제안 수정' : '메모 수정';
+    content.append(button('‹ 취소', () => listing(), 'note-quiet'));
+    const form = el('form'), input = el('textarea'); input.value = row.body; input.rows = 6; input.maxLength = 6000; input.required = true; input.setAttribute('aria-label', '수정할 내용');
+    const replacement = el('textarea'); replacement.value = row.replacement || ''; replacement.rows = 5; replacement.maxLength = 6000; replacement.required = true; replacement.setAttribute('aria-label', '제안하는 문장');
+    if (!reply && row.kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement);
+    const submit = el('button', '수정 저장'); submit.type = 'submit'; form.append(input, submit); content.append(form);
+    form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { await api((reply ? '/api/replies/' : '/api/threads/') + row.id, { method: 'PATCH', body: JSON.stringify({ body: input.value, replacement: replacement.value, expected_updated_at: row.updated_at || row.created_at }) }); view = 'list'; await refresh(); } catch (error) { message(error.message); } finally { submit.disabled = false; } }); input.focus();
+  }
+  function previewFor(block, marker) {
+    const list = blockThreads.get(block) || []; if (!list.length || !panel.hidden || matchMedia('(hover: none)').matches) return;
+    clearTimeout(hoverTimer); preview.replaceChildren();
+    for (const thread of list.slice(0, 3)) { const card = button('', () => { chooseBlock(block); listing(thread.id); open(); }, 'note-preview-item'); card.append(authorLine(thread.author_name, thread.author_id), el('p', thread.deleted_at ? '삭제된 메모에 답글이 남아 있습니다.' : thread.body.slice(0, 180)), el('small', (thread.kind === 'proposal' ? '수정 제안 · ' : '') + '답글 ' + thread.replies.length)); preview.append(card); }
+    const r = marker.getBoundingClientRect(); preview.style.left = Math.max(8, Math.min(r.left - 310, innerWidth - 330)) + 'px'; preview.style.top = Math.max(8, Math.min(r.top, innerHeight - 280)) + 'px'; preview.hidden = false;
+  }
+  function hidePreview() { hoverTimer = setTimeout(() => { preview.hidden = true; }, 180); }
+  preview.addEventListener('pointerenter', () => clearTimeout(hoverTimer)); preview.addEventListener('pointerleave', hidePreview);
+  article.addEventListener('pointerover', e => { const b = blockFor(e.target); if (!b || b === blockFor(e.relatedTarget)) return; const m = markers.find(m => m._block === b); if (m) { markers.forEach(x => x.classList.toggle('active', x === m)); previewFor(b, m); } });
+  article.addEventListener('pointerleave', hidePreview);
+  function decorate() {
+    const text = article.textContent; marked.clear(); blockThreads = new Map();
+    for (const name of highlightNames) if (globalThis.CSS?.highlights) CSS.highlights.delete(name); highlightNames.clear();
+    const colors = new Map();
+    for (const thread of threads) {
+      const hit = locate(text, thread.anchor); if (!['exact', 'moved'].includes(hit.status)) continue;
+      const range = rangeAt(article, hit.start, hit.end); if (!range) continue;
+      const block = blockFor(range.startContainer); if (!block) continue;
+      for (const touched of blocks.filter(b => range.intersectsNode(b))) { if (!blockThreads.has(touched)) blockThreads.set(touched, []); blockThreads.get(touched).push(thread); }
+      marked.set(thread.id, range);
+      const hue = authorHue(thread.author_id), name = 'book-note-' + hue;
+      if (!colors.has(name)) colors.set(name, { hue, ranges: [] }); colors.get(name).ranges.push(range);
+    }
+    highlightStyle.textContent = '';
+    if (globalThis.CSS?.highlights && globalThis.Highlight) for (const [name, { hue, ranges }] of colors) { CSS.highlights.set(name, new Highlight(...ranges)); highlightNames.add(name); highlightStyle.textContent += `::highlight(${name}){background-color:hsl(${hue} 75% 78% / .42);text-decoration:underline hsl(${hue} 45% 55% / .6);}`; }
+    dock.textContent = '메모 · 제안' + (threads.length ? ' ' + threads.length : '');
+    position();
+  }
+  function indexBlocks() {
+    blocks = Array.from(article.querySelectorAll('p,li,pre,figcaption,h2,h3,td')).filter(n => !n.closest('[data-widget],[data-reservation-demo],svg,.bibliography,nav,.pager') && !n.querySelector('p,pre,li') && n.textContent.trim().length >= 2);
+    rail.replaceChildren(); markers = blocks.map((block, i) => { block.dataset.noteBlock = String(i); const marker = button('＋', () => { chooseBlock(block); if (blockThreads.get(block)?.length) { listing(); open(); } else compose('comment'); }, 'note-marker'); marker._block = block; marker.addEventListener('pointerenter', () => previewFor(block, marker)); marker.addEventListener('pointerleave', hidePreview); marker.addEventListener('focus', () => previewFor(block, marker)); marker.addEventListener('blur', hidePreview); rail.append(marker); return marker; });
+    decorate();
+  }
+  function position() {
+    for (const marker of markers) { const block = marker._block, r = block.getBoundingClientRect(), list = blockThreads.get(block) || []; marker.hidden = r.height === 0 || r.width === 0; marker.style.left = Math.max(0, Math.min(r.right + 5, innerWidth - 38)) + 'px'; marker.style.top = (scrollY + r.top + 1) + 'px'; marker.textContent = list.length ? '▤ ' + list.length : '＋'; marker.classList.toggle('has-notes', !!list.length); marker.setAttribute('aria-label', (list.length ? '메모 ' + list.length + '개 보기: ' : '이 문단에 메모 남기기: ') + block.textContent.trim().slice(0, 35)); if (list.length) marker.style.setProperty('--hue', authorHue(list[0].author_id)); }
+    rail.querySelectorAll('.note-highlight-fallback').forEach(n => n.remove());
+    if (!globalThis.CSS?.highlights) for (const thread of threads) { const range = marked.get(thread.id); if (!range) continue; for (const r of range.getClientRects()) { const n = el('span', undefined, 'note-highlight-fallback'); Object.assign(n.style, { left: r.left + 'px', top: scrollY + r.top + 'px', width: r.width + 'px', height: r.height + 'px', background: `hsl(${authorHue(thread.author_id)} 75% 75% / .28)` }); rail.append(n); } }
+  }
+  function queuePosition() { if (paintQueued) return; paintQueued = true; requestAnimationFrame(() => { paintQueued = false; position(); }); }
+  window.addEventListener('resize', queuePosition); window.addEventListener('scroll', () => { preview.hidden = true; toolbar.hidden = true; queuePosition(); }, { passive: true });
+  if (globalThis.ResizeObserver) new ResizeObserver(queuePosition).observe(article);
+  let mutationTimer; new MutationObserver(() => { clearTimeout(mutationTimer); mutationTimer = setTimeout(indexBlocks, 150); }).observe(article, { childList: true, subtree: true, characterData: true });
+  user = await api('/api/me').catch(() => null); authUI(); indexBlocks(); await refresh();
+  setInterval(() => { if (!document.hidden && view === 'list' && !content.querySelector('textarea:focus')) refresh().catch(() => {}); }, 30000);
 }

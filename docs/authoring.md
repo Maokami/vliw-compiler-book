@@ -8,7 +8,25 @@ Claude Code에서 다음처럼 요청할 수 있다.
 
 > 이 저장소의 course/BOOKSTYLE.md를 읽고 3장 도입을 개선해 줘. 도식과 위젯, 정의 번호와 링크를 보존하고 변경분을 검증해 줘.
 
-## Artifact의 수정을 Git으로 가져오기
+## Artifact HTML 내보내기 뒤 자동 반영
+
+이 Mac에 설치한 `local.vliw-book.artifact-sync` LaunchAgent가 30초마다 Downloads의 새 `VLIW*.html`을 확인한다. 설치 전에 있던 파일은 가져오지 않는다. 사용자는 Artifact 제목 메뉴에서 **내보내기 → HTML**만 실행하면 된다. Mac이 켜져 있고 사용자 로그인 상태여야 한다. 휴대폰이나 다른 컴퓨터에서 내려받은 파일은 이 Mac의 Downloads로 옮겨야 감지된다.
+
+감지 후에는 공통 기준판·현재 원본·새 내보내기를 3방향 병합한다. 깨끗한 main 브랜치일 때만 원본을 반영하고, 빌드·검사·위젯 대조가 통과하면 해당 변경만 Git에 커밋·push한다. 다른 작업자가 편집 중이면 기다린다. 충돌·검사 실패는 `build/artifact-watch-state.json`에 기록하고 게시하지 않는다. 검사에 실패한 자체 변경은 다른 편집을 덮어쓰지 않는 범위에서 복원한다.
+
+GitHub의 `Check textbook` 검사가 통과하면 `Publish textbook content`가 검증된 커밋의 본문·자산을 전용 서버 인증으로 R2에 게시하고 `/api/content/status`에서 커밋·revision을 확인한다. PR의 비검증 내용에는 게시 키를 제공하지 않는다. 늦게 끝난 옛 커밋은 최신 커밋을 덮어쓰지 않는다. 본문 릴리스는 댓글 DB와 메모 UI·서버 코드를 바꾸지 않는다.
+
+```sh
+python3 tools/watch_artifact.py --status
+# 수동으로 한 번 확인
+python3 tools/watch_artifact.py --once
+# 이 Mac에 다시 설치할 때
+python3 tools/install_artifact_watch.py
+```
+
+LaunchAgent 로그는 `build/artifact-watch.log`, 오류 로그는 `build/artifact-watch-errors.log`다. 충돌 시에는 아래 수동 가져오기 절차로 비교·해결하고 검증·커밋한다. HTML 자동 내보내기 자체나 Artifact 편집 이벤트의 직접 연결은 제공하지 않는다. 개인 Artifact 내용의 자동 다운로드 API는 확인되지 않았으며, 공식 Compliance 내용 API는 Enterprise 데이터용이다.
+
+## Artifact의 수정을 수동으로 가져오기
 
 1. Artifact 제목 메뉴에서 **내보내기 → HTML**을 선택한다. PDF나 Markdown은 위젯·원본 구조를 보존하는 이전 형식이 아니다.
 2. `python3 tools/artifact_sync.py "교재.html"`로 비교한다.
@@ -38,4 +56,4 @@ python3 tools/artifact_sync.py build/artifact/book.html --record-baseline
 
 `public/`의 Python 구현과 본문의 구현 인용은 최초 이전 시점의 스냅샷이다. `vliw-lab`의 Lean 이식이 진행되어도 자동으로 교체하지 않는다. 새 구현의 출력·예제·인용을 대조한 뒤 교재와 스냅샷을 함께 갱신하고 참조 커밋을 기록한다.
 
-잘못된 편집은 해당 교재 커밋에 `git revert <commit>`을 적용하고 검사·재게시한다. DB는 유지되며, 원래 문장을 다시 찾을 수 없는 댓글은 이전 판 메모로 표시한다. Sites 배포 이력으로 되돌리는 경우에도 그 배포의 원본 커밋을 확인한다.
+잘못된 편집은 해당 교재 커밋에 `git revert <commit>`을 적용하고 검사·push한다. 새 revert 커밋의 검사 후 본문이 다시 게시된다. DB는 유지되며, 원래 문장을 다시 찾을 수 없는 댓글은 이전 판 메모로 표시한다. Sites 배포 이력으로 되돌리는 경우에도 그 배포의 원본 커밋을 확인한다.
