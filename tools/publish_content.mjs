@@ -1,0 +1,15 @@
+import { readFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+const token = process.env.BOOK_PUBLISH_TOKEN;
+if (!token) throw Error('BOOK_PUBLISH_TOKEN is required');
+const assets = JSON.parse(await readFile('build/assets.json', 'utf8'));
+const corpus = JSON.parse(await readFile('build/corpus.json', 'utf8'));
+const source_commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+const sequence = Number(execFileSync('git', ['rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim());
+const origin = process.env.BOOK_ORIGIN || 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site';
+const data = { source_commit, sequence, revision: corpus.revision, pages: [...new Set(corpus.sections.map(s => s.page))], assets: Object.fromEntries(Object.entries(assets).filter(([path]) => path.startsWith('/course/'))) };
+const response = await fetch(origin + '/api/content/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+if (!response.ok) throw Error('Content publication failed: ' + response.status + ' ' + await response.text());
+const status = await fetch(origin + '/api/content/status', { cache: 'no-store' }).then(r => r.json());
+if (status.source_commit !== source_commit || status.revision !== corpus.revision) throw Error('Published revision did not match the requested source');
+console.log('Published textbook commit ' + source_commit + ', revision ' + corpus.revision);

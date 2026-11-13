@@ -1,0 +1,39 @@
+name: Publish textbook content
+on:
+  workflow_run:
+    workflows: [Check textbook]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: publish-textbook-content
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build
+      - name: Publish validated content
+        env:
+          BOOK_PUBLISH_TOKEN: ${{ secrets.BOOK_PUBLISH_TOKEN }}
+        run: |
+          if [ -z "$BOOK_PUBLISH_TOKEN" ]; then
+            echo "Content publisher is not configured yet; skipping."
+            exit 0
+          fi
+          node tools/publish_content.mjs
