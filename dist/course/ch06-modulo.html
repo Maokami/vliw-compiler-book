@@ -27,15 +27,17 @@
       <p class="roadmap-text"><strong>이 장의 구성.</strong> 6.1절은 본체를 펼쳐 list scheduling하는 방법이 반복 묶음 사이에서 무엇을 잃는지 보이고, 반복을 계속 겹치는 software pipelining을 정의한다. 6.2절은 modulo 스케줄과 그 합법성 조건을 정의하고, 자원 조건을 modulo 예약표로 적는다. 6.3절은 시작 간격의 두 하한 ResMII와 RecMII를 증명하고, 두 하한이 맞지 않는 루프를 든다. 6.4절은 단순한 배치 방법이 실패하는 지점을 보인 뒤 Rau의 반복 modulo 스케줄링을 다루고, 6.5절은 수명을 줄이려는 Swing modulo scheduling의 순서 매기기를 본다. 6.6절은 스케줄을 prologue, kernel, epilogue로 펼치는 방법과 레지스터 이름, 하드웨어 지원, 짧은 반복 수를 다룬다. 6.7절은 하한 자체를 낮추는 변환을 보고, 6.8절은 LLVM, GCC, AMD Peano의 구현을 읽는다.</p>
 
       <h2 id="swp"><span class="sec">6.1</span>software pipelining</h2>
-      <p>5장의 방법을 루프에 쓰는 가장 쉬운 길은 본체를 U번 펼친 뒤 펼친 본체를 list scheduling하는 것이다. 이 방법이 무엇을 남기는지 예제로 보자.</p>
+      <p>본체를 몇 번 펼쳐 list scheduling하면 서로 다른 반복의 연산을 함께 배치할 수 있다. 다만 각 묶음을 끝까지 실행한 뒤 다음 묶음을 시작하면, 묶음 사이에서 겹칠 기회를 놓친다.</p>
       <div class="example"><span class="head">예제 6.1 (펼친 본체 사이의 이음매)</span>
-        <p>예제 루프의 본체를 U번 펼치면 반복 U개짜리 직선 코드가 되고, 5장의 list scheduling은 이것을 U + 6 cycle에 끝낸다(성질 1.1의 식). 펼친 본체를 루프로 돌리면 한 번 돌 때마다 U개의 반복을 처리하고, 다음 번은 앞 번이 끝난 뒤에 시작한다. 반복당 시간은 (U + 6)/U = 1 + 6/U다. U = 1이면 7, U = 4이면 2.5, U = 12이면 1.5다. 매 묶음의 끝에서 파이프라인이 비워졌다가 다음 묶음의 처음에 다시 채워지기 때문에 6 cycle의 이음매가 묶음마다 생긴다. U를 키우면 이음매의 몫은 줄지만 코드는 U에 비례해 커지고, N이 U의 배수가 아니면 나머지 반복을 따로 처리해야 한다.</p>
+        <p>예제 루프의 본체를 U번 펼치면 반복 U개짜리 직선 코드가 되고, 5장의 list scheduling은 이것을 U + 6 cycle에 끝낸다(성질 1.1). 여기서는 <strong>앞 묶음이 모두 끝난 뒤 다음 묶음을 시작한다</strong>고 하자. 반복당 시간은 (U + 6)/U = 1 + 6/U다. U = 1이면 7, U = 4이면 2.5, U = 12이면 1.5다.</p>
+        <p>묶음마다 파이프라인을 비우고 다시 채우는 6 cycle을 낸다. U를 키우면 이 비용의 몫은 줄지만 코드는 커지고, N이 U의 배수가 아니면 나머지 반복을 따로 처리해야 한다. 펼치기 자체가 이 대기를 강제하는 것은 아니다. 묶음 사이도 겹치도록 스케줄하면 이 비용을 줄일 수 있다.</p>
       </div>
-      <p>이음매를 없애려면 한 묶음이 끝나기를 기다리지 말고 반복을 계속 겹쳐야 한다. Allan 외의 개관은 이 생각을 연산 A, B, C로 된 루프로 설명한다. 루프 {ABC}<sup>n</sup>은 A{BCA}<sup>n−1</sup>BC와 같고, 새 본체 BCA는 연산은 그대로이되 서로 다른 반복에서 온 연산들로 이루어진다<cite data-ref="allan1995" data-loc="초록"></cite>.</p>
+      <p>반복을 계속 겹치면 파이프라인을 처음과 끝에서만 채우고 비울 수 있다. Allan 외는 연산열 {ABC}<sup>n</sup>을 A{BCA}<sup>n−1</sup>BC로 다시 묶어 이 생각을 설명한다<cite data-ref="allan1995" data-loc="초록"></cite>. 연산의 순서를 바꾸지 않아도 새 본체 BCA에는 서로 다른 원래 반복의 연산이 들어간다. 실제 병렬 배치는 그 연산들 사이의 의존과 자원 조건까지 만족해야 한다.</p>
       <div class="def"><span class="head">정의 6.1 (software pipelining)</span>
         <p>루프를 바꾸어 연속한 반복들의 연산이 시간적으로 겹치게 실행되도록 하는 변환을 software pipelining이라 한다. 바꾼 루프에서 반복되는 본문을 kernel이라 하며, kernel 한 번에는 원래 루프의 여러 반복에서 온 연산이 들어 있다.</p>
       </div>
       <p>software pipelining을 얻는 방법은 여럿이다. 이 장은 그 가운데 가장 널리 쓰이는 modulo scheduling을 다룬다. 반복 하나의 스케줄을 하나 정하고, 모든 반복이 같은 스케줄로 일정한 간격마다 시작한다고 보는 방법이다. 이 틀은 Rau·Glaeser가 처음 제안했고<cite data-ref="rau1981" data-loc="초록"></cite><cite data-ref="ruttenberg1996" data-loc="1절"></cite>, Lam이 VLIW 기계의 컴파일러에서 실용화했다<cite data-ref="lam1988" data-loc="software pipelining과 modulo variable expansion 절"></cite>. Aho 외의 10.5절이 같은 내용을 교과서로 정리한다<cite data-ref="aho2006" data-loc="10.5.1–10.5.2절"></cite>. 그림 6.1은 예제 루프를 매 cycle 반복 하나씩 시작하도록 겹친 실행이다.</p>
+      <p>그림 6.1에서는 반복을 1 cycle마다 시작한다. 이 간격을 <strong>II</strong>라 한다. 각 반복의 시간표를 II cycle씩 나눈 구간이 <strong>stage</strong>이고, 여기서는 cycle 0부터 6까지 일곱 stage가 있어 SC = 7이다. 처음에는 일부 stage만 일하고(prologue), 가운데에서는 모두 겹치며(kernel), 새 반복을 그만 시작하면 남은 stage가 차례로 끝난다(epilogue).</p>
       <figure class="diagram frames wide">
         <div class="frame" data-caption="cycle 0 (prologue): 반복 0이 L0으로 시작한다. bundle에는 L 하나뿐이고 나머지 세 slot은 비어 있다.">
           <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 0까지 발행된 연산">
@@ -247,15 +249,23 @@
       <p>그림의 반복들은 모두 같은 모양 {L: 0, M: 2, A: 5, S: 6}을 1 cycle씩 밀어 놓은 것이다. 그 모양과 간격만 알면 32개 연산의 시간표 전체를 다시 만들 수 있고, 펼친 list 스케줄과 같은 14 cycle에 끝난다. 다음 절은 이 관찰을 정의로 적는다.</p>
 
       <h2 id="definition"><span class="sec">6.2</span>modulo 스케줄과 그 합법성</h2>
-      <p>그림 6.1은 하나의 모양이 모든 반복에서 맞는 경우였다. 모양을 정한 뒤 그것이 모든 반복에서, 그리고 반복 수 N이 무엇이든 맞는지를 어떻게 확인하는지가 이 절의 질문이다.</p>
+      <p>반복 하나의 시간표를 s = {L: 0, M: 2, A: 5, S: 7}, 시작 간격을 II = 2로 두면 각 반복의 발행 시각은 다음과 같다. 다음 반복은 앞 반복이 끝나기 전에 시작하지만, 반복 안의 연산 간격은 같다.</p>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>반복</th><th class="num">L</th><th class="num">M</th><th class="num">A</th><th class="num">S</th></tr></thead>
+        <tbody><tr><td>0</td><td class="num">0</td><td class="num">2</td><td class="num">5</td><td class="num">7</td></tr><tr><td>1</td><td class="num">2</td><td class="num">4</td><td class="num">7</td><td class="num">9</td></tr><tr><td>2</td><td class="num">4</td><td class="num">6</td><td class="num">9</td><td class="num">11</td></tr></tbody>
+      </table></div>
+      <p>반복 k의 시각은 첫 반복의 시각에 2k를 더한 값이다. 이 규칙을 일반화한 것이 modulo 스케줄이다.</p>
       <div class="def"><span class="head">정의 6.2 (modulo 스케줄, 시작 간격, stage)</span>
-        <p>루프 본체의 연산 집합 V에 대한 modulo 스케줄은 함수 s : V → ℕ와 양의 정수 II의 쌍이다. 반복 k(k = 0, 1, …, N − 1)의 연산 v는 cycle σ(v, k) = s(v) + k·II에 발행된다. II를 시작 간격(initiation interval)이라 한다. v의 stage는 ⌊s(v) / II⌋이고, stage 수 SC는 가장 큰 stage에 1을 더한 값이며, v의 행(row)은 s(v) mod II다.</p>
+        <p>루프 본체의 연산 집합 V에 대한 modulo 스케줄은 함수 s : V → ℕ와 양의 정수 II의 쌍이며, 반복 k(k = 0, 1, …, N − 1)의 연산 v를 cycle σ(v, k) = s(v) + k·II에 발행한다. II를 시작 간격(initiation interval)이라 한다.</p>
+        <p>발행 시각 s(v)를 II로 나눌 때의 몫 ⌊s(v)/II⌋를 v의 <strong>stage</strong>, 나머지 s(v) mod II를 <strong>행(row)</strong>이라 한다. stage 수 SC는 가장 큰 stage에 1을 더한 값이다.</p>
       </div>
-      <p>반복이 II cycle마다 하나씩 시작되므로 정상 상태의 처리량은 1/II 반복/cycle이다. 그림 6.1의 스케줄은 II = 1이고 stage는 L 0, M 2, A 5, S 6, SC = 7이다. stage 1, 3, 4에는 연산이 없지만 시간으로는 존재한다. 결과를 기다리는 동안이다. 합법성은 2장의 두 조건 (D), (R)을 모든 반복에 대해 요구하는 것이다. 의존 edge에는 4장의 반복 거리 d(u, v)(정의 4.9)가 붙는다.</p>
+      <p>위 표에서 II = 2이므로 cycle을 [0, 2), [2, 4), [4, 6), [6, 8)로 나누면 stage가 0, 1, 2, 3이다. L은 stage 0의 첫 cycle, M은 stage 1의 첫 cycle, A와 S는 각각 stage 2와 3의 둘째 cycle에 놓인다. 따라서 stage는 0, 1, 2, 3이고, 행은 0, 0, 1, 1이다. stage는 <em>몇 번째 구간인가</em>를, 행은 <em>구간 안의 몇 번째 cycle인가</em>를 나타낸다.</p>
+      <p>반복이 II cycle마다 시작되므로 정상 상태의 처리량은 1/II 반복/cycle이다. 그림 6.1처럼 II = 1이면 stage는 L 0, M 2, A 5, S 6이고 SC = 7이다. 연산이 없는 stage 1, 3, 4도 결과를 기다리는 시간으로 남는다.</p>
+      <p>합법성을 확인할 때는 2장의 (D), (R)을 겹친 모든 반복에 적용한다. 의존에는 4장의 반복 거리 d(u, v)가 붙는다. 자원은 II cycle마다 같은 사용이 되풀이되므로, 예약표를 II개의 행으로 접어 정상 상태의 사용량을 셀 수 있다.</p>
       <div class="def"><span class="head">정의 6.3 (modulo 예약표, modulo reservation table)</span>
         <p>modulo 스케줄 (s, II)의 modulo 예약표는 자원 r과 행 q ∈ {0, …, II − 1}마다</p>
-        <div class="math">MRT(r, q) = Σ<sub>v ∈ V</sub> Σ<sub>k : (s(v) + k) mod II = q</sub> ρ<sub>v</sub>(r, k)</div>
-        <p>로 정한 표다. 곧 각 연산의 예약표(정의 2.5)를 발행 cycle에 놓은 뒤, cycle을 II로 나눈 나머지 칸에 접어 더한 것이다.</p>
+        <div class="math">MRT(r, q) = Σ<sub>v ∈ V</sub> Σ<sub>j : (s(v) + j) mod II = q</sub> ρ<sub>v</sub>(r, j)</div>
+        <p>로 정한 표다. 여기서 j는 발행 후의 상대 시각(offset)이다. 반복 번호 k와 구별한다. 각 연산의 자원 사용을 절대 시각 s(v) + j에 놓고, 그 시각을 II로 나눈 나머지 행 q에 더한다. 자원을 여러 cycle 쓰면 그 사용을 빠짐없이 더한다.</p>
       </div>
       <div class="prop"><span class="head">성질 6.1 (modulo 합법성)</span>
         <p>modulo 스케줄 (s, II)가 모든 반복 수 N ≥ 1에 대해 합법인 것은 다음 두 조건이 성립하는 것과 동치다.</p>
@@ -265,7 +275,13 @@
       </div>
       <p>N이 작으면 (R<sub>II</sub>)는 충분조건일 뿐이다. 겹치는 반복이 적어 접힌 항 가운데 일부만 실제로 같은 cycle에 모이기 때문이다. (D<sub>II</sub>)의 오른쪽 ℓ − d·II는 II가 커질수록 작아진다. 먼 반복으로 가는 edge일수록, 그리고 반복을 드물게 시작할수록 제약이 느슨하다. Aho 외는 반복 사이의 의존이 있는 이런 루프를 do-across 루프라 부른다<cite data-ref="aho2006" data-loc="10.5.4절"></cite>.</p>
       <div class="example"><span class="head">예제 6.2 (같은 bank의 MRT)</span>
-        <p>x와 y가 포트 하나짜리 같은 bank에 있으면 load와 store가 bank0을 함께 쓴다. toy는 II = 2, s = {L: 0, M: 2, A: 5, S: 7}을 찾는다(<code>modulo --shared-memory</code>). 행은 L 0, M 0, A 1, S 1이므로 MRT는 다음과 같다. issue: 행 0에 L, M, 행 1에 A, S. LD 행 0에 L, MUL 행 0에 M, ADD 행 1에 A, ST 행 1에 S, bank0 행 0에 L, 행 1에 S. 모든 칸이 용량 이하다. S를 6에 두면 6 mod 2 = 0이라 bank0의 행 0에 L과 S가 함께 들어가 용량 1을 넘는다. toy의 <code>validate_modulo()</code>는 이 배치를 "modulo resource bank0 at residue 0: demand=2, capacity=1"로 거부한다. S가 홀수 cycle 7로 가는 이유다.</p>
+        <p>x와 y가 포트 하나짜리 같은 bank에 있으면 load와 store가 bank0을 함께 쓴다. toy는 II = 2, s = {L: 0, M: 2, A: 5, S: 7}을 찾는다(<code>modulo --shared-memory</code>). L과 M은 행 0, A와 S는 행 1이다.</p>
+        <div class="tbl-wrap"><table><thead><tr><th>자원</th><th>행 0</th><th>행 1</th><th class="num">cycle당 용량</th></tr></thead><tbody>
+          <tr><td>issue</td><td>L, M: 2</td><td>A, S: 2</td><td class="num">4</td></tr>
+          <tr><td>bank0</td><td>L: 1</td><td>S: 1</td><td class="num">1</td></tr>
+          <tr><td>실행 유닛</td><td>LD, MUL 각각 1</td><td>ADD, ST 각각 1</td><td class="num">각각 1</td></tr>
+        </tbody></table></div>
+        <p>각 행의 수요가 용량을 넘지 않는다. S를 6에 두면 6 mod 2 = 0이므로 L과 S가 bank0의 행 0에 함께 들어간다. 실제로 S<sub>0</sub>와 L<sub>3</sub>가 cycle 6에 같은 bank를 쓴다. toy는 이를 "modulo resource bank0 at residue 0: demand=2, capacity=1"로 거부한다. S를 7로 옮기면 store는 홀수 cycle, load는 짝수 cycle에 실행되어 충돌이 사라진다.</p>
       </div>
       <div class="example"><span class="head">예제 6.3 (자기 자신과의 충돌)</span>
         <p>곱셈이 MUL을 3 cycle 점유하는 기계(<code>--mul-interval 3</code>)에서 M을 s = 2, II = 2로 두면 M은 MUL을 cycle 2, 3, 4에 쓰고, 행으로는 0, 1, 0이다. 행 0에 같은 M이 두 번 접혀 MRT(MUL, 0) = 2가 된다. 시간으로 말하면 반복 k + 1의 M이 cycle 4에 발행될 때 반복 k의 M이 아직 MUL을 쓰고 있다. toy는 "modulo resource MUL at residue 0: demand=2, capacity=1"로 거부한다. II = 3이면 행이 2, 0, 1로 하나씩이라 합법이다. 연산마다 "쓰는 자원의 집합"만 기록하는 검사는 이 충돌을 놓친다. 정의 6.3처럼 예약표의 모든 offset을 접어야 한다.</p>
@@ -299,7 +315,8 @@
       </div>
 
       <h2 id="bounds"><span class="sec">6.3</span>시작 간격의 하한</h2>
-      <p>성질 6.1은 주어진 (s, II)가 합법인지를 판정할 뿐, II를 얼마에서 찾기 시작할지는 말해 주지 않는다. II를 1부터 올리며 매번 s를 찾을 수도 있지만, 어떤 II에서도 해가 없음을 미리 알 수 있다면 그 탐색을 건너뛸 수 있다. 하한은 두 곳에서 나온다. 반복 하나가 쓰는 자원의 양과, 반복 사이의 의존이 이루는 cycle이다.</p>
+      <p>같은 bank를 쓰는 예제는 반복 하나마다 load와 store, 두 번의 접근이 필요하다. bank가 cycle당 한 번만 처리한다면 반복을 평균 2 cycle보다 자주 시작할 수 없다. 이것이 자원에서 나오는 하한이다.</p>
+      <p>의존에서도 하한이 나온다. 다음 반복의 곱셈이 앞 반복의 곱셈 결과를 사용하고 그 지연이 3이라면, 곱셈기가 매 cycle 새 연산을 받아도 이 사슬은 3 cycle마다 한 번만 진행한다. 두 하한은 각각 자원이 처리할 수 있는 양과 다음 값을 기다려야 하는 시간을 센다. II의 탐색은 둘 중 큰 값에서 시작한다.</p>
       <div class="prop"><span class="head">정리 6.1 (자원 하한, ResMII)</span>
         <p>반복 하나가 자원 r을 쓰는 총량을 D(r) = Σ<sub>v</sub> Σ<sub>k</sub> ρ<sub>v</sub>(r, k)라 하자. 모든 합법 modulo 스케줄은 II ≥ ResMII = max<sub>r</sub> ⌈D(r) / c(r)⌉를 만족한다.</p>
         <p class="proof">MRT의 r 행을 모든 q에 대해 더하면, 정의 6.3에서 모든 (v, k) 항이 정확히 한 칸에 들어가므로 Σ<sub>q</sub> MRT(r, q) = D(r)다. (R<sub>II</sub>)에 따라 각 칸이 c(r) 이하이므로 D(r) ≤ II·c(r)이고, II가 정수이므로 올림한다.</p>
@@ -335,7 +352,9 @@
       </table></div>
       <p>recurrence kernel은 곱셈 R 하나가 자기 결과를 다음 반복에서 읽는 루프다. MUL은 매 cycle 새 곱셈을 받을 수 있는데도 같은 값을 갱신하는 사슬은 3 cycle마다 한 번만 나아간다. 4장의 y[i] = y[i − 2]·3은 L = 6, D = 2라서 RecMII가 3이다(예제 4.9). 표 6.1의 다섯 kernel은 모두 II가 MII와 같다. 그러나 이것이 언제나 성립하지는 않는다.</p>
       <div class="example"><span class="head">예제 6.4 (MII가 달성되지 않는 루프)</span>
-        <p>이 예제에서는 덧셈의 지연을 2, ADD 점유를 1 cycle로 둔다. 덧셈 a, b가 ADD 하나를 쓰고, b가 a의 결과를 지연 2 뒤에 읽으며(a → b ⟨2, 0⟩), 다음 반복의 a가 b가 읽던 레지스터를 덮어쓴다고 하자(b → a ⟨0, 1⟩, LEQ 모델의 반의존, 표 4.1). ResMII는 덧셈 둘이 ADD 하나를 쓰므로 2이고, RecMII는 ⌈(2 + 0)/1⌉ = 2다. 그러나 II = 2에서 (D<sub>II</sub>)는 s(b) − s(a) ≥ 2와 s(a) − s(b) ≥ 0 − 2를 요구하므로 s(b) = s(a) + 2다. 두 연산의 행이 같아져 MRT(ADD, ·)가 2가 되므로 II = 2는 불가능하다. II = 3이면 s(b) − s(a) ∈ {2, 3}이고 s = {a: 0, b: 2}가 합법이다. toy도 ResMII 2, RecMII 2, II 3을 낸다. 두 하한은 각각 자원과 의존을 따로 보았고, 둘이 함께 거는 제약은 어느 쪽에도 들어 있지 않다. 5장의 성질 5.5(나)가 직선 코드에서 보인 것과 같은 현상이다.</p>
+        <p>이 예제에서는 덧셈의 지연을 2, ADD 점유를 1 cycle로 둔다. 덧셈 a, b가 ADD 하나를 쓰고, b가 a의 결과를 지연 2 뒤에 읽으며(a → b ⟨2, 0⟩), 다음 반복의 a가 b가 읽던 레지스터를 덮어쓴다고 하자(b → a ⟨0, 1⟩, LEQ 모델의 반의존, 표 4.1). ResMII는 덧셈 둘이 ADD 하나를 쓰므로 2이고, RecMII는 ⌈(2 + 0)/1⌉ = 2다.</p>
+        <p>II = 2에서 (D<sub>II</sub>)는 s(b) − s(a) ≥ 2와 s(a) − s(b) ≥ 0 − 2를 요구하므로 s(b) = s(a) + 2다. 두 연산의 행이 같아져 MRT(ADD, ·)가 2가 되므로 II = 2는 불가능하다.</p>
+        <p>II = 3이면 s(b) − s(a) ∈ {2, 3}이고 s = {a: 0, b: 2}가 합법이다. toy도 ResMII 2, RecMII 2, II 3을 낸다. 두 하한은 각각 자원과 의존을 따로 보았고, 둘이 함께 거는 제약은 어느 쪽에도 들어 있지 않다. 5장의 성질 5.5(나)가 직선 코드에서 보인 것과 같은 현상이다.</p>
       </div>
       <div class="widget" data-widget="modulo" data-kernel="axpy-shared" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.1</span>
@@ -348,7 +367,9 @@
       <h2 id="ims"><span class="sec">6.4</span>배치 알고리즘: 반복 modulo 스케줄링</h2>
       <p>6.3절의 하한은 II를 MII에서 찾기 시작하라고 말한다. 남은 일은 주어진 II에서 (D<sub>II</sub>)와 (R<sub>II</sub>)를 함께 만족하는 s를 찾는 것이다. 가장 단순한 방법은 5.2절에서 본 연산 단위 판을 옮기는 것이다. cycle 단위 알고리즘 5.1과 달리 연산을 우선순위 순으로 한 번씩 보며, 이미 배치된 이웃이 허락하는 구간에서 MRT가 비어 있는 가장 이른 cycle에 놓고, 놓을 곳이 없으면 II를 1 올린다. 예제 6.5는 이 방법이 실패하는 경우다.</p>
       <div class="example"><span class="head">예제 6.5 (배치 순서 때문에 II를 잃는 경우)</span>
-        <p>본체가 덧셈 X, 곱셈 M, 덧셈 A로 되어 있다. X는 다른 연산과 의존이 없다(주소 증가 같은 일). A는 M의 결과를 읽고(M → A ⟨3, 0⟩), 다음 반복의 M이 A가 읽던 레지스터를 덮어쓴다(A → M ⟨0, 1⟩). ResMII는 덧셈 둘 때문에 2, RecMII는 ⌈3/1⌉ = 3이므로 MII = 3이다. 높이 순서는 M(4), X(1), A(1)이다. II = 3에서 단순한 방법은 M을 0에, X를 0(ADD 행 0)에 놓는다. A는 M 뒤로 3 이상이어야 하고, 다음 반복의 M이 3에 발행되므로 3 이하여야 한다. A가 들어갈 수 있는 cycle은 3 하나뿐인데, 행 0의 ADD는 이미 X가 차지했다. 단순한 방법은 II를 4로 올린다. 그러나 X를 1에 두면 {X: 1, M: 0, A: 3}이 II = 3에서 합법이다. 실패의 원인은 의존이 없는 X가 먼저 와서 순환이 꼭 필요로 하는 칸을 가져간 데 있다.</p>
+        <p>본체가 덧셈 X, 곱셈 M, 덧셈 A로 되어 있다. X는 다른 연산과 의존이 없다(주소 증가 같은 일). A는 M의 결과를 읽고(M → A ⟨3, 0⟩), 다음 반복의 M이 A가 읽던 레지스터를 덮어쓴다(A → M ⟨0, 1⟩). ResMII는 덧셈 둘 때문에 2, RecMII는 ⌈3/1⌉ = 3이므로 MII = 3이다.</p>
+        <p>높이 순서는 M(4), X(1), A(1)이다. II = 3에서 단순한 방법은 M을 0에, X를 0(ADD 행 0)에 놓는다. A는 M 뒤로 3 이상이어야 하고, 다음 반복의 M이 3에 발행되므로 3 이하여야 한다. A가 들어갈 수 있는 cycle은 3 하나뿐인데, 행 0의 ADD는 이미 X가 차지했다. 단순한 방법은 II를 4로 올린다.</p>
+        <p>X를 1에 두면 {X: 1, M: 0, A: 3}이 II = 3에서 합법이다. 실패의 원인은 의존이 없는 X가 먼저 와서 순환이 꼭 필요로 하는 칸을 가져간 데 있다.</p>
       </div>
       <p>이 실패를 고치는 방법은 두 가지다. 이미 놓은 연산을 다시 빼낼 수 있게 하거나(이 절), 처음부터 순환에 묶인 연산을 먼저 놓는 순서를 정하는 것이다(6.5절). Rau의 반복 modulo 스케줄링(Iterative Modulo Scheduling, IMS)은 앞의 길을 택한다<cite data-ref="rau1994" data-loc="§3 (MICRO-27 판)"></cite>.</p>
       <div class="algo"><span class="head">알고리즘 6.1 (반복 modulo 스케줄링, Rau 1994)</span>
@@ -370,11 +391,11 @@ loop:
     if 모두 배치되었으면 return (s, II)
     II ← II + 1</code></pre>
       </div>
-      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다. 이 높이는 II ≥ RecMII일 때 양의 cycle이 없어 잘 정의된다. 둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 행을 더 늦게 다시 시도하는 것일 뿐이기 때문이다. 셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 같은 연산을 지난번과 같은 자리에 다시 놓지 않는 규칙은 두 연산이 끝없이 서로를 밀어내는 것을 막는다. 축출이 끝나지 않을 수도 있으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
+      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다. 이 높이는 II ≥ RecMII일 때 양의 cycle이 없어 잘 정의된다. 둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 행을 더 늦게 다시 시도하는 것일 뿐이기 때문이다. 셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 지난번보다 뒤에 다시 놓는 규칙은 같은 자리에서 같은 충돌을 반복하는 것을 피한다. 그래도 축출이 끝난다는 보장은 없으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
       <div class="example"><span class="head">예제 6.6 (예제 6.5를 IMS로)</span>
         <p>II = 3, 높이 순서 M, X, A. (1) M: Estart 0, 0에 놓는다. (2) X: Estart 0, 0에 놓는다(ADD 행 0). (3) A: Estart = 0 + 3 = 3, 후보 3, 4, 5. 3은 행 0이라 X와 충돌하고, 4(행 1)가 비어 있어 A = 4. 그런데 다음 반복의 M은 4 + 0 − 3 = 1 이후여야 하는데 M = 0이므로 (D<sub>II</sub>)가 깨진다. M을 축출한다. (4) M: 배치된 선행 A에서 Estart = 4 + 0 − 3 = 1, 1에 놓는다(MUL 행 1). A는 1 + 3 = 4 이후여야 하고 A = 4이므로 성립한다. 네 번의 배치로 s = {X: 0, M: 1, A: 4}, II = 3을 얻는다. toy의 완전 탐색도 같은 s를 낸다.</p>
       </div>
-      <p>II가 불가능할 때는 예산이 탐색을 끝낸다. 예제 6.4를 II = 2에서 돌리면 a를 0, b를 3에 놓은 뒤 a가 축출되어 2로, b가 축출되어 5로, 다시 a가 4로 밀려나는 일이 끝없이 이어진다. 예산 BR·|V|번의 배치를 다 쓰면 II = 3으로 넘어가고, 거기서는 a = 0, b = 2로 두 번 만에 끝난다. Rau는 1327개 루프(Perfect Club, SPEC, Livermore 커널)에서 96%가 II = MII를 얻었고, 실험에는 BR = 6을 썼으며, BR이 2 근처일 때 실행 시간 손실(2.8%)과 스케줄링 비용(연산당 평균 1.59번 배치)이 함께 최솟값에 가깝다고 보고했다(저자 보고)<cite data-ref="rau1994" data-loc="§4, 표 3·그림 7 (MICRO-27 판)"></cite>.</p>
+      <p>배치 예산을 다 쓰면 해당 II의 탐색을 끝낸다. 이는 그 II가 불가능하다는 증명은 아니다. 예제 6.4의 II = 2는 앞서 불가능함을 증명했지만, 일반적인 탐색 실패는 배치 선택이나 예산 때문일 수도 있다. 예제 6.4를 II = 2에서 돌리면 a를 0, b를 3에 놓은 뒤 a가 축출되어 2로, b가 축출되어 5로, 다시 a가 4로 밀려나는 일이 끝없이 이어진다. 예산 BR·|V|번의 배치를 다 쓰면 II = 3으로 넘어가고, 거기서는 a = 0, b = 2로 두 번 만에 끝난다. Rau는 1327개 루프(Perfect Club, SPEC, Livermore 커널)에서 96%가 II = MII를 얻었고, 실험에는 BR = 6을 썼으며, BR이 2 근처일 때 실행 시간 손실(2.8%)과 스케줄링 비용(연산당 평균 1.59번 배치)이 함께 최솟값에 가깝다고 보고했다(저자 보고)<cite data-ref="rau1994" data-loc="§4, 표 3·그림 7 (MICRO-27 판)"></cite>.</p>
       <div class="practice"><span class="head">연습 문제 6.3</span>
         <p>같은 bank의 예제 루프(예제 6.2)를 II = 2에서 IMS로 손으로 돌려라. 높이는 정의 4.6으로 계산하고(모든 edge의 거리가 0이므로 II와 무관하다), 축출이 일어나는지 확인하라.</p>
       </div>
@@ -382,7 +403,8 @@ loop:
       <h2 id="sms"><span class="sec">6.5</span>Swing modulo scheduling: 순서로 수명을 줄이기</h2>
       <p>IMS는 축출로 순서의 실수를 고친다. 그러나 IMS가 연산을 Estart부터, 곧 가능한 한 이르게 놓는다는 점은 다른 비용을 남긴다. 값이 일찍 만들어지고 늦게 읽히면 그 사이에 레지스터를 붙잡는다. modulo 스케줄에서 긴 수명은 겹친 반복들의 값이 동시에 살아 있는 수를 늘리므로 레지스터 수로 곧바로 이어진다(7장).</p>
       <div class="example"><span class="head">예제 6.7 (이른 배치가 늘리는 수명)</span>
-        <p>본체가 load Lx, Lz, 곱셈 M = Lx × 3, 덧셈 A = M + Lz, store S이고 LD는 하나다. load 둘 때문에 ResMII = 2다. 높이 순서 Lx, M, Lz, A, S로 Estart부터 놓으면 Lx 0, M 2, Lz 1(행 0은 Lx가 차지), A 5, S 6을 얻는다. Lz의 결과는 1 + 2 = 3에 나오지만 A가 5에 읽으므로 2 cycle을 기다린다. A를 먼저 놓고 Lz를 그 뒤에 놓는다면, Lz는 후행 A만 배치된 상태이므로 가장 늦은 허용 시각 5 − 2 = 3에서 거꾸로 찾아 3(행 1)에 놓인다. 결과가 5에 나와 바로 읽힌다. 7장의 세 수명 계약(정의 7.2) 가운데 어느 것으로 세어도 Lz의 수명이 2 cycle 줄어든다.</p>
+        <p>본체가 load Lx, Lz, 곱셈 M = Lx × 3, 덧셈 A = M + Lz, store S이고 LD는 하나다. load 둘 때문에 ResMII = 2다. 높이 순서 Lx, M, Lz, A, S로 Estart부터 놓으면 Lx 0, M 2, Lz 1(행 0은 Lx가 차지), A 5, S 6을 얻는다. Lz의 결과는 1 + 2 = 3에 나오지만 A가 5에 읽으므로 2 cycle을 기다린다.</p>
+        <p>A를 먼저 놓고 Lz를 그 뒤에 놓는다면, Lz는 후행 A만 배치된 상태이므로 가장 늦은 허용 시각 5 − 2 = 3에서 거꾸로 찾아 3(행 1)에 놓인다. 결과가 5에 나와 바로 읽힌다. 7장의 세 수명 계약(정의 7.2) 가운데 어느 것으로 세어도 Lz의 수명이 2 cycle 줄어든다.</p>
       </div>
       <p>Llosa 외의 Swing modulo scheduling(SMS)은 이 관찰을 순서 매기기로 체계화한다<cite data-ref="llosa1996" data-loc="초록; §4.2–4.3"></cite>. 순서 단계는 그래프를 위아래로 번갈아 훑어(swing), 각 연산을 배치할 때 이미 배치된 이웃이 선행 쪽에만 있거나 후행 쪽에만 있게 하려 한다. 선행과 후행이 모두 배치된 연산은 순환마다 하나만 생기게 한다. 순환이 있으면 RecMII가 가장 큰 순환부터 순서를 정한다<cite data-ref="llosa1996" data-loc="4.2절"></cite>. 배치 단계의 규칙은 다음과 같다.</p>
       <ul>
@@ -407,22 +429,27 @@ loop:
       </div>
 
       <h2 id="codegen"><span class="sec">6.6</span>코드 생성: prologue, kernel, epilogue</h2>
-      <p>6.4–6.5절은 (s, II)를 찾았다. 그러나 s는 시간표일 뿐이고, 기계가 실행하는 것은 명령어의 열이다. 이 절은 (s, II)를 코드로 바꿀 때 생기는 세 문제를 차례로 본다. 반복이 차고 빠지는 구간의 코드, 겹친 반복들의 레지스터 이름, 그리고 반복 수가 적은 경우다.</p>
+      <p>찾은 (s, II)는 연산의 발행 시각을 정한 시간표다. 이를 기계가 실행할 명령어 열로 옮기려면, 처음에 일부 stage만 실행되는 구간과 끝에 남은 stage를 마치는 구간도 코드로 만들어야 한다. 먼저 시간표의 완료 시간과 코드의 길이를 구분한다.</p>
       <div class="prop"><span class="head">성질 6.3 (완료 시간)</span>
         <p>len = max<sub>v</sub> (s(v) + ε(v))라 하자. N ≥ 1번 반복하는 modulo 스케줄의 완료 시간은 T(N) = (N − 1)·II + len이다.</p>
         <p class="proof">반복 k의 연산은 [k·II, k·II + len) 안에서 시작하고 끝나며, 이 구간의 끝은 k = N − 1에서 가장 늦다. 반복 N − 1에서 s(v) + ε(v) = len인 연산이 정확히 (N − 1)·II + len에 끝나므로 등호가 성립한다.</p>
       </div>
       <p>예제 루프는 II = 1, len = 6 + 1 = 7이므로 T(N) = N + 6이다. 펼친 list 스케줄과 같은 시간이지만 코드는 N에 의존하지 않는다. 같은 bank의 경우는 II = 2, len = 7 + 1 = 8이므로 T(12) = 11 × 2 + 8 = 30이다. 펼친 list 스케줄은 load 12개를 먼저, store 12개를 나중에 몰아 bank의 자원 하한 24에 닿는다(표 2.2). modulo 스케줄은 모든 반복에 같은 모양을 강요하므로 그렇게 몰아 쓰지 못하고, 끝에 반복 하나의 길이만큼 꼬리를 남긴다. modulo scheduling은 정상 상태의 반복당 시간 II를 최소화하여 처리량 1/II를 최대화한다. 유한 N의 완료 시간에는 반복 하나의 길이 len도 영향을 준다.</p>
-      <p>(s, II)를 코드로 바꾸는 표준 형태는 그림 6.1의 세 구간을 그대로 옮긴 것이다. kernel은 II개의 명령어이고, 연산 v는 kernel의 행 s(v) mod II에 들어간다. prologue는 stage가 하나씩 켜지는 첫 (SC − 1)·II cycle이고, epilogue는 마지막 반복이 시작된 kernel 실행이 끝난 뒤 stage가 하나씩 꺼지는 (SC − 1)·II cycle이다. kernel은 N − SC + 1번 실행된다.</p>
+      <p>(s, II)를 코드로 바꾸는 표준 형태는 그림 6.1의 세 구간을 그대로 옮긴 것이다. 여기서는 N ≥ SC라서 모든 stage가 겹치는 kernel 구간이 있다고 가정한다. kernel은 II개의 명령어이고, 연산 v는 kernel의 행 s(v) mod II에 들어간다. prologue는 stage가 하나씩 켜지는 첫 (SC − 1)·II cycle이고, epilogue는 마지막 반복이 시작된 kernel 실행이 끝난 뒤 stage가 하나씩 꺼지는 (SC − 1)·II cycle이다. kernel은 N − SC + 1번 실행된다. 이 길이는 발행할 명령어 칸의 수다. 마지막 연산의 결과나 자원 점유가 그 뒤까지 이어지면 완료까지 추가 시간이 필요하다.</p>
       <div class="example"><span class="head">예제 6.8 (코드의 크기)</span>
-        <p>예제 루프(II = 1, SC = 7)에서 prologue의 cycle j(0 ≤ j ≤ 5)에는 stage가 j 이하인 연산이 들어간다. stage는 L 0, M 2, A 5이므로 연산 수는 1, 1, 2, 2, 2, 3으로 모두 11개다. epilogue의 j번째 cycle(1 ≤ j ≤ 6)에는 stage가 j 이상인 연산이 들어가 3, 3, 2, 2, 2, 1로 13개다. kernel의 4개를 더하면 명령어 13개, 연산 28개다. 반복 수와 무관하지만, kernel 하나(명령어 1개)에 비하면 prologue와 epilogue가 코드의 대부분이다. N = 8이면 kernel은 8 − 7 + 1 = 2번 돌고 전체는 6 + 2 + 6 = 14 cycle이다.</p>
+        <p>예제 루프(II = 1, SC = 7)에서 prologue의 cycle j(0 ≤ j ≤ 5)에는 stage가 j 이하인 연산이 들어간다. stage는 L 0, M 2, A 5이므로 연산 수는 1, 1, 2, 2, 2, 3으로 모두 11개다. epilogue의 j번째 cycle(1 ≤ j ≤ 6)에는 stage가 j 이상인 연산이 들어가 3, 3, 2, 2, 2, 1로 13개다. kernel의 연산 4개를 더하면 저장할 코드는 명령어 6 + 1 + 6 = 13개, 연산 11 + 4 + 13 = 28개다. 반복 수와 무관하지만, kernel 하나(명령어 1개)에 비하면 prologue와 epilogue가 코드의 대부분이다. N = 8이면 kernel은 8 − 7 + 1 = 2번 돌고 전체는 6 + 2 + 6 = 14 cycle이다.</p>
       </div>
       <h3 id="names"><span class="sec">6.6.1</span>겹친 반복의 레지스터 이름</h3>
       <p>kernel은 모든 반복이 같은 명령어를 실행하므로, 값 하나에는 반복마다 같은 레지스터 이름이 붙는다. 값의 수명이 II보다 길면 다음 반복이 같은 이름에 새 값을 쓰는 순간 앞 반복의 값이 아직 읽히지 않았을 수 있다. 예제 루프에서 M의 값은 발행 2부터 A가 읽는 5까지 살아 있어야 하는데, II = 1이므로 toy 계약으로 세면 그 사이에 다음 세 반복의 M이 같은 이름을 목적지로 발행된다(마지막은 A의 읽기와 같은 cycle이다).</p>
       <p>Lam의 해법은 kernel을 K번 펼치고 사본마다 다른 레지스터 이름을 붙이는 것이다. 이것을 modulo variable expansion(MVE)이라 한다<cite data-ref="lam1988" data-loc="software pipelining과 modulo variable expansion 절"></cite><cite data-ref="aho2006" data-loc="10.5.10절"></cite>. 필요한 K는 값의 수명 λ를 II로 나눈 올림의 최댓값이고, 수명을 어떤 계약으로 세느냐에 따라 같은 스케줄에서도 달라진다. 예제 루프는 toy 계약에서 4, LEQ 계약에서 3, EQ 계약에서 1이다. 정식 정의와 필요충분조건은 7.4절(정의 7.8, 성질 7.7)에 있다. kernel이 K배가 되고, 펼친 kernel은 K 반복 단위로 돌므로 남는 반복을 따로 처리해야 한다. GCC는 kernel을 펼치는 대신 레지스터 복사를 넣어 같은 목적을 이룬다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · 머리 주석 L77–81"></cite>.</p>
       <p>하드웨어로 이름을 바꿀 수도 있다. rotating register file(정의 7.9)은 레지스터 번호에 반복마다 바뀌는 기준을 더해 물리 레지스터를 고르므로, 같은 이름이 반복마다 다른 레지스터를 가리킨다. Cydra 5가 이 하드웨어를 넣었고<cite data-ref="dehnert1989" data-loc="초록; pp. 26–38"></cite><cite data-ref="rau1992tr" data-loc="§1.1"></cite>, IA-64가 이어받았다. Rau 외는 두 방식을 각각 MVE에 의한 정적 이름 바꾸기와 rotating register에 의한 동적 재배정이라 부르고, MVE는 언제나 kernel을 펼쳐야 한다고 적는다<cite data-ref="rau1992tr" data-loc="§2"></cite>.</p>
       <h3 id="kernel-only"><span class="sec">6.6.2</span>kernel만 있는 코드</h3>
-      <p>rotating register를 predicate에도 쓰면 prologue와 epilogue를 없앨 수 있다. IA-64에서는 predicate p16–p63, 부동소수점 레지스터 f32–f127이 회전하고, 일반 레지스터는 r32부터 alloc 명령이 정한 8의 배수 개가 회전한다<cite data-ref="itanium-sdm" data-loc="p. 1:181"></cite>. 루프 분기 br.ctop은 loop count LC가 0이 아니면 LC를 줄이고 p63을 1로 둔 뒤 회전해 그 1이 p16에 오게 하고, LC가 0이면 epilogue count EC가 남은 동안 0을 넣으며 회전한다. EC가 1일 때 분기하지 않고 빠져나온다<cite data-ref="itanium-sdm" data-loc="pp. 1:186–187, 그림 5-1"></cite>. stage j의 연산에 p(16 + j)를 붙이면, 처음에는 p16만 참이라 stage 0만 실행되고, 회전할 때마다 참이 한 칸씩 밀려 다음 stage가 켜지며, LC가 다 떨어지면 거짓이 들어와 앞 stage부터 꺼진다. Rau 외는 이렇게 kernel 한 벌로 루프 전체를 실행하는 코드를 kernel-only 코드라 부른다<cite data-ref="rau1992tr" data-loc="§1.2, §2.1"></cite>. 표 6.3은 같은 bank의 예제 루프(II = 2, stage L 0, M 1, A 2, S 3)를 N = 3으로 돌린 경우다. 처음에 LC = N − 1 = 2, EC = SC = 4, p16 = 1로 둔다.</p>
+      <p>각 stage의 연산에 실행 여부를 나타내는 predicate를 붙이면, 같은 kernel 코드로 처음과 끝도 처리할 수 있다. 처음에는 stage 0만 켜고, 반복을 시작할 때마다 다음 stage를 켠다. 새 반복을 그만 시작하면 앞 stage부터 차례로 끈다. prologue와 epilogue의 <em>실행 구간</em>은 남지만, 그 구간을 위한 별도 코드는 필요하지 않다.</p>
+      <p>predicate가 값 레지스터처럼 회전하면 이 켜짐과 꺼짐을 매 반복에 한 칸씩 전달할 수 있다. Rau 외는 kernel 한 벌로 루프 전체를 실행하는 형태를 kernel-only 코드라 부른다<cite data-ref="rau1992tr" data-loc="§1.2, §2.1"></cite>.</p>
+      <details class="impl"><summary>ISA 세부: IA-64의 회전과 br.ctop</summary>
+        <p>IA-64에서는 predicate p16–p63, 부동소수점 레지스터 f32–f127이 회전하고, 일반 레지스터는 r32부터 alloc 명령이 정한 8의 배수 개가 회전한다<cite data-ref="itanium-sdm" data-loc="p. 1:181"></cite>. 루프 분기 br.ctop은 loop count LC가 0이 아니면 LC를 줄이고 p63을 1로 둔 뒤 회전해 그 1이 p16에 오게 한다. LC가 0이면 epilogue count EC가 남은 동안 0을 넣으며 회전하고, EC가 1일 때 빠져나온다<cite data-ref="itanium-sdm" data-loc="pp. 1:186–187, 그림 5-1"></cite>. stage j의 연산은 p(16 + j)로 제어한다.</p>
+      </details>
+      <p>표 6.3은 같은 bank의 예제 루프(II = 2, stage L 0, M 1, A 2, S 3)를 N = 3으로 실행한 것이다. 1은 해당 stage를 실행하고 0은 건너뛴다는 뜻이다. 처음에 LC = N − 1 = 2, EC = SC = 4, p16 = 1로 둔다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 6.3 kernel-only 코드의 stage predicate (IA-64 br.ctop의 의미를 따른 손계산)</caption>
         <thead><tr><th class="num">kernel 실행</th><th class="num">p16</th><th class="num">p17</th><th class="num">p18</th><th class="num">p19</th><th>실행되는 연산</th><th>br.ctop 직전 LC, EC</th></tr></thead>
@@ -435,10 +462,11 @@ loop:
           <tr><td class="num">5</td><td class="num">0</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td>S2</td><td>0, 1 → 빠져나옴</td></tr>
         </tbody>
       </table></div>
-      <p>kernel은 N + SC − 1 = 6번 실행되어 (N + SC − 1)·II = 12 cycle이 걸린다. 성질 6.3의 T(3) = 2 × 2 + 8 = 12와 같다. 일반적으로 kernel-only 코드는 (N + SC − 1)·II = (N − 1)·II + SC·II cycle이 걸리고 len ≤ SC·II이므로, 마지막 stage가 II를 다 채우지 않는 만큼만 성질 6.3보다 길다. 대가는 꺼진 stage의 slot이 prologue와 epilogue 동안 비어 있다는 것이고, 얻는 것은 코드 크기다.</p>
+      <p>kernel은 N + SC − 1 = 6번 실행되어 발행 구간의 길이가 6 × 2 = 12 cycle이다. 이 예제에서는 마지막 store도 그 안에 끝나므로 성질 6.3의 T(3) = 2 × 2 + 8 = 12와 같다. 꺼진 stage의 slot은 비어 있지만, 저장하는 코드는 kernel 한 벌이다.</p>
+      <p>일반적으로 발행 구간의 길이는 (N + SC − 1)·II다. 모든 연산의 완료 시각은 별도로 성질 6.3으로 계산해야 한다. SC는 <em>마지막 발행</em>이 놓인 stage까지 세므로, 결과가 SC·II 안에 모두 나온다는 보장은 없다. 예를 들어 s(M) = 0, II = 1, 곱셈 지연 3이면 SC = 1이다. N = 8에서 발행은 cycle 0–7, 모두 여덟 칸이지만 마지막 결과는 cycle 10에 나온다. 제어 흐름이 kernel을 빠져나오는 것과 모든 결과가 준비되는 것은 다른 사건이다.</p>
       <p>DSP는 같은 일을 명령어 버퍼로 하기도 한다. TI C64x+의 SPLOOP는 반복 하나를 전용 버퍼에 담고, 하드웨어가 그 반복의 사본들을 ii 간격으로 겹쳐 실행한다. 버퍼에는 execute packet을 14개까지 담을 수 있다<cite data-ref="ti-spru732" data-loc="§7.2, §7.4.1"></cite>. TI 컴파일러 문서는 이 방식에서 반복 하나만 program memory에 두므로 코드가 작고 루프가 interrupt를 받을 수 있다고 적으며, ii가 14 cycle을 넘거나 반복 하나의 동적 길이가 48 cycle을 넘으면 이 버퍼를 쓰지 않는다고 적는다<cite data-ref="ti-sprui04" data-loc="4.8절"></cite>. 하드웨어 버퍼의 크기가 II와 stage 수의 상한이 되는 실제 예다. 3장 3.5절에서 본 IMEM 비용을 하드웨어로 줄이는 방법이기도 하다.</p>
       <h3 id="tripcount"><span class="sec">6.6.3</span>짧은 반복 수</h3>
-      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다. 해법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 LC와 EC만 맞추면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다. LLVM과 GCC가 쓰는 방법은 6.8절에서 본다.</p>
+      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다. N = 0이면 루프 전체를 건너뛴다. N ≥ 1인 짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 LC와 EC만 맞추면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다. LLVM과 GCC가 쓰는 방법은 6.8절에서 본다.</p>
       <div class="widget" data-widget="modulo" data-kernel="axpy" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.2</span>
         <p>위 위젯의 펼친 실행표를 그림 6.1과 맞추어 보라. stage 수 SC = 7이고 kernel 구간이 cycle 6–7이다. <strong>펼칠 반복</strong>을 6으로 줄이면 kernel 구간이 사라지고 경고가 나온다. 반복 수가 SC − 1 이하이면 모든 stage가 함께 차는 cycle이 없기 때문이다. <strong>수명 계약</strong>을 세 가지로 바꾸어 MVE 배수가 4, 3, 1로 바뀌는 것도 확인하라(7.4절).</p>
