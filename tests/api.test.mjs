@@ -9,7 +9,7 @@ test('open reading, named browser sessions, comments, replies, proposals and aut
   const mf = new Miniflare({ modules: true, script: 'export default {fetch(){return new Response("ok")}}', d1Databases: ['DB'] });
   try {
     const DB = await mf.getD1Database('DB');
-    for (const file of ['0000_collaboration.sql', '0001_reader_sessions.sql', '0002_note_edits.sql']) await DB.exec((await readFile('drizzle/' + file, 'utf8')).replaceAll('--> statement-breakpoint', '').replaceAll('\n', ' '));
+    for (const file of ['0000_collaboration.sql', '0001_reader_sessions.sql', '0002_note_edits.sql', '0004_github_auth.sql']) await DB.exec((await readFile('drizzle/' + file, 'utf8')).replaceAll('--> statement-breakpoint', '').replaceAll('\n', ' '));
     const handler = makeHandler(), env = { DB };
     async function req(path, method = 'GET', value, cookie = '', origin = 'https://book.test') {
       return handler(new Request('https://book.test' + path, { method, headers: { Cookie: cookie, Origin: origin, 'Content-Type': 'application/json' }, ...(value === undefined ? {} : { body: JSON.stringify(value) }) }), env);

@@ -24,6 +24,7 @@ try {
     if (mobile) await marker.tap(); else await marker.click();
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).fill('검증-' + name);
     await page.getByRole('button', { name: '이름 설정', exact: true }).click();
+    assert.equal(await page.getByRole('button', { name: /GitHub으로 로그인|GitHub 계정 연결/ }).count(), 0);
     if (await page.getByRole('textbox', { name: '메모', exact: true }).count() === 0) await page.locator('.note-add').getByRole('button', { name: '＋ 메모', exact: true }).click();
     await page.getByRole('textbox', { name: '메모', exact: true }).fill('메모 확인 ' + name);
     await page.locator('.book-collab-body').getByRole('button', { name: '메모 남기기', exact: true }).click();

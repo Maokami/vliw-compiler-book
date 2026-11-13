@@ -29,6 +29,13 @@
       "when": 1794577000000,
       "tag": "0003_content_releases",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1794578000000,
+      "tag": "0004_github_auth",
+      "breakpoints": true
     }
   ]
 }

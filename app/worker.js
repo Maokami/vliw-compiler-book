@@ -1,7 +1,8 @@
 import { activeContent, publishContent } from './content.js';
 import assets from '../build/assets.json' with { type: 'json' };
 import corpus from '../build/corpus.json' with { type: 'json' };
-import { reader, createReader, cookie } from './session.js';
+import { reader, createReader, cookie, owns, renameReader, revokeReader } from './session.js';
+import { githubReady, startGithub, finishGithub, cancelGithubAttempt } from './github-auth.js';
 const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const pages = new Set(corpus.sections.map(s => s.page));
 const clean = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
@@ -21,7 +22,7 @@ async function body(request) {
 export async function allowance(db, key, limit) {
   return !!await db.prepare('INSERT INTO usage(key,count) VALUES(?,1) ON CONFLICT(key) DO UPDATE SET count=count+1 WHERE count < ? RETURNING count').bind(key, limit).first();
 }
-export function makeHandler() {
+export function makeHandler({ githubFetch = fetch } = {}) {
   return async function handle(request, env) {
     const url = new URL(request.url), path = url.pathname;
     try {
@@ -29,11 +30,17 @@ export function makeHandler() {
       const book = await activeContent(env, { assets, revision: corpus.revision, pages: [...pages] });
       const revision = book.revision, validPages = new Set(book.pages), servedAssets = book.assets;
       if (path === '/api/content/status' && request.method === 'GET') return json({ revision, source_commit: book.source_commit || null, published_at: book.published_at || null });
-      if (path === '/api/config' && request.method === 'GET') return json({ revision, commentsReady: !!env.DB, mode: 'open' });
+      if (path === '/api/config' && request.method === 'GET') return json({ revision, commentsReady: !!env.DB, githubReady: githubReady(env, request), mode: 'open' });
       if (path.startsWith('/api/')) {
         if (request.method !== 'GET' && request.headers.get('Origin') !== url.origin) problem('요청 출처를 확인할 수 없습니다.', 403);
         if (!env.DB) problem('메모 저장소를 준비하고 있습니다.', 503);
         const day = new Date().toISOString().slice(0, 10);
+        if (path === '/api/auth/github' && request.method === 'POST') {
+          if (!githubReady(env, request)) return startGithub(request, env);
+          if (!await allowance(env.DB, `github-login:${day}`, 1000)) problem('오늘은 로그인을 더 시작할 수 없습니다.', 429);
+          return startGithub(request, env, await body(request));
+        }
+        if (path === '/api/auth/github/callback' && request.method === 'GET') return finishGithub(request, env, githubFetch);
         if (path === '/api/session' && request.method === 'POST') {
           const data = await body(request);
           if (!clean(data.name, 40)) problem('표시할 이름을 40자 이내로 입력해 주세요.');
@@ -41,18 +48,22 @@ export function makeHandler() {
           const existing = await reader(request, env.DB);
           if (existing) {
             const name = data.name.trim();
-            await env.DB.batch([env.DB.prepare('UPDATE sessions SET name=? WHERE id=?').bind(name, existing.id), env.DB.prepare('UPDATE threads SET author_name=? WHERE author_id=?').bind(name, existing.id), env.DB.prepare('UPDATE replies SET author_name=? WHERE author_id=?').bind(name, existing.id)]);
-            return json({ ...existing, name });
+            return json(await renameReader(env.DB, existing, name));
           }
           const made = await createReader(request, env.DB, data.name.trim());
           return json(made.user, 201, { 'Set-Cookie': made.cookie });
         }
-        if (path === '/api/session' && request.method === 'DELETE') return json({ ok: true }, 200, { 'Set-Cookie': cookie(request, '', 0) });
+        if (path === '/api/session' && request.method === 'DELETE') {
+          await revokeReader(request, env.DB, url.searchParams.get('all') === '1');
+          const response = json({ ok: true }, 200, { 'Set-Cookie': cookie(request, '', 0) });
+          response.headers.append('Set-Cookie', await cancelGithubAttempt(request, env.DB));
+          return response;
+        }
         if (path === '/api/me' && request.method === 'GET') return json(await reader(request, env.DB));
         if (path === '/api/threads' && request.method === 'GET') {
           const page = url.searchParams.get('page'); if (!validPages.has(page)) problem('장을 확인해 주세요.');
-          const rows = (await env.DB.prepare('SELECT * FROM threads WHERE page=? AND (deleted_at IS NULL OR EXISTS (SELECT 1 FROM replies WHERE thread_id=threads.id AND deleted_at IS NULL)) ORDER BY created_at LIMIT 500').bind(page).all()).results;
-          const replies = (await env.DB.prepare('SELECT replies.* FROM replies JOIN threads ON threads.id=replies.thread_id WHERE threads.page=? AND replies.deleted_at IS NULL ORDER BY replies.created_at LIMIT 2000').bind(page).all()).results;
+          const rows = (await env.DB.prepare('SELECT threads.*,github_accounts.login AS author_github_login FROM threads LEFT JOIN github_authors ON github_authors.author_id=threads.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE page=? AND (deleted_at IS NULL OR EXISTS (SELECT 1 FROM replies WHERE thread_id=threads.id AND deleted_at IS NULL)) ORDER BY created_at LIMIT 500').bind(page).all()).results;
+          const replies = (await env.DB.prepare('SELECT replies.*,github_accounts.login AS author_github_login FROM replies JOIN threads ON threads.id=replies.thread_id LEFT JOIN github_authors ON github_authors.author_id=replies.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE threads.page=? AND replies.deleted_at IS NULL ORDER BY replies.created_at LIMIT 2000').bind(page).all()).results;
           return json({ threads: rows.map(t => ({ ...t, anchor: JSON.parse(t.anchor), replies: replies.filter(r => r.thread_id === t.id) })) });
         }
         if (path === '/api/proposals/export' && request.method === 'GET') {
@@ -82,12 +93,12 @@ export function makeHandler() {
             const table = ownThread ? 'threads' : 'replies', id = (ownThread || ownReply)[1];
             const row = await env.DB.prepare(`SELECT * FROM ${table} WHERE id=?`).bind(id).first();
             if (!row || row.deleted_at) problem('메모를 찾을 수 없습니다.', 404);
-            if (row.author_id !== user.id) problem('이 브라우저에서 작성한 글만 수정하거나 삭제할 수 있습니다.', 403);
+            if (!owns(user, row.author_id)) problem('내가 작성한 글만 수정하거나 삭제할 수 있습니다.', 403);
             const previous = row.updated_at || row.created_at;
             const now = new Date(Math.max(Date.now(), Date.parse(previous) + 1)).toISOString();
             if (request.method === 'DELETE') {
-              const statements = [env.DB.prepare(`UPDATE ${table} SET body='',deleted_at=?,updated_at=?${ownThread ? ',replacement=NULL' : ''} WHERE id=? AND author_id=?`).bind(now, now, id, user.id)];
-              if (ownThread) statements.push(env.DB.prepare("UPDATE replies SET body='',deleted_at=?,updated_at=? WHERE thread_id=? AND author_id=?").bind(now, now, id, user.id));
+              const statements = [env.DB.prepare(`UPDATE ${table} SET body='',deleted_at=?,updated_at=?${ownThread ? ',replacement=NULL' : ''} WHERE id=? AND author_id=?`).bind(now, now, id, row.author_id)];
+              if (ownThread) statements.push(env.DB.prepare(`UPDATE replies SET body='',deleted_at=?,updated_at=? WHERE thread_id=? AND author_id IN (${user.github ? 'SELECT author_id FROM github_authors WHERE github_id=?' : 'SELECT ?'})`).bind(now, now, id, user.github?.id || user.id));
               await env.DB.batch(statements);
               return json({ ok: true });
             }

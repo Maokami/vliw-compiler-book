@@ -7,7 +7,7 @@
     "test": "node --test tests/*.test.mjs && python3 -m unittest discover -s tests -p 'test_*.py'",
     "dev": "node tools/dev.mjs",
     "artifact:export": "python3 tools/export_artifact.py",
-    "test:ui": "node tests/ui.mjs"
+    "test:ui": "node tests/ui.mjs && node tests/github-ui.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

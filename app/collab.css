@@ -45,3 +45,4 @@
 }
 @media(prefers-reduced-motion:reduce){.note-marker{transition:none}}
 @media print{.book-collab-toggle,.book-collab-panel,.book-collab-selection,.note-rail,.note-preview{display:none!important}body.book-notes-enabled article{margin-right:0}}
+.note-github{display:inline-block;color:#315b4c;font-size:11px;text-decoration:none;border:1px solid #cbd9ce;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}.note-github:hover{text-decoration:underline}.book-collab-auth .note-github{flex-basis:auto}.book-collab-panel .note-github-login{font-size:13px;background:#e8efe7}

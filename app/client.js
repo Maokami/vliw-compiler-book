@@ -30,13 +30,36 @@ async function start() {
     const d = await r.json(); if (!r.ok) throw Error(d.error || '요청을 처리하지 못했습니다.'); return d;
   }
   function open() { preview.hidden = true; toolbar.hidden = true; panel.hidden = false; authUI(); }
+  function githubBadge(login) {
+    const badge = el('a', '@' + login + ' · GitHub 인증', 'note-github'); badge.href = 'https://github.com/' + encodeURIComponent(login); badge.target = '_blank'; badge.rel = 'noopener noreferrer'; badge.title = '이 GitHub 계정으로 로그인했습니다. 표시 이름은 자유롭게 정합니다.'; return badge;
+  }
+  function githubButton() {
+    if (!config.githubReady || user?.github) return;
+    const login = button(user ? 'GitHub 계정 연결' : 'GitHub으로 로그인', async () => {
+      login.disabled = true;
+      try { const result = await api('/api/auth/github', { method: 'POST', body: JSON.stringify({ returnTo: location.pathname + location.search + location.hash }) }); location.assign(result.url); }
+      catch (error) { message(error.message); login.disabled = false; }
+    }, 'note-github-login');
+    auth.append(login, el('small', user ? '이 브라우저에서 작성한 글을 연결해 다른 기기에서도 관리합니다.' : '선택 사항입니다. 이름만 설정해도 참여할 수 있습니다.'));
+  }
+  async function logout(all = false) {
+    if (all && !confirm('모든 기기에서 이 GitHub 계정의 교재 로그인을 해제할까요?')) return;
+    try { await api('/api/session' + (all ? '?all=1' : ''), { method: 'DELETE' }); user = null; authUI(); view = 'list'; await refresh(); message('로그아웃했습니다. 글은 그대로 남아 있습니다.'); }
+    catch (error) { message(error.message); }
+  }
   function authUI(edit = false) {
     auth.replaceChildren();
-    if (user && !edit) { auth.append(avatar(user.name, user.id), el('span', user.name), button('이름 변경', () => authUI(true), 'note-quiet')); return; }
+    if (user && !edit) {
+      auth.append(avatar(user.name, user.id), el('span', user.name), button('이름 변경', () => authUI(true), 'note-quiet'));
+      if (user.github) auth.append(githubBadge(user.github.login), button('로그아웃', () => logout(), 'note-quiet'), button('모든 기기에서 로그아웃', () => logout(true), 'note-quiet'));
+      else { auth.append(el('small', '로그인 없이 참여 중입니다. 표시 이름은 본인 인증을 거치지 않습니다.')); githubButton(); }
+      return;
+    }
     const form = el('form'), input = el('input'); input.placeholder = '표시할 이름'; input.setAttribute('aria-label', '표시할 이름'); input.required = true; input.maxLength = 40; input.value = user?.name || '';
     const submit = el('button', user ? '변경' : '이름 설정'); submit.type = 'submit'; submit.disabled = !config.commentsReady; form.append(input, submit);
     if (user) form.append(button('취소', () => authUI()));
-    auth.append(form, el('small', '로그인 없이 참여합니다. 메모는 공개되며 이름은 본인 인증을 거치지 않습니다.'));
+    auth.append(form, el('small', user?.github ? '표시 이름은 자유롭게 정합니다. 연결된 GitHub 계정은 바뀌지 않습니다.' : '로그인 없이 참여합니다. 메모는 공개되며 이름은 본인 인증을 거치지 않습니다.'));
+    if (!user) githubButton();
     form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true;
       try { user = await api('/api/session', { method: 'POST', body: JSON.stringify({ name: input.value }) }); authUI(); if (view === 'compose') compose(draftKind); else await refresh(); }
       catch (error) { message(error.message); } finally { submit.disabled = false; }
@@ -77,14 +100,15 @@ async function start() {
     const d = await api('/api/threads?page=' + encodeURIComponent(page)); threads = d.threads; decorate();
     if (view === 'list') listing();
   }
-  function authorLine(name, id, created, updated) {
+  function authorLine(name, id, created, updated, githubLogin) {
     const line = el('div', undefined, 'note-author'); line.append(avatar(name, id), el('strong', name));
+    if (githubLogin) line.append(githubBadge(githubLogin));
     if (created) { const t = el('time', new Date(created).toLocaleString('ko-KR', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) + (updated && updated !== created ? ' · 수정됨' : '')); t.dateTime = created; line.append(t); }
     return line;
   }
   function actions(row, reply = false) {
     const bar = el('div', undefined, 'note-actions');
-    if (user?.id !== row.author_id || row.deleted_at) return bar;
+    if (!user || (user.id !== row.author_id && !user.authorIds?.includes(row.author_id)) || row.deleted_at) return bar;
     bar.append(button('수정', () => edit(row, reply), 'note-quiet'), button('삭제', async () => {
       if (!confirm(reply ? '이 답글을 삭제할까요?' : '이 메모를 삭제할까요? 다른 독자의 답글은 남습니다.')) return;
       try { await api((reply ? '/api/replies/' : '/api/threads/') + row.id, { method: 'DELETE' }); await refresh(); }
@@ -104,14 +128,14 @@ async function start() {
     if (!visible.length) content.append(el('p', '아직 메모가 없습니다. 첫 의견을 남겨 보세요.', 'note-empty'));
     for (const thread of visible) {
       const box = el('section', undefined, 'book-collab-thread'); box.dataset.thread = thread.id; box.style.setProperty('--hue', authorHue(thread.author_id));
-      box.append(authorLine(thread.author_name, thread.author_id, thread.created_at, thread.updated_at));
+      box.append(authorLine(thread.author_name, thread.author_id, thread.created_at, thread.updated_at, thread.author_github_login));
       if (thread.kind === 'proposal') box.append(el('span', '수정 제안', 'note-kind'));
       const cited = button(thread.anchor.exact, () => jump(thread), 'note-quote'); cited.title = '본문 위치 보기'; box.append(cited);
       box.append(el('p', thread.deleted_at ? '작성자가 삭제한 메모입니다.' : thread.body, thread.deleted_at ? 'note-deleted' : 'note-text'));
       if (thread.replacement && !thread.deleted_at) box.append(el('div', thread.replacement, 'book-collab-replacement'));
       const hit = locate(article.textContent, thread.anchor); if (!['exact', 'moved'].includes(hit.status)) box.append(el('small', '이전 판의 메모 · 원래 문장이 바뀌었습니다.', 'book-collab-stale'));
       box.append(actions(thread));
-      for (const reply of thread.replies) { const item = el('div', undefined, 'book-collab-reply'); item.dataset.reply = reply.id; item.append(authorLine(reply.author_name, reply.author_id, reply.created_at, reply.updated_at), el('p', reply.body, 'note-text'), actions(reply, true)); box.append(item); }
+      for (const reply of thread.replies) { const item = el('div', undefined, 'book-collab-reply'); item.dataset.reply = reply.id; item.append(authorLine(reply.author_name, reply.author_id, reply.created_at, reply.updated_at, reply.author_github_login), el('p', reply.body, 'note-text'), actions(reply, true)); box.append(item); }
       const form = el('form', undefined, 'note-reply-form'), input = el('textarea'); input.placeholder = user ? '답글을 남겨 보세요' : '위에서 이름을 설정하면 답글을 남길 수 있습니다'; input.setAttribute('aria-label', '답글'); input.required = true; input.maxLength = 6000; input.disabled = !user; input.rows = 2;
       const submit = el('button', '답글 남기기'); submit.type = 'submit'; submit.disabled = !user; form.append(input, submit); box.append(form);
       form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { await api('/api/threads/' + thread.id + '/replies', { method: 'POST', body: JSON.stringify({ body: input.value }) }); await refresh(); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
@@ -185,5 +209,10 @@ async function start() {
   if (globalThis.ResizeObserver) new ResizeObserver(queuePosition).observe(article);
   let mutationTimer; new MutationObserver(() => { clearTimeout(mutationTimer); mutationTimer = setTimeout(indexBlocks, 150); }).observe(article, { childList: true, subtree: true, characterData: true });
   user = await api('/api/me').catch(() => null); authUI(); indexBlocks(); await refresh();
+  const loginResult = new URL(location.href).searchParams.get('github_login');
+  if (loginResult) {
+    const url = new URL(location.href); url.searchParams.delete('github_login'); history.replaceState(null, '', url.pathname + url.search + url.hash);
+    open(); message(loginResult === 'ok' && user?.github ? 'GitHub 계정을 연결했습니다. 다른 기기에서도 같은 계정으로 글을 관리할 수 있습니다.' : loginResult === 'denied' ? 'GitHub 로그인을 취소했습니다. 이름만 설정해도 참여할 수 있습니다.' : 'GitHub 로그인을 완료하지 못했습니다. 다시 시도해 주세요.');
+  }
   setInterval(() => { if (!document.hidden && view === 'list' && !content.querySelector('textarea:focus')) refresh().catch(() => {}); }, 30000);
 }
