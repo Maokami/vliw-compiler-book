@@ -1,0 +1,29 @@
+{
+  "baseline_sha256": "01867ee383bb413ca453b04b9645bbcc5ee3c96de119d903f7199e8c2be53ba7",
+  "incoming_sha256": "21d01d58c7393731b6a88f0ee464a84a736ed0a4e020f29ca2f087b7efb69065",
+  "changed": [
+    "14-lab.html",
+    "assets/course.css",
+    "assets/w-core.js",
+    "ch01-ilp.html",
+    "ch02-machine.html",
+    "ch03-contract.html",
+    "ch04-deps.html",
+    "ch05-list.html",
+    "ch06-modulo.html",
+    "ch07-registers.html",
+    "ch08-tiles.html",
+    "ch10-trust.html"
+  ],
+  "conflicts": [],
+  "applied": true,
+  "lab_repository": "https://github.com/Maokami/vliw-lab",
+  "lab_local_commit": "6a8e97f89971bfbd3b7ac98794029e881a5a0820",
+  "public_implementation_commit": "60a84ca",
+  "previous_site_commit": "da0f72a2accd3c05ca7ee76550285c0a7b7912fb",
+  "artifact_url": "https://claude.ai/artifact/HzuiP7qaqf9orN8op7vUmj",
+  "manual_resolution": {
+    "ch03-contract.html": "Preserved Artifact removal of inline live_intervals listing; retained local Appendix D link and full highlighted implementation in apD-code.html."
+  },
+  "original_repository_modified": false
+}

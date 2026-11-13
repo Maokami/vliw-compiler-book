@@ -1,0 +1,12 @@
+{
+  "issue_width": 4,
+  "capacities": {"LD": 1, "MUL": 1, "ADD": 1, "ST": 1, "bank0": 1, "bank1": 1},
+  "banks": {"x": "bank0", "y": "bank1"},
+  "specs": {
+    "load": {"latency": 2, "uses": [{"resource": "LD"}]},
+    "mul": {"latency": 3, "uses": [{"resource": "MUL"}]},
+    "add": {"latency": 1, "uses": [{"resource": "ADD"}]},
+    "copy": {"latency": 1, "uses": [{"resource": "ADD"}]},
+    "store": {"latency": 1, "uses": [{"resource": "ST"}]}
+  }
+}

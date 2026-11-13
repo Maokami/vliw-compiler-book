@@ -1,0 +1,14 @@
+{
+  "memory": {"y": [0, 0, 0]},
+  "ops": [
+    {"id": "n0", "opcode": "copy", "args": [1]},
+    {"id": "n1", "opcode": "copy", "args": ["n0"]},
+    {"id": "n2", "opcode": "copy", "args": [2]},
+    {"id": "n3", "opcode": "mul", "args": [2, "n2"]},
+    {"id": "n4", "opcode": "mul", "args": ["n1", "n2"]},
+    {"id": "n5", "opcode": "mul", "args": ["n2", "n0"]},
+    {"id": "s0", "opcode": "store", "args": ["n3"], "array": "y", "index": 0},
+    {"id": "s1", "opcode": "store", "args": ["n4"], "array": "y", "index": 1},
+    {"id": "s2", "opcode": "store", "args": ["n5"], "array": "y", "index": 2}
+  ]
+}

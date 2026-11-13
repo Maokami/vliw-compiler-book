@@ -1,0 +1,111 @@
+# 교과서판 작성 규칙 (v2, 2026-11-12)
+
+이 문서는 `course/ch*.html` 교과서판의 단일 규칙이다. 이전 판(`01-…13-*.html`)과 `CONTRACT.md`의 검증된 숫자(§4)는 원재료로 쓰되, 구성과 문체는 이 문서를 따른다.
+
+## 1. 무엇을 만드는가
+
+DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 컴파일러 개발자를 위한 **교과서**다. 이론의 뼈대는 검증된 교과서와 개관 논문에서 가져오고, 장마다 "실제 구현" 절에서 현재 공개 구현(SOTA)이 그 이론을 어떻게 구현하는지 보인다. 독자는 IR·basic block·pass를 알고, VLIW와 스케줄링은 처음이다.
+
+## 2. 뼈대 출처 (장별 기준)
+
+| 장 | 주제 | 이론의 기준 | 실제 구현 절 |
+|---|---|---|---|
+| 1 | ILP와 VLIW | Rau·Fisher 1993; Fisher·Faraboschi·Young 2005 2장; H&P 3장·부록 H | TPU v2/v3 코어(Hot Chips 2020), AMD AI Engine, Hexagon, TPUv4i 교훈(ISCA 2021) |
+| 2 | 기계 모델: 지연·점유·예약표 | Dragon Book 2판 10.1–10.2; Fisher 외 4–5장; 예약표와 금지 지연(Davidson; Kogge 1981) | LLVM TableGen SchedMachineModel(ProcResource, SchedWriteRes, ReadAdvance), GCC `define_insn_reservation` |
+| 3 | 하드웨어–컴파일러 계약 | HPL-PD 명세(Kathail·Schlansker·Rau 2000, EQ/LEQ); Schlansker·Rau 2000(EPIC); H&P 부록 H | TI C6000(노출 파이프라인, `NOP n`, SPLOOP), Kalray KVX(interlock, CompCert), Hexagon packet, TPU sync flag |
+| 4 | 의존성 그래프 | Dragon Book 10.2; Allen·Kennedy 2장; Cooper·Torczon 스케줄링 장 | LLVM `ScheduleDAGInstrs` |
+| 5 | List scheduling | Dragon Book 10.3; Cooper·Torczon; Muchnick 17장; Müller 1993, Proebsting·Fraser 1994, Bala·Rubin 1995 | LLVM `MachineScheduler`(GenericScheduler), `DFAPacketizer`, Hexagon VLIW scheduler, AIE scheduler |
+| 6 | Modulo scheduling | Dragon Book 10.5; Allan 외 1995 개관; Lam 1988; Rau 1994; Llosa 외 1996 | LLVM `MachinePipeliner`·`ModuloScheduleExpander`, GCC SMS, Peano `AIEPostPipeliner`+Z3, Ruttenberg 외 1996 |
+| 7 | 레지스터와 수명 | Rau 외 PLDI 1992; HPL-PD EQ/LEQ; Goodman·Hsu 1988; Castañeda Lozano·Schulte 2019 | Unison, LLVM 압력 추적 |
+| 8 | 타일 파이프라인과 버퍼 | Smith 1982(decoupled access/execute); VTA(Moreau 외 2019); 5–7장의 일반화 | MLIR-AIR async token, AIE DMA·lock, TPU HBM DMA, Groq TSP |
+| 9 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
+| 10 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
+| 11 | SOTA 지도와 연구 | 앞 장 종합; Exo 2, Halide, Filament, TauLang, Isaria, Diospyros | 2주 읽기 계획 |
+| 부록 C | 전역 스케줄링 | Fisher 1981; Hwu 외 1993; Mahlke 외 1992; Dragon Book 10.4 | — |
+
+서지 정보는 `CONTRACT.md` §8과 각 이전 판 장의 참고 자료(검증됨)를 쓴다. 새 출처는 웹에서 확인한 뒤에만 쓴다.
+
+## 3. 장의 구성 (고정)
+
+참고한 형식: OSTEP(장 첫머리의 핵심 질문), CS:APP(본문 연습 문제와 장 끝 풀이, 번호 붙은 그림, 곁가지 상자), Cooper·Torczon(장 개요와 개념 로드맵, 장 노트), Hennessy·Patterson(흔한 오해와 함정). 문장을 베끼지 않고 구성만 따른다.
+
+1. `N장. 제목` + **개요** 2–3문단: 이 장이 다루는 문제와 앞 장과의 관계.
+2. **핵심 질문** 상자 하나(한 문장).
+3. **이 장의 구성**: 절 번호를 들어 흐름을 한 문단으로.
+4. 본문 절 `N.1 … N.k` (h2, 4–7개). 절 안에는 필요할 때 h3 `N.k.m`.
+   - 정의 `정의 N.i (용어, English)`: 정확한 문장. 기호를 쓰면 기호의 뜻까지.
+   - 성질/정리 `성질 N.i`: 주장 + `증명.` 문단(짧게, 단계를 생략하지 않음).
+   - 예제 `예제 N.i`: 실행 예제의 구체 계산. 단계마다 숫자를 보인다.
+   - 알고리즘 `알고리즘 N.i`: 의사코드 + 복잡도 + toy 함수 대응.
+   - 그림 `그림 N.i`, 표 `표 N.i`: 캡션에 무엇을 읽어야 하는지 적는다. 본문에서 번호로 부른다.
+   - 연습 문제 `연습 문제 N.i`: 절 끝에 1–2개. 풀이는 장 끝 "연습 문제 풀이".
+   - 곁가지 `곁가지: 제목`: 역사·실제 ISA 세부처럼 흐름 밖의 내용. 건너뛰어도 본문이 읽혀야 한다.
+   - 실습 `실습 N.i`: 위젯 하나와 2–4줄 지시. 장당 1–2개.
+5. `N.k 실제 구현`: 이 장의 개념을 현재 공개 구현이 어떻게 하는지. 구현마다 (무엇을 구현하나 / 어디를 읽나: 고정 commit 링크와 함수 이름 / 교과서 모델과 다른 점). 확인한 것만 쓴다.
+6. `흔한 오해와 함정`: 2–4개. "오해: …" 한 줄 + 왜 틀렸는지 + 반례 또는 계산.
+7. `요약`: 정의와 결과를 5–8개 항목으로. 새 내용 금지.
+8. `장 노트`: 이 장이 따른 교과서·논문의 절, 역사, 더 깊이 읽을 곳(이전 판 장 링크 포함), toy 재현 명령.
+9. `연습문제`: 5–8개, 난이도 ★/★★/★★★. ★★ 이상 일부는 답을 숨김(`details`).
+10. `연습 문제 풀이`: 본문 연습 문제의 풀이.
+
+분량: 장당 본문 1.5만–2.5만 자. 깊이는 정의·증명·계산·알고리즘·실제 구현에서 나와야 하며 반복으로 채우지 않는다.
+
+## 4. 문체
+
+- **한다체**(…이다, …한다)로 쓴다. 교과서 문장이다. 독자에게 말 거는 문장은 실습·연습 지시에만 쓴다(…해 보라).
+- 정의는 한 문장으로 끝까지 정확하게. 정의한 뒤에는 정의한 말만 쓴다.
+- 한 문단은 한 가지 일(정의 해설, 계산, 반례, 전환). 문단 첫 문장이 앞에서 얻은 것을 받아 온다.
+- 근거 배지(`ev-*`)는 쓰지 않는다. 숫자의 출처는 예제 본문("toy의 `axpy --n 8`로 재현된다")이나 장 노트에 둔다. 논문 숫자는 "저자 보고"라고 밝힌다.
+- 금지: 수사 질문 연쇄(핵심 질문 상자 하나만 허용), "단순한 X가 아니다" 류 자동 대조문, 장식 형용사(강력한, 우아한, 본질적인), 절 끝 요약 반복, 여정·마법 비유, 이모지, 작성 과정 서술("리뷰에서 확인했다").
+- 비유는 장당 많아야 하나. 쓰면 대응 관계와 깨지는 지점을 함께 쓴다.
+
+## 5. 용어 (고정)
+
+| 한국어 (English) | 뜻 |
+|---|---|
+| 연산 (operation) | 스케줄의 단위. 유닛 하나가 실행하는 일 하나. L0, M0 등 |
+| 명령어 (instruction) = bundle | 한 cycle에 발행되는 연산들의 묶음. VLIW에서 명령어 하나 = bundle 하나 (Rau·Fisher의 용법) |
+| slot | 명령어 안의 칸. 보통 칸마다 실을 수 있는 연산 종류가 정해짐 |
+| 발행 (issue) | 연산이 유닛에 들어가는 cycle |
+| 지연 (latency) | 발행부터 결과를 읽을 수 있는 첫 cycle까지의 cycle 수 |
+| 점유 (occupancy) | 연산이 자원을 붙잡는 cycle 구간 |
+| 예약표 (reservation table) | 연산이 발행 후 몇 번째 cycle에 어떤 자원을 얼마나 쓰는지의 표 |
+| 스케줄 (schedule) | 각 연산의 발행 cycle을 정한 함수 σ |
+| 완료 시간 (makespan) | 모든 연산의 결과와 자원 점유가 끝나는 가장 늦은 시각 |
+| 의존 (dependence): 참 의존(RAW), 반의존(WAR), 출력 의존(WAW) | |
+| 의존성 그래프 (dependence graph) | |
+| 높이 (height), 임계 경로 (critical path), 하한 (lower bound) | |
+| 시작 간격 (initiation interval, II), ResMII, RecMII | |
+| 반복 거리 (iteration distance) | |
+| 수명 (lifetime), MaxLive | |
+| 노출 파이프라인 (exposed pipeline), interlock, stall | |
+| EQ 모델, LEQ 모델 | HPL-PD 용어 |
+| 완료 flag (completion flag), 정적 블록 (static block) | |
+| 투기 (speculation), 술어 실행 (predication) | |
+
+## 6. 기호 (모든 장 공통)
+
+| 기호 | 뜻 |
+|---|---|
+| G = (V, E) | 의존성 그래프. v ∈ V는 연산 |
+| σ(v) | v의 발행 cycle (스케줄) |
+| ℓ(v) | v의 지연. ℓ(u, v)는 edge 지연(u 발행 뒤 v가 기다려야 하는 최소 cycle 수) |
+| d(u, v) | 반복 거리 |
+| R, c(r) | 자원 집합, 자원 r의 용량 |
+| ρ_v(r, k) | 예약표: v가 발행 k cycle 뒤 자원 r을 쓰는 양 |
+| ε(v) | extent: max(ℓ(v), 마지막 점유가 끝나는 offset) |
+| T | 완료 시간 |
+| II, s(v) | modulo 스케줄: 반복 k의 v는 σ(v, k) = s(v) + k·II |
+| λ(v) | 값 v의 수명 길이 (ℓ과 구분) |
+| B | 버퍼 수 |
+| T_B, δ(v) | 정적 블록의 시작 cycle, 블록 안 연산의 offset |
+
+## 7. 실행 예제
+
+1–7장: `y[i] = 3·x[i] + 7` (toy `axpy`), 기계는 toy `tiny_machine` (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 `examples/greedy-trap.json`도 쓴다.
+8–10장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개 (toy `accelerator`).
+숫자는 `CONTRACT.md` §4의 검증값과 각 장에서 직접 재현한 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: toy(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(완료부터) 3.
+
+## 8. HTML
+
+`course/_template.html`을 바탕으로, `<article class="content book">`. 구성 요소 클래스: `.crux`, `.def`, `.prop`(+ `p.proof`), `.example`, `.algo`, `.aside`, `.practice`, `figure.diagram`, `table.sched`, `ol.pitfalls`, `ol.chapter-exercises`, `.solutions`, `.notes`. 머리글: `<span class="head">정의 2.1 (지연, latency)</span>`. 절 제목: `<h2 id="…"><span class="sec">2.1</span>연산의 시간</h2>`. 외부 스크립트·폰트 금지. 그림은 인라인 SVG, 색은 CSS 변수.

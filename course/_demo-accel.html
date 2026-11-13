@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>가속기 위젯 데모 · VLIW 컴파일러 교재</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content">
+      <div class="kicker">개발용 · 위젯 확인</div>
+      <h1>가속기 위젯 데모</h1>
+      <p class="lede">tiles, blockflag, queues 위젯을 기본값과 몇 가지 옵션으로 띄워 확인하는 페이지입니다. 교재 본문이 아닙니다.</p>
+
+      <h2 id="tiles-default">tiles: 기본값</h2>
+      <p>toy <code>accelerator --mode static</code>과 같은 45 cycle 스케줄이 나와야 합니다.</p>
+      <div class="widget" data-widget="tiles"></div>
+
+      <h2 id="tiles-shared">tiles: L/S가 DMA 공유</h2>
+      <p>toy <code>accelerator --shared-dma</code>와 같은 49 cycle 스케줄이 나와야 합니다.</p>
+      <div class="widget" data-widget="tiles" data-shared="1"></div>
+
+      <h2 id="tiles-gap">tiles: gap 시나리오</h2>
+      <p>구간 겹침 검사는 통과하고 값 수명 검사와 수치 실행은 실패해야 합니다.</p>
+      <div class="widget" data-widget="tiles" data-scenario="gap"></div>
+
+      <h2 id="blockflag-default">blockflag: 기본값</h2>
+      <div class="widget" data-widget="blockflag"></div>
+
+      <h2 id="queues-default">queues: 기본값</h2>
+      <div class="widget" data-widget="queues"></div>
+
+      <h2 id="queues-depth2">queues: FIFO 깊이 2</h2>
+      <div class="widget" data-widget="queues" data-depth="2"></div>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>

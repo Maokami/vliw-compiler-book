@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>core 위젯 데모 · VLIW 컴파일러 교재</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content">
+      <div class="kicker">통합용 · 시각 QA</div>
+      <h1>core 위젯 데모</h1>
+      <p class="lede">engine-core.js와 w-core.js가 등록하는 위젯 5개를 기본값으로 한 번, 기본값이 아닌 옵션으로 한 번 이상 올립니다. 장 페이지가 아닙니다.</p>
+
+      <h2 id="axpy">axpy</h2>
+      <p>기본값: N 8, list, bundle 표. 기대값 makespan 14, serial 56.</p>
+      <div class="widget" data-widget="axpy"></div>
+      <p><code>data-n="12" data-shared="1"</code>: 기대값 makespan 24 (bank 분리 시 18).</p>
+      <div class="widget" data-widget="axpy" data-n="12" data-shared="1"></div>
+      <p><code>data-mulocc="3" data-view="bars"</code>: 기대값 makespan 28.</p>
+      <div class="widget" data-widget="axpy" data-mulocc="3" data-view="bars"></div>
+
+      <h2 id="greedy">greedy</h2>
+      <p>기본값: list 단계 실행 탭. 끝까지 돌리면 8 bundle {n0}{n2}{n1,n3}{n5}{n4}{s0}{s2}{s1}.</p>
+      <div class="widget" data-widget="greedy"></div>
+      <p><code>data-tab="exact" data-budget="0"</code>: 기대값 budget_exhausted, lower 6, upper 8. 예산을 100000으로 바꾸면 optimal 7, nodes 31.</p>
+      <div class="widget" data-widget="greedy" data-tab="exact" data-budget="0"></div>
+      <p><code>data-tab="manual"</code>: list 결과가 미리 채워져 있음. 위반 0, makespan 8.</p>
+      <div class="widget" data-widget="greedy" data-tab="manual"></div>
+
+      <h2 id="modulo">modulo</h2>
+      <p>기본값: axpy, II 1, s = {L 0, M 2, A 5, S 6}, nodes 4, MaxLive 9 · MVE 배수 4 (발행 cycle부터, toy).</p>
+      <div class="widget" data-widget="modulo"></div>
+      <p><code>data-contract="leq"</code>: 같은 스케줄, MaxLive 6 · MVE 배수 3 (발행 다음 cycle부터, LEQ).</p>
+      <div class="widget" data-widget="modulo" data-contract="leq"></div>
+      <p><code>data-kernel="dot" data-contract="eq"</code>: ResMII 2 (LD 2개), RecMII 1, II 2, MaxLive 3 · MVE 배수 1 (완료부터, EQ).</p>
+      <div class="widget" data-widget="modulo" data-kernel="dot" data-contract="eq"></div>
+      <p><code>data-maxstages="4"</code>: II 2, rate-optimal 아니오, nodes 11.</p>
+      <div class="widget" data-widget="modulo" data-maxstages="4"></div>
+      <p><code>data-maxii="1" data-maxstages="2"</code>: no_solution_in_window.</p>
+      <div class="widget" data-widget="modulo" data-maxii="1" data-maxstages="2"></div>
+
+      <h2 id="lifetimes">lifetimes</h2>
+      <p>기본값: 발행 cycle부터 (toy), 레지스터 9개 → peak 9, 할당 성공.</p>
+      <div class="widget" data-widget="lifetimes"></div>
+      <p><code>data-regs="8"</code>: 할당 실패, cycle 6에서 9개 필요.</p>
+      <div class="widget" data-widget="lifetimes" data-regs="8"></div>
+      <p><code>data-contract="leq" data-regs="6"</code>: peak 6, 할당 성공 (5개면 실패).</p>
+      <div class="widget" data-widget="lifetimes" data-contract="leq" data-regs="6"></div>
+      <p><code>data-contract="eq" data-regs="3"</code>: peak 3, 할당 성공.</p>
+      <div class="widget" data-widget="lifetimes" data-contract="eq" data-regs="3"></div>
+
+      <h2 id="encoding">encoding</h2>
+      <p>기본값: demo 5 cycle × 4 slot → 압축 없음 20, nop 13, op 7, wait-N 13, mask 11, stop bit 8, template 8.</p>
+      <div class="widget" data-widget="encoding"></div>
+      <p><code>data-slots="TENSOR,VECTOR,LDST" data-preset="empty"</code>: slot 3개, 빈 격자에서 시작.</p>
+      <div class="widget" data-widget="encoding" data-slots="TENSOR,VECTOR,LDST" data-preset="empty"></div>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>
