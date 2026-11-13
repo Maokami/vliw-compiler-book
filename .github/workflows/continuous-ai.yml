@@ -1,0 +1,203 @@
+name: Continuous textbook proposals
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: One bounded task
+        type: choice
+        options: [research, edit, organize]
+        default: research
+        required: true
+      task:
+        description: Focused research question, prose correction, or PR audit (max 1000 characters)
+        type: string
+        default: Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions
+        required: true
+      chapter:
+        description: Edit only; exact course/chNN-name.html path (chapters 01 through 11)
+        type: string
+        required: false
+  # No AI call unless CONTINUOUS_AI_WEEKLY_RESEARCH is explicitly set to 'true'.
+  schedule:
+    - cron: '23 22 * * 0' # Monday 07:23 Asia/Seoul; GitHub may delay scheduled runs.
+permissions:
+  contents: read
+concurrency:
+  group: continuous-textbook-proposal
+  cancel-in-progress: false
+jobs:
+  admission:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.CONTINUOUS_AI_WEEKLY_RESEARCH == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      configured: ${{ steps.token.outputs.configured }}
+    steps:
+      - name: Check subscription token without exposing it
+        id: token
+        env:
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          if [ -n "$CLAUDE_TOKEN" ]; then
+            echo 'configured=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'configured=false' >> "$GITHUB_OUTPUT"
+            echo 'Claude subscription token is missing; no AI call or repository write was made.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  propose:
+    needs: admission
+    if: needs.admission.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      MODE: ${{ inputs.mode || 'research' }}
+      TASK: ${{ inputs.task || 'Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions' }}
+      CHAPTER: ${{ inputs.chapter }}
+      BASE_SHA: ${{ github.sha }}
+    outputs:
+      base_sha: ${{ steps.prepare.outputs.base_sha }}
+      checked_date: ${{ steps.prepare.outputs.checked_date }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Prepare trusted request and bounded PR metadata
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/continuous_ai.py prepare
+      - name: Read-only Claude proposal
+        id: claude
+        uses: anthropics/claude-code-action@4d75e5f390ee76b2e09c1980ecc99ff3a2e088c8 # v1, checked 2026-11-13
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: >-
+            Read .github/continuous-ai/PROMPT.md and build/continuous-ai/request.json.
+            Follow the bounded mode and return the required structured proposal.
+          show_full_output: 'false'
+          display_report: 'false'
+          settings: .github/continuous-ai/settings.json
+          claude_args: >-
+            --max-turns 12
+            --restricted
+            --permission-mode manual
+            --setting-sources user
+            --tools Read,Glob,Grep,WebSearch,WebFetch
+            --allowedTools Read,Glob,Grep,WebSearch,WebFetch
+            --disallowedTools "mcp__*,Bash,Write,Edit,NotebookEdit,Agent,Task"
+            --strict-mcp-config
+            --mcp-config '{"mcpServers":{}}'
+            --json-schema '${{ steps.prepare.outputs.schema }}'
+      - name: Validate data and save one reviewable result
+        env:
+          AI_RESULT: ${{ steps.claude.outputs.structured_output }}
+          CHECKED_DATE: ${{ steps.prepare.outputs.checked_date }}
+        run: python3 tools/continuous_ai.py capture
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: continuous-proposal
+          path: |
+            build/continuous-ai/proposal.json
+            build/continuous-ai/report.md
+            build/continuous-ai/proposal.patch
+            build/continuous-ai/request.json
+          if-no-files-found: error
+          retention-days: 14
+
+  candidate-check:
+    needs: propose
+    if: inputs.mode == 'edit'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      MODE: edit
+      TASK: ${{ inputs.task }}
+      CHAPTER: ${{ inputs.chapter }}
+      BASE_SHA: ${{ needs.propose.outputs.base_sha }}
+      CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+    outputs:
+      proposal_sha: ${{ steps.apply.outputs.proposal_sha }}
+      has_edits: ${{ steps.apply.outputs.has_edits }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.propose.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: continuous-proposal
+          path: build/continuous-ai
+      - name: Revalidate and apply bounded prose changes
+        id: apply
+        run: python3 tools/continuous_ai.py apply
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.apply.outputs.has_edits == 'true'
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        if: steps.apply.outputs.has_edits == 'true'
+        with:
+          python-version: '3.12'
+      # This job has neither subscription credentials nor a write-capable token.
+      - name: Build and deterministic textbook checks
+        if: steps.apply.outputs.has_edits == 'true'
+        run: |
+          npm ci
+          npm run build
+          npm test
+          python3 course/tests/check_pages.py
+          node course/tests/test_core.js
+          node course/tests/test_accel.js
+      - name: Desktop and mobile rendering
+        if: steps.apply.outputs.has_edits == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+          npm run test:ui
+          node tools/continuous_render.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && steps.apply.outputs.has_edits == 'true'
+        with:
+          name: continuous-candidate-rendering
+          path: |
+            build/qa/
+            build/continuous-ai/rendering/
+          if-no-files-found: warn
+          retention-days: 14
+
+  draft:
+    needs: [propose, candidate-check]
+    if: needs.candidate-check.outputs.has_edits == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      MODE: edit
+      TASK: ${{ inputs.task }}
+      CHAPTER: ${{ inputs.chapter }}
+      BASE_SHA: ${{ needs.propose.outputs.base_sha }}
+      CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+      CHECKED_PROPOSAL_SHA: ${{ needs.candidate-check.outputs.proposal_sha }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.propose.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: continuous-proposal
+          path: build/continuous-ai
+      - name: Revalidate exact base and create at most one draft PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/continuous_ai.py draft

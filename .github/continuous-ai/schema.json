@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "mode", "base_sha", "title", "summary", "sources", "edits"],
+  "properties": {
+    "schema_version": {"type": "integer", "const": 1},
+    "mode": {"type": "string", "enum": ["research", "edit", "organize"]},
+    "base_sha": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "title": {"type": "string", "minLength": 1, "maxLength": 100},
+    "summary": {"type": "string", "minLength": 1, "maxLength": 6000},
+    "sources": {
+      "type": "array", "maxItems": 6,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["title", "url", "publication_date", "checked_date", "evidence", "claim"],
+        "properties": {
+          "title": {"type": "string", "minLength": 1, "maxLength": 200},
+          "url": {"type": "string", "minLength": 1, "maxLength": 1000},
+          "publication_date": {"type": "string", "maxLength": 10},
+          "checked_date": {"type": "string", "maxLength": 10},
+          "evidence": {"type": "string", "enum": ["primary-source-checked", "paper-reported", "source-inspected", "proposal", "unverified"]},
+          "claim": {"type": "string", "minLength": 1, "maxLength": 500}
+        }
+      }
+    },
+    "edits": {
+      "type": "array", "maxItems": 4,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["before", "after"],
+        "properties": {
+          "before": {"type": "string", "minLength": 1, "maxLength": 1500},
+          "after": {"type": "string", "minLength": 1, "maxLength": 1500}
+        }
+      }
+    }
+  }
+}
