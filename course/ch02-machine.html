@@ -84,7 +84,7 @@
       </figure>
       <p>지연과 점유는 루프에서 서로 다른 비용을 낸다. 예제 루프에 두 변화를 따로 주면 표 2.1을 얻는다.</p>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.1 곱셈기의 지연과 점유에 따른 완료 시간 (toy로 재현)</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.1 곱셈기의 지연과 점유에 따른 완료 시간</caption>
         <thead><tr><th>곱셈기</th><th class="num">지연</th><th class="num">점유</th><th class="num">N = 8</th><th class="num">N = 100</th><th>식</th></tr></thead>
         <tbody>
           <tr><td>예제 기계</td><td class="num">3</td><td class="num">1</td><td class="num">14</td><td class="num">106</td><td>N + 6</td></tr>
@@ -113,7 +113,7 @@
         </svg>
         <figcaption>그림 2.2(a) 공유 쓰기 포트를 가진 예제 기계. 연결선은 결과가 흐르는 경로다. MUL·ADD의 지연은 각각 3·1이고, 두 유닛의 발행 간격은 각각 1 cycle이다.</figcaption>
       </figure>
-      <p>곱셈의 지연은 3, 덧셈의 지연은 1이고, 두 유닛 모두 매 cycle 새 연산을 받을 수 있다. 발행 폭(issue width)은 4다. toy의 기본 기계에 공유 쓰기 포트 제약을 더한 예로, 각 연산은 결과가 완료되는 cycle에 WB를 쓴다고 가정한다.</p>
+      <p>곱셈의 지연은 3, 덧셈의 지연은 1이고, 두 유닛 모두 매 cycle 새 연산을 받을 수 있다. 발행 폭(issue width)은 4다. 예제 기계에 공유 쓰기 포트 제약을 더한 예로, 각 연산은 결과가 완료되는 cycle에 WB를 쓴다고 가정한다.</p>
       <p id="relative-reservations">M은 발행 cycle에 MUL을 쓰고 3 cycle 뒤에 WB를 쓴다. A는 발행 cycle에 ADD를 쓰고 1 cycle 뒤에 WB를 쓴다. 아래 예약표의 열은 각 연산의 발행 시점부터 센 상대 시간(offset)이다. 1은 해당 자원 하나를 쓴다는 뜻이고, —는 사용량 0이다.</p>
       <div class="tbl-wrap"><table class="sched">
         <caption>두 연산의 예약표 — 열은 각 연산의 발행 시점부터 센 offset이다.</caption>
@@ -200,7 +200,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       </div>
       <p>예를 들어 지연 1인 store가 bank를 offset 0과 1에 쓴다면, 결과는 1 cycle 뒤에 준비되어도 bank 점유는 2 cycle 뒤에 끝난다. 따라서 extent는 max(1, 1 + 1) = 2다. 정의의 k + 1은 마지막으로 자원을 쓰는 cycle의 끝을 뜻한다.</p>
       <div class="example"><span class="head">예제 2.3 (합법성 검사)</span>
-        <p>예제 기계에서 N = 2인 루프를 σ(L<sub>0</sub>) = 0, σ(L<sub>1</sub>) = 0으로 배치하면 (R)을 어긴다. cycle 0에 LD 유닛(용량 1)을 둘이 쓴다. σ(M<sub>0</sub>) = 1로 배치하면 (D)를 어긴다. σ(M<sub>0</sub>) − σ(L<sub>0</sub>) = 1 &lt; ℓ(L<sub>0</sub>, M<sub>0</sub>) = 2다. toy의 검사기는 두 경우를 각각 자원 충돌과 의존 위반으로 보고한다(<code>python3 -m vliw_lab axpy --n 2 --save-schedule two.json</code>로 스케줄을 저장한 뒤 고쳐서 <code>--schedule-input</code>으로 다시 넣어 볼 수 있다).</p>
+        <p>예제 기계에서 N = 2인 루프를 σ(L<sub>0</sub>) = 0, σ(L<sub>1</sub>) = 0으로 배치하면 (R)을 어긴다. cycle 0에 LD 유닛(용량 1)을 둘이 쓴다. σ(M<sub>0</sub>) = 1로 배치하면 (D)를 어긴다. σ(M<sub>0</sub>) − σ(L<sub>0</sub>) = 1 &lt; ℓ(L<sub>0</sub>, M<sub>0</sub>) = 2다.</p>
       </div>
 
       <h2 id="bounds"><span class="sec">2.5</span>자원 하한과 메모리 bank</h2>
@@ -210,10 +210,10 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p class="proof">모든 점유는 구간 [0, T(σ)) 안에 있다(정의 2.9). 이 구간의 각 cycle에서 r은 많아야 c(r)만큼 쓰이므로(조건 R) D(r) ≤ c(r) · T(σ)다. 양변을 c(r)로 나누고 T가 정수임을 쓰면 된다.</p>
       </div>
       <p>성질 1.1은 이 자원 하한(ST 유닛)과 사슬의 길이를 결합한 것이었다. 4장은 사슬 쪽 하한을 의존성 그래프의 가장 긴 경로로 일반화한다. 두 하한 가운데 큰 쪽이 스케줄을 평가하는 첫 기준이 된다.</p>
-      <p>메모리 bank는 이 하한이 실제로 작동하는 예다. 예제 기계에서 <code>x</code>와 <code>y</code>를 포트 하나짜리 같은 bank에 두면, 반복마다 load 하나와 store 하나가 같은 bank를 쓴다. 두 접근의 주소는 서로 다르므로 값에는 아무 영향이 없지만, bank의 총 수요가 2N이 되어 T ≥ 2N이다. 표 2.2는 toy로 얻은 완료 시간이 사슬 하한 N + 6과 자원 하한 2N 가운데 큰 값과 정확히 같다는 것을 보여 준다.</p>
+      <p>메모리 bank는 이 하한이 실제로 작동하는 예다. 예제 기계에서 <code>x</code>와 <code>y</code>를 포트 하나짜리 같은 bank에 두면, 반복마다 load 하나와 store 하나가 같은 bank를 쓴다. 두 접근의 주소는 서로 다르므로 값에는 아무 영향이 없지만, bank의 총 수요가 2N이 되어 T ≥ 2N이다. 표 2.2의 완료 시간은 사슬 하한 N + 6과 자원 하한 2N 가운데 큰 값과 정확히 같다.</p>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.2 x와 y가 같은 bank에 있을 때 (toy: <code>axpy --n N --shared-memory</code>)</caption>
-        <thead><tr><th class="num">N</th><th class="num">사슬 하한 N + 6</th><th class="num">bank 하한 2N</th><th class="num">toy 완료 시간</th></tr></thead>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.2 x와 y가 같은 bank에 있을 때</caption>
+        <thead><tr><th class="num">N</th><th class="num">사슬 하한 N + 6</th><th class="num">bank 하한 2N</th><th class="num">완료 시간</th></tr></thead>
         <tbody>
           <tr><td class="num">2</td><td class="num">8</td><td class="num">4</td><td class="num">8</td></tr>
           <tr><td class="num">8</td><td class="num">14</td><td class="num">16</td><td class="num">16</td></tr>
@@ -228,49 +228,12 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
 
       <h2 id="implementations"><span class="sec">2.6</span>실제 구현: 기계 모델을 적는 법</h2>
       <p>실제 컴파일러도 이 장의 정보, 곧 지연과 예약표를 대상 기계마다 적어 둔다. 적는 형식은 다르지만 담는 내용은 같다.</p>
-      <h3 id="impl-toy"><span class="sec">2.6.1</span>toy 프로젝트</h3>
-      <p><a href="../vliw_lab/model.py"><code>vliw_lab/model.py</code></a>는 연산 종류마다 <code>Spec(latency, uses)</code>를 둔다. <code>uses</code>의 원소 <code>Use(resource, offset, duration, amount)</code>는 예약표의 한 줄이고, <code>reservations()</code>가 이를 (자원, offset, 양)으로 펼친다. 발행 slot도 자원 <code>"issue"</code>로 들어간다. <code>Spec.extent</code>가 정의 2.9의 extent다.</p>
-      <details class="impl"><summary>toy 구현: vliw_lab/model.py · reservations()</summary><pre class="src" data-src="vliw_lab/model.py#reservations" data-label="vliw_lab/model.py · 115–122행"><code style="counter-reset:cl 114"><span class="cl"><span class="tk-kw">def</span> <span class="tk-def">reservations</span>(op, machine):</span>
-<span class="cl">    <span class="tk-str">"""Yield every occupied (resource, relative cycle, amount), including issue."""</span></span>
-<span class="cl">    <span class="tk-kw">yield</span> <span class="tk-str">"issue"</span>, <span class="tk-num">0</span>, <span class="tk-num">1</span></span>
-<span class="cl">    <span class="tk-kw">for</span> use <span class="tk-kw">in</span> machine.specs[op.opcode].uses:</span>
-<span class="cl">        <span class="tk-kw">for</span> offset <span class="tk-kw">in</span> range(use.offset, use.offset + use.duration):</span>
-<span class="cl">            <span class="tk-kw">yield</span> use.resource, offset, use.amount</span>
-<span class="cl">    <span class="tk-kw">if</span> op.opcode <span class="tk-kw">in</span> (<span class="tk-str">"load"</span>, <span class="tk-str">"store"</span>) <span class="tk-kw">and</span> op.array <span class="tk-kw">in</span> machine.banks:</span>
-<span class="cl">        <span class="tk-kw">yield</span> machine.banks[op.array], <span class="tk-num">0</span>, <span class="tk-num">1</span></span></code></pre><p class="src-more"><a href="apD-code.html#src-model-reservations">부록 D에서 model.py 전체 보기</a></p></details>
-      <details class="impl"><summary>toy 구현: vliw_lab/schedule.py · validate() — 조건 (D)와 (R)의 검사</summary><pre class="src" data-src="vliw_lab/schedule.py#validate" data-label="vliw_lab/schedule.py · 124–150행"><code style="counter-reset:cl 123"><span class="cl"><span class="tk-kw">def</span> <span class="tk-def">validate</span>(ops, edges, machine, schedule):</span>
-<span class="cl">    <span class="tk-str">"""Reconstruct all absolute resource occupancies; do not trust the scheduler.</span></span>
-<span class="cl"><span class="tk-str"></span></span>
-<span class="cl"><span class="tk-str">    Checks the supplied graph, not arbitrary source equivalence. Functional</span></span>
-<span class="cl"><span class="tk-str">    differential execution lives in simulate.py and has a separate purpose.</span></span>
-<span class="cl"><span class="tk-str">    """</span></span>
-<span class="cl">    ids = {op.id <span class="tk-kw">for</span> op <span class="tk-kw">in</span> ops}</span>
-<span class="cl">    <span class="tk-kw">if</span> (len(ids) != len(ops) <span class="tk-kw">or</span> <span class="tk-kw">not</span> isinstance(schedule.starts, Mapping)</span>
-<span class="cl">            <span class="tk-kw">or</span> set(schedule.starts) != ids):</span>
-<span class="cl">        <span class="tk-kw">raise</span> LabError(<span class="tk-str">"schedule must contain every operation exactly once"</span>)</span>
-<span class="cl">    <span class="tk-kw">if</span> any(type(t) <span class="tk-kw">is</span> <span class="tk-kw">not</span> int <span class="tk-kw">or</span> t &lt; <span class="tk-num">0</span> <span class="tk-kw">for</span> t <span class="tk-kw">in</span> schedule.starts.values()):</span>
-<span class="cl">        <span class="tk-kw">raise</span> LabError(<span class="tk-str">"issue cycles must be nonnegative integers"</span>)</span>
-<span class="cl">    <span class="tk-kw">for</span> e <span class="tk-kw">in</span> edges:</span>
-<span class="cl">        <span class="tk-kw">if</span> e.src <span class="tk-kw">not</span> <span class="tk-kw">in</span> ids <span class="tk-kw">or</span> e.dst <span class="tk-kw">not</span> <span class="tk-kw">in</span> ids <span class="tk-kw">or</span> e.distance != <span class="tk-num">0</span> <span class="tk-kw">or</span> e.latency &lt; <span class="tk-num">0</span>:</span>
-<span class="cl">            <span class="tk-kw">raise</span> LabError(<span class="tk-str">"invalid finite dependence"</span>)</span>
-<span class="cl">        <span class="tk-kw">if</span> schedule.starts[e.dst] &lt; schedule.starts[e.src] + e.latency:</span>
-<span class="cl">            <span class="tk-kw">raise</span> LabError(<span class="tk-str">f"dependence {e.src}-&gt;{e.dst}: need gap {e.latency}, "</span></span>
-<span class="cl">                           <span class="tk-str">f"got {schedule.starts[e.dst] - schedule.starts[e.src]}"</span>)</span>
-<span class="cl">    occupied = defaultdict(list)</span>
-<span class="cl">    <span class="tk-kw">for</span> op <span class="tk-kw">in</span> ops:</span>
-<span class="cl">        <span class="tk-kw">for</span> resource, offset, amount <span class="tk-kw">in</span> reservations(op, machine):</span>
-<span class="cl">            occupied[resource, schedule.starts[op.id] + offset].extend([op.id] * amount)</span>
-<span class="cl">    <span class="tk-kw">for</span> (resource, t), users <span class="tk-kw">in</span> sorted(occupied.items()):</span>
-<span class="cl">        <span class="tk-kw">if</span> len(users) &gt; capacity(machine, resource):</span>
-<span class="cl">            <span class="tk-kw">raise</span> LabError(<span class="tk-str">f"resource {resource} at cycle {t}: {users}, "</span></span>
-<span class="cl">                           <span class="tk-str">f"capacity={capacity(machine, resource)}"</span>)</span>
-<span class="cl">    <span class="tk-kw">return</span> <span class="tk-kw">True</span></span></code></pre><p class="src-more"><a href="apD-code.html#src-schedule-validate">부록 D에서 schedule.py 전체 보기</a></p></details>
-      <h3 id="impl-llvm"><span class="sec">2.6.2</span>LLVM</h3>
+      <h3 id="impl-llvm"><span class="sec">2.6.1</span>LLVM</h3>
       <p>LLVM은 TableGen으로 두 가지 형식을 지원한다. 새 형식인 machine model은 <code>SchedMachineModel</code>에 issue width 등을 두고, 실행 자원을 <code>ProcResource</code>로 선언하며, 명령마다 <code>WriteRes</code>(또는 <code>SchedWriteRes</code>)로 지연과 사용 자원을 적는다. 자원을 몇 cycle 붙잡는지는 <code>ReleaseAtCycles</code>로 적는데, <code>TargetSchedule.td</code>의 주석은 이를 "명령이 발행된 cycle을 기준으로 자원을 놓는 cycle"로 설명한다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetSchedule.td"></cite>. 이 장의 점유다. 피연산자마다 결과를 일찍 받을 수 있는 경로(bypass)는 <code>ReadAdvance</code>로 지연을 줄여 적는다. 예전 형식인 itinerary는 <code>FuncUnit</code>, <code>InstrStage</code>, <code>InstrItinData</code>, <code>Bypass</code>로 cycle별 단계를 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetItinerary.td"></cite>. 이는 정의 2.5의 예약표에 더 가깝다.</p>
       <p>Hexagon backend는 <code>HexagonSchedule.td</code>에 slot과 기능 유닛을 선언하고, LLVM은 build 때 <code>DFAPacketizerEmitter</code>로 이 선언에서 자동기계 표를 만든다<cite data-ref="llvm-snapshot" data-loc="llvm/utils/TableGen/DFAPacketizerEmitter.cpp"></cite>. 이 표가 2.3절의 금지 거리 검사를 미리 계산해 둔 것이며, 5장에서 자세히 본다.</p>
-      <h3 id="impl-gcc"><span class="sec">2.6.3</span>GCC</h3>
+      <h3 id="impl-gcc"><span class="sec">2.6.2</span>GCC</h3>
       <p>GCC는 기계 설명 파일(<code>.md</code>)에 <code>define_cpu_unit</code>으로 자원을, <code>define_insn_reservation</code>으로 명령마다 지연과 cycle별 자원 사용을 정규식처럼 적는다. build 때 <code>genautomata</code>가 이 설명에서 자원 충돌을 판정하는 자동기계를 만든다<cite data-ref="gcc-pipeline-doc"></cite>.</p>
-      <h3 id="impl-aie"><span class="sec">2.6.4</span>AMD Peano</h3>
+      <h3 id="impl-aie"><span class="sec">2.6.3</span>AMD Peano</h3>
       <p>AI Engine용 Peano(llvm-aie)는 LLVM의 형식 위에 자체 hazard 검사를 둔다. <code>AIEHazardRecognizer</code>는 기능 유닛 사용을 cycle별 scoreboard(<code>ResourceScoreboard&lt;FuncUnitWrapper&gt;</code>)로 추적하고, 메모리 접근의 bank 정보(<code>getMemoryBanks</code>)도 함께 검사한다<cite data-ref="llvm-aie-snapshot" data-loc="llvm/lib/Target/AIE/AIEHazardRecognizer.h"></cite>. 2.5절의 bank 충돌을 컴파일러 안에서 다루는 예다.</p>
       <p>세 구현 모두 이 장의 두 가지, 결과를 언제 읽을 수 있는가(지연)와 무엇을 언제 붙잡는가(예약표)를 적는다. 차이는 그 정보를 스케줄러가 어떻게 빨리 묻느냐에 있고, 그것은 5장의 주제다.</p>
 
@@ -296,7 +259,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <div class="notes">
         <p>이 장의 구성은 Aho 외의 10.1절(프로세서 구조)과 10.2절(스케줄링 제약)을 따랐다<cite data-ref="aho2006" data-loc="10.1–10.2절"></cite>. 그 책도 자원 예약표와 데이터 의존 제약을 나누어 정의한다. 예약표와 충돌 벡터는 파이프라인 설계 문헌에서 왔고, Kogge의 책이 고전적인 정리다<cite data-ref="kogge1981"></cite>. VLIW 쪽에서는 Fisher·Faraboschi·Young이 ISA와 마이크로아키텍처 설계가 지연과 점유를 어떻게 정하는지 다룬다<cite data-ref="fisher2005" data-loc="4–5장"></cite>.</p>
         <p>TI의 지연 용어는 C67x 명령어 집합 문서의 표 3-8을 따랐다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. LLVM의 machine model과 itinerary 형식은 고정 snapshot의 <code>TargetSchedule.td</code>와 <code>TargetItinerary.td</code>에서<cite data-ref="llvm-snapshot"></cite>, Peano의 hazard 검사는 <code>AIEHazardRecognizer.h</code>에서 확인했다<cite data-ref="llvm-aie-snapshot"></cite>.</p>
-        <p>더 읽을 곳. 이전 판 <a href="02-contract.html#reservation">2장의 예약표 절</a>에는 쓰기 포트 기계를 toy 기계 파일(JSON)로 적어 충돌을 재현하는 방법이 있다. 이 장의 숫자는 toy로 재현된다: <code>axpy --n 8 --mul-interval 3</code>(28), <code>axpy --n 12 --shared-memory</code>(24), 표 2.2의 나머지는 <code>--n 2</code>, <code>--n 8</code>에 같은 옵션을 준 결과다.</p>
+        <p>더 읽을 곳. 이전 판 <a href="02-contract.html#reservation">2장의 예약표 절</a>에는 issue width와 레지스터 파일 포트를 자원으로 다루는 예가 더 있다.</p>
       </div>
 
       <h2 id="references">참고문헌</h2>
