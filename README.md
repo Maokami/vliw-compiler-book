@@ -9,7 +9,7 @@
 
 ## Claude로 계속 개선하기
 
-Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 웹/앱 Artifact에서 수정했다면 이 Mac의 Downloads에 HTML로 내보낸다. 설치된 감지기가 병합·검사·Git 기록을 하고, GitHub 검사 통과 후 본문이 자동 게시된다. 수동으로 가져올 때는 아래 명령을 사용한다. 두 방식은 [편집 안내](docs/authoring.md)에 정리했다.
+Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 웹/앱 Artifact에서 수정했다면 이 Mac의 `~/VLIW-교재-동기화` 폴더에 HTML로 내보낸다. 설치된 감지기가 병합·검사·Git 기록을 하고, GitHub 검사 통과 후 본문이 자동 게시된다. 수동으로 가져올 때는 아래 명령을 사용한다. 두 방식은 [편집 안내](docs/authoring.md)에 정리했다.
 
 ```sh
 python3 tools/artifact_sync.py "내보낸 교재.html"

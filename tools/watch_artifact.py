@@ -63,13 +63,26 @@ def once(downloads):
     if not STATE.exists():
         raise RuntimeError('Install the watcher before running it')
     state = json.loads(STATE.read_text())
+    try:
+        entries = list(downloads.iterdir())
+        state['directory_checked_at'] = time.time()
+        state['directory_readable'] = True
+    except PermissionError:
+        state.update(status='permission required for Downloads', directory_readable=False, checked_at=time.time())
+        save(state)
+        return
     if git('branch', '--show-current') != 'main' or git('status', '--porcelain'):
         state['status'] = 'waiting for a clean main branch'; save(state); return
+    if not state.get('git_remote_checked_at'):
+        remote = git('ls-remote', 'origin', 'HEAD')
+        state['git_remote_checked_at'] = time.time()
+        state['remote_head_at_probe'] = remote.split()[0]
+        save(state)
     if state.get('pending_push'):
         if git('rev-parse', 'HEAD') != state['pending_push']:
             state['status'] = 'manual review needed: HEAD moved before retrying push'; save(state); return
         git('push', 'origin', 'main'); state.pop('pending_push'); state['status'] = 'pushed'; save(state); return
-    candidates = sorted((p for p in downloads.glob('*.html') if 'vliw' in p.name.lower() and p.stat().st_mtime > state['installed_at'] and time.time() - p.stat().st_mtime > 2), key=lambda p: p.stat().st_mtime, reverse=True)
+    candidates = sorted((p for p in entries if p.is_file() and p.suffix.lower() == '.html' and 'vliw' in p.name.lower() and p.stat().st_mtime > state['installed_at'] and time.time() - p.stat().st_mtime > 2), key=lambda p: p.stat().st_mtime, reverse=True)
     if not candidates:
         return
     path = candidates[0]
@@ -113,7 +126,7 @@ def once(downloads):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--downloads', type=Path, default=Path.home() / 'Downloads')
+    parser.add_argument('--inbox', '--downloads', dest='downloads', type=Path, default=Path.home() / 'VLIW-교재-동기화')
     parser.add_argument('--once', action='store_true')
     parser.add_argument('--status', action='store_true')
     args = parser.parse_args()
