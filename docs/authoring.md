@@ -16,6 +16,10 @@ Claude Code에서 다음처럼 요청할 수 있다.
 | GitHub PR | 변경 이유와 대상 장을 적고, 현재 PR head의 검사 결과를 확인한다. | PR 검사는 자동이다. 사람이 main에 병합하면 main 검사 뒤 본문을 자동 게시한다. 일반 PR 전체에 대한 AI 자동 심사는 설정하지 않았다. |
 | Claude Artifact | HTML 하나를 [비공개 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. | 시간별로 3방향 비교·검사 후 draft PR을 만든다. 구조 변경·충돌·검사 실패는 원본 HTML과 보고서만 보존하므로 본문으로 바로 병합하지 않는다. |
 
+사이트 답글과 GitHub 이슈 댓글은 별개다. 공개 독자에게 전달할 답변은 사이트의 원래 메모에
+남긴다. GitHub의 AI 검토 댓글·사람의 댓글·이슈 닫힘 상태를 사이트로 되돌려 쓰지는 않는다.
+비공개 저장소의 검토 기록은 그 저장소에 접근할 수 있는 사람만 읽을 수 있다.
+
 AI 의견 검토는 자동 실행 하루 최대 두 건이다. 즉시 확인하려면 Actions의 **Sync reader feedback**을
 수동 실행한다. 특정 이슈를 바로 AI에게 맡기려면 **Continuous textbook proposals**에서
 `mode=feedback`, `feedback_issue=이슈 번호`를 지정한다. 번호를 지정한 수동 AI 호출은 자동 일일
