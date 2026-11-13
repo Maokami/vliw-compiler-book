@@ -1,0 +1,16 @@
+{
+  "base_sha": "66d9fa32f911acf3eb09d17b2693f8059714c9a1",
+  "baseline_sha256": "00124b84ed4746f60510fc422075c1190613177c4990dcb3a494f6b260d5bb72",
+  "changed": [],
+  "conflicts": [
+    "invalid-native-export"
+  ],
+  "input": {
+    "blob": "fc29009a212ee0d763bc32e4ca207de2f3de384c",
+    "commit": "872c011f546d122553ba96bd101861cf1cd1b379",
+    "path": "inbox/artifact-with-appendix-and-glossary.html",
+    "sha256": "f34422a758bb17a46b1fab533cbd6f367d6bad87f2b4d37a30ddcf0d78fb880f"
+  },
+  "status": "conflict",
+  "version": 1
+}
