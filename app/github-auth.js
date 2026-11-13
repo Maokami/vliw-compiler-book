@@ -76,7 +76,9 @@ export async function finishGithub(request, env, githubFetch = fetch, report = e
   };
   let stage = 'exchange';
   try {
-    const tokenResponse = await githubFetch('https://github.com/login/oauth/access_token', { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback, code_verifier: attempt.verifier }) });
+    // workerd supports manual/follow, not error. Reject non-2xx below so neither
+    // the app secret nor the user's token can be forwarded by a redirect.
+    const tokenResponse = await githubFetch('https://github.com/login/oauth/access_token', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback, code_verifier: attempt.verifier }) });
     if (!tokenResponse.ok) return fail('exchange_http', tokenResponse.status);
     const token = await tokenResponse.json();
     if (token.error) {
@@ -88,7 +90,7 @@ export async function finishGithub(request, env, githubFetch = fetch, report = e
     if (typeof token.scope !== 'string') return fail('token_scope_missing', tokenResponse.status);
     if (token.scope.trim()) return fail('token_scope_broad', tokenResponse.status);
     stage = 'profile';
-    const profileResponse = await githubFetch('https://api.github.com/user', { redirect: 'error', signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10', 'User-Agent': 'vliw-compiler-book' } });
+    const profileResponse = await githubFetch('https://api.github.com/user', { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Authorization: 'Bearer ' + token.access_token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2026-03-10', 'User-Agent': 'vliw-compiler-book' } });
     if (!profileResponse.ok) return fail('profile_http', profileResponse.status);
     const profile = await profileResponse.json();
     if (!Number.isSafeInteger(profile.id) || profile.id <= 0 || typeof profile.login !== 'string' || !/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(profile.login) || profile.type !== 'User') return fail('profile_format', profileResponse.status);

@@ -61,6 +61,8 @@ callback은 state, HttpOnly 브라우저 쿠키, 시작 당시 세션을 함께 
 
 OAuth access token과 refresh token은 DB·쿠키·클라이언트·로그에 저장하지 않는다. access token은 서버 메모리에서 `/user` 호출에만 쓰고 버린다. GitHub 측 발급 토큰을 별도 API로 폐기하지는 않는다. 앱은 저장된 토큰을 다시 사용할 수 없고, GitHub 연결 자체의 해제는 사용자가 GitHub 설정에서 할 수 있다. 교재의 로그아웃은 **교재 세션**을 폐기하며 GitHub 자체에서 로그아웃하는 기능은 아니다.
 
+토큰 교환과 사용자 정보 요청은 `redirect: 'manual'`로 보내고 3xx를 포함한 비성공 응답을 거부한다. Cloudflare workerd가 지원하지 않는 `redirect: 'error'` 때문에 발생하던 예외를 수정한 것이다. 다른 주소로 Client Secret이나 access token을 전달하지 않는다. 실패 기록은 고정된 단계 코드와 HTTP 상태만 남기며 응답 원문·자격 증명·프로필·예외 메시지는 기록하지 않는다.
+
 공식 HTTPS 세션과 OAuth 쿠키는 `__Host-` 접두사, `Secure`, `HttpOnly`, `SameSite=Lax`, `Path=/`를 사용한다. 세션 토큰과 state·브라우저 바인딩은 SHA-256 해시로 저장한다. PKCE verifier는 10분짜리 OAuth 시도 레코드에만 저장되고, callback 소비 또는 다음 로그인 시작 시 만료 레코드 정리로 제거된다. 로그인 후 session token을 교체하며, 세션 유효성은 매 API 요청에서 D1과 대조한다. 익명 참여의 기존 30일 세션도 유지한다. 자격 증명을 제거해도 이미 발급된 교재 세션은 만료·로그아웃 전까지 유효하므로 긴급 폐기가 필요하면 운영자가 D1의 해당 계정 세션을 삭제해야 한다.
 
 ## 로컬 검증
@@ -81,5 +83,7 @@ npm run test:ui
 - 현재 기기·모든 기기 로그아웃에 따른 서버 세션 폐기, OAuth 도중 세션 폐기, 미설정 상태의 공개 읽기·익명 참여.
 
 추가 브라우저 검사는 데스크톱과 모바일 touch emulation에서 익명 메모 작성 → GitHub 연결 → 다른 브라우저에서 수정 → 모든 기기 로그아웃을 수행한다. 이 검사는 브라우저를 offline으로 두고 모든 요청을 로컬 handler와 모의 GitHub 응답으로 처리한다. 외부 로그인 화면이나 실제 callback 통신을 검증한 것은 아니다. `build/qa/github-ui.json`과 screenshot에 결과를 남긴다. 기존 로컬 DB를 새 스키마로 올릴 때 메모·세션이 보존되는 검사도 별도로 수행한다.
+
+`tests/github-runtime.test.mjs`는 실제 workerd 안에서 handler와 global fetch를 실행하고 외부 전송만 로컬 provider로 대체한다. 이를 통해 RequestInit 호환성, 성공 응답 뒤 세션 발급, 토큰 교환과 프로필 조회 각각의 redirect 차단을 검사한다. GitHub 계정의 실제 승인을 모의 검사로 대체했다고 설명하지 않는다.
 
 실제 앱의 자격 증명을 서버에 적용한 뒤에는 관리자가 새 브라우저에서 GitHub 승인 화면의 권한, 정확한 callback, 계정 연결, 별도 기기 재로그인, 모든 기기 로그아웃을 실제로 확인해야 한다. 이 운영 확인은 아직 수행하지 않았다.
