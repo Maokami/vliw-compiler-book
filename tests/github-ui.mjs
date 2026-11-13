@@ -70,6 +70,7 @@ try {
     await page.locator('.book-collab-body').getByRole('button', { name: '메모 남기기', exact: true }).click();
     await page.getByText(original, { exact: true }).waitFor();
     const before = await db.prepare('SELECT * FROM threads WHERE body=?').bind(original).first();
+    assert.equal(await page.locator('.book-collab-auth').getByText('GitHub 사용자명이 메모에 공개됩니다. 연결하면 이 브라우저의 기존 메모·답글·수정 제안도 GitHub 계정과 공개적으로 연결됩니다. 이름만으로 계속 참여할 수도 있습니다.', { exact: true }).isVisible(), true, 'Public GitHub identity and existing-note linkage must be visible before connecting.');
     await page.getByRole('button', { name: 'GitHub 계정 연결', exact: true }).click();
     await page.locator('.book-collab-auth .note-github').waitFor();
     await page.getByText(original, { exact: true }).waitFor();

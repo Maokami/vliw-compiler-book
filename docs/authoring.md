@@ -26,6 +26,8 @@ python3 tools/install_artifact_watch.py
 
 LaunchAgent 로그는 `build/artifact-watch.log`, 오류 로그는 `build/artifact-watch-errors.log`다. 충돌 시에는 아래 수동 가져오기 절차로 비교·해결하고 검증·커밋한다. HTML 자동 내보내기 자체나 Artifact 편집 이벤트의 직접 연결은 제공하지 않는다. 개인 Artifact 내용의 자동 다운로드 API는 확인되지 않았으며, 공식 Compliance 내용 API는 Enterprise 데이터용이다.
 
+전용 폴더는 이 Mac의 `~/VLIW-교재-동기화`다. 클라우드 폴더가 아니다. Mac이 켜져 있고 사용자가 로그인한 동안 새 HTML을 감지하며, GitHub에 push된 뒤의 검사·본문 게시는 클라우드에서 실행된다. Mac이 꺼져 있으면 새 내보내기를 가져오는 단계는 다음 실행까지 기다린다.
+
 ## Artifact의 수정을 수동으로 가져오기
 
 1. Artifact 제목 메뉴에서 **내보내기 → HTML**을 선택한다. PDF나 Markdown은 위젯·원본 구조를 보존하는 이전 형식이 아니다.

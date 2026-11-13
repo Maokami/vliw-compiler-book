@@ -40,7 +40,7 @@ async function start() {
       try { const result = await api('/api/auth/github', { method: 'POST', body: JSON.stringify({ returnTo: location.pathname + location.search + location.hash }) }); location.assign(result.url); }
       catch (error) { message(error.message); login.disabled = false; }
     }, 'note-github-login');
-    auth.append(login, el('small', user ? '이 브라우저에서 작성한 글을 연결해 다른 기기에서도 관리합니다.' : '선택 사항입니다. 이름만 설정해도 참여할 수 있습니다.'));
+    auth.append(el('small', user ? 'GitHub 사용자명이 메모에 공개됩니다. 연결하면 이 브라우저의 기존 메모·답글·수정 제안도 GitHub 계정과 공개적으로 연결됩니다. 이름만으로 계속 참여할 수도 있습니다.' : 'GitHub으로 참여하면 메모에 GitHub 사용자명이 공개됩니다. 이름만 설정해도 참여할 수 있습니다.'), login);
   }
   async function logout(all = false) {
     if (all && !confirm('모든 기기에서 이 GitHub 계정의 교재 로그인을 해제할까요?')) return;
