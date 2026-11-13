@@ -4,11 +4,11 @@
 
 GitHub으로 참여하면 메모에 GitHub 사용자명이 공개된다. 기존 브라우저 세션을 계정에 연결하면 그 세션으로 작성한 메모·답글·수정 제안도 GitHub 계정과 공개적으로 연결된다. 연결 버튼 앞에서 이 사실을 안내하며, 이름만으로 계속 참여할 수도 있다. OAuth를 사용해도 이 공개 연결과 개인정보 처리를 고려해야 한다. 교재 DB에는 GitHub 숫자 ID·사용자명·교재 표시 이름과 글의 작성권 연결을 저장한다. GitHub API 응답에 공개 이메일이 포함될 수 있지만 이메일은 저장하지 않으며, GitHub 비밀번호나 access/refresh token도 저장하지 않는다.
 
-## 운영 전 설정
+## 운영 설정
 
-이번 구현에는 실제 Client ID·Client Secret을 등록하지 않았다. 아래 작업은 관리자가 별도로 해야 한다. 로컬 모의 테스트는 통과했지만 실제 GitHub 로그인과 운영 배포를 검증한 결과는 아니다. 현재 다른 편집자의 작업을 보호하는 게시 보류도 그대로 적용한다.
+GitHub 로그인 구현은 main `8342bf9` 기준으로 Sites v13에 게시되었다. 서버의 GitHub Client ID·Client Secret 환경 변수는 아직 등록하지 않았으며 실제 OAuth 로그인은 아직 검증하지 않았다. 아래 설정이 완료되기 전에는 이름만으로 참여하는 기능을 계속 사용한다.
 
-GitHub의 **Settings → Developer settings → OAuth apps → New OAuth App**에서 이 로그인 전용 OAuth App을 만든다. 기존의 저장소 접근용 앱을 재사용하지 않는다.
+GitHub의 [공식 OAuth App 등록 화면](https://github.com/settings/applications/new)에서 이 로그인 전용 OAuth App을 만든다. 기존의 저장소 접근용 앱을 재사용하지 않는다.
 
 | 등록 필드 | 값 |
 | --- | --- |
@@ -21,6 +21,10 @@ GitHub의 **Settings → Developer settings → OAuth apps → New OAuth App**�
 | Expire user access tokens | 기본값 유지 가능; 이 구현은 토큰 갱신이나 장기 보관을 하지 않음 |
 
 GitHub 문서의 [OAuth App 등록](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/creating-an-oauth-app)과 [callback URL·PKCE 규칙](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)을 따른다. OAuth App 등록 정보는 공개될 수 있으므로 내부 URL이나 비밀 정보를 입력하지 않는다.
+
+설정 보조도구 `tools/setup_github_login.py`를 작업자가 전용 터미널에서 시작하면 사용자는 파일을 편집하거나 명령어를 입력할 필요가 없다. 도구가 안내하는 공개 필드 네 개를 공식 등록 화면에 입력하고 **Register application → Generate a new client secret**을 누른 뒤, Client ID와 새 Client Secret을 터미널의 숨김 입력란에 붙여 넣는다. 둘 다 화면에 표시하지 않으며 값이 잘못되었을 때도 입력값을 출력하지 않는다. GitHub 등록을 private API나 브라우저 쿠키로 대신 처리하지 않고, 확인되지 않은 prefill URL도 사용하지 않는다.
+
+보조도구는 이 기준 저장소의 Git에서 제외된 `.dev.vars`에 두 key만 갱신하고 기존 다른 설정을 보존한다. 파일은 권한 `0600`인 임시 파일로 작성한 뒤 원자 교체하며, 심볼릭 링크·동시 파일 변경·TTY가 아닌 입력을 거부한다. 공백·따옴표·줄바꿈이 포함된 입력은 저장하지 않는다. 저장 완료는 로컬 준비 상태이며 실제 자격 증명의 유효성 검사나 서버 적용을 의미하지 않는다. 서버 환경 변수 등록과 배포는 별도로 진행한다.
 
 호스팅의 **서버 전용 환경 변수/secret 저장소**에 다음 두 값을 등록한다. 값은 채팅·Git·Artifact·브라우저 소스·빌드 산출물에 넣지 않는다.
 
@@ -78,4 +82,4 @@ npm run test:ui
 
 추가 브라우저 검사는 데스크톱과 모바일 touch emulation에서 익명 메모 작성 → GitHub 연결 → 다른 브라우저에서 수정 → 모든 기기 로그아웃을 수행한다. 이 검사는 브라우저를 offline으로 두고 모든 요청을 로컬 handler와 모의 GitHub 응답으로 처리한다. 외부 로그인 화면이나 실제 callback 통신을 검증한 것은 아니다. `build/qa/github-ui.json`과 screenshot에 결과를 남긴다. 기존 로컬 DB를 새 스키마로 올릴 때 메모·세션이 보존되는 검사도 별도로 수행한다.
 
-실제 앱을 등록하고 게시 보류가 해제된 뒤에는 관리자가 새 브라우저에서 GitHub 승인 화면의 권한, 정확한 callback, 계정 연결, 별도 기기 재로그인, 모든 기기 로그아웃을 실제로 확인해야 한다. 이 운영 확인은 아직 수행하지 않았다.
+실제 앱의 자격 증명을 서버에 적용한 뒤에는 관리자가 새 브라우저에서 GitHub 승인 화면의 권한, 정확한 callback, 계정 연결, 별도 기기 재로그인, 모든 기기 로그아웃을 실제로 확인해야 한다. 이 운영 확인은 아직 수행하지 않았다.
