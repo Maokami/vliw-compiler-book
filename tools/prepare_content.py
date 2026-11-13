@@ -10,6 +10,15 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def public_asset(path):
+    relative = path.relative_to(ROOT / 'course')
+    if {'tools', 'tests'} & set(relative.parts):
+        return False
+    return path.suffix in ('.html', '.js', '.css', '.svg') or (
+        relative.parts[:2] == ('labs', 'hexagon21')
+        and path.suffix in ('.c', '.py', '.ll', '.mir', '.s', '.yaml', '.json'))
+
+
 class Text(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -39,19 +48,17 @@ def main():
     assets, corpus = {}, []
     digest = hashlib.sha256()
     for path in sorted((ROOT / 'course').rglob('*')):
-        if path.suffix not in ('.html', '.js', '.css', '.svg') or {'tools', 'tests'} & set(path.parts):
+        if not path.is_file() or not public_asset(path):
             continue
         digest.update(str(path.relative_to(ROOT)).encode() + path.read_bytes())
     revision = digest.hexdigest()
-    # Public site entry points (the root redirect); implementation downloads
-    # were removed from this repository.
+    # Public site entry points. The retired toy implementation stays removed;
+    # the Hexagon lab publishes only its explicitly scoped source/text records.
     for path in (ROOT / 'public').rglob('*'):
         if path.is_file():
             assets['/' + str(path.relative_to(ROOT / 'public'))] = path.read_text()
     for path in sorted((ROOT / 'course').rglob('*')):
-        if not path.is_file() or path.suffix not in ('.html', '.js', '.css', '.svg'):
-            continue
-        if {'tools', 'tests'} & set(path.relative_to(ROOT / 'course').parts):
+        if not path.is_file() or not public_asset(path):
             continue
         source = path.read_text()
         name = str(path.relative_to(ROOT / 'course'))

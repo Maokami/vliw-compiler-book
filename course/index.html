@@ -33,7 +33,7 @@
         <div class="stage">
           <h3>제2부 · 스케줄링</h3>
           <ol start="4">
-            <li><a href="ch04-deps.html">의존성 그래프</a> <span>— 의존의 종류와 edge 지연, alias, 경로 하한, 반복 사이의 의존</span></li>
+            <li><a href="ch04-deps.html">의존성 그래프</a> <span>— 명령어 선택, 의존의 종류와 edge 지연, alias, 경로 하한, 반복 사이의 의존</span></li>
             <li><a href="ch05-list.html">List scheduling</a> <span>— basic block 스케줄링 문제, list scheduling과 우선순위, 자원 자동기계, 최적이 아닌 경우</span></li>
             <li><a href="ch06-modulo.html">Modulo scheduling</a> <span>— software pipelining, ResMII·RecMII, 반복 modulo 스케줄링, 코드 생성</span></li>
             <li><a href="ch07-registers.html">레지스터와 값의 수명</a> <span>— 세 가지 수명 계약, MaxLive와 할당, 단계 순서 문제, 회전 레지스터</span></li>
@@ -77,7 +77,7 @@
           <tr><td>8</td><td>Smith 1982(decoupled access/execute); Moreau 외 VTA</td><td>MLIR-AIR·MLIR-AIE, TPU DMA, Groq TSP</td></tr>
           <tr><td>9</td><td>VTA dependency queue; TPU sync flag; Piezo</td><td>MLIR-AIE lock, MLIR-AIR token</td></tr>
           <tr><td>10</td><td>Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux 2020</td><td>Unison, Peano solver, CompCert KVX</td></tr>
-          <tr><td>11</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획</td></tr>
+          <tr><td>11</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획, LLVM·Hexagon 종합 실습</td></tr>
         </tbody>
       </table></div>
       <p>처음 한 권을 고른다면 VLIW 쪽은 Fisher·Faraboschi·Young의 <em>Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools</em>(2005)를, 스케줄링 쪽은 Aho·Lam·Sethi·Ullman의 <em>Compilers</em> 2판 10장 "Instruction-Level Parallelism"을 권한다. 앞의 것은 VLIW를 만든 사람들이 쓴 교과서이고, 뒤의 것은 이 책 2부의 흐름(기계 모델, basic block 스케줄링, 전역 스케줄링, software pipelining)을 정식으로 다룬다. 개관 논문으로는 Rau·Fisher(1993)와 Allan 외의 "Software Pipelining"(ACM Computing Surveys, 1995), 최적화 쪽은 Castañeda Lozano·Schulte의 개관(ACM Computing Surveys, 2019)이 좋다.</p>
@@ -86,6 +86,8 @@
       <ul>
         <li>1–2장은 모든 장의 기초다. 2장의 정의와 기호(σ, ℓ, ρ, 조건 (D)·(R))를 이후 모든 장이 그대로 쓴다.</li>
         <li>아키텍처를 검토하는 목적이면 1 → 2 → 3 → 6 → 8 → 9 → 10장, 컴파일러를 구현하는 목적이면 1장부터 순서대로, 연구 동향이 목적이면 2 → 6 → 7 → 10 → 11장을 권한다.</li>
+        <li>일반적인 VLIW 컴파일러까지 공부하려면 <a href="apC-regions.html">부록 C</a>를 필수로 읽는다. 4–7장을 읽은 뒤 분기 너머로 연산을 옮길 때 필요한 제어 의존·보정 코드·투기를 이어서 본다.</li>
+        <li><a href="ch11-sota.html#hexagon-lab">11.6절 종합 실습</a>은 공개 LLVM 도구체인으로 C → 타깃 연산 → 스케줄 → 물리 레지스터 → 최종 packet을 한 예제에서 확인한다.</li>
         <li>각 장은 개요와 핵심 질문으로 시작해, 번호 붙은 정의·성질·예제·그림으로 진행한다. "곁가지"는 건너뛰어도 흐름이 끊기지 않는다.</li>
         <li>본문 중간의 연습 문제는 장 끝에 풀이가 있다. 장 끝 연습문제는 ★부터 ★★★까지 난이도를 표시했다.</li>
         <li>"실습"의 위젯은 본문의 기계와 예제를 브라우저에서 그대로 실행한다. 인터넷 연결 없이 동작하며, 시간표와 검사 결과를 본문의 식·표와 비교할 수 있다.</li>

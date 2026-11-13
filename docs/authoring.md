@@ -8,6 +8,33 @@ Claude Code에서 다음처럼 요청할 수 있다.
 
 > 이 저장소의 course/BOOKSTYLE.md를 읽고 3장 도입을 개선해 줘. 도식과 위젯, 정의 번호와 링크를 보존하고 변경분을 검증해 줘.
 
+## 수정이 시작된 곳에 따른 처리
+
+| 시작점 | 할 일 | 자동 처리와 채택 |
+| --- | --- | --- |
+| 공개 사이트의 메모·답글·수정 제안 | 해당 문장에 의견을 남긴다. | 시간별로 GitHub 이슈에 동기화한다. AI가 한 번에 한 의견을 검토하고, 필요한 작은 본문 수정은 검사 후 draft PR로 제안한다. 사람이 검토·병합한다. |
+| GitHub PR | 변경 이유와 대상 장을 적고, 현재 PR head의 검사 결과를 확인한다. | PR 검사는 자동이다. 사람이 main에 병합하면 main 검사 뒤 본문을 자동 게시한다. 일반 PR 전체에 대한 AI 자동 심사는 설정하지 않았다. |
+| Claude Artifact | HTML 하나를 [비공개 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. | 시간별로 3방향 비교·검사 후 draft PR을 만든다. 구조 변경·충돌·검사 실패는 원본 HTML과 보고서만 보존하므로 본문으로 바로 병합하지 않는다. |
+
+AI 의견 검토는 자동 실행 하루 최대 두 건이다. 즉시 확인하려면 Actions의 **Sync reader feedback**을
+수동 실행한다. 특정 이슈를 바로 AI에게 맡기려면 **Continuous textbook proposals**에서
+`mode=feedback`, `feedback_issue=이슈 번호`를 지정한다. 번호를 지정한 수동 AI 호출은 자동 일일
+한도와 별개다. 의견에 구체적인 지적이 없거나 대체문이 원문과 같으면 검토 보고서만 남길 수 있다.
+
+GitHub PR은 변경 내용·근거·검사를 검토해 채택한다. bot PR에 **Approve workflows to run**이
+보이면 저장소 관리자가 workflow 실행을 승인한 뒤 현재 head의 결과를 확인한다. PR 현황 정리가
+필요하면 **Continuous textbook proposals**의 `mode=organize`를 수동 실행한다. 이 모드는 PR
+메타데이터를 정리하며 패치 전체의 정확성을 심사하지 않는다. 이슈의 AI 댓글이나 PR 생성 자체는
+본문 반영을 뜻하지 않는다.
+
+세 경로 모두 본문 채택 뒤 **main 검사 → 해당 커밋의 공개 본문 게시**로 합류한다. 메모 UI·인증·서버
+변경은 별도 Sites 배포가 필요하다. 공개 메모 DB는 본문 게시나 Git 복원으로 초기화하지 않는다.
+
+Git에서 채택한 내용을 Artifact로 자동 역반영하지는 않는다. Artifact에서 다음 편집을 시작하기 전
+아래의 **Git 원본을 다시 Artifact에 반영하기** 절차로 최신 작업본을 맞춘다. `npm run artifact:export`로
+파일을 만드는 것과 실제 Artifact를 업데이트하는 것은 별개다. 실제 업데이트를 확인한 뒤에만
+공통 기준판을 기록하며, 그 전에 Artifact에서 따로 진행한 변경이 있으면 먼저 가져와 병합한다.
+
 ## Mac 없이 HTML을 올리는 클라우드 경로
 
 [GitHub HTML 보관함과 클라우드 가져오기](cloud-artifact.md)를 사용하면 Mac이 꺼져 있어도

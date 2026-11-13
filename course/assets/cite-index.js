@@ -1013,6 +1013,40 @@
    "10장 · 장 노트"
   ]
  ],
+ "clang-fp-contract": [
+  [
+   "ch04-deps.html",
+   "kinds",
+   "4장 · 4.1의존의 종류"
+  ]
+ ],
+ "llvm-codegen": [
+  [
+   "ch04-deps.html",
+   "kinds",
+   "4장 · 4.1의존의 종류"
+  ],
+  [
+   "ch05-list.html",
+   "implementations",
+   "5장 · 5.7실제 구현: list scheduler와 packet"
+  ],
+  [
+   "ch11-sota.html",
+   "map",
+   "11장 · 11.2층별 구현 지도"
+  ],
+  [
+   "ch11-sota.html",
+   "plan",
+   "11장 · 11.5두 주 읽기 계획"
+  ],
+  [
+   "ch11-sota.html",
+   "notes",
+   "11장 · 장 노트"
+  ]
+ ],
  "allen2001": [
   [
    "ch04-deps.html",
@@ -1194,28 +1228,6 @@
    "ch05-list.html",
    "notes",
    "5장 · 장 노트"
-  ]
- ],
- "llvm-codegen": [
-  [
-   "ch05-list.html",
-   "implementations",
-   "5장 · 5.7실제 구현: list scheduler와 packet"
-  ],
-  [
-   "ch11-sota.html",
-   "map",
-   "11장 · 11.2층별 구현 지도"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ],
-  [
-   "ch11-sota.html",
-   "notes",
-   "11장 · 장 노트"
   ]
  ],
  "muchnick1997": [
@@ -1618,6 +1630,13 @@
    "ch11-sota.html",
    "notes",
    "11장 · 장 노트"
+  ]
+ ],
+ "ti-cluster-linear": [
+  [
+   "ch07-registers.html",
+   "phase",
+   "7장 · 7.3스케줄과 할당의 순서"
   ]
  ],
  "unison2019": [
@@ -2069,6 +2088,13 @@
    "ch11-sota.html",
    "research",
    "11장 · 11.3연구 지도"
+  ]
+ ],
+ "llvm21-hexagon": [
+  [
+   "ch11-sota.html",
+   "hexagon-lab",
+   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
   ]
  ]
 }; })(typeof window !== 'undefined' ? window : this);
