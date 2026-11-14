@@ -113,6 +113,15 @@
         <p>예제 11.3의 루프에서 pipeline이 N · II 밖에 더하는 시간의 비율이 5% 아래로 내려가는 가장 작은 trip count N은 얼마인가? 가이드의 식을 그대로 써서 (PrologueBundles + EpilogueBundles)의 비율로 계산하면 답이 얼마로 달라지는가?</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 코드베이스를 읽는 법</span>
+        <p>이 장은 대부분 공개 구현과 연구의 개관이어서, Lean 저장소 <code>vliw-lean</code>에는 수학적인 주장만 옮겼다. 이 절의 내용은 <code>Vliw/Ch11/Reading.lean</code>에 있다.</p>
+        <ul>
+          <li>11.1.1절의 장부와 재검사는 10장의 검사기로 적었다. <code>recheck_catches_undercount</code>는 장부가 예약을 덜 세어 통과시킨 스케줄을 독립 재검사가 거부함을 보이고, <code>recheck_passes_overcount</code>는 장부가 실제보다 더 세면 그 장부에서 합법인 스케줄이 실제 기계의 재검사도 통과함을 보인다. 그런 스케줄은 길어질 수 있지만 꼭 길어지는 것은 아니다.</li>
+          <li>예제 11.2의 창 조건은 <code>InWindow</code>이고, <code>inWindow_iff_stageCount_le</code>가 stage 수의 조건과 같음을 보인다.</li>
+          <li>예제 11.3의 두 식은 <code>remarkCycles</code>와 <code>guideCycles</code>다. 정의 11.1–11.6은 분류여서 형식화하지 않았다.</li>
+        </ul>
+      </div>
+
       <h2 id="map"><span class="sec">11.2</span>층별 구현 지도</h2>
       <p>11.1절의 역할 분해는 한 코드베이스 안을 읽는 도구다. 어떤 코드베이스를 읽을지, 그리고 소스가 없는 구현에서 무엇을 주장할 수 있는지는 정해 주지 않는다. 앞 장의 실제 구현 절은 개념 하나를 기준으로 구현을 골랐고, 표 11.2는 그 절들의 색인이다. 이 절은 같은 구현들을 다른 두 축, 곧 무엇의 시각을 정하는가와 무엇이 공개되어 있는가로 다시 배치한다.</p>
       <div class="tbl-wrap"><table>
@@ -312,6 +321,16 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <p>성질 11.2의 반례에서 기계가 LEQ 모델이라면 σ(A) = 1과 σ(A) = 2인 스케줄은 각각 무엇을 읽는가? LEQ 기계를 위한 검사기는 이 두 스케줄을 받아들여야 하는가?</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 연구 지도의 두 성질</span>
+        <p>성질 11.1은 <code>Vliw/Ch11/Levels.lean</code>, 11.3.4–11.3.5절의 시각 모델은 <code>Timing.lean</code>, 성질 11.2는 <code>Interlock.lean</code>에 있다.</p>
+        <ul>
+          <li>성질 11.1은 <code>l1_output_does_not_fix_ii</code>다. 예제 루프의 본체는 같은데 bank 배치에 따라 가장 작은 II가 1 또는 2가 되므로(<code>minII_separate</code>, <code>minII_shared</code>), 본체만의 함수로 II를 정할 수 없다. 증명은 반례 하나이고, bank에 민감한 연산이 없는 본체에서는 II가 배치와 상관없이 정해진다.</li>
+          <li>성질 11.2는 3장의 기계 위에서 적었다. <code>interlockSound_of_noBundleWaw</code>는 interlock 기계가 모든 스케줄에서 순차 실행과 같은 값을 읽음을 보이고, 3장 성질 3.1에서 나온다. 반례 <code>maProg</code>에서는 같은 스케줄이 EQ 기계에서 옛 값을 읽는다(<code>maProg_not_eqSound</code>). 그래서 interlock 의미로 검증한 검사기는 EQ 기계에서 건전하지 않다(<code>interlock_checker_unsound_on_eq</code>).</li>
+          <li>연습 문제 11.6의 답은 σ(A) = 3과 4에서만 확인했고, 모든 σ(A) ≥ 3에 대한 증명은 없다.</li>
+          <li>예제 11.4–11.6의 숫자는 <code>Vliw/Ch11/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+
       <h2 id="open"><span class="sec">11.4</span>열린 문제</h2>
       <p>11.3절의 연구는 각자 한 수준의 문제를 푼다. 가속기 VLIW 컴파일러가 실제로 부딪히는 문제는 수준과 층 사이에 걸쳐 있어서 어느 한 연구로 닫히지 않는다. 이 절은 그런 문제 여섯 가지를 앞 장의 정의로 적는다. 문제마다 무엇을 정해야 하는지, 왜 앞 장의 도구로는 부족한지, 가장 가까운 공개 연구가 무엇인지, 예제 기계에서 해 볼 수 있는 첫 실험이 무엇인지를 적는다.</p>
       <h3 id="open-joint"><span class="sec">11.4.1</span>스케줄·버퍼·bank의 공동 최적화</h3>
@@ -338,6 +357,15 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       </div>
       <h3 id="open-shape"><span class="sec">11.4.6</span>shape 매개변수에 걸친 스케줄 재생성</h3>
       <p>가속기 kernel은 텐서 크기, 타일 수, trip count 같은 shape 매개변수가 바뀌어도 다시 쓰인다. 정적 스케줄은 이 값마다 달라질 수 있다. Peano 가이드는 루프가 적어도 NS번 돌아야 스케줄이 유효하고, 최소 trip count가 높을수록 더 많은 stage와 더 낮은 II를 허용하며, trip count가 실행 중에야 정해지면 런타임 guard로 루프를 나누어 한쪽에 최소 trip count를 주는 versioning 방법을 적는다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7–8"></cite>. TI의 redundant loop도 같은 문제의 답이다(11.2.2절). 예제 11.3의 계산은 같은 II라도 trip count가 4와 16일 때 N · II 밖의 시간 비율이 11%와 3.0%로 다르다는 것을 보였다. 열린 질문은 shape마다 스케줄을 다시 만들지, 매개변수화된 스케줄 하나를 만들지, 그 사이에서 versioning의 경계를 어디에 둘지를 컴파일러가 어떻게 정하는가다. 명령어 메모리가 작은 가속기에서는 versioning이 11.4.4절의 encoding 비용과 바로 부딪힌다.</p>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 완화와 제한</span>
+        <p>성질 11.3은 <code>Vliw/Ch11/Relaxation.lean</code>에 있다.</p>
+        <ul>
+          <li>성질 11.3은 <code>prop11_3</code>이다. 임의의 해 집합 둘과 목적 함수에 대해 증명했고, 해가 없는 경우의 ∞는 값이 없는 것으로 적었다.</li>
+          <li>이 성질을 앞 장의 정의와 이었다. <code>lowerBound_of_relax</code>는 완화의 모든 해에 대한 하한이 원 문제에서도 10장의 뜻으로 하한임을, <code>upper_of_restrict</code>는 제한의 해의 완료 시간이 원 문제의 최소 완료 시간 이상임을 보인다.</li>
+          <li>11.4.5절의 solver 모델은 완화와 제한이 섞인 경우다. <code>mixed_unsat</code>는 일부 자원만 적은 기계에서 II와 stage 수를 고정한 문제에 해가 없으면, 원래 기계에서도 같은 II와 같은 stage 수에 해가 없음을 보인다.</li>
+        </ul>
+      </div>
 
       <h2 id="plan"><span class="sec">11.5</span>두 주 읽기 계획</h2>
       <p>11.4절의 문제를 다루려면 앞의 지도에 있는 교과서, 논문, 코드를 실제로 읽어야 한다. 표 11.5는 하루 두세 시간을 가정한 계획이다. 날마다 교과서 한 부분, 논문 한두 편, 코드 한 곳을 읽고 산출물 하나를 남긴다. 첫 주는 연산 층의 범용 기반, 둘째 주는 가속기와 연구다. 산출물을 정해 두면 읽은 것이 표 11.1의 칸으로 쌓인다.</p>
@@ -476,6 +504,18 @@ y 주소 ── store·주소 갱신 ─→ 다음 반복의 y 주소</pre>
         <p>실행 입력: <a href="labs/hexagon21/axpy.c">axpy.c</a>, <a href="labs/hexagon21/run.py">run.py</a>. 관측 기록: <a href="labs/hexagon21/observed/report.json">버전·검사 결과·SHA-256</a>, <a href="labs/hexagon21/observed/axpy.ll">LLVM IR</a>, <a href="labs/hexagon21/observed/isel.mir">선택 직후 MIR</a>, <a href="labs/hexagon21/observed/scheduled.mir">할당 직전 MIR</a>, <a href="labs/hexagon21/observed/allocated.mir">할당 직후 MIR</a>, <a href="labs/hexagon21/observed/normal.s">기본 어셈블리</a>, <a href="labs/hexagon21/observed/stress.s">할당 제한 어셈블리</a>, <a href="labs/hexagon21/observed/normal.yaml">기본 remark</a>, <a href="labs/hexagon21/observed/stress.yaml">할당 제한 remark</a>.</p>
         <p>입력·명령·버전을 함께 저장해야 다른 사람이 같은 출력을 다시 만들 수 있다. <code>run.py</code>는 두 어셈블리를 ELF object로 조립하고, 본체 packet 수·stack frame·pipeliner remark를 대조한다. object는 임시 파일로 지운다. 타깃 실행에 대한 수치 검사는 하지 않는다. 후속 실험으로는 <code>restrict</code> 제거, 벡터화 허용, 할당 제한 값 변경을 각각 하나씩 적용하고, DAG·spill·최종 본체 중 어디부터 달라지는지 비교할 수 있다. 이 후속 실험의 결과는 여기서 실행·보고한 결과에 포함하지 않는다.</p>
       </details>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 종합 실습</span>
+        <p>이 절은 <code>Vliw/Ch11/Lab.lean</code>에 있다. 컴파일러의 출력은 본문에 실린 대로 옮긴 자료이고, 다시 유도한 것이 아니다.</p>
+        <ul>
+          <li>본문은 지연과 edge 지연을 주지 않으므로 둘을 매개변수로 두었다. 실습 기계 <code>labMachine</code>은 본문이 이름을 든 자원인 메모리 slot 둘만 적으므로 실제 타깃의 완화다.</li>
+          <li>packet에서 읽은 본체는 load x를 0, load y를 1, MAC과 store를 2에 두는 II = 2의 스케줄 <code>labKernel</code>이다. 본문은 이 시작 cycle을 따로 적지 않는다.</li>
+          <li><code>labKernel_modLegal_iff</code>는 이 본체가 합법인 것이 edge 지연에 대한 부등식 일곱 개와 같음을 보인다. 자원 조건은 지연과 상관없이 성립한다. 그 하나가 MAC에서 store로 가는 지연이 0 이하라는 것이고, 같은 packet 안의 전달 규칙이다. 2장의 약속만으로는 이 본체가 합법이 아니라는 것이 <code>labKernel_not_ch2</code>다.</li>
+          <li><code>lab_minII</code>는 이 기계에서 II = 2가 가장 작은 II임을 보인다. 2N + 2와 4N + 3은 <code>default_dynPackets</code>와 <code>stress_dynPackets</code>이고 모든 N ≥ 1에서 성립한다.</li>
+          <li><code>default_dynPackets_eq_issue_span</code>은 기본 출력의 packet 수가 6장의 표준 형태와 같음을 보인다. 나누는 방식만 다르다. 출력은 3 + 2(N − 1) + 1이고 표준 형태는 2 + 2(N − 1) + 2다.</li>
+          <li>그림의 DAG에는 없지만 선택된 명령어에서 따라 나오는 edge 둘을 더했다. load y에서 store y로 가는 메모리 반의존과, store가 갱신한 주소를 다음 반복의 load y가 읽는 거리 1의 의존이다.</li>
+        </ul>
+      </div>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
