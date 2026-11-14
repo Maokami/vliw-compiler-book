@@ -445,7 +445,7 @@ loop:
         <p>이 절은 <code>Vliw/Ch06/Swing.lean</code>에 있다.</p>
         <ul>
           <li>배치는 <code>sms</code>이고 <code>sms_legal</code>이 결과의 합법성을 증명한다.</li>
-          <li>순서는 <code>swingOrder</code>다. 본문은 순서가 만족할 목표만 말하므로 이 함수는 그 목표에 맞춘 단순한 구성이고, 일반적 성질은 증명하지 않았다. 예제 6.5의 [M, A, X]와 예제 6.7의 순서는 그대로 나온다.</li>
+          <li>순서는 <code>swingOrder</code>다. 본문은 순서가 만족할 목표만 말하므로 이 함수는 그 목표에 맞춘 단순한 구성이다. 이 순서가 실제로 보장하는 것은 <code>Vliw/Ch06/SwingOrder.lean</code>에 있다. 순서는 연산의 순열이고(<code>swingOrder_perm</code>), 순환 위의 연산이 모두 앞에 온다(<code>swingOrder_recurrenceFirst</code>). 순환이 없고 모든 edge의 ℓ − d·II가 1 이상인 본체에서는 놓일 때 선행과 후행이 둘 다 이미 놓여 있는 연산이 없다(<code>swingOrder_bothSided_nil</code>). 순환이 있으면 그런 연산은 순환 위에만 생긴다는 것을 세 가정 아래에서 증명했다(<code>swingOrder_bothSided_onCycle</code>). "순환마다 하나만"과 "RecMII가 가장 큰 순환부터"는 이 단순한 순서에서는 성립하지 않고, 반례가 같은 파일에 있다. 예제 6.5의 [M, A, X]와 예제 6.7의 순서는 그대로 나온다.</li>
           <li>수명은 <code>lifetime</code>으로 적고, <code>lifetime_shift</code>는 발행을 δ cycle 늦추면 수명이 δ cycle 줄어든다는 예제 6.7의 관찰을 일반 명제로 증명한다.</li>
           <li>예제 6.7과 연습 문제 6.4의 수명은 <code>Examples.lean</code>에 있다.</li>
         </ul>
@@ -534,7 +534,7 @@ loop:
         <ul>
           <li>누산기 나누기는 <code>splitAcc</code>이고 <code>splitAcc_cycle_bound</code>가 하한 ⌈ℓ/(K·d)⌉를 준다.</li>
           <li>wrap-around 덧셈에서는 나눈 합이 순차 합과 같다(<code>splitSum_eq_wrapSum</code>). 예제 6.10의 binary32 반올림은 정수 값 위에서 <code>roundB32</code>로 적어, 순차 합 1과 두 누산기 합 2를 확인한다.</li>
-          <li>성질 6.4는 <code>resMII_unrollBy_ge</code>와 <code>resMII_unrollBy_eq</code>다. 펼친 몸체는 <code>LoopBody.unrollBy</code>다. 순환 쪽의 같은 주장은 일반 증명 없이 L = 5, D = 3의 숫자만 확인한다.</li>
+          <li>성질 6.4는 <code>resMII_unrollBy_ge</code>와 <code>resMII_unrollBy_eq</code>다. 펼친 몸체는 <code>LoopBody.unrollBy</code>다. 순환 쪽의 같은 주장은 <code>Vliw/Ch06/Unroll.lean</code>에 있다. <code>depII_unrollBy_iff</code>는 U번 펼친 본체의 의존만 본 스케줄이 II에서 있는 것이, 모든 순환 C에서 U·L(C) ≤ II·D(C)인 것과 같음을 보인다. 그래서 펼친 본체의 RecMII는 순환마다의 ⌈U·L/D⌉ 가운데 가장 큰 값이다(<code>recMII_unrollBy_ge</code>, <code>recMII_unrollBy_attained</code>). 장 끝 ★★★ 문제의 답은 U = 3, II = 5다.</li>
           <li>예제 6.9와 연습 문제 6.6은 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
