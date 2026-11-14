@@ -77,9 +77,9 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
 
       <h2 id="exposed"><span class="sec">3.2</span>노출 파이프라인과 interlock</h2>
       <p>load를 cycle 0에 발행하고 그 결과를 읽는 곱셈을 cycle 2에 배치했다고 하자. 결과가 실제로 cycle 2에 준비되면 계획대로 실행된다. 메모리 응답이 늦어 cycle 6에야 준비된다면, 하드웨어가 곱셈을 그대로 발행할지 기다리게 할지를 정해야 한다.</p>
-      <p>아직 준비되지 않은 결과를 읽거나, 필요한 값을 너무 일찍 덮어쓰거나, 같은 자원을 용량보다 많이 쓰는 상황을 hazard라고 한다. 데이터와 자원의 두 경우를 구분한다.</p>
+      <p>아직 준비되지 않은 결과를 읽거나, 필요한 값을 너무 일찍 덮어쓰거나, 두 쓰기의 순서가 바뀌거나, 같은 자원을 용량보다 많이 쓰는 상황을 hazard라고 한다. 데이터와 자원의 두 경우를 구분한다.</p>
       <div class="def"><span class="head">정의 3.3 (hazard)</span>
-        <p>실행 중에 어떤 연산이 아직 기록되지 않은 결과를 읽으려 하거나, 아직 읽혀야 할 값을 덮어쓰려 하거나, 같은 위치에 대한 두 쓰기가 프로그램 순서와 반대로 기록되려 하는 상황을 데이터 hazard라 하고, 어느 cycle에 자원 사용이 용량을 넘는 상황을 구조 hazard라 한다.</p>
+        <p>앞선 명령어의 연산 u와 뒤 명령어의 연산 v가 같은 위치에 접근한다고 하자. 실행 중에 v가 u의 아직 기록되지 않은 결과를 읽으려 하는 상황(RAW hazard), u가 읽어야 할 값을 v가 먼저 덮어쓰려 하는 상황(WAR hazard), v의 쓰기가 u의 쓰기보다 먼저 또는 같은 cycle에 기록되려 하는 상황(WAW hazard)을 데이터 hazard라 한다. 어느 cycle에 자원 사용이 용량을 넘는 상황을 구조 hazard라 한다. RAW, WAR, WAW는 각각 read after write, write after read, write after write의 줄임이며 4장에서 의존의 종류로 다시 정의한다.</p>
       </div>
       <div class="def"><span class="head">정의 3.4 (노출 파이프라인, interlock)</span>
         <p>어떤 종류의 hazard를 하드웨어가 검사하여 막지 않고 컴파일러가 피하도록 맡기는 기계를 그 hazard에 대해 노출 파이프라인(exposed pipeline)이라 하고, 하드웨어가 그 hazard를 감지해 해소될 때까지 발행을 늦추는 기계를 그 hazard에 대해 interlock을 가진다고 한다.</p>
@@ -103,7 +103,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <div class="example"><span class="head">예제 3.2 (늦게 도착한 load)</span>
         <p>메모리가 늦어 L<sub>3</sub>의 결과가 k cycle 늦게, 곧 cycle 5 + k에 기록된다고 하자. 그림 3.1은 k = 4인 경우다.</p>
         <p><strong>노출 기계.</strong> M<sub>3</sub>는 계획대로 cycle 5에 발행되어, L<sub>3</sub>의 목적지 레지스터에 남아 있던 이전 값을 읽는다. y[3]이 틀리고, 하드웨어는 아무것도 알리지 않는다.</p>
-        <p><strong>interlock 기계.</strong> cycle 5의 명령어 {L<sub>5</sub>, M<sub>3</sub>, A<sub>0</sub>}는 M<sub>3</sub>의 피연산자가 준비될 때까지 발행되지 않는다. 이 명령어는 5 + k에 발행되고, 뒤의 명령어도 모두 k cycle씩 밀린다. 결과는 맞고 완료 시간은 14 + k다.</p>
+        <p><strong>레지스터 interlock 기계(발행만 멈춤).</strong> cycle 5의 명령어 {L<sub>5</sub>, M<sub>3</sub>, A<sub>0</sub>}는 M<sub>3</sub>의 피연산자가 준비될 때까지 발행되지 않는다. 이 명령어는 5 + k에 발행되고, 뒤의 명령어도 모두 k cycle씩 밀린다. 결과는 맞고 완료 시간은 14 + k다.</p>
         <p>메모리 응답이 늦을 때 C67x처럼 파이프라인 전체를 멈추는 기계도 결과와 시간이 같아서 14 + k다. 한 load가 20 cycle 늦으면 14가 34가 된다. C67x에서 이 34를 만드는 것은 레지스터 interlock이 아니라 메모리 지연에 대한 동결(3.3절)이다. C67x는 레지스터 지연을 노출하는 기계다.</p>
       </div>
       <figure class="diagram">
@@ -162,7 +162,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <p>이 성질의 가정 아래에서는 레지스터 지연을 짧게 잡아도 하드웨어가 발행을 늦추어 올바른 값을 읽게 한다. 명령어를 하나씩 차례로 실행한다는 의미에 맞게 쓴 코드라면, 컴파일러의 지연 모델은 실행 성능에만 영향을 주고 레지스터 값의 정확성은 좌우하지 않는다. 반대로 결과가 기록되기 전까지 이전 값을 읽도록 짠 코드(예제 3.4, 3.5)는 interlock 기계에서 오히려 틀린다. 하드웨어가 쓰기를 기다렸다가 새 값을 읽게 하기 때문이다. 노출 기계에서는 같은 보장이 없으므로 지연 모델의 오류가 잘못된 결과로 이어질 수 있다. KVX용 CompCert는 이 차이를 이용해 정확성 검사와 성능 예측을 나눈다(3.6.2절).</p>
       <p>IA-64는 독립인 연산의 묶음을 컴파일러가 표시하고, 앞선 묶음의 결과를 기다리는 일은 하드웨어가 맡는다<cite data-ref="schlansker2000"></cite>. 연산의 독립성을 누가 확인하는지와 결과가 준비될 때까지 누가 기다리는지를 나누어 정한 사례다.</p>
       <details class="impl"><summary>ISA 세부: IA-64의 instruction group</summary>
-        <p>IA-64에서 stop은 instruction group의 끝을 표시한다. 컴파일러는 같은 group 안에서 앞선 연산의 결과를 읽는 관계(RAW)나 같은 레지스터에 쓰는 관계(WAW)를 두지 않아야 한다. 명세가 허용하는 특수한 경우를 제외하고 이 규칙을 어기면 동작이 정의되지 않는다. group 사이에서는 앞 group의 쓰기가 끝난 뒤에 읽는 것처럼 동작하며, 명세는 이때 명령어의 지연을 1로 본다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §3.4, pp.1:39–1:40"></cite><cite data-ref="kaestner2003" data-loc="pp.8–9"></cite>. RAW·WAW는 4장에서 정식으로 정의한다.</p>
+        <p>IA-64에서 stop은 instruction group의 끝을 표시한다. 컴파일러는 같은 group 안에서 앞선 연산의 결과를 읽는 관계(RAW)나 같은 레지스터에 쓰는 관계(WAW)를 두지 않아야 한다. 명세가 허용하는 특수한 경우를 제외하고 이 규칙을 어기면 동작이 정의되지 않는다. group 사이에서는 앞 group의 쓰기가 끝난 뒤에 읽는 것처럼 동작하며, 명세는 이때 명령어의 지연을 1로 본다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §3.4, pp.1:39–1:40"></cite><cite data-ref="kaestner2003" data-loc="pp.8–9"></cite>. RAW·WAW라는 이름은 정의 3.3의 hazard에서 왔고, 의존의 종류로는 4장에서 정식으로 정의한다.</p>
       </details>
       <p>노출 파이프라인의 생각은 오래되었다. Hennessy와 Gross는 피연산자가 준비되기 전의 실행을 막는 interlock 하드웨어 대신 컴파일 시간에 명령을 재배치해 hazard를 피하는 방법을 연구했고, VLSI 프로세서 MIPS의 데이터로 그 효과를 보였다<cite data-ref="hennessy1983" data-loc="초록"></cite>. MIPS I을 구현한 R3000은 load 뒤에 1 cycle의 architectural load delay를 노출한다<cite data-ref="killian1991" data-loc="슬라이드 17"></cite>. R4000에서는 바로 다음 명령이 load 결과를 쓸 수 있으며, 필요하면 하드웨어 interlock이 실제 cycle을 더 넣는다<cite data-ref="mips-r4000" data-loc="p. 37, Scheduling a Load Delay Slot"></cite>. TI C6000은 지금도 레지스터 지연을 노출한다. load의 delay slot은 4, 16-bit 곱셈은 1, 분기는 5이고, 컴파일러는 이 자리를 독립인 연산이나 NOP으로 채운다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. delay slot은 이 책의 지연에서 1을 뺀 값이다(2.1절 곁가지).</p>
       <p>노출 기계의 컴파일러는 늦을 수 있는 연산에 대해 처음부터 긴 지연을 가정할 수 있다. 이 선택과 하드웨어가 멈추는 선택의 비용은 다르게 쌓인다.</p>
@@ -190,7 +190,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       </div>
 
       <h2 id="stall"><span class="sec">3.3</span>stall의 두 의미</h2>
-      <p>3.2절의 interlock은 "기다린다"고만 했고, 무엇이 기다리는지는 정하지 않았다. 새 명령어의 발행은 분명히 멈춘다. 이미 발행되어 실행 중인 연산에 대해서는 두 가지 선택이 있고, 어느 쪽이냐에 따라 같은 코드가 맞기도 하고 틀리기도 한다.</p>
+      <p>3.2절은 하드웨어가 "기다린다"고만 했고, 기다리는 동안 이미 발행된 연산이 어떻게 되는지는 정하지 않았다. 대기 중인 레지스터 쓰기를 기다리는 interlock에서는 그 쓰기가 진행해야 대기가 풀리므로 실행 중인 연산은 계속 진행한다. 메모리 응답처럼 파이프라인 밖의 사건을 기다릴 때에는 실행 중인 연산도 함께 멈출지를 고를 수 있다. 어느 쪽이냐에 따라 같은 코드가 맞기도 하고 틀리기도 한다.</p>
       <div class="def"><span class="head">정의 3.5 (stall, 기계 전체 동결, 발행만 멈춤)</span>
         <p>시간표에 없던 대기 때문에 명령어 발행이 지연되는 것을 stall이라 하며, 그동안 실행 중인 연산도 함께 멈추는 방식을 기계 전체 동결(whole-machine freeze), 새 명령어의 발행만 멈추고 실행 중인 연산은 계속 진행하는 방식을 발행만 멈춤(issue-only stall)이라 한다.</p>
       </div>
@@ -233,7 +233,7 @@ c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pr
           <tr><td>보존되는 것</td><td>동결 cycle을 제외한 상대 시각과 사건 순서(성질 3.2)</td><td>명령어의 발행 순서</td></tr>
           <tr><td>안전한 코드</td><td>계획대로 맞는 모든 코드</td><td>단일 대입 코드(3.4절의 성질 3.3)</td></tr>
           <tr><td>비용</td><td>멈춘 사이 실행 중인 연산도 진행하지 못한다</td><td>실행 중인 연산의 지연이 stall과 겹쳐 숨을 수 있다</td></tr>
-          <tr><td>예</td><td>TI C6000의 memory stall</td><td>scoreboard식 interlock</td></tr>
+          <tr><td>예</td><td>TI C6000의 memory stall</td><td>레지스터 피연산자를 기다리는 interlock(KVX)</td></tr>
         </tbody>
       </table></div>
       <div class="aside"><span class="head">곁가지: TI C6000의 memory stall</span>
