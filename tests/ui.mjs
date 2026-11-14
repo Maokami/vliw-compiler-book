@@ -55,10 +55,23 @@ try {
       assert.ok((await page.locator('.note-preview').textContent()).includes('수정한 메모'));
       await page.screenshot({ path: 'build/qa/desktop-hover.png' });
     }
+    // New reference pages must be reachable through the actual book navigation.
+    if (mobile) await page.getByRole('button', { name: '목차 열기', exact: true }).click();
+    await page.locator('.sidebar a[href="apB-walkthrough.html"]').click();
+    await page.locator('#registers').scrollIntoViewIfNeeded();
+    assert.match(await page.locator('h1').textContent(), /부록 B/);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    await page.screenshot({ path: 'build/qa/' + name + '-walkthrough.png' });
+    if (mobile) await page.getByRole('button', { name: '목차 열기', exact: true }).click();
+    await page.locator('.sidebar a[href="glossary.html"]').click();
+    await page.locator('#g-reg').scrollIntoViewIfNeeded();
+    assert.equal(await page.locator('h1').textContent(), '용어집');
+    if (mobile) assert.ok((await page.locator('#g-reg + .tbl-wrap .glossary td').nth(1).boundingBox()).width >= 240, 'Mobile definitions must read as full-width cards.');
+    await page.screenshot({ path: 'build/qa/' + name + '-glossary.png' });
     assert.equal(await page.getByRole('button', { name: /AI에 질문|질문 꾸러미/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     assert.deepEqual(errors, []);
-    evidence.push({ surface: name, viewport: mobile ? '390x844 touch emulation' : '1440x1000', add: true, edit: true, reply: true, reply_edit: true, reply_delete: true, hover: !mobile, no_horizontal_overflow: true, browser_errors: errors });
+    evidence.push({ surface: name, viewport: mobile ? '390x844 touch emulation' : '1440x1000', add: true, edit: true, reply: true, reply_edit: true, reply_delete: true, hover: !mobile, appendix_navigation: true, glossary_navigation: true, no_horizontal_overflow: true, browser_errors: errors });
     await context.close();
   }
   await writeFile('build/qa/ui.json', JSON.stringify(evidence, null, 2)); console.log(JSON.stringify(evidence, null, 2));

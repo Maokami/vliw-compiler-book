@@ -372,3 +372,15 @@ caption { caption-side: top; text-align: left; color: var(--ink-3); font-family:
     width: min(62rem, calc(100vw - 17rem - 6rem)); position: relative; left: 50%; transform: translateX(-50%);
   }
 }
+
+/* Glossary columns stay readable inside their horizontal table wrapper. */
+table.glossary th:last-child, table.glossary td:last-child { white-space: nowrap; }
+table.glossary td:first-child { min-width: 9rem; }
+@media (max-width: 700px) {
+  table.glossary, table.glossary tbody, table.glossary tr, table.glossary td { display: block; }
+  table.glossary thead { display: none; }
+  table.glossary tr { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+  table.glossary td { padding: .2rem .4rem; border: 0; }
+  table.glossary td:first-child { min-width: 0; }
+  table.glossary td:last-child { white-space: normal; }
+}

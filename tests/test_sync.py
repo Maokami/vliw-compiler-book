@@ -71,8 +71,20 @@ class RetiredPageTests(unittest.TestCase):
         files = dict(self.files, **{name: '<article>old companion</article>' for name in self.RETIRED})
         self.assertEqual(sync.extract(self.export(files))['files'], files)
 
+    def test_reference_page_needs_review_before_ordinary_prose_updates(self):
+        files = dict(self.files, **{'glossary.html': '<article><p>one</p></article>'})
+        incoming = sync.extract(self.export(files))
+        changes, conflicts = sync.prepare(self.root, {'files': self.files}, incoming)
+        self.assertEqual(changes, {})
+        self.assertEqual(conflicts, ['glossary.html'])
+        (self.root / 'course/glossary.html').write_text('<head>website</head>' + files['glossary.html'])
+        revised = dict(files, **{'glossary.html': '<article><p>two</p></article>'})
+        changes, conflicts = sync.prepare(self.root, {'files': files}, sync.extract(self.export(revised)))
+        self.assertEqual(conflicts, [])
+        self.assertEqual(changes['glossary.html'][1], '<head>website</head><article><p>two</p></article>')
+
     def test_extract_preserves_unknown_path_and_duplicate_rejection(self):
-        for name in ('15-lab.html', '14-other.html', '../14-lab.html', 'nested/14-lab.html',
+        for name in ('15-lab.html', '14-other.html', 'glossary-copy.html', '../14-lab.html', 'nested/14-lab.html',
                      self.active, *self.RETIRED):
             with self.subTest(name=name):
                 files = dict(self.files, **{retired: '<article>old</article>' for retired in self.RETIRED})
