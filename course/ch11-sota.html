@@ -133,7 +133,7 @@
           <tr><td><a href="ch04-deps.html#implementations">4.7</a></td><td>의존성 그래프</td><td>LLVM <code>ScheduleDAGInstrs</code>, GCC <code>sched-deps.cc</code></td></tr>
           <tr><td><a href="ch05-list.html#implementations">5.7</a></td><td>List scheduling과 packet</td><td>LLVM <code>MachineScheduler</code>, <code>VLIWMachineScheduler</code>와 packetizer, GCC haifa-sched, Peano AIE 스케줄러</td></tr>
           <tr><td><a href="ch06-modulo.html#implementations">6.8</a></td><td>Modulo scheduling</td><td>LLVM <code>MachinePipeliner</code>·<code>ModuloScheduleExpander</code>, GCC SMS, Peano <code>AIEPostPipeliner</code></td></tr>
-          <tr><td><a href="ch07-registers.html#implementations">7.5</a></td><td>레지스터와 수명</td><td>LLVM MachineScheduler·MachinePipeliner의 압력 추적, Peano post-RA pipeliner, Unison</td></tr>
+          <tr><td><a href="ch07-registers.html#implementations">7.6</a></td><td>레지스터와 수명</td><td>LLVM MachineScheduler·MachinePipeliner의 압력 추적, Peano post-RA pipeliner, Unison</td></tr>
           <tr><td><a href="ch08-tiles.html#implementations">8.8</a></td><td>타일 파이프라인과 버퍼</td><td>MLIR-AIR async token과 ping-pong, MLIR-AIE buffer descriptor와 lock, TPU v2·v3, Groq TSP</td></tr>
           <tr><td><a href="ch09-async.html#implementations">9.6</a></td><td>완료 flag와 정적 블록</td><td>VTA dependency queue, TPU sync flag, MLIR-AIE lock과 MLIR-AIR token, Piezo</td></tr>
           <tr><td><a href="ch10-trust.html#implementations">10.7</a></td><td>검증과 최적성</td><td>CompCert KVX, Unison, Peano solver 경로, 상용 컴파일러의 최적·휴리스틱 비교</td></tr>
@@ -246,8 +246,8 @@
         <p>x와 y를 다른 bank에 두면 II = 1, s = {L:0, M:2, A:5, S:6}이 가능하다. 같은 bank에 두면 반복마다 load와 store가 포트 하나인 bank를 나눠 쓰므로 ResMII = 2가 되고, II = 2, s = {L:0, M:2, A:5, S:7}이 나온다. 동시에 진행 중인 반복 수인 stage 수도 ⌊6 / 1⌋ + 1 = 7에서 ⌊7 / 2⌋ + 1 = 4로 바뀐다. 배치를 먼저 고정하고 나중에 발행 cycle을 정하면, L3 단계에서는 이 손실을 되돌릴 수 없다.</p>
       </div>
       <div class="prop"><span class="head">성질 11.1 (L1 출력은 II를 정하지 않는다)</span>
-        <p>L1 변환의 출력과 기계 모델 ①만으로는 II가 정해지지 않는다. 따라서 L1 변환이 순차 의미를 보존한다는 보장에서 II에 관한 결론은 나오지 않는다.</p>
-        <p class="proof">같은 L1 출력(AXPY 루프 본체)과 같은 기계 모델에서 L2 결정 하나만 달리하면 예제 11.4처럼 II가 1과 2로 갈린다. 그러므로 L1 출력과 ①의 함수로 정해지는 II는 없다. L1의 보장은 L1 출력에 관한 성질이므로, 그로부터 II를 결론지을 수도 없다. L1 출력과 ①이 정하는 것은 II의 하한 가운데 RecMII까지이고, ResMII는 예제 11.4처럼 L2에 따라 달라진다. 완료 시간도 같은 반례로 갈린다(표 2.2에서 N = 8일 때 14와 16).</p>
+        <p>L1 변환의 출력과 기계 모델 ①만으로는 일반적으로 II가 정해지지 않는다. 곧 L1 출력과 ①의 함수로서 모든 L2 결정에서 II를 맞히는 것은 없다. 따라서 L1 변환이 순차 의미를 보존한다는 보장에서 II에 관한 결론은 나오지 않는다.</p>
+        <p class="proof">같은 L1 출력(AXPY 루프 본체)과 같은 기계 모델에서 L2 결정 하나만 달리하면 예제 11.4처럼 II가 1과 2로 갈린다. 그러므로 L1 출력과 ①의 함수로 정해지는 II는 없다. L1의 보장은 L1 출력에 관한 성질이므로, 그로부터 II를 결론지을 수도 없다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 완료 시간도 같은 반례로 갈린다(표 2.2에서 N = 8일 때 14와 16).</p>
       </div>
       <p>그래서 "Exo의 schedule로 II = 1을 얻었다"는 문장은 수준을 섞는다. L1 도구가 정하는 것은 vector 폭, 타일 크기, 버퍼 수까지이고, II = 1은 그 뒤 백엔드가 배치·bank·지연을 보고 정한 결과다. 수준을 붙여 다시 쓰면 "Exo로 바꾼 코드를 백엔드가 II = 1로 스케줄했다"가 된다.</p>
       <div class="widget" data-widget="modulo" data-kernel="axpy"></div>
@@ -286,10 +286,10 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       <p>출력 구간의 시작 T + 3이 지연에, 사건 T의 재발생 간격(T: 1, T: 3)이 점유에 대응한다. 출력 구간의 길이가 1이라는 것은 모듈 경계에서 값이 그 cycle에만 선 위에 있다는 뜻이며, TauLang의 stream 등식과 같은 성격이다. Piezo는 cycle 단위 시각에 기대는 정적 제어와 명시적 신호를 쓰는 동적 제어를 IR 하나에 담는다. 이 연구의 관찰은 정적 부분이 동적 부분의 refinement라는 것, 곧 정적 코드가 허용하는 실행은 같은 의미의 동적 코드가 허용하는 실행의 부분집합이라는 것이다<cite data-ref="kim2024"></cite>. 9장의 정적 블록과 완료 flag는 이 관계로 다시 읽을 수 있다. 블록 진입은 flag를 기다리는 동적 제어이고, 블록 안의 T<sub>B</sub> + δ(v)는 정적 제어다.</p>
 
       <h3 id="verified"><span class="sec">11.3.6</span>검증: CompCert KVX</h3>
-      <p>앞의 연구들이 주는 보장은 모델 최적, 정적 검사, 시험이다. 결과가 원 프로그램과 같은 값을 계산한다는 증명은 없다. CompCert 계열 연구는 이 증명을 준다. Six·Boulmé·Monniaux는 기계 검증된 컴파일러 CompCert에 명령 스케줄링을 갖춘 VLIW backend를 넣었다. 대상은 Kalray KVX이고, 제목이 밝히듯 interlock이 있는 VLIW다<cite data-ref="six2020"></cite>. Six 외는 분기를 넘어 연산을 옮기는 superblock scheduler를 넣었고, 이전 연구보다 강한 검사기, 곧 superblock을 다루고 기호 실행 중의 rewriting과 레지스터 liveness를 고려한 시뮬레이션 검사를 쓴다고 적는다<cite data-ref="six2022" data-loc="§1"></cite>. 두 연구 모두 스케줄은 신뢰하지 않는 oracle이 제안하고 증명된 검사기가 확인하며, C에서 assembly까지의 의미 보존이 기계 검증되어 있다. 2022년 연구는 Cortex-A53, Kalray KV3, SiFive U74에서 평가했다<cite data-ref="six2022" data-loc="§8"></cite>. 이 구조를 노출 파이프라인 기계로 옮길 때 무엇이 깨지는지는 다음 성질이 보여 준다.</p>
+      <p>앞의 L3 연구가 주는 보장은 모델 최적, 정적 검사, 시험이다. cycle이 붙은 결과가 원 프로그램과 같은 값을 계산한다는 증명은 없다. L1 연구의 구성상 보존과 검사된 변환(표 11.4)은 순차 프로그램에 대한 보장이어서 발행 cycle에는 닿지 않는다. CompCert 계열 연구는 이 증명을 준다. Six·Boulmé·Monniaux는 기계 검증된 컴파일러 CompCert에 명령 스케줄링을 갖춘 VLIW backend를 넣었다. 대상은 Kalray KVX이고, 제목이 밝히듯 interlock이 있는 VLIW다<cite data-ref="six2020"></cite>. Six 외는 분기를 넘어 연산을 옮기는 superblock scheduler를 넣었고, 이전 연구보다 강한 검사기, 곧 superblock을 다루고 기호 실행 중의 rewriting과 레지스터 liveness를 고려한 시뮬레이션 검사를 쓴다고 적는다<cite data-ref="six2022" data-loc="§1"></cite>. 두 연구 모두 스케줄은 신뢰하지 않는 oracle이 제안하고 증명된 검사기가 확인하며, C에서 assembly까지의 의미 보존이 기계 검증되어 있다. 2022년 연구는 Cortex-A53, Kalray KV3, SiFive U74에서 평가했다<cite data-ref="six2022" data-loc="§8"></cite>. 이 구조를 노출 파이프라인 기계로 옮길 때 무엇이 깨지는지는 다음 성질이 보여 준다.</p>
       <div class="prop"><span class="head">성질 11.2 (interlock 의미론의 검사기는 EQ 기계에서 건전하지 않다)</span>
-        <p>interlock 의미론, 곧 소비자가 생산자의 결과를 기다려 stall한다는 의미론에서 스케줄과 원 프로그램의 동등성을 확인하는 검사기는, EQ 모델 기계에서 다른 값을 계산하는 스케줄을 받아들일 수 있다.</p>
-        <p class="proof">반례 하나로 충분하다. 곱셈 M이 r1에 지연 3으로 쓰고, 덧셈 A가 r1을 읽는 원 프로그램을 생각하자. σ(M) = 0, σ(A) = 1인 스케줄을 interlock 의미론으로 실행하면 A는 r1이 준비되는 cycle 3까지 stall한 뒤 새 값을 읽으므로 원 프로그램과 같은 값을 계산하고, 검사기는 이 스케줄을 받아들인다. EQ 모델 기계에서는 A가 cycle 1에 발행되어 그때의 r1, 곧 M 이전의 값을 읽는다(정의 2.2, 2.3). r1의 이전 값이 M의 결과와 다른 입력에서 같은 스케줄이 다른 값을 계산한다.</p>
+        <p>interlock 의미론, 곧 소비자가 생산자의 결과를 기다려 stall한다는 의미론에서 원 프로그램과 같은 값을 계산한다는 것은 EQ 모델 기계에서 같은 값을 계산한다는 것을 함의하지 않는다. 따라서 interlock 의미론에서 원 프로그램과 동등한 스케줄을 모두 받아들이는 검사기는 EQ 모델 기계에서 건전하지 않다.</p>
+        <p class="proof">반례 하나로 충분하다. 곱셈 M이 r1에 지연 3으로 쓰고, 덧셈 A가 r1을 읽는 원 프로그램을 생각하자. σ(M) = 0, σ(A) = 1인 스케줄을 interlock 의미론으로 실행하면 A는 r1이 준비되는 cycle 3까지 stall한 뒤 새 값을 읽으므로 원 프로그램과 같은 값을 계산한다. 이 스케줄은 interlock 의미론에서 원 프로그램과 동등하므로 그런 검사기는 이것을 받아들인다. EQ 모델 기계에서는 A가 cycle 1에 발행되어 그때의 r1, 곧 M 이전의 값을 읽는다(정의 2.2, 2.3). r1의 이전 값이 M의 결과와 다른 입력에서 같은 스케줄이 다른 값을 계산한다.</p>
       </div>
       <p>interlock 기계에서 명령어 사이의 시각은 성능만 바꾸므로 의미 보존 증명이 그것을 다루지 않아도 된다. 노출 파이프라인에서는 지연, 같은 cycle의 쓰기·읽기 순서, multi-cycle nop까지 의미론에 들어가야 한다. 이것이 11.4.3절의 열린 문제다.</p>
       <p>표 11.4는 이 절의 연구를 한 표에 모은 것이다. 숫자는 모두 저자 보고다.</p>
