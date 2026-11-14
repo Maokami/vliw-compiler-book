@@ -192,6 +192,17 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         <p>레지스터 3개짜리 AXPY 코드를 cycle 9의 bundle 직후 drain한다. 재개한 뒤 틀린 값을 읽는 연산은 무엇인가?</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 수명과 계약</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch07/Lifetime.lean</code>과 <code>Pending.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 7.1은 <code>Values</code>와 <code>Values.lifeEnd</code>, <code>Values.lifetime</code>이다. 정의 7.2의 세 계약은 <code>LifeContract</code>이고 구간의 시작이 <code>Values.lifeStart</code>다.</li>
+          <li>값은 2장의 프로그램(<code>Values.ofProgram</code>)이나 6장의 루프 몸체(<code>Values.ofLoop</code>)에서 만든다. <code>Values.ofLoop_lifetime</code>은 6장에서 미리 쓴 수명이 이 정의와 같음을 보인다.</li>
+          <li>정의 7.3은 <code>Values.Pending</code>이고, <code>Values.pendingOn_length_le_one</code>은 단일 대입 코드에서 한 레지스터에 대기 중인 쓰기가 하나 이하임을 보인다.</li>
+          <li>성질 7.1은 <code>Values.singleAssign_of_leq</code>와 <code>Values.readsOwn_of_leq</code>다. 둘째 정리는 발행만 멈추는 stall이 어디에 끼어도 모든 읽기가 계획한 쓰기를 본다고 말한다. 조건 (D)와 지연 ≥ 1을 쓴다.</li>
+          <li>예제 7.1과 표 7.1, 그림 7.2와 연습 문제 7.1의 틀린 읽기(<code>Values.badReads</code>)는 <code>Vliw/Ch07/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+
       <h2 id="maxlive"><span class="sec">7.2</span>MaxLive와 구간 할당</h2>
       <p>두 값의 수명이 겹치면 같은 레지스터를 줄 수 없다. 예를 들어 x [2, 6)과 y [5, 7)은 cycle 5에 함께 필요하므로 레지스터가 둘 필요하다. z [6, 8)은 x와 겹치지 않으므로 x가 쓰던 레지스터를 이어받을 수 있다. 수명 구간을 정한 뒤의 할당은 이런 구간에 레지스터 번호를 붙이는 일이다.</p>
       <div class="def"><span class="head">정의 7.4 (간섭과 MaxLive)</span>
@@ -233,6 +244,17 @@ for v in I를 (a(v), 이름) 순으로 정렬:
       </ul>
       <div class="practice"><span class="head">연습 문제 7.2</span>
         <p>성질 7.3의 증명은 "시작 순서로 방문"을 어디에서 썼는가? 구간 [0, 2), [1, 4), [3, 6), [5, 7)을 이 순서가 아닌 다른 순서로 방문해, 가장 작은 빈 번호를 주는 규칙이 레지스터를 MaxLive보다 많이 쓰게 만들어 보라.</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — MaxLive와 구간 할당</span>
+        <p>이 절은 <code>Vliw/Ch07/MaxLive.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 7.4는 <code>Intervals.Interfere</code>, <code>Intervals.pressure</code>, <code>Intervals.maxLive</code>다. 유효한 할당은 명제 <code>Intervals.ValidAlloc</code>이고 <code>Intervals.allocCheck_iff</code>가 판정 함수와의 일치를 보인다.</li>
+          <li>성질 7.2는 <code>Intervals.maxLive_le_of_valid</code>다. <code>Intervals.clique_le_maxLive</code>는 서로 간섭하는 값들의 수가 MaxLive를 넘지 않음을 보인다.</li>
+          <li>알고리즘 7.1은 실행되는 함수 <code>Intervals.intervalAlloc</code>이다. <code>Intervals.intervalAlloc_valid</code>는 결과가 유효함을, <code>Intervals.intervalAlloc_fail</code>은 실패 메시지의 "cycle t에서 need개 필요"가 참인 하한임을 증명한다.</li>
+          <li>성질 7.3은 <code>Intervals.intervalAlloc_optimal</code>이다. 값에 중복이 없고 모든 수명이 비어 있지 않다는 가정을 쓴다.</li>
+          <li>예제 7.2와 연습 문제 7.2(<code>Intervals.greedyColor</code>)는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
       </div>
 
       <h2 id="phase"><span class="sec">7.3</span>스케줄과 할당의 순서</h2>
@@ -305,6 +327,16 @@ EQ:   간격 2 + 1 − 2 = 1,  3 + 1 − 3 = 1,  1 + 1 − 1 = 1</div>
       </table></div>
       <div class="practice"><span class="head">연습 문제 7.3</span>
         <p>예제 7.3의 LEQ 계약에서 간격 3이 나오는 쌍은 어느 것인가? 그 쌍만 레지스터를 둘로 늘리면(MVE와 같은 효과) 반복 간격 하한은 얼마가 되는가?</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 스케줄과 할당의 순서</span>
+        <p>이 절은 <code>Vliw/Ch07/Ordering.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 7.5의 두 순서는 <code>Prepass</code>와 <code>Postpass</code>다.</li>
+          <li>성질 7.4는 <code>Values.spill_lifetime</code>이다. spill 뒤에 값의 수명은 어느 계약에서도 줄지 않는다.</li>
+          <li>정의 7.6은 <code>Values.FalseDepsOk</code>다. 성질 7.5는 <code>Values.inherits_leq_iff_falseDeps</code>와 <code>Values.inherits_eq_iff_falseDeps</code>이고, 레지스터를 물려받을 때의 간격이 4장 표 4.1의 WAR 지연과 같음을 보인다.</li>
+          <li><code>axpy_II1_issue_ge</code>는 예제 루프에서 II = 1이면 어떤 스케줄로도 발행 계약의 MaxLive가 9 이상임을 증명한다(<code>Examples.lean</code>).</li>
+        </ul>
       </div>
 
       <h2 id="modulo"><span class="sec">7.4</span>Modulo 스케줄의 레지스터</h2>
@@ -405,6 +437,18 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
         <p>dot kernel의 발행 계약 수명 Lx [0, 4), Ly [1, 4), M [3, 7), A [6, 9)에서 Σλ, 하한, MVE 배수를 구하라. 누산값 A의 수명이 왜 II = 2보다 긴지 설명하라.</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — modulo 스케줄의 레지스터</span>
+        <p>이 절은 <code>Vliw/Ch07/Modulo.lean</code>과 <code>Vliw/Ch07/MVE.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 7.7은 <code>Intervals.liveMod</code>와 <code>Intervals.maxLiveMod</code>다. Lean의 정의는 나머지마다 살아 있는 cycle을 세는 더 단순한 꼴이고, <code>Intervals.liveMod_eq_book</code>이 본문의 식과 같음을 보인다.</li>
+          <li>성질 7.6은 <code>Intervals.maxLiveMod_ge</code>이고, II = 1에서 등호가 성립한다는 것은 <code>Intervals.maxLiveMod_one</code>이다.</li>
+          <li><code>Intervals.maxLive_expand_eq</code>는 반복을 충분히 많이 펼친 직선 코드의 MaxLive가 modulo MaxLive와 같음을 보인다. 그래서 modulo MaxLive가 루프의 레지스터 하한이다(<code>Intervals.maxLiveMod_le_of_valid</code>).</li>
+          <li>정의 7.8은 <code>Intervals.mveName</code>, 성질 7.7은 동치 <code>Intervals.mve_valid_iff</code>다. 6장의 복사본 수와 같다는 것은 <code>mveFactor_ofLoop</code>가 보인다.</li>
+          <li>정의 7.9는 <code>rotPhys</code>다. 여러 값에 대한 회전 레지스터 할당은 본문에 정의가 없어 형식화하지 않았다.</li>
+          <li>예제 7.5는 <code>arcs_three</code>다. MaxLive는 2인데 값마다 이름 하나를 주는 어떤 유효한 방법도 세 값에 서로 다른 이름을 준다. 표 7.6과 <code>lateA_ge_four</code>는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+
       <h2 id="clusters"><span class="sec">7.5</span>분리된 레지스터 파일과 값의 이동</h2>
       <p>지금까지 레지스터 파일은 하나였고, 어느 기능 유닛이든 어느 레지스터든 읽고 쓸 수 있었다. 폭이 넓은 VLIW에서는 이것이 비싸다. 각 유닛이 피연산자 둘과 결과 하나를 동시에 처리한다면, 유닛 W개에 읽기 포트 2W개와 쓰기 포트 W개가 필요하고, 레지스터 파일의 면적과 접근 시간은 포트 수와 함께 빠르게 커진다. 그래서 많은 VLIW는 유닛을 몇 묶음으로 나누고 묶음마다 레지스터 파일을 따로 둔다<cite data-ref="fisher2005"></cite>.</p>
       <div class="def"><span class="head">정의 7.10 (클러스터, clustered VLIW)</span>
@@ -433,6 +477,15 @@ g = e + f</code></pre>
       <p>가속기에서는 같은 문제가 더 큰 단위로 나타난다. 8장의 엔진들이 각자의 로컬 메모리를 쓰면, 한 엔진이 만든 값을 다른 엔진이 쓰려면 DMA나 copy로 옮겨야 하고, 그 이동이 엔진 시간과 버퍼를 쓴다. 작업을 어느 엔진에 두느냐가 이동의 양을 정한다는 점에서 클러스터 배정과 같다.</p>
       <div class="practice"><span class="head">연습 문제 7.5</span>
         <p>예제 7.6의 기계에서 연산 하나가 피연산자 둘을 모두 클러스터 간 경로로 받을 수 있게 바꾸되, 경로의 용량은 방향마다 cycle당 피연산자 하나로 둔다. 입력이 모두 A에 있을 때 최적 완료 시간은 얼마인가? 용량을 2로 늘리면?</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 분리된 레지스터 파일</span>
+        <p>이 절은 <code>Vliw/Ch07/Cluster.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 7.10은 <code>ClusterMachine</code>과 <code>ClusterLegal</code>이다. 이 절의 예제에 필요한 만큼의 작은 모형이다.</li>
+          <li>예제 7.6의 "2 cycle 스케줄은 없다"는 <code>ex76_ge_three</code>다. 모든 클러스터 배정, 스케줄, copy 삽입에 대해 증명한다. 경로 하한 2는 <code>ex76_ge_two</code>다.</li>
+          <li>연습 문제 7.5의 답은 <code>Examples.lean</code>에서 확인한다.</li>
+        </ul>
       </div>
 
             <h2 id="implementations"><span class="sec">7.6</span>실제 구현: 압력 추적과 통합 모델</h2>
