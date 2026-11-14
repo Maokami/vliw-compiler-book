@@ -21,6 +21,7 @@ try {
     await page.locator('.note-marker').first().click();
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).fill('제안 검증 ' + surface);
     await page.getByRole('button', { name: '이름 설정', exact: true }).click();
+    await page.getByRole('button', { name: '이름 변경', exact: true }).waitFor();
     if (await page.getByRole('textbox', { name: '메모', exact: true }).count()) await page.getByRole('button', { name: '‹ 메모로 돌아가기', exact: true }).click();
     await page.locator('.note-add').getByRole('button', { name: '수정 제안', exact: true }).click();
     const replacement = '제안한 대체 문장 ' + surface, reason = '읽기 쉬운 설명으로 수정 ' + surface;
