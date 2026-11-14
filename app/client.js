@@ -132,7 +132,7 @@ async function start() {
       if (thread.kind === 'proposal') box.append(el('span', '수정 제안', 'note-kind'));
       const cited = button(thread.anchor.exact, () => jump(thread), 'note-quote'); cited.title = '본문 위치 보기'; box.append(cited);
       box.append(el('p', thread.deleted_at ? '작성자가 삭제한 메모입니다.' : thread.body, thread.deleted_at ? 'note-deleted' : 'note-text'));
-      if (thread.replacement && !thread.deleted_at) box.append(el('div', thread.replacement, 'book-collab-replacement'));
+      if (thread.replacement && !thread.deleted_at) box.append(el('small', '제안하는 문장', 'note-hint'), el('div', thread.replacement, 'book-collab-replacement'));
       const hit = locate(article.textContent, thread.anchor); if (!['exact', 'moved'].includes(hit.status)) box.append(el('small', '이전 판의 메모 · 원래 문장이 바뀌었습니다.', 'book-collab-stale'));
       box.append(actions(thread));
       for (const reply of thread.replies) { const item = el('div', undefined, 'book-collab-reply'); item.dataset.reply = reply.id; item.append(authorLine(reply.author_name, reply.author_id, reply.created_at, reply.updated_at, reply.author_github_login), el('p', reply.body, 'note-text'), actions(reply, true)); box.append(item); }
@@ -152,19 +152,34 @@ async function start() {
     content.append(button('‹ 메모로 돌아가기', () => listing(), 'note-quiet'), el('blockquote', selected.exact, 'note-compose-quote'));
     const anchor = structuredClone(selected), form = el('form'), input = el('textarea'); input.maxLength = 6000; input.required = true; input.rows = 5; input.placeholder = kind === 'proposal' ? '수정 이유를 적어 주세요' : '의견이나 질문을 남겨 주세요'; input.setAttribute('aria-label', kind === 'proposal' ? '수정 이유' : '메모'); input.disabled = !user;
     const replacement = el('textarea'); replacement.rows = 5; replacement.value = anchor.exact; replacement.required = true; replacement.maxLength = 6000; replacement.setAttribute('aria-label', '제안하는 문장'); replacement.disabled = !user;
-    if (kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement, el('label', '수정 이유'));
+    if (kind === 'proposal') {
+      const sentenceLabel = el('label', '제안하는 문장'), reasonLabel = el('label', '수정 이유');
+      sentenceLabel.htmlFor = replacement.id = 'note-proposal-replacement'; reasonLabel.htmlFor = input.id = 'note-proposal-reason';
+      form.append(sentenceLabel, replacement, reasonLabel);
+    }
     const submit = el('button', kind === 'proposal' ? '제안 남기기' : '메모 남기기'); submit.type = 'submit'; submit.disabled = !user; form.append(input, submit); content.append(form);
-    form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { const r = await api('/api/threads', { method: 'POST', body: JSON.stringify({ page, revision, anchor, kind, body: input.value, replacement: replacement.value }) }); view = 'list'; await refresh(); listing(r.id); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
-    panel.scrollTop = 0; if (user) input.focus();
+    form.addEventListener('submit', async e => { e.preventDefault();
+      if (kind === 'proposal' && replacement.value === anchor.exact) { message('제안하는 문장을 원문과 다르게 수정해 주세요.'); replacement.focus(); return; }
+      submit.disabled = true; try { const r = await api('/api/threads', { method: 'POST', body: JSON.stringify({ page, revision, anchor, kind, body: input.value, replacement: replacement.value }) }); view = 'list'; await refresh(); listing(r.id); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
+    panel.scrollTop = 0; if (user) { const target = kind === 'proposal' ? replacement : input; target.focus(); if (kind === 'proposal') target.select(); }
   }
   function edit(row, reply) {
     view = 'edit'; open(); message(''); content.replaceChildren(); heading.textContent = reply ? '답글 수정' : row.kind === 'proposal' ? '제안 수정' : '메모 수정';
     content.append(button('‹ 취소', () => listing(), 'note-quiet'));
-    const form = el('form'), input = el('textarea'); input.value = row.body; input.rows = 6; input.maxLength = 6000; input.required = true; input.setAttribute('aria-label', '수정할 내용');
+    const proposal = !reply && row.kind === 'proposal';
+    if (proposal) content.append(el('blockquote', row.anchor.exact, 'note-compose-quote'));
+    const form = el('form'), input = el('textarea'); input.value = row.body; input.rows = 6; input.maxLength = 6000; input.required = true; input.setAttribute('aria-label', proposal ? '수정 이유' : '수정할 내용');
     const replacement = el('textarea'); replacement.value = row.replacement || ''; replacement.rows = 5; replacement.maxLength = 6000; replacement.required = true; replacement.setAttribute('aria-label', '제안하는 문장');
-    if (!reply && row.kind === 'proposal') form.append(el('label', '제안하는 문장'), replacement);
+    if (proposal) {
+      const sentenceLabel = el('label', '제안하는 문장'), reasonLabel = el('label', '수정 이유');
+      sentenceLabel.htmlFor = replacement.id = 'note-proposal-replacement'; reasonLabel.htmlFor = input.id = 'note-proposal-reason';
+      form.append(sentenceLabel, replacement, reasonLabel);
+    }
     const submit = el('button', '수정 저장'); submit.type = 'submit'; form.append(input, submit); content.append(form);
-    form.addEventListener('submit', async e => { e.preventDefault(); submit.disabled = true; try { await api((reply ? '/api/replies/' : '/api/threads/') + row.id, { method: 'PATCH', body: JSON.stringify({ body: input.value, replacement: replacement.value, expected_updated_at: row.updated_at || row.created_at }) }); view = 'list'; await refresh(); } catch (error) { message(error.message); } finally { submit.disabled = false; } }); input.focus();
+    form.addEventListener('submit', async e => { e.preventDefault();
+      if (proposal && replacement.value === row.anchor.exact) { message('제안하는 문장을 원문과 다르게 수정해 주세요.'); replacement.focus(); return; }
+      submit.disabled = true; try { await api((reply ? '/api/replies/' : '/api/threads/') + row.id, { method: 'PATCH', body: JSON.stringify({ body: input.value, replacement: replacement.value, expected_updated_at: row.updated_at || row.created_at }) }); view = 'list'; await refresh(); } catch (error) { message(error.message); } finally { submit.disabled = false; } });
+    if (proposal) { replacement.focus(); replacement.select(); } else input.focus();
   }
   function previewFor(block, marker) {
     const list = blockThreads.get(block) || []; if (!list.length || !panel.hidden || matchMedia('(hover: none)').matches) return;
