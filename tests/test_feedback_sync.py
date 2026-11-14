@@ -80,6 +80,8 @@ class FakeClient:
                     value['body'] = self.fresh_body
                 return copy.deepcopy(value), {'ETag': '"fresh-etag"'}
             if method == 'PATCH':
+                if headers and 'If-Match' in headers:
+                    raise HTTPError(url, 400, 'Conditional PATCH is unsupported', {}, None)
                 value.update(copy.deepcopy(data))
                 return copy.deepcopy(value), {}
         raise AssertionError('Unexpected fixed API path')
@@ -123,7 +125,7 @@ class FeedbackContractTests(unittest.TestCase):
         for field in ['title', 'state', 'labels', 'comments']:
             self.assertEqual(updated[field], existing[field])
         self.assertEqual(set(client.writes[0][2]), {'body'})
-        self.assertEqual(client.writes[0][3], {'If-Match': '"fresh-etag"'})
+        self.assertIsNone(client.writes[0][3], 'GitHub rejects If-Match on issue PATCH, even when GET returns an ETag.')
 
     def test_tombstones_remove_bot_owned_text_but_keep_live_replies_without_closing(self):
         before = snapshot()

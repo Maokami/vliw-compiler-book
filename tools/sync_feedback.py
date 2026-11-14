@@ -286,14 +286,16 @@ def synchronize(client):
             require(type(number) is int and number > 0, 'GitHub did not return an issue number')
             counts['created'] += 1
         else:
-            latest, headers = client.request(API + '/issues/' + str(number))
+            latest, _ = client.request(API + '/issues/' + str(number))
             require(bot_issue(latest), 'Mirror author changed; refusing update')
             start, end, previous = region(latest.get('body'))
             require(previous['id'] == snapshot['id'], 'Mirror identity changed; refusing update')
             replacement = latest['body'][:start] + body + latest['body'][end:]
             require(len(replacement.encode('utf-8')) <= MAX_BODY, 'Updated issue body exceeds limit')
-            etag = next((value for key, value in headers.items() if key.lower() == 'etag'), None)
-            client.request(API + '/issues/' + str(number), 'PATCH', {'body': replacement}, {'If-Match': etag} if etag else None)
+            # GitHub issues reject conditional PATCH (HTTP 400). The fresh GET
+            # above preserves human text as observed immediately before writing;
+            # the API provides no atomic compare-and-swap for the issue body.
+            client.request(API + '/issues/' + str(number), 'PATCH', {'body': replacement})
             counts['updated'] += 1
         counts['issues'].append(number)
     return counts
