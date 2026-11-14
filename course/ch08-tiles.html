@@ -492,7 +492,7 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
         <ul>
           <li>알고리즘 8.1은 <code>runTasks</code>이고, 5장의 알고리즘 5.1을 작업 그래프에 돌린 것이다. 타일 그래프에 돌린 것이 <code>tileRun</code>이다.</li>
           <li><code>tileRun_legal</code>은 실행기의 스케줄이 합법임을, <code>tileRun_nonDelay</code>는 non-delay임을, <code>tileRun_safe</code>는 버퍼 검사 셋을 모두 통과함을 보인다. 작업 시간, 버퍼 수, 타일 수가 무엇이든 성립한다.</li>
-          <li>의사 코드를 그대로 옮긴 사건 기반 실행기는 <code>eventRun</code>이다. 45, 49, 70의 세 경우에서 <code>tileRun</code>과 같은 스케줄을 내는 것을 계산으로 확인했고, 두 실행기가 언제나 같다는 일반 증명은 없다.</li>
+          <li>의사 코드를 그대로 옮긴 사건 기반 실행기는 <code>eventRun</code>이다. <code>eventRun_eq_runTasks</code>는 순환이 없는 그래프에서 이 실행기가 언제나 끝나고, <code>runTasks</code>와 같은 스케줄을 내며, 반복이 2|V|번을 넘지 않음을 보인다. 작업 시간이 1 이상이고 의존이 완료를 기다릴 때의 정리다. <code>eventRun_deadlock_iff</code>는 이 실행기가 교착을 보고하는 것과 5장 방식 실행기가 모든 작업을 놓지 못하는 것이 같음을 보인다. "반복마다 작업 하나 이상이 시작하거나 끝난다"는 첫 반복에서 바로 교착하는 경우만 빼고 성립한다.</li>
           <li>표 8.2, 그림 8.1과 8.3, 예제 8.4–8.6의 시각은 <code>Examples.lean</code>의 <code>s45</code>, <code>s70</code>, <code>s49</code>에 있다. 70이 버퍼 하나의 최적값이라는 것은 <code>minMakespan_70</code>이다.</li>
         </ul>
       </div>
