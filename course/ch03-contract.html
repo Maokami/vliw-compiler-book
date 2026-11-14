@@ -66,6 +66,15 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
         <p>예제 3.1의 문서에 "곱셈기는 파이프라인 유닛이다"라는 한 줄만 더 있으면 N = 8의 완료 시간은 얼마인가?</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 계약</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch03/Contract.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.1은 <code>ExecContract</code>, 정의 3.2는 <code>LatencyDesc</code>다.</li>
+          <li><code>Machine.readable_iff_desc</code>는 2장의 "결과를 읽을 수 있다"(정의 2.3)가 이 지연 기술자로 적은 조건과 같음을 보인다.</li>
+          <li>표 3.1과 예제 3.1의 숫자는 <code>Vliw/Ch03/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+
       <h2 id="exposed"><span class="sec">3.2</span>노출 파이프라인과 interlock</h2>
       <p>load를 cycle 0에 발행하고 그 결과를 읽는 곱셈을 cycle 2에 배치했다고 하자. 결과가 실제로 cycle 2에 준비되면 계획대로 실행된다. 메모리 응답이 늦어 cycle 6에야 준비된다면, 하드웨어가 곱셈을 그대로 발행할지 기다리게 할지를 정해야 한다.</p>
       <p>아직 준비되지 않은 결과를 읽거나, 필요한 값을 너무 일찍 덮어쓰거나, 같은 자원을 용량보다 많이 쓰는 상황을 hazard라고 한다. 데이터와 자원의 두 경우를 구분한다.</p>
@@ -169,6 +178,17 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
         <p>예제 3.2의 노출 기계에서 L<sub>3</sub>의 결과가 1 cycle 늦어 cycle 6에 기록된다면, 틀리는 연산은 무엇이고 그 연산이 읽는 값은 무엇인가?</p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 노출 파이프라인과 interlock</span>
+        <p>기계는 <code>Vliw/Ch03/Pipeline.lean</code>, 실행의 비교는 <code>Trace.lean</code>, 이 절의 정의와 성질은 <code>Hazard.lean</code>에 있다.</p>
+        <ul>
+          <li>기계는 스케줄을 cycle 단위로 실행한다. 레지스터와 실행 중인 결과를 들고 있고, 같은 cycle에서는 쓰기가 읽기보다 먼저다. cycle마다 진행, 발행만 멈춤, 전체 동결 가운데 하나를 한다.</li>
+          <li>정의 3.3은 <code>Trace.RawHazard</code>, <code>Trace.WawHazard</code>, <code>Trace.WarHazard</code>다. <code>Trace.not_warHazard</code>는 명령어를 순서대로 발행하고 결과를 빨라야 다음 cycle에 기록하는 기계에서 WAR hazard가 생기지 않음을 보인다. 정의 3.4는 <code>Handling</code>이다.</li>
+          <li>성질 3.1은 <code>interlock_reads_seq</code>다. RAW와 WAW를 검사하는 interlock이 있으면 결과가 언제 기록되든, stall이 어디에 끼든 모든 연산이 명령어를 하나씩 실행할 때와 같은 값을 읽는다. <code>interlock_noHazard</code>는 그 실행에 두 hazard가 없음을 보인다.</li>
+          <li>성질 3.1과 3.3은 비교 정리 <code>Trace.rd_agree</code> 하나에서 나온다. 두 실행에서 각 쓰기가 각 읽기보다 먼저인지와 쓰기들의 순서가 같으면 읽는 값이 같다.</li>
+          <li>예제 3.2와 표 3.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+
       <h2 id="stall"><span class="sec">3.3</span>stall의 두 의미</h2>
       <p>3.2절의 interlock은 "기다린다"고만 했고, 무엇이 기다리는지는 정하지 않았다. 새 명령어의 발행은 분명히 멈춘다. 이미 발행되어 실행 중인 연산에 대해서는 두 가지 선택이 있고, 어느 쪽이냐에 따라 같은 코드가 맞기도 하고 틀리기도 한다.</p>
       <div class="def"><span class="head">정의 3.5 (stall, 기계 전체 동결, 발행만 멈춤)</span>
@@ -221,6 +241,16 @@ c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pr
       </div>
       <div class="practice"><span class="head">연습 문제 3.3</span>
         <p>예제 3.4에서 stall이 2 cycle이 아니라 1 cycle이면, 발행만 멈추는 기계에서 store는 어느 값을 저장하는가?</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — stall</span>
+        <p>이 절은 <code>Vliw/Ch03/Stall.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.5는 <code>StallKind</code>다.</li>
+          <li>성질 3.2는 <code>freeze_invisible</code>이다. 동결 cycle을 지워도 기계의 상태가 같다. 지연을 동결 cycle을 빼고 센다는, 성질 뒤에 본문이 적은 관례에서 성립한다.</li>
+          <li><code>run_realIss</code>는 계획된 cycle의 사건이 모두 같은 실제 cycle에 일어남을 보인다.</li>
+          <li>예제 3.4의 두 실행은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
       </div>
 
       <h2 id="eq-leq"><span class="sec">3.4</span>레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델</h2>
@@ -319,6 +349,17 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
         <p>HPL-PD는 명령어 안의 연산을 동시에 발행하는 MultiOp-P와, 왼쪽부터 순서대로 발행해도 결과가 같도록 의존 방향을 제한하는 MultiOp-S를 구분한다. MultiOp-S에서는 위와 같은 값 교환을 copy 두 개로 표현할 수 없다. 이는 EQ·LEQ의 기록 시각과는 별개의 선택이다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.<!-- TODO(원문 확인): HPL-PD §3.2가 MultiOp-P/S와 EQ/LEQ를 짝짓는지 확인. 7장 장 노트에 있던 반대 서술은 삭제함. --></p>
       </div>
 
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — EQ와 LEQ</span>
+        <p>이 절은 <code>Vliw/Ch03/WriteTime.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.6은 <code>WriteModel</code>이다. <code>planSafe_eq_of_leq</code>는 LEQ의 모든 기록 시각에서 맞는 코드가 EQ에서도 맞음을 보인다. 역이 성립하지 않는 예가 예제 3.5다.</li>
+          <li>정의 3.7은 <code>Prog.SingleAssign</code>이다. 성질 3.3은 <code>singleAssign_reads</code>다. 단일 대입 코드는 LEQ가 허락하는 어느 기록 시각에서도, 어떤 stall에서도 계획한 값을 읽는다. 지연 ≥ 1을 쓴다.</li>
+          <li><code>singleAssign_safe</code>는 단일 대입 코드가 interlock이 무엇을 검사하든 순차 실행과 같은 값을 읽음을 보인다. 장 끝 ★★ 연습문제의 답이다. interrupt는 <code>singleAssign_interrupt</code>가 다룬다.</li>
+          <li>4장과 7장이 미리 쓴 EQ/LEQ 계약, 단일 대입, stall 모형이 이 장의 정의와 같다는 것은 <code>Vliw/Ch03/Bridge.lean</code>이 증명한다(<code>Contract.rule_eq_desc</code>, <code>Values.singleAssign_iff</code>).</li>
+          <li>예제 3.5–3.7과 표 3.5는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+
       <h2 id="encoding"><span class="sec">3.5</span>명령어 인코딩과 코드 크기</h2>
       <p>표 1.2의 명령어 14개는 slot 56개 가운데 24개가 nop이고, 순차 실행이면 224개 가운데 192개가 nop이다. 모든 slot을 그대로 비트로 적으면 명령어 메모리(IMEM)의 상당 부분을 아무 일도 하지 않는 연산이 차지한다. 명령어 인코딩(encoding)은 이 시간표를 메모리에 저장할 비트열로 바꾸는 규칙이다. 빈 slot과 연속된 빈 cycle을 어떻게 적느냐에 따라 같은 시간표도 코드 크기가 달라진다.</p>
       <div class="def"><span class="head">정의 3.8 (고정 폭 인코딩, IMEM 칸 수)</span>
@@ -413,6 +454,16 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       </div>
       <div class="practice"><span class="head">연습 문제 3.5</span>
         <p>N = 1인 예제 루프의 시간표는 cycle 0, 2, 5, 6에 연산이 하나씩 있고 cycle 1, 3, 4가 빈다. 고정 폭, wait-N, mask, stop bit의 칸 수를 구하라.</p>
+      </div>
+
+      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 인코딩</span>
+        <p>이 절은 <code>Vliw/Ch03/Encoding.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.8은 <code>fixedCost</code>, 알고리즘 3.1은 실행되는 함수 <code>encodingCost</code>다. <code>encodingCost_eq</code>가 다섯 방식의 칸 수를 닫힌 식으로 준다.</li>
+          <li>크기 비교는 일반 정리다. <code>waitN_le_fixed</code>, <code>stop_le_waitN</code>, <code>tmpl_le_waitN</code>.</li>
+          <li><code>splitPBits_encode</code>는 stop bit 인코딩이 명령어의 경계를 잃지 않음을 증명한다.</li>
+          <li>예제 3.8의 144, 80, 48은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
       </div>
 
       <h2 id="implementations"><span class="sec">3.6</span>실제 구현: 네 가지 계약</h2>
