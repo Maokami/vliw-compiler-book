@@ -157,10 +157,13 @@ class Client:
     def __init__(self, token, opener=None, pause=time.sleep):
         self.token, self.opener, self.pause = token, opener or build_opener(NoRedirect()), pause
         self.requests, self.last_write = 0, None
+        self.last_endpoint, self.last_method = 'none', 'none'
 
     def request(self, url, method='GET', data=None, headers=None):
         require(url == EXPORT or url.startswith(EXPORT + '?') or url.startswith(API + '/'), 'Unexpected network destination')
         require(self.requests < MAX_REQUESTS, 'Request budget exhausted')
+        self.last_endpoint = 'public-export' if url.startswith(EXPORT) else 'github'
+        self.last_method = method if method in ('GET', 'POST', 'PATCH') else 'other'
         self.requests += 1
         if method != 'GET':
             require(url.startswith(API + '/'), 'Writes allowed only to the fixed GitHub repository')
@@ -297,17 +300,24 @@ def synchronize(client):
 
 
 def main():
+    client = None
     try:
         require(os.environ.get('GITHUB_REPOSITORY') == REPOSITORY, 'Run only in the configured repository')
         require(os.environ.get('GITHUB_REF') == 'refs/heads/main', 'Run only from trusted main')
         token = os.environ.get('GH_TOKEN', '')
         require(bool(token), 'Missing GitHub token')
-        counts = synchronize(Client(token))
+        client = Client(token)
+        counts = synchronize(client)
         print(json.dumps(counts, sort_keys=True))
         return 0
-    except (ValueError, TypeError, KeyError, UnicodeError, HTTPError, URLError, OSError, RecursionError):
+    except (ValueError, TypeError, KeyError, UnicodeError, HTTPError, URLError, OSError, RecursionError) as error:
         # Never echo remote bodies, URLs supplied by data, credentials, or exception messages.
-        print('Feedback synchronization failed safely; inspect configuration and bounded input limits.', file=sys.stderr)
+        diagnostic = {'error_type': type(error).__name__,
+                      'endpoint': client.last_endpoint if client else 'configuration',
+                      'method': client.last_method if client else 'none'}
+        if isinstance(error, HTTPError) and type(error.code) is int:
+            diagnostic['http_status'] = error.code
+        print('Feedback synchronization failed safely: ' + json.dumps(diagnostic, sort_keys=True), file=sys.stderr)
         return 1
 
 

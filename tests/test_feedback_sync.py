@@ -205,6 +205,17 @@ class FeedbackContractTests(unittest.TestCase):
                 contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
             self.assertEqual(sync.main(), 1)
         self.assertNotIn(token, output.getvalue() + errors.getvalue())
+        errors = io.StringIO()
+        remote_error = HTTPError('https://private.example/' + token, 403, token, {'Authorization': token}, None)
+        def fail(client):
+            client.last_endpoint, client.last_method = 'github', 'PATCH'
+            raise remote_error
+        with patch.dict(os.environ, env, clear=True), patch.object(sync, 'synchronize', side_effect=fail), contextlib.redirect_stderr(errors):
+            self.assertEqual(sync.main(), 1)
+        self.assertNotIn(token, errors.getvalue())
+        self.assertNotIn('private.example', errors.getvalue())
+        self.assertIn('"http_status": 403', errors.getvalue())
+        self.assertIn('"endpoint": "github"', errors.getvalue())
         with patch.dict(os.environ, {**env, 'GITHUB_REF': 'refs/heads/attacker'}, clear=True), patch.object(sync, 'synchronize') as run, contextlib.redirect_stderr(io.StringIO()):
             self.assertEqual(sync.main(), 1)
             run.assert_not_called()
