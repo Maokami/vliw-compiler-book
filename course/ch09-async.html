@@ -298,8 +298,8 @@
         <p>이 절은 <code>Vliw/Ch09/Block.lean</code>에 있다.</p>
         <ul>
           <li>정의 9.4는 <code>StaticBlock</code>, 정의 9.5는 <code>EntryCond</code>다.</li>
-          <li>성질 9.3에서 stall이 모두 동결인 경우가 <code>block_determinism</code>이다. 3장의 기계 위에서 증명했고, 3장의 동결 정리의 경우다. 블록이 시작할 때의 상태가 블록의 스케줄이 가정한 상태와 같고 stall이 모두 동결이면, 동결이 어디에 끼든 블록은 동결 없는 실행과 같은 상태를 지난다. <code>block_time</code>은 블록의 명령어가 발행되는 실제 cycle을 준다.</li>
-          <li>3장의 기계에는 블록 바깥의 연산이 없다. 그래서 진입 조건의 앞의 세 조건은 블록을 이 기계로 실행해도 된다는 근거이고, 정리가 쓰는 것은 넷째 조건과 동결이다. 블록 앞의 기다림도 동결로 두었다.</li>
+          <li>성질 9.3은 <code>block_determinism_after_issue</code>다. 블록의 마지막 명령어가 발행된 뒤에는 발행만 멈추는 stall이 끼어도 된다. 그 stall은 보통의 cycle과 같은 걸음이기 때문이다. stall이 모두 동결인 경우가 <code>block_determinism</code>이다. 3장의 기계 위에서 증명했고, 3장의 동결 정리의 경우다. 블록이 시작할 때의 상태가 블록의 스케줄이 가정한 상태와 같고 stall이 모두 동결이면, 동결이 어디에 끼든 블록은 동결 없는 실행과 같은 상태를 지난다. <code>block_time</code>은 블록의 명령어가 발행되는 실제 cycle을 준다.</li>
+          <li>3장의 기계에는 블록 바깥의 연산이 없다. 그래서 진입 조건의 앞의 세 조건은 블록을 이 기계로 실행해도 된다는 근거이고, 정리가 쓰는 것은 넷째 조건과 동결이다. 블록 앞의 기다림은 동결이어도, 발행만 멈추는 것이어도 된다. 발행만 멈추면 같은 실행이 기다린 만큼 시각만 밀린다(<code>block_determinism_hold_wait</code>). 예제 9.4의 블록 규칙에서 다음 블록의 flag 대기가 앞 블록의 마지막 연산이 발행된 뒤에 온다는 것은 <code>blockSched_wait_after_issue</code>다.</li>
           <li>예제 9.5와 연습 문제 9.3, 9.4, 절 끝의 flag 블록 예는 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
