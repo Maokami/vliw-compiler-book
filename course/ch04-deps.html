@@ -193,6 +193,7 @@ WAW (둘 다 씀):          ℓ(u, v) = max W<sub>u</sub> − min W<sub>v</sub> 
           <li><code>Code.graph</code>는 프로그램에서 그래프를 만들고, <code>exists_edge_iff_isDep</code>은 그 edge가 정의 4.1의 의존과 정확히 같음을 보인다.</li>
           <li>성질 4.3은 <code>raw_iff</code>, <code>war_iff</code>, <code>waw_iff</code>다. 표 4.1의 칸은 <code>Contract.rule</code>과 <code>conservRule</code>에서 <code>eq_rule_war</code>, <code>leq_rule_war</code> 같은 정리로 계산한다. LEQ 열은 지연이 1 이상일 때 성립한다.</li>
           <li><code>Code.contract_sound</code>는 성질 4.3과 성질 4.2를 잇는다. 계약의 지연으로 만든 그래프에서 (D)를 만족하는 스케줄은 원래 순서와 같은 값을 읽고 같은 상태로 끝난다.</li>
+          <li>같은 결론이 3장의 기계에서도 성립한다는 것은 <code>Vliw/Ch03/Semantics.lean</code>의 <code>Code.machine_sound</code>다. EQ나 LEQ 계약의 지연으로 (D)를 만족하는 스케줄을 3장의 노출 파이프라인 기계로 실행하면, 모든 연산이 원래 순서와 같은 값을 읽고 같은 상태로 끝난다. 지연이 1 이상일 때의 정리이고, 지연 0에서는 성립하지 않는 예가 같은 파일에 있다. LEQ로 합법인 코드는 단일 대입 코드여서(<code>Code.toProg_singleAssign</code>) interlock과 stall이 있어도 같은 값을 읽는다(<code>Code.leq_machine_reads</code>).</li>
           <li>표 4.2의 열두 칸과 예제 4.2, 4.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
