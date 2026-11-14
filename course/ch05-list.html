@@ -121,7 +121,7 @@ return σ</code></pre>
       </div>
 
       <h3 id="walkthrough"><span class="sec">5.2.1</span>greedy-trap을 한 cycle씩 배치하기</h3>
-      <p>이제 <a href="ch04-deps.html#bounds">4장의 greedy-trap</a>에 알고리즘 5.1을 적용한다. copy 셋은 ADD, 곱셈 셋은 MUL, store 셋은 ST를 쓰고 각 유닛은 하나다. 높이가 큰 연산을 먼저 검사하고, 높이가 같으면 위상 순서의 번호(rank)가 작은 쪽을 고른다. 이 프로그램의 rank 순서는 n0, n2, n1, n3, n5, n4, s0, s2, s1이다.</p>
+      <p>이제 <a href="ch04-deps.html#bounds">4장의 greedy-trap</a>에 알고리즘 5.1을 적용한다. copy 셋은 ADD, 곱셈 셋은 MUL, store 셋은 ST를 쓰고 각 유닛은 하나다. 높이가 큰 연산을 먼저 검사하고, 높이가 같으면 위상 순서의 번호(rank, 정의 5.3)가 작은 쪽을 고른다. 이 프로그램의 rank 순서는 n0, n2, n1, n3, n5, n4, s0, s2, s1이다.</p>
       <p>그림 5.1은 이 선택을 한 cycle씩 따라간 것이다. 아직 배치하지 않은 연산 가운데 ready인 것만 후보가 되고, 같은 자원을 쓰는 후보가 여럿이면 먼저 고른 연산이 그 자원을 가져간다.</p>
       <figure class="diagram frames wide">
         <div class="frame" data-caption="cycle 0: ready는 n0(h 6)와 n2(h 5)다. 높이가 큰 n0가 ADD를 가져가고, n2는 ADD가 차 있어 다음 cycle로 넘어간다. 성질 5.5(나)에 따라 이 순간 완료 시간 8 이상이 확정된다.">
@@ -266,7 +266,7 @@ return σ</code></pre>
       <h2 id="priority"><span class="sec">5.3</span>우선순위 함수</h2>
       <p>알고리즘 5.1은 ready 연산을 어떤 순서로 검사할지를 우선순위 함수에 맡겼다. 자원이 모자라 ready 연산을 모두 배치할 수 없을 때, 누가 먼저 자원을 가져가는지가 이 순서로 정해진다. 표 5.1의 8과 7의 차이도 여기서 나온다.</p>
       <div class="def"><span class="head">정의 5.3 (우선순위 함수, priority function)</span>
-        <p>우선순위 함수는 연산 위의 전순서다. 알고리즘 5.1은 ready 집합을 이 순서로 검사한다. 이 책에서는 연산마다 정한 키를 비교하고, 키가 같으면 위상 순서의 번호(rank)가 작은 쪽을 앞에 둔다.</p>
+        <p>우선순위 함수는 연산 위의 전순서다. 알고리즘 5.1은 ready 집합을 이 순서로 검사한다. 이 책에서는 연산마다 정한 키를 비교하고, 키가 같으면 rank가 작은 쪽을 앞에 둔다. rank는 Kahn의 방법(4.5절)이 연산을 꺼내는 순서의 번호다. 선행이 없는 연산을 프로그램 순서로 대기열에 넣고, 앞에서 하나씩 꺼내며 그 후행 가운데 선행이 모두 꺼내진 것을 프로그램 순서로 뒤에 넣는다.</p>
       </div>
       <p>널리 쓰이는 키는 네 가지다.</p>
       <ul>
@@ -295,7 +295,7 @@ return σ</code></pre>
       </div>
       <p>표 5.3만 보면 successor 수가 좋은 기준처럼 보인다. 그러나 이것은 greedy-trap의 모양 덕분이다.</p>
       <div class="example"><span class="head">예제 5.2 (successor 수가 지는 입력)</span>
-        <p>copy 넷의 사슬 c0 → c1 → c2 → c3 뒤에 곱셈 m과 store st가 이어지고, 따로 copy k의 값을 store k1, k2 두 개가 쓴다고 하자. copy는 모두 ADD를 쓴다. 높이는 h(c0) = 1 + 1 + 1 + 1 + 3 + 1 = 8, h(k) = 2다. 높이 키는 c0을 cycle 0에 두고 사슬을 0–3에 이은 뒤 k를 4에 두어 완료 시간 8을 얻는다. 이것은 경로 하한 8과 같으므로 최적이다. successor 수 키는 cycle 0에 k(successor 2)를 c0(successor 1)보다 먼저 두어 사슬 전체를 1 cycle 밀고, 완료 시간 9를 얻는다. 후손 수 키도 9다. c0(후손 5)을 먼저 두지만 cycle 3에 k와 c3의 후손 수가 2로 같고, rank가 앞선 k가 ADD를 가져가기 때문이다.</p>
+        <p>copy 넷의 사슬 c0 → c1 → c2 → c3 뒤에 곱셈 m과 store st가 이어지고, 따로 copy k의 값을 store k1, k2 두 개가 쓴다고 하자. copy는 모두 ADD를 쓴다. 높이는 h(c0) = 1 + 1 + 1 + 1 + 3 + 1 = 8, h(k) = 2다. 높이 키는 c0을 cycle 0에 두고 사슬을 0–3에 이은 뒤 k를 4에 두어 완료 시간 8을 얻는다. 이것은 경로 하한 8과 같으므로 최적이다. successor 수 키는 cycle 0에 k(successor 2)를 c0(successor 1)보다 먼저 두어 사슬 전체를 1 cycle 밀고, 완료 시간 9를 얻는다. 후손 수 키도 9다. c0(후손 5)을 먼저 두지만 cycle 3에 k와 c3의 후손 수가 2로 같고, rank가 앞선 k가 ADD를 가져가기 때문이다. 이 프로그램의 rank 순서는 c0, k, c1, k1, k2, c2, c3, m, st다.</p>
       </div>
       <p>어느 키도 모든 입력에서 이기지 않는다. P ≠ NP라면 이것은 성질 5.1의 결과이기도 하다. 성질 5.1의 특수한 경우에는 최적 스케줄 가운데 non-delay 스케줄(5.6절)이 언제나 있으므로, 다항 시간에 계산되는 우선순위 함수로 알고리즘 5.1이 언제나 최적을 낸다면 NP-완전 문제를 다항 시간에 풀게 된다. 그래서 실제 구현은 키 여러 개를 사전식으로 묶는다. GCC는 임계 경로를 먼저 보고<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · rank_for_schedule"></cite>, LLVM의 register allocation 전 스케줄러는 레지스터 압력을 지연보다 먼저 본다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · GenericScheduler::tryCandidate"></cite>. 5.6절은 더 강한 사실을 보인다. 어떤 입력에서는 우선순위를 어떻게 정하더라도 알고리즘 5.1이 최적에 닿지 못한다.</p>
       <div class="practice"><span class="head">연습 문제 5.3</span>
@@ -498,8 +498,8 @@ return σ</code></pre>
         </tbody>
       </table></div>
       <p>반대 방향의 예도 있다. 8장의 예제 8.7은 DMA를 2 cycle 비워 두는 delay 스케줄이 non-delay 스케줄 49보다 나쁜 51임을 보인다. 미루는 것이 이득인지는 입력에 달려 있고, 그것을 판단하려면 미래를 내다보아야 한다. list scheduling은 내다보지 않으므로 delay 스케줄의 공간 전체를 버린다. 10장의 완전 탐색은 연산마다 [준비 시각, horizon − h] 구간의 모든 cycle을 시도하므로 delay 스케줄도 찾는다. 10장은 이런 탐색이 언제 비용을 감당할 만한지 다룬다.</p>
-      <p>지금까지는 cycle 0에서 시작해 앞으로 채웠다(top-down, forward). 반대로 마지막 cycle에서 시작해 거꾸로 채울 수도 있다(bottom-up, backward). bottom-up은 알고리즘 5.1을 시간을 뒤집은 그래프에 적용한 것이다. 후행이 모두 배치된 연산이 ready가 되고, 우선순위는 높이 대신 시작에서의 거리, 곧 가장 이른 시각 e(v)를 쓴다. 성질 5.3이 가정한 발행 순서가 거꾸로 되므로, 자동기계를 쓰려면 예약표를 뒤집은 역방향 자동기계가 필요하다(5.4절). bottom-up은 값을 만드는 연산을 그 소비자 가까이, 가능한 한 늦게 놓는 경향이 있어 값의 수명이 짧아지기 쉽다. 이것이 레지스터 압력에 미치는 영향은 7장에서 다룬다. 두 방향의 비교는 Cooper·Torczon에 있다<cite data-ref="cooper2011" data-loc="12.3.5절"></cite>.</p>
-      <p>정의 5.6의 미룸은 정방향 시간으로 정의했다. bottom-up은 시간을 뒤집은 그래프에서 non-delay 스케줄을 만드므로, 그 결과는 정방향으로 보면 delay 스케줄일 수 있다. 예제 5.7이 그렇다. bottom-up 스케줄러가 끝에서부터 채우면서 가장 이른 시각이 작은 연산을 먼저 두면(store sb를 sa보다 먼저) 표 5.6의 최적 8을 얻고, 가장 이른 시각이 큰 것을 먼저 두면 9를 얻는다. 방향을 바꾸면 도달할 수 있는 스케줄의 집합이 바뀔 뿐, 어느 방향이든 그 방향의 non-delay 스케줄만 만든다는 한계는 그대로다. 두 방향의 최적이 모두 그 방향의 delay 스케줄인 입력에서는 어느 쪽도 최적에 닿지 못한다.</p>
+      <p>지금까지는 cycle 0에서 시작해 앞으로 채웠다(top-down, forward). 반대로 마지막 cycle에서 시작해 거꾸로 채울 수도 있다(bottom-up, backward). bottom-up은 알고리즘 5.1을 시간을 뒤집은 그래프에 적용한 것이다. 뒤집은 시각을 τ(v) = T − σ(v) − ε(v)로 두면 edge (u, v)는 뒤집은 그래프에서 v에서 u로 가고 지연은 ℓ(u, v) + ε(v) − ε(u)가 된다. 예약표는 각 연산의 extent 안에서 앞뒤를 바꾼다. 후행이 모두 배치된 연산이 ready가 되고, 우선순위는 높이 대신 시작에서의 거리, 곧 가장 이른 시각 e(v)를 쓴다. 성질 5.3이 가정한 발행 순서가 거꾸로 되므로, 자동기계를 쓰려면 예약표를 뒤집은 역방향 자동기계가 필요하다(5.4절). bottom-up은 값을 만드는 연산을 그 소비자 가까이, 가능한 한 늦게 놓는 경향이 있어 값의 수명이 짧아지기 쉽다. 이것이 레지스터 압력에 미치는 영향은 7장에서 다룬다. 두 방향의 비교는 Cooper·Torczon에 있다<cite data-ref="cooper2011" data-loc="12.3.5절"></cite>.</p>
+      <p>정의 5.6의 미룸은 정방향 시간으로 정의했다. 뒤집은 지연이 모두 1 이상이면 bottom-up의 결과는 뒤집은 시간에서 non-delay 스케줄이다(성질 5.6). 그 결과는 정방향으로 보면 delay 스케줄일 수 있다. 예제 5.7이 그렇다. bottom-up 스케줄러가 끝에서부터 채우면서 가장 이른 시각이 작은 연산을 먼저 두면(store sb를 sa보다 먼저) 표 5.6의 최적 8을 얻고, 가장 이른 시각이 큰 것을 먼저 두면 9를 얻는다. 방향을 바꾸면 도달할 수 있는 스케줄의 집합이 바뀔 뿐, 이 조건 아래에서는 어느 방향이든 그 방향의 non-delay 스케줄만 만든다는 한계가 그대로다. 두 방향의 최적이 모두 그 방향의 delay 스케줄인 입력에서는 어느 쪽도 최적에 닿지 못한다.</p>
       <p>두 방향을 섞을 수도 있다(bidirectional). 위쪽 경계와 아래쪽 경계에서 각각 가장 좋은 후보를 뽑아 비교한 뒤 더 급한 쪽을 배치하고, 두 경계가 만나면 끝난다. 표 5.7은 세 방향을 비교한 것이다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 5.7 스케줄링 방향의 비교</caption>
@@ -558,7 +558,7 @@ return σ</code></pre>
         <li>우선순위 키(높이, slack, successor 수, 레지스터 압력)는 미래의 경쟁을 숫자 하나로 요약한 추측이며, 어느 키에도 지는 입력이 있다.</li>
         <li>예약표 검사는 자원 상태를 상태로 하는 유한 자동기계로 미리 계산할 수 있고, 발행 cycle이 줄지 않는 순서로 넣으면 그 판정은 (R)과 정확히 같다.</li>
         <li>list 스케줄의 완료 시간은 경로 하나의 길이에 그 경로 위에서 자원 때문에 막힌 cycle 수를 더한 것이다. greedy-trap에서 8 = 6 + 2, 최적 7 = 6 + 1이고, n2를 cycle 0에 두지 않는 스케줄은 모두 8 이상이다.</li>
-        <li>top-down list scheduling은 우선순위와 상관없이 non-delay 스케줄만 만들며, 최적이 모두 delay 스케줄인 입력에서는 최적에 닿지 못한다. bottom-up은 시간을 뒤집은 의미의 non-delay 스케줄만 만들어, 같은 한계를 그 방향에서 가진다.</li>
+        <li>top-down list scheduling은 우선순위와 상관없이 non-delay 스케줄만 만들며, 최적이 모두 delay 스케줄인 입력에서는 최적에 닿지 못한다. bottom-up은 뒤집은 지연이 모두 1 이상이면 시간을 뒤집은 의미의 non-delay 스케줄만 만들어, 같은 한계를 그 방향에서 가진다.</li>
         <li>LLVM, GCC, Peano는 모두 list scheduling 계열이며, 방향, 우선순위의 묶음, 자원 검사기, packet 확정 시점에서 갈린다.</li>
       </ul>
       <p>이 장은 직선 코드만 다루었다. 예제 루프를 N번 펼치면 list scheduling이 N + 6 cycle을 내지만, 코드도 4N개의 연산으로 늘어나고 N을 컴파일 시점에 알아야 한다. 6장은 루프 본체 하나의 스케줄을 일정한 간격으로 겹쳐 같은 처리량을 얻는 방법을 다룬다. 이 장의 예약표 검사와 우선순위는 거기서 나머지(residue) 위의 검사와 반복 사이의 높이로 바뀐다.</p>
