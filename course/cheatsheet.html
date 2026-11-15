@@ -64,7 +64,7 @@
 T = max_v (σ(v) + ε(v))</div>
           <ul><li>합법성은 시간과 자원만 말한다. 의미 보존은 E가 의존을 빠짐없이 담았는지에 달렸다.</li></ul></div>
         <div class="cs-card"><h3>하드웨어 계약 <a href="ch03-contract.html">3장</a></h3>
-          <ul><li>노출 파이프라인: 틀린 시간 → 틀린 값. interlock: 틀린 시간 → 멈춤.</li><li>stall: 발행만 멈춤 vs 기계 전체 동결(상대 시간 보존).</li><li>EQ: 정확히 ℓ에 기록. LEQ: ℓ 이하 아무 때나.</li><li>인코딩: nop, wait-N, stop bit, mask, template.</li></ul></div>
+          <ul><li>노출 파이프라인: 틀린 시간 → 틀린 값. interlock: 틀린 시간 → 멈춤.</li><li>stall: 발행만 멈춤 vs 기계 전체 동결(상대 시간 보존).</li><li>EQ: 정확히 ℓ에 기록. LEQ: 발행 다음 cycle부터 ℓ까지 아무 때나(이 책의 가정).</li><li>인코딩: nop, wait-N, stop bit, mask, template.</li></ul></div>
       </div>
 
       <h2 id="bounds">하한</h2>
@@ -72,7 +72,7 @@ T = max_v (σ(v) + ε(v))</div>
         <div class="cs-card"><h3>블록의 하한 <a href="ch04-deps.html">4장</a></h3>
           <div class="f">경로:  T ≥ max_v h(v)          (h = extent를 포함한 높이)
 자원:  T ≥ max_r ⌈D(r) / c(r)⌉</div>
-          <ul><li>두 하한의 결합이 더 강할 수 있다(5장의 6 → 7).</li></ul></div>
+          <ul><li>두 하한의 최댓값(성질 4.5)이 최적에 못 미칠 수 있다. 경로와 자원을 한 자원 위에서 섞은 하한은 더 강할 수 있다(greedy-trap: 6 → 7, 성질 10.2).</li></ul></div>
         <div class="cs-card"><h3>루프의 하한 <a href="ch06-modulo.html">6장</a></h3>
           <div class="f">σ(v, k) = s(v) + k·II
 s(v) − s(u) ≥ ℓ(u,v) − d(u,v)·II
@@ -90,9 +90,9 @@ B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
         <div class="cs-card"><h3>List scheduling <a href="ch05-list.html">5장</a></h3>
           <ul><li>매 cycle, 준비된 연산(선행 연산 발행 + 지연 경과)을 우선순위 순으로 자원이 허락하는 만큼 배치.</li><li>non-delay 스케줄만 만든다. 최적이 아닐 수 있다(greedy-trap: 8 vs 최적 7).</li><li>자원 검사는 예약표 또는 미리 만든 자동기계(DFA).</li></ul></div>
         <div class="cs-card"><h3>Modulo scheduling <a href="ch06-modulo.html">6장</a></h3>
-          <ul><li>II = MII부터 시작해, 실패하면 II를 늘린다(Rau의 IMS: 예산과 축출).</li><li>MRT: 자원 × (cycle mod II).</li><li>코드 생성: prologue · kernel · epilogue, MVE 또는 회전 레지스터.</li></ul></div>
+          <ul><li>II = max(1, MII)부터 시작해, 실패하면 II를 늘린다(Rau의 IMS: 예산과 축출).</li><li>MRT: 자원 × (cycle mod II).</li><li>코드 생성: prologue · kernel · epilogue, MVE 또는 회전 레지스터.</li></ul></div>
         <div class="cs-card"><h3>정확한 탐색 <a href="ch10-trust.html">10장</a></h3>
-          <ul><li>하한에서 horizon을 하나씩 늘리며 가능성 판정, 또는 time-indexed ILP·CP·SAT.</li><li>결과 상태를 구분: optimal / feasible / infeasible / unknown(예산 소진).</li></ul></div>
+          <ul><li>하한에서 horizon을 하나씩 늘리며 가능성 판정, 또는 time-indexed 정수 계획(ILP)·CP·SAT.</li><li>결과 상태를 구분: optimal / feasible / infeasible / unknown. 예산이 바닥나도 해가 있으면 feasible, 해도 불가능 증명도 없으면 unknown.</li></ul></div>
       </div>
 
       <h2 id="storage">저장 공간</h2>
@@ -100,7 +100,7 @@ B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
         <div class="cs-card"><h3>수명 계약 세 가지 <a href="ch07-registers.html">7장</a></h3>
           <div class="f">발행 [σ(v),       max(완료, 마지막 사용)+1)
 LEQ  [σ(v)+1,     max(완료, 마지막 사용)+1)
-EQ   [σ(v)+ℓ(v),  마지막 사용+1)</div>
+EQ   [σ(v)+ℓ(v),  max(완료, 마지막 사용)+1)</div>
           <ul><li>AXPY II=1: 9 / 6 / 3개. 차이는 "결과가 언제 기록되는가"의 약속.</li></ul></div>
         <div class="cs-card"><h3>MaxLive와 MVE <a href="ch07-registers.html">7장</a></h3>
           <div class="f">직선 코드: 필요한 레지스터 = 최대 동시 생존 수
@@ -114,7 +114,7 @@ MVE 배수 = max_v ⌈λ(v) / II⌉</div></div>
       <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>정적 블록 + 완료 flag <a href="ch09-async.html">9장</a></h3>
           <div class="f">start(v) = T_B + δ(v)
-T_B = max(필요한 flag들, 앞 블록의 끝)</div>
+T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫 cycle)</div>
           <ul><li>지연이 바뀌면 T_B만 움직이고 δ는 그대로. 블록 안의 stall은 기계 전체 동결이어야 한다.</li></ul></div>
         <div class="cs-card"><h3>유한 큐와 교착 <a href="ch09-async.html">9장</a></h3>
           <ul><li>의존 그래프에 cycle이 없어도 FIFO 깊이와 투입 순서 때문에 멈출 수 있다(A0 waits B0, A1, B0, 깊이 1).</li><li>안전성(틀린 값을 읽지 않음)과 진행성(언젠가 끝남)은 따로 증명한다.</li></ul></div>
