@@ -36,7 +36,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <div class="def"><span class="head">정의 3.1 (실행 계약, execution contract)</span>
         <p>실행 계약은 컴파일러가 스케줄의 정확성과 실행 시간을 분석할 때 의존할 수 있는 하드웨어의 실행 규칙이다.</p>
       </div>
-      <p>실행 규칙에는 연산이 값을 읽고 쓰는 시점, 자원 사용의 제한, 결과 전달, 실행 중의 대기, 명령어 인코딩이 포함된다. 표 3.1은 이를 다섯 항목으로 나누어 예제 기계의 규칙을 적은 것이다.</p>
+      <p>실행 규칙은 다섯 항목으로 나눌 수 있다. 연산이 값을 읽고 쓰는 시점(시간), 자원 사용의 제한(자원), 결과가 다른 연산에 보이는 방식(가시성), 실행 중의 대기(정지), 명령어의 bit 표현(인코딩)이다. 표 3.1은 항목마다 예제 기계의 규칙을 적은 것이다.</p>
       <p>지연이 고정된 기계에서는 이 규칙으로 완료 시간을 계산할 수 있다. 메모리 응답처럼 지연이 실행마다 달라지는 경우에는 정확한 완료 시간을 미리 알 수 없다. 이때 계약은 지연의 보장 범위와, 결과가 준비되지 않았을 때 하드웨어가 취할 동작을 정한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.1 계약의 다섯 항목과 예제 기계의 답</caption>
@@ -82,9 +82,9 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
         <p>앞선 명령어의 연산 u와 뒤 명령어의 연산 v가 같은 위치에 접근한다고 하자. 실행 중에 v가 u의 아직 기록되지 않은 결과를 읽으려 하는 상황(RAW hazard), u가 읽어야 할 값을 v가 먼저 덮어쓰려 하는 상황(WAR hazard), v의 쓰기가 u의 쓰기보다 먼저 또는 같은 cycle에 기록되려 하는 상황(WAW hazard)을 데이터 hazard라 한다. 어느 cycle에 자원 사용이 용량을 넘는 상황을 구조 hazard라 한다. RAW, WAR, WAW는 각각 read after write, write after read, write after write의 줄임이며 4장에서 의존의 종류로 다시 정의한다.</p>
       </div>
       <div class="def"><span class="head">정의 3.4 (노출 파이프라인, interlock)</span>
-        <p>어떤 종류의 hazard를 하드웨어가 검사하여 막지 않고 컴파일러가 피하도록 맡기는 기계를 그 hazard에 대해 노출 파이프라인(exposed pipeline)이라 하고, 하드웨어가 그 hazard를 감지해 해소될 때까지 발행을 늦추는 기계를 그 hazard에 대해 interlock을 가진다고 한다.</p>
+        <p>어떤 종류의 hazard를 하드웨어가 검사해 막지 않고 컴파일러가 피하도록 맡기는 기계를 그 hazard에 대해 노출 파이프라인(exposed pipeline)이라 한다. 하드웨어가 그 hazard를 감지해 해소될 때까지 발행을 늦추면, 그 기계는 그 hazard에 대해 interlock을 가진다고 한다.</p>
       </div>
-      <p>interlock을 구현하려면 하드웨어가 아직 기록되지 않은 결과를 추적해야 한다. 레지스터에 대기 중인 쓰기나 연산의 완료 신호를 확인해, 피연산자가 준비되기 전에는 그 값을 읽는 연산을 발행하지 않게 한다.</p>
+      <p>interlock을 구현하려면 하드웨어가 아직 기록되지 않은 결과를 추적해야 한다. 발행되었지만 아직 기록되지 않은 쓰기를 대기 중인 쓰기라 하자. 하드웨어는 레지스터에 대기 중인 쓰기나 연산의 완료 신호를 확인해, 피연산자가 준비되기 전에는 그 값을 읽는 연산을 발행하지 않게 한다.</p>
       <p>노출 파이프라인에서 컴파일러는 필요한 간격을 직접 확보해야 한다. 이를 어겼을 때 이전 값을 읽는지, 동작이 정의되지 않는지는 기계마다 다르다. interlock이 있으면 하드웨어가 기다리지만, 기다린 cycle만큼 실행 시간이 늘어날 수 있다.</p>
       <p>interlock과 3.3절에서 다룰 두 가지 stall(기계 전체 동결, 발행만 멈춤)은 서로 다른 질문에 대한 답이다. interlock은 <em>언제</em> 기다릴지, 곧 어떤 hazard를 감지할지를 정한다. stall의 방식은 기다리는 동안 <em>무엇이</em> 멈추는지를 정한다. 그래서 둘은 따로 고른다. 예를 들어 메모리 응답을 기다리는 interlock이 코어의 파이프라인 전체를 동결하도록 구현될 수 있다.</p>
       <p>검사 여부는 hazard 종류마다 정해진다. 표 3.2는 몇 기계가 세 종류의 hazard를 어떻게 다루는지 보인다. TI C67x는 레지스터 지연을 노출하지만, 메모리가 늦으면 파이프라인 전체를 멈추고, 같은 cycle에 단일 포트 bank를 두 번 쓰면 모든 파이프라인 동작을 1 cycle 멈춘다<cite data-ref="ti-spru733" data-loc="§4.4.3"></cite>. 같은 bank 충돌이 예제 기계에서는 컴파일러가 피해야 하는 자원 제약(2.5절)이지만, C67x에서는 성능 문제일 뿐이다.</p>
@@ -103,7 +103,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <div class="example"><span class="head">예제 3.2 (늦게 도착한 load)</span>
         <p>메모리가 늦어 L<sub>3</sub>의 결과가 k cycle 늦게, 곧 cycle 5 + k에 기록된다고 하자. 그림 3.1은 k = 4인 경우다.</p>
         <p><strong>노출 기계.</strong> M<sub>3</sub>는 계획대로 cycle 5에 발행되어, L<sub>3</sub>의 목적지 레지스터에 남아 있던 이전 값을 읽는다. y[3]이 틀리고, 하드웨어는 아무것도 알리지 않는다.</p>
-        <p><strong>레지스터 interlock 기계(발행만 멈춤).</strong> cycle 5의 명령어 {L<sub>5</sub>, M<sub>3</sub>, A<sub>0</sub>}는 M<sub>3</sub>의 피연산자가 준비될 때까지 발행되지 않는다. 이 명령어는 5 + k에 발행되고, 뒤의 명령어도 모두 k cycle씩 밀린다. 결과는 맞고 완료 시간은 14 + k다.</p>
+        <p><strong>레지스터 interlock 기계(발행만 멈춤).</strong> cycle 5의 명령어 {L<sub>5</sub>, M<sub>3</sub>, A<sub>0</sub>}는 M<sub>3</sub>의 피연산자가 준비될 때까지 발행되지 않는다. 이 명령어는 5 + k에 발행되고, 뒤의 명령어도 모두 k cycle씩 밀린다. 결과는 맞고(성질 3.1) 완료 시간은 14 + k다.</p>
         <p>메모리 응답이 늦을 때 C67x처럼 파이프라인 전체를 멈추는 기계도 결과와 시간이 같아서 14 + k다. 한 load가 20 cycle 늦으면 14가 34가 된다. C67x에서 이 34를 만드는 것은 레지스터 interlock이 아니라 메모리 지연에 대한 동결(3.3절)이다. C67x는 레지스터 지연을 노출하는 기계다.</p>
       </div>
       <figure class="diagram">
@@ -167,15 +167,15 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <p>노출 파이프라인의 생각은 오래되었다. Hennessy와 Gross는 피연산자가 준비되기 전의 실행을 막는 interlock 하드웨어 대신 컴파일 시간에 명령을 재배치해 hazard를 피하는 방법을 연구했고, VLSI 프로세서 MIPS의 데이터로 그 효과를 보였다<cite data-ref="hennessy1983" data-loc="초록"></cite>. MIPS I을 구현한 R3000은 load 뒤에 1 cycle의 architectural load delay를 노출한다<cite data-ref="killian1991" data-loc="슬라이드 17"></cite>. R4000에서는 바로 다음 명령이 load 결과를 쓸 수 있으며, 필요하면 하드웨어 interlock이 실제 cycle을 더 넣는다<cite data-ref="mips-r4000" data-loc="p. 37, Scheduling a Load Delay Slot"></cite>. TI C6000은 지금도 레지스터 지연을 노출한다. load의 delay slot은 4, 16-bit 곱셈은 1, 분기는 5이고, 컴파일러는 이 자리를 독립인 연산이나 NOP으로 채운다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. delay slot은 이 책의 지연에서 1을 뺀 값이다(2.1절 곁가지).</p>
       <p>노출 기계의 컴파일러는 늦을 수 있는 연산에 대해 처음부터 긴 지연을 가정할 수 있다. 이 선택과 하드웨어가 멈추는 선택의 비용은 다르게 쌓인다.</p>
       <div class="example"><span class="head">예제 3.3 (가정하는 비용과 멈추는 비용)</span>
-        <p>load가 최대 4 cycle 늦을 수 있다고 하자. 컴파일러가 load 지연을 6으로 가정하면 예제 루프의 사슬이 4 길어져 T = N + 10, N = 8에서 18이다. 반복이 겹쳐 있으므로 4 cycle은 한 번만 낸다. 이 코드는 load의 결과가 발행 뒤 2 cycle에서 6 cycle 사이 어느 때 와도 맞아야 하므로, 3.4절의 말로는 지연 6인 LEQ 계약의 코드다.</p>
-        <p>지연을 2로 가정하고 늦는 load마다 기계 전체를 4 cycle 멈추면, 늦는 load의 수를 m이라 할 때 T = 14 + 4m이다. m = 0이면 14, m = 1이면 18로 같고, 모든 load가 늦으면 14 + 32 = 46이다. 늦는 일이 드물면 멈추는 쪽이, 잦으면 가정하는 쪽이 유리하다. 지연이 실행마다 다를 때 어느 쪽을 택하는지는 9장의 주제다.</p>
+        <p>load가 최대 4 cycle 늦을 수 있다고 하자. 컴파일러가 load 지연을 6으로 가정하면 예제 루프의 사슬이 4 길어져 T = N + 10, N = 8에서 18이다. 반복이 겹쳐 있으므로 4 cycle은 한 번만 낸다. 이 코드는 결과가 늦어도 발행 6 cycle 뒤에 온다는 것만 가정한 코드이며, 3.4절은 이런 계약을 LEQ라 부른다.</p>
+        <p>지연을 2로 가정하고 늦는 load마다 기계 전체를 4 cycle 멈춘다고 하자. 동결 중에는 다른 load의 메모리 접근도 진행하지 않아, 늦는 load마다 4 cycle이 따로 든다. 그러면 늦는 load의 수를 m이라 할 때 T = 14 + 4m이다. m = 0이면 14, m = 1이면 18로 같고, 모든 load가 늦으면 14 + 32 = 46이다. 늦는 일이 드물면 멈추는 쪽이, 잦으면 가정하는 쪽이 유리하다. 지연이 실행마다 다를 때 어느 쪽을 택하는지는 9장의 주제다.</p>
       </div>
       <div class="widget" data-widget="axpy" data-n="8"></div>
       <div class="practice"><span class="head">실습 3.1</span>
         <p>위 위젯에서 <strong>LD latency</strong>를 6으로 바꾸어 18을 확인하라. 이어서 <strong>N</strong>을 16과 32로 늘리며, 늘어난 양이 N과 상관없이 4임을 확인하라. N = 32에서 모든 load가 4 cycle씩 늦고 그때마다 기계 전체가 멈춘다면 완료 시간이 얼마인지 계산해 위젯의 값과 비교하라.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 3.2</span>
-        <p>예제 3.2의 노출 기계에서 L<sub>3</sub>의 결과가 1 cycle 늦어 cycle 6에 기록된다면, 틀리는 연산은 무엇이고 그 연산이 읽는 값은 무엇인가?</p>
+        <p>예제 3.2의 노출 기계에서 L<sub>3</sub>의 결과가 1 cycle 늦어 cycle 6에 기록된다면, 레지스터에서 계획과 다른 값을 읽는 연산은 무엇이고 그 연산이 읽는 값은 무엇인가?</p>
       </div>
 
       <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 노출 파이프라인과 interlock</span>
@@ -196,19 +196,19 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       </div>
       <p><code>NOP n</code>이나 빈 명령어처럼 시간표에 계획된 빈 cycle은 stall이 아니다. 동결 중에는 연산의 진행과 결과 기록도 멈춘다. 발행만 멈추면 이미 시작한 연산은 계속 계산하여 결과를 기록할 수 있다.</p>
       <div class="prop"><span class="head">성질 3.2 (동결은 상대 시각을 보존한다)</span>
-        <p>계획된 스케줄이 cycle 0, 1, 2, …에 사건(발행, 피연산자 읽기, 결과 기록)을 일으킨다고 하자. 실행 중에 유한 번의 기계 전체 동결이 어디서 일어나든, 계획된 cycle t의 사건들은 모두 같은 실제 cycle에 계획과 같은 순서로 일어나고, t &lt; t′이면 t의 사건이 t′의 사건보다 먼저 일어난다. 따라서 실행 결과는 동결이 없을 때와 같다.</p>
+        <p>계획된 스케줄이 cycle 0, 1, 2, …에 사건(발행, 피연산자 읽기, 결과 기록)을 일으킨다고 하고, 동결된 cycle에는 실행 중인 연산의 진행과 결과 기록도 멈춘다고 하자(지연은 동결되지 않은 cycle만 센다). 실행 중에 유한 번의 기계 전체 동결이 어디서 일어나든, 계획된 cycle t의 사건들은 모두 같은 실제 cycle에 계획과 같은 순서로 일어나고, t &lt; t′이면 t의 사건이 t′의 사건보다 먼저 일어난다. 따라서 실행 결과는 동결이 없을 때와 같다.</p>
         <p class="proof">동결 cycle에는 기계의 상태가 바뀌지 않는다. 동결이 아닌 실제 cycle에 앞에서부터 0, 1, 2, …로 번호를 다시 매기면, 번호가 t인 실제 cycle에 일어나는 일은 계획의 cycle t에 일어나는 일과 같다. 이 대응은 순서를 보존하는 일대일 대응이므로, 모든 읽기는 계획에서와 같은 쓰기들의 뒤에, 같은 쓰기들의 앞에 일어나고 같은 값을 본다.</p>
       </div>
       <p>여기서 보존되는 상대 시각은 동결된 cycle을 빼고 센 시각이다. 실제 경과 시간은 늘어나지만, 어느 쓰기의 앞이나 뒤에서 읽는지는 바뀌지 않는다. 명세가 지연을 실제 clock으로 세는지, 이런 대기를 제외한 프로그램의 논리적 cycle로 세는지도 확인해야 한다. HPL-PD는 이를 가상 시간(virtual time)으로 표현하며, load 결과가 지정한 가상 시각에 준비되지 않으면 프로세서를 stall해야 한다고 정한다<cite data-ref="hplpd2000" data-loc="§8.1, pp.31–32"></cite>.</p>
       <p>발행만 멈추면 이 대응이 깨진다. 실행 중이던 연산은 원래의 실제 시각에 결과를 기록하는데 뒤의 연산은 늦게 발행되므로, 이미 발행된 연산과 아직 발행되지 않은 연산 사이의 간격이 늘어난다. 간격이 늘어서 틀리는 코드는 "결과가 아직 기록되지 않았다"는 사실에 기대는 코드다.</p>
       <div class="example"><span class="head">예제 3.4 (기록 전의 이전 값에 기대는 코드)</span>
         <p>결과가 정확히 σ(v) + ℓ(v)에 기록되는 노출 기계에서 다음 두 연산을 보자. store는 r2의 이전 값을 저장하려 한다.</p>
-<pre><code>c0:  r2 = load [x0]       ; ℓ = 2, r2에는 c2에 기록
-c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pre>
-        <p>계획에서 load의 결과는 c2에 기록되므로 c1의 store는 이전 값을 읽는다. c1의 발행 직전에 2 cycle의 stall이 생기면 표 3.3과 같다. 동결에서는 load의 기록도 함께 밀려 store가 여전히 이전 값을 읽는다. 발행만 멈추면 load는 실제 cycle 2에 기록을 마치고 store는 3에 발행되어 새 값을 저장한다. TI C67x 문서의 Example 5-10이 같은 모양의 코드다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>.</p>
+<pre><code>cycle 0:  r2 = load [x0]       ; ℓ = 2, r2에는 cycle 2에 기록
+cycle 1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pre>
+        <p>계획에서 load의 결과는 cycle 2에 기록되므로 cycle 1의 store는 이전 값을 읽는다. cycle 1의 발행 직전에 2 cycle의 stall이 생기면 표 3.3과 같다. 동결에서는 load의 기록도 함께 밀려 store가 여전히 이전 값을 읽는다. 발행만 멈추면 load는 실제 cycle 2에 기록을 마치고 store는 3에 발행되어 새 값을 저장한다. TI C67x 문서의 Example 5-10이 같은 모양의 코드다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>.</p>
       </div>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.3 c1 직전의 2 cycle stall. 열은 실제 cycle이다.</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.3 cycle 1 직전의 2 cycle stall. 열은 실제 cycle이다.</caption>
         <thead><tr><th>방식</th><th>0</th><th>1</th><th>2</th><th>3</th><th>4</th><th>store가 저장하는 값</th></tr></thead>
         <tbody>
           <tr><td>계획(stall 없음)</td><td>load 발행</td><td>store 발행</td><td>r2 ← load</td><td></td><td></td><td>이전 값</td></tr>
@@ -232,7 +232,7 @@ c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pr
           <tr><td>실행 중인 연산</td><td>함께 멈춤</td><td>계속 진행해 원래 시각에 기록</td></tr>
           <tr><td>보존되는 것</td><td>동결 cycle을 제외한 상대 시각과 사건 순서(성질 3.2)</td><td>명령어의 발행 순서</td></tr>
           <tr><td>안전한 코드</td><td>계획대로 맞는 모든 코드</td><td>단일 대입 코드(3.4절의 성질 3.3)</td></tr>
-          <tr><td>비용</td><td>멈춘 사이 실행 중인 연산도 진행하지 못한다</td><td>실행 중인 연산의 지연이 stall과 겹쳐 숨을 수 있다</td></tr>
+          <tr><td>실행 시간</td><td>멈춘 cycle만큼 그대로 늘어난다. 실행 중인 연산도 진행하지 못한다</td><td>실행 중인 연산이 stall 동안 진행하므로, 그 연산의 지연이 stall과 겹쳐 숨을 수 있다</td></tr>
           <tr><td>예</td><td>TI C6000의 memory stall</td><td>레지스터 피연산자를 기다리는 interlock(KVX)</td></tr>
         </tbody>
       </table></div>
@@ -247,7 +247,7 @@ c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pr
         <p>이 절은 <code>Vliw/Ch03/Stall.lean</code>에 있다.</p>
         <ul>
           <li>정의 3.5는 <code>StallKind</code>다.</li>
-          <li>성질 3.2는 <code>freeze_invisible</code>이다. 동결 cycle을 지워도 기계의 상태가 같다. 지연을 동결 cycle을 빼고 센다는, 성질 뒤에 본문이 적은 관례에서 성립한다.</li>
+          <li>성질 3.2는 <code>freeze_invisible</code>이다. 동결 cycle을 지워도 기계의 상태가 같다. 지연을 동결 cycle을 빼고 센다는, 성질 3.2가 가정으로 적은 관례에서 성립한다.</li>
           <li><code>run_realIss</code>는 계획된 cycle의 사건이 모두 같은 실제 cycle에 일어남을 보인다.</li>
           <li>예제 3.4의 두 실행은 <code>Examples.lean</code>에 있다.</li>
         </ul>
@@ -257,21 +257,21 @@ c1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code></pr
       <p>cycle 0에 발행한 곱셈의 지연이 3이라고 하자. 결과를 반드시 cycle 3에 기록하는 기계와, cycle 3까지 기록하되 더 일찍 기록할 수도 있는 기계는 모두 cycle 3의 읽기에 새 값을 제공한다. 그러나 cycle 1이나 2에 레지스터에 들어 있는 값은 다를 수 있다. 이전 값을 그때까지 이용하는 코드는 이 차이에 영향을 받는다.</p>
       <p>HPL-PD 명세는 기록 시각을 정확히 보장하는 경우를 EQ, 상한만 보장하는 경우를 LEQ로 구분한다. 이 절부터 LEQ에서의 지연 ℓ는 결과를 기록하는 데 걸리는 시간의 상한을 뜻한다. 2장에서 고정했던 기록 시각을 가능한 시점들의 범위로 넓힌 것이다.</p>
       <div class="def"><span class="head">정의 3.6 (EQ 모델, LEQ 모델)</span>
-        <p>EQ 모델의 기계에서 연산의 지연은 결과를 내는 정확한 시각을 정하고, LEQ 모델의 기계에서 지연은 결과를 내는 가장 늦은 시각만 정하며 연산은 그보다 일찍 결과를 낼 수 있다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.</p>
+        <p>EQ 모델의 기계에서 연산의 지연은 결과를 기록하는 정확한 시각을 정하고, LEQ 모델의 기계에서 지연은 결과를 기록하는 가장 늦은 시각만 정하며 연산은 그보다 일찍 결과를 기록할 수 있다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.</p>
       </div>
-      <h3 id="result-timing"><span class="sec">3.4.1</span>계산 완료와 결과 공개</h3>
-      <p>이 계약에서 결과를 내는 시점은 내부 계산이 끝난 시점과 구별된다. stall이 없는 EQ 기계가 발행 3 cycle 뒤의 기록을 보장한다면, 내부 계산이 1 cycle 만에 끝나도 결과를 임시 레지스터에 보관했다가 cycle 3에 목적지에 기록할 수 있다.</p>
+      <p>EQ는 equals, LEQ는 less-than-or-equals에서 온 이름이다. 지연이 3이면 EQ의 기록 offset은 {3}, 이 책에서 다루는 LEQ의 가능한 기록 offset은 {1, 2, 3}이다. 정의 3.2의 기호로는 각각 W<sub>v</sub> = {ℓ(v)}, W<sub>v</sub> = {1, 2, …, ℓ(v)}로 쓴다.</p>
+      <p>예제 기계의 실행 규칙(표 3.1의 시간 항목)은 EQ 모델이다. 각 cycle의 결과를 먼저 기록한 뒤 그 cycle에 발행되는 연산의 입력을 읽는다.</p>
+      <details class="impl"><summary>모델의 범위: 가장 이른 기록 시점과 HPL-PD</summary>
+      <p>LEQ에서 가장 이른 기록을 발행 다음 cycle로 둔 것은 이 책의 가정이다. 발행 cycle에 기록된다면 같은 명령어의 다른 연산이 새 값을 읽을 수 있는데, HPL-PD는 한 명령어 안의 연산 사이에 레지스터 RAW를 두지 않는다. HPL-PD는 두 모델을 모두 허용하되, 분기만은 LEQ 기계에서도 정확히 지연만큼 뒤에 효과를 낸다고 정한다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.</p>
+      </details>
+      <h3 id="result-timing"><span class="sec">3.4.1</span>계산 완료와 결과 기록</h3>
+      <p>이 계약에서 결과를 기록하는 시점은 내부 계산이 끝난 시점과 구별된다. stall이 없는 EQ 기계가 발행 3 cycle 뒤의 기록을 보장한다면, 내부 계산이 1 cycle 만에 끝나도 결과를 임시 레지스터에 보관했다가 cycle 3에 목적지에 기록할 수 있다.</p>
 <pre><code>cycle 0:  곱셈 발행
 cycle 1:  내부 계산 완료 → 결과를 임시 레지스터에 보관
 cycle 2:  보관
 cycle 3:  목적지 레지스터에 기록</code></pre>
       <p>고정된 파이프라인 단계나 지연용 레지스터로 출력 시각을 맞출 수 있다. 전달 경로(forwarding)를 통해 결과를 읽게 하는 경우에는 그 경로의 가시성도 명세에 정해야 한다.</p>
       <p>늦게 나온 결과는 보관만으로 제시간에 만들 수 없다. 고정 시간표를 유지하려면 늦은 결과가 필요한 시점에서 논리적 시간을 멈추거나, 완료 신호를 기다린 뒤 다음 작업을 시작해야 한다. interlock은 보호하는 의존에 대해 잘못된 읽기를 막지만, 정확한 기록 시각을 전제로 한 모든 레지스터 재사용까지 자동으로 보장하지는 않는다. 감지하는 hazard와 stall의 범위를 함께 확인해야 한다.</p>
-      <p>EQ는 equals, LEQ는 less-than-or-equals에서 온 이름이다. 지연이 3이면 EQ의 기록 offset은 {3}, 이 책에서 다루는 LEQ의 가능한 기록 offset은 {1, 2, 3}이다. 정의 3.2의 기호로는 각각 W<sub>v</sub> = {ℓ(v)}, W<sub>v</sub> = {1, 2, …, ℓ(v)}로 쓴다.</p>
-      <p>예제 기계의 실행 규칙(표 3.1의 시간 항목)은 EQ 모델이다. 각 cycle의 결과를 먼저 기록한 뒤 그 cycle에 발행되는 연산의 입력을 읽는다.</p>
-      <details class="impl"><summary>모델의 범위: 가장 이른 기록 시점과 HPL-PD</summary>
-      <p>LEQ에서 가장 이른 기록을 발행 다음 cycle로 둔 것은 이 책의 가정이다. 발행 cycle에 기록된다면 같은 명령어의 다른 연산이 새 값을 읽을 수 있는데, HPL-PD는 한 명령어 안의 연산 사이에 레지스터 RAW를 두지 않는다. HPL-PD는 두 모델을 모두 허용하되, 분기만은 LEQ 기계에서도 정확히 지연만큼 뒤에 효과를 낸다고 정한다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.</p>
-      </details>
       <h3 id="register-reuse"><span class="sec">3.4.2</span>정확한 기록 시각과 레지스터 재사용</h3>
       <div class="example"><span class="head">예제 3.5 (한 레지스터에 두 값)</span>
         <p>r2 = 2, r3 = 3, r4 = 9로 두면 곱셈의 결과는 6, 첫 덧셈의 결과는 10이다. 다음 코드는 10을 메모리에 저장하고, 곱셈 결과 6에 7을 더해 r5에 13을 만들려 한다.</p>
@@ -311,9 +311,9 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
 
       <p>성질 3.3은 레지스터만 말한다. 지연이 1보다 긴 store 뒤에서 이전 메모리 값에 기대는 load도 같은 방식으로 깨질 수 있으므로, 메모리에도 정의 3.7과 같은 조건을 두어야 한다.</p>
       <h3 id="interrupt-reuse"><span class="sec">3.4.3</span>interrupt 뒤에도 같은 값을 읽으려면</h3>
-      <p>interrupt(인터럽트)를 받을 때 이미 시작한 연산을 끝내는 기계에도 같은 논증을 적용할 수 있다. TI C6000은 E1 단계에 들어간 연산을 모두 끝내고 나머지는 취소했다가, 복귀한 뒤 다시 가져온다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. 처리기가 레지스터를 보존한다면 이것은 interrupt 지점에서 길이를 알 수 없는 발행만 멈춤이 일어난 것과 같다. 따라서 단일 대입 코드는 interrupt에 안전하고, 다중 대입 코드는 안전하지 않을 수 있다.</p>
+      <p>interrupt(인터럽트)를 받을 때 이미 시작한 연산을 끝내는 기계에도 같은 논증을 적용할 수 있다. TI C6000은 첫 실행 단계(E1)에 들어간 연산을 모두 끝내고 나머지는 취소했다가, 복귀한 뒤 다시 가져온다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. 처리기가 레지스터를 보존한다면 이것은 interrupt 지점에서 길이를 알 수 없는 발행만 멈춤이 일어난 것과 같다. 따라서 단일 대입 코드는 interrupt에 안전하고, 다중 대입 코드는 안전하지 않을 수 있다.</p>
       <div class="example"><span class="head">예제 3.6 (interrupt와 다중 대입)</span>
-        <p>예제 3.5의 EQ 코드가 cycle 1의 명령어를 발행한 직후 interrupt를 받는다고 하자. 표 3.5처럼 store가 덧셈 결과 10 대신 곱셈 결과 6을 저장한다. 마지막 add는 6을 읽어 의도대로 13을 계산한다. 늦게 읽어도 그사이 r1을 덮는 쓰기가 없기 때문이다.</p>
+        <p>예제 3.5의 EQ 코드가 cycle 1의 명령어를 발행한 직후 interrupt를 받는다고 하자. 기계는 실행 중인 add와 mul을 끝낸 뒤 처리기로 가는데, mul의 기록이 cycle 3이므로 그동안 발행은 적어도 2 cycle 멈춘다. 표 3.5처럼 store가 덧셈 결과 10 대신 곱셈 결과 6을 저장한다. 마지막 add는 6을 읽어 의도대로 13을 계산한다. 늦게 읽어도 그사이 r1을 덮는 쓰기가 없기 때문이다.</p>
       </div>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.5 cycle 1 직후의 interrupt</caption>
@@ -326,12 +326,15 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
           <tr><td>그다음 cycle</td><td>r5 = add r1, 7 발행</td><td>mul의 값을 읽음(맞음)</td></tr>
         </tbody>
       </table></div>
+      <div class="practice"><span class="head">연습 문제 3.4</span>
+        <p>예제 3.5에서 cycle 1의 add가 r6에 쓰고 cycle 2의 store가 r6를 읽게 고쳤다. 이 코드가 정의 3.7의 두 조건을 만족함을 확인하고, 표 3.5와 같은 interrupt에서 store와 마지막 add가 읽는 값을 구하라.</p>
+      </div>
       <details class="impl"><summary>더 읽기: TI 컴파일러의 선택과 정밀한 예외</summary>
       <p>TI 문서는 interrupt될 수 있는 코드에 단일 대입을 쓰라고 한다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. TI 컴파일러는 기본으로 software pipelined loop 주위에서만 interrupt를 끈다. <code>--interrupt_threshold=n</code>을 주면, loop가 n cycle 안에 끝난다고 증명하지 못하는 경우 interrupt를 받을 수 있는 단일 대입 코드로 만든다<cite data-ref="ti-sprui04-interrupt" data-loc="§3.12"></cite>. 컴파일러가 이 규칙을 어긴 공개 버그 기록도 있다. 제목은 "Compiler generates software pipelined loop that has multiple assignment code, and is not interrupt safe"다<cite data-ref="ti-sir-ep8130"></cite>. EQ가 주는 레지스터 이득을 interrupt 응답 시간과 바꾸는 셈이다. Merten과 Hwu는 EQ 모델에서 interrupt 지연을 루프 전체가 아니라 반복 하나로 줄이는 하드웨어를 제안했다<cite data-ref="merten2001"></cite>.</p>
       <p>예외도 같은 질문을 낳는다. Hennessy와 Patterson은 예외를 낸 명령보다 앞선 명령은 모두 끝나고 뒤의 명령은 처음부터 다시 시작할 수 있게 파이프라인을 멈출 수 있을 때 예외가 정밀하다(precise)고 한다<cite data-ref="hennessy2017" data-loc="부록 C"></cite>. 노출 VLIW에서는 예외를 낸 명령어보다 앞서 발행된 긴 연산이 아직 실행 중이고, 뒤에 발행된 짧은 연산이 이미 끝났을 수 있다. 계약은 예외가 무엇에 대해 정밀한지, 곧 어느 연산까지 끝내고 복귀할 때 무엇을 다시 실행하는지를 밝혀야 한다. 앞서 설명한 것처럼 실행 중인 연산을 끝내고 레지스터를 보존했다가 복귀하는 경우에는, 레지스터 값에 대한 단일 대입의 보장이 적용된다. 메모리 부작용이나 예외 명령어의 재실행까지 이 성질만으로 보장되는 것은 아니다.</p>
       </details>
-      <p>같은 시간표라도 목적지 레지스터를 확보하는 기간에 따라 필요한 개수가 달라진다. AXPY 예제는 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개다. EQ의 3개는 앞서 본 재사용 조건을 하드웨어가 지켜 줄 때 가능하다. 수명과 할당은 <a href="ch07-registers.html#lifetime">7.1절</a>에서 이어서 다룬다.</p>
-      <details class="impl"><summary>미리 보기: 같은 AXPY 시간표의 레지스터 9·6·3개 (예제 3.7, 자세한 계산은 7.1절)</summary>
+      <p>같은 시간표라도 목적지 레지스터를 언제부터 확보하느냐에 따라 필요한 레지스터 수가 달라진다. 목적지를 발행 cycle부터 확보하는 가장 보수적인 규칙을 발행 계약이라 하자. 표 1.2의 시간표는 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개의 레지스터를 쓴다. EQ의 3개는 다중 대입 코드에서만 가능하므로, 발행만 멈춤이나 interrupt가 끼면 틀릴 수 있다. 수명과 할당은 <a href="ch07-registers.html#lifetime">7.1절</a>에서 이어서 다룬다.</p>
+      <details class="impl"><summary>미리 보기: 표 1.2의 시간표와 레지스터 9·6·3개 (예제 3.7, 자세한 계산은 7.1절)</summary>
       <p>결과를 기록할 수 있는 시점이 달라지면 레지스터를 미리 확보해야 하는 기간도 달라진다. 표 1.2의 시간표를 그대로 두고, 값마다 레지스터를 언제부터 잡아야 하는지만 바꾸어 센다. 가장 보수적인 계약은 목적지를 발행 cycle부터 잡는 발행 계약이다.</p>
       <div class="example"><span class="head">예제 3.7 (같은 시간표, 세 가지 레지스터 수)</span>
         <p>표 1.2에서는 매 cycle 반복 하나가 시작되므로, 시간표의 가운데 구간에서 동시에 살아 있는 값의 수는 반복 하나의 값들이 레지스터를 잡는 cycle 수의 합과 같다. 반복 i의 세 값 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>는 각각 i + 2, i + 5, i + 6에 마지막으로 읽힌다.</p>
@@ -340,9 +343,6 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
         <p>이 계산은 발행 시각을 바꾸지 않고 레지스터 확보 기간만 바꾼 것이다. EQ의 3개를 실현하려면 결과가 아직 기록되지 않은 레지스터도 다른 값에 쓸 수 있어야 하므로 다중 대입 코드가 필요하다. 할당 알고리즘과 구간 계산은 7장에서 다룬다.</p>
       </div>
       </details>
-      <div class="practice"><span class="head">연습 문제 3.4</span>
-        <p>예제 3.5에서 cycle 1의 add가 r6에 쓰고 cycle 2의 store가 r6를 읽게 고쳤다. 이 코드가 정의 3.7의 두 조건을 만족함을 확인하고, 표 3.5와 같은 interrupt에서 store와 마지막 add가 읽는 값을 구하라.</p>
-      </div>
 
       <div class="aside"><span class="head">곁가지: 한 명령어 안의 실행 순서</span>
         <p>한 명령어 안의 두 copy <code>r1 ← r2</code>, <code>r2 ← r1</code>은 두 입력을 먼저 읽고 나중에 쓰면 값을 교환한다. 왼쪽 copy를 끝낸 뒤 오른쪽 copy를 실행하면 두 레지스터에 같은 값이 남는다. 따라서 명령어 하나를 여러 번에 나누어 발행할 수 있는지도 계약에 들어간다.</p>
@@ -363,16 +363,16 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
       <h2 id="encoding"><span class="sec">3.5</span>명령어 인코딩과 코드 크기</h2>
       <p>표 1.2의 명령어 14개는 slot 56개 가운데 24개가 nop이고, 순차 실행이면 224개 가운데 192개가 nop이다. 모든 slot을 그대로 비트로 적으면 명령어 메모리(IMEM)의 상당 부분을 아무 일도 하지 않는 연산이 차지한다. 명령어 인코딩(encoding)은 이 시간표를 메모리에 저장할 비트열로 바꾸는 규칙이다. 빈 slot과 연속된 빈 cycle을 어떻게 적느냐에 따라 같은 시간표도 코드 크기가 달라진다.</p>
       <div class="def"><span class="head">정의 3.8 (고정 폭 인코딩, IMEM 칸 수)</span>
-        <p>모든 명령어가 빈 slot을 포함해 모든 slot을 저장하는 형식을 고정 폭 인코딩이라 하고, 이 장에서는 slot 하나 폭의 word를 한 칸으로 세어 프로그램을 명령어 메모리(IMEM)에 담는 데 드는 칸 수를 인코딩 비용으로 잰다.</p>
+        <p>모든 명령어가 빈 slot까지 모든 slot을 저장하는 형식을 고정 폭 인코딩이라 한다. 이 장은 slot 하나 폭의 word를 한 칸으로 세고, 프로그램을 명령어 메모리(IMEM)에 담는 데 드는 칸 수를 인코딩 비용으로 삼는다.</p>
       </div>
-      <p>예를 들어 slot이 4개인 명령어에 연산이 하나만 있으면, 고정 폭은 나머지 세 slot의 NOP도 저장한다. 빈 slot을 생략하는 방식은 실제 연산만 저장하고 묶음의 경계를 따로 표시한다. 또 연속된 빈 cycle은 wait 한 개로 줄일 수 있다. 아래 계산은 이 차이가 같은 시간표의 저장 크기를 얼마나 바꾸는지 보인다.</p>
-      <p>계산에서 비교할 다섯 방식은 다음과 같다. 여기서 칸은 slot 하나 폭의 word다.</p>
+      <p>예를 들어 slot이 4개인 명령어에 연산이 하나만 있으면, 고정 폭은 나머지 세 slot의 nop도 저장한다. 빈 slot을 생략하는 방식은 실제 연산만 저장하고 묶음의 경계를 따로 표시한다. 또 연속된 빈 cycle은 wait 한 개로 줄일 수 있다. 아래 계산은 이 차이가 같은 시간표의 저장 크기를 얼마나 바꾸는지 보인다.</p>
+      <p>계산에서 비교할 다섯 방식은 다음과 같다.</p>
       <ul>
         <li><strong>고정 폭(fixed).</strong> 모든 cycle의 모든 slot을 저장한다.</li>
-        <li><strong>여러 cycle NOP(wait-N).</strong> 연속된 빈 cycle은 wait 한 칸으로 줄이고, 연산이 있는 cycle은 모든 slot을 저장한다.</li>
+        <li><strong>여러 cycle NOP(wait-N).</strong> 연속된 빈 cycle은 wait 한 칸으로 줄이고, 연산이 있는 cycle은 모든 slot을 저장한다. TI의 <code>NOP n</code>이 그 예다.</li>
         <li><strong>mask header.</strong> 어느 slot이 찼는지 표시하는 header 한 칸과, 찬 slot의 연산만 저장한다.</li>
-        <li><strong>stop bit.</strong> 실제 연산마다 경계 bit를 붙여 같은 cycle의 묶음이 어디서 끝나는지 표시한다. 연산의 칸 수와 경계 bit 수는 따로 센다.</li>
-        <li><strong>template.</strong> 허용된 slot 조합 가운데 해당 cycle의 연산을 모두 담는 가장 작은 조합을 고른다. 그 조합에서 빈 slot은 NOP으로 채운다.</li>
+        <li><strong>stop bit.</strong> 실제 연산마다 경계 bit를 붙여 같은 cycle의 묶음이 어디서 끝나는지 표시한다. 연산의 칸 수와 경계 bit 수는 따로 센다. TI의 p-bit(parallel bit)와 Hexagon의 parse bit가 이 방식에 속한다.</li>
+        <li><strong>template.</strong> 허용된 slot 조합 가운데 해당 cycle의 연산을 모두 담는 가장 작은 조합을 고른다. 그 조합에서 빈 slot은 nop으로 채운다.</li>
       </ul>
       <p>알고리즘 3.1은 이 다섯 방식의 크기를 비교하는 간단한 계산 모델이다. 고정 폭이 아닌 방식에서는 연속된 빈 명령어 구간을 wait 한 칸으로 줄이고, mask header는 폭에 관계없이 한 칸으로 센다. 실제 ISA의 bit 수나 fetch 경계 규칙을 모두 계산하는 모델은 아니다.</p>
       <div class="algo"><span class="head">알고리즘 3.1 (IMEM 칸 수 세기)</span>
@@ -391,7 +391,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <p>복잡도는 O(C·S·|P|)다. 위젯 <code>encoding</code>은 <code>engine-core.js</code>의 <code>encodingCost</code>로 같은 계산을 한다. mask header가 한 slot보다 좁은 인코딩에서는 이를 한 칸으로 센 값이 실제 비트 수보다 큰 비용을 준다.</p>
       </div>
       <div class="example"><span class="head">예제 3.8 (예제 루프의 두 시간표)</span>
-        <p>표 1.2의 시간표(14 cycle, 연산 32개)에는 빈 명령어가 없다. wait를 쓰는 방식은 아무것도 줄이지 못해 56칸이고, mask는 14 + 32 = 46칸, stop bit는 32칸이다. 순차 실행(56 cycle)에서는 반복마다 load 뒤에 1 cycle, 곱셈 뒤에 2 cycle이 비어 빈 구간이 16개다. wait-N은 32 × 4 + 16 = 144칸, mask는 32 × 2 + 16 = 80칸, stop bit는 32 + 16 = 48칸이다. 표 3.6에 모았다.</p>
+        <p>표 1.2의 시간표(14 cycle, 연산 32개)에는 빈 명령어가 없다. 그래서 wait-N은 고정 폭과 같은 56칸이고, mask는 14 + 32 = 46칸, stop bit는 32칸이다. 순차 실행(56 cycle)에서는 반복마다 load 뒤에 1 cycle, 곱셈 뒤에 2 cycle이 비어 빈 구간이 16개다. wait-N은 32 × 4 + 16 = 144칸, mask는 32 × 2 + 16 = 80칸, stop bit는 32 + 16 = 48칸이다. 표 3.6에 모았다.</p>
       </div>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.6 예제 루프(N = 8)의 IMEM 칸 수 (template은 네 slot 전체 하나만 허용)</caption>
@@ -450,7 +450,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       <p>가속기에서 이 선택이 중요한 이유는 IMEM이 코어 가까이 있는 작은 SRAM이기 때문이다. TPU v2·v3의 scalar unit은 322-bit 명령어를 자체 instruction bundle memory에서 가져온다<cite data-ref="norrie2020"></cite>. 코드를 늘리는 변환, 곧 루프 펼치기, 6장의 prologue와 epilogue, 7장의 modulo variable expansion, 부록 C의 보정 코드는 모두 IMEM 크기에 걸린다. TI C64x+ 계열의 SPLOOP는 software pipelined loop의 반복 하나만 program memory에 두고 CPU 안의 loop buffer에서 겹쳐 실행해 코드 크기를 줄인다<cite data-ref="ti-sprui04" data-loc="SPLOOP"></cite>.</p>
       <div class="widget" data-widget="encoding" data-preset="demo"></div>
       <div class="practice"><span class="head">실습 3.2</span>
-        <p>위 위젯의 demo는 5 cycle × 4 slot에 연산 7개가 든 격자다. 알고리즘 3.1로 먼저 손으로 세어(고정 폭 20(위젯의 "압축 없음"), wait-N 13, mask 11, stop bit 8, template 8) 위젯의 표와 맞추어 보라. 빈 cycle 2와 3에 연산을 하나씩 넣으면 어느 방식의 칸 수가 가장 크게 변하는지 보고, <strong>허용 template</strong>에서 <code>TENSOR+VECTOR</code> 줄을 지우면 cycle 4가 어느 template으로 가는지 확인하라.</p>
+        <p>위 위젯의 demo는 5 cycle × 4 slot에 연산 7개가 든 격자다. cycle 0은 네 slot이 모두 차 있고, cycle 1은 LDST 하나, cycle 2와 3은 비어 있고, cycle 4는 TENSOR와 VECTOR다. 허용 template은 네 slot 전체, LDST, TENSOR+VECTOR, LDST+SCALAR의 넷이다. 알고리즘 3.1로 먼저 손으로 세어(고정 폭 20(위젯의 "압축 없음"), wait-N 13, mask 11, stop bit 8, template 8) 위젯의 표와 맞추어 보라. 빈 cycle 2와 3에 연산을 하나씩 넣으면 어느 방식의 칸 수가 가장 크게 변하는지 보고, <strong>허용 template</strong>에서 <code>TENSOR+VECTOR</code> 줄을 지우면 cycle 4가 어느 template으로 가는지 확인하라.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 3.5</span>
         <p>N = 1인 예제 루프의 시간표는 cycle 0, 2, 5, 6에 연산이 하나씩 있고 cycle 1, 3, 4가 빈다. 고정 폭, wait-N, mask, stop bit의 칸 수를 구하라.</p>
@@ -469,7 +469,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       <h2 id="implementations"><span class="sec">3.6</span>실제 구현: 네 가지 계약</h2>
       <p>같은 VLIW라도 하드웨어가 기다리는 조건, 결과 전달 방식, 명령어 형식은 다르다. TI C67x는 레지스터 지연을 컴파일러에 맡기고 메모리 지연은 동결로 처리한다. KVX에서는 피연산자를 기다리는 interlock에 맞추어 컴파일러가 대기를 줄이는 순서를 찾는다. Hexagon은 하드웨어의 파이프라인 hazard 처리와 컴파일러의 packet 구성 규칙을 구분한다. 다음 네 설계에서 이 책임 분담을 확인한다.</p>
       <h3 id="impl-ti"><span class="sec">3.6.1</span>TI C6000</h3>
-      <p><strong>무엇을.</strong> 레지스터 지연을 노출하고(delay slot), 빈 cycle은 <code>NOP n</code>으로, 명령어 경계는 p-bit로 적는다. 메모리 지연과 bank 충돌은 파이프라인 전체를 멈추어 처리한다. interrupt를 받을 때는 실행 중인 연산을 끝낸다. 그래서 이 장의 거의 모든 항목이 한 문서에 답으로 있다.</p>
+      <p><strong>무엇을.</strong> 레지스터 지연을 노출하고(delay slot), 빈 cycle은 <code>NOP n</code>으로, 명령어 경계는 p-bit로 적는다. 메모리 지연과 bank 충돌은 파이프라인 전체를 멈추어 처리한다. interrupt를 받을 때는 실행 중인 연산을 끝낸다. 그래서 C6000의 문서 하나에서 이 장의 항목 대부분의 답을 찾을 수 있다.</p>
       <p><strong>어디를.</strong> C67x 명령어 집합 문서<cite data-ref="ti-spru733"></cite>의 §4.2 표 4-2(단일 cycle 연산, 16×16 곱셈, load, 분기의 delay slot), 표 3-8(여러 cycle 연산의 delay slot, functional unit latency, 읽기·쓰기 cycle), §3.5(fetch packet과 execute packet), §4.4.3(memory stall과 bank 충돌), §5.6.1(단일 대입과 interrupt). 컴파일러 쪽은 최적화 컴파일러 문서의 §3.12(interrupt 관련 옵션)와 SPLOOP 절<cite data-ref="ti-sprui04-interrupt ti-sprui04"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> 지연 대신 delay slot(ℓ − 1)으로 적고, 피연산자를 여러 cycle에 걸쳐 읽는 연산이 있어 R<sub>v</sub>(i)가 한 점이 아니다. 메모리 지연과 bank 충돌을 동결로 처리하므로, 이 둘은 정확성이 아니라 성능의 문제다. 반면 레지스터에 대해서는 EQ 다중 대입 코드를 허용하므로 interrupt 안전성은 컴파일러가 책임진다.</p>
       <h3 id="impl-kvx"><span class="sec">3.6.2</span>Kalray KVX와 CompCert</h3>
@@ -479,7 +479,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       <h3 id="impl-hexagon"><span class="sec">3.6.3</span>Qualcomm Hexagon</h3>
       <p><strong>무엇을.</strong> 32-bit word 최대 4개를 packet 하나로 묶고, word마다 parse bit로 packet과 hardware loop의 끝을 표시한다. 같은 packet에서 만든 predicate나 값을 <code>.new</code> 형태로 바로 읽는 경우를 허용한다. V73 명세는 파이프라인 hazard를 하드웨어가 처리한다고 규정한다<cite data-ref="hexagon-v73-prm" data-loc="§1.2.3"></cite>. 컴파일러는 그 보호를 전제로 하되, 함께 넣을 수 있는 연산과 slot·의존 규칙을 지켜 packet을 만들어야 한다.</p>
       <p><strong>어디를.</strong> 고정 snapshot의 LLVM Hexagon backend. parse bit의 정의는 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/Target/Hexagon/MCTargetDesc/HexagonBaseInfo.h#L280-L285"><code>MCTargetDesc/HexagonBaseInfo.h</code></a>의 <code>INST_PARSE_*</code> 상수<cite data-ref="llvm-snapshot" data-loc="HexagonBaseInfo.h · INST_PARSE_*"></cite>, 같은 packet 안의 전달 판정은 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/Target/Hexagon/HexagonVLIWPacketizer.cpp"><code>HexagonVLIWPacketizer.cpp</code></a>의 <code>isNewifiable</code>, <code>canPromoteToDotNew</code>, <code>canPromoteToNewValueStore</code><cite data-ref="llvm-snapshot" data-loc="llvm/lib/Target/Hexagon/HexagonVLIWPacketizer.cpp"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> 하드웨어가 파이프라인 hazard를 처리한다는 사실만으로 실행 중인 모든 유닛이 함께 동결된다고 판단할 수는 없다. 정지 범위는 별도로 확인해야 한다. 예제 기계는 같은 명령어 안의 전달이 없지만, Hexagon에서는 특정 형태의 RAW가 같은 packet 안에서 성립한다. 4장의 edge 지연으로 말하면 지연 0인 RAW edge가 생기고, packetizer가 그 조건을 검사해야 한다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 하드웨어가 파이프라인 hazard를 처리한다는 사실만으로 실행 중인 모든 유닛이 함께 동결된다고 판단할 수는 없다. 정지 범위는 별도로 확인해야 한다. 예제 기계는 같은 명령어 안의 전달이 없지만, Hexagon에서는 특정 형태의 RAW가 같은 packet 안에서 성립한다. 4장의 edge 지연으로 말하면 지연 0인 RAW edge가 생기고, packetizer가 그 조건을 검사해야 한다. 성질 3.1과 3.3은 결과가 빨라야 발행 다음 cycle에 기록된다고 가정하므로, 같은 packet 안의 전달이 있는 기계에는 그대로 적용되지 않는다.</p>
       <h3 id="impl-tpu"><span class="sec">3.6.4</span>Google TPU v2·v3 코어</h3>
       <p><strong>무엇을.</strong> scalar unit이 322-bit VLIW 명령어를 instruction bundle memory에서 가져와 해독하고, 같은 그림에 sync flag와 DMA interface가 함께 있다<cite data-ref="norrie2020" data-loc="slide 29–30"></cite>. 코어의 load와 store는 SRAM scratchpad에만 접근해 코어 안의 스케줄을 예측할 수 있게 하고, HBM은 비동기 DMA로만 접근하며 그 완료를 sync flag로 알린다. 코어는 sync flag에서 stall할 수 있다<cite data-ref="norrie2020" data-loc="slide 35"></cite>.</p>
       <p><strong>어디를.</strong> Hot Chips 32의 발표 자료 "Google's Training Chips Revealed: TPUv2 and TPUv3"의 scalar unit 슬라이드와 memory system 슬라이드. 컴파일러 소스는 공개되어 있지 않다.</p>
@@ -493,7 +493,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <tbody>
           <tr><td>발행 단위</td><td>명령어는 늘 통째로 발행되는가? 한 명령어 안의 연산은 동시에 읽는다고 보아도 되는가(HPL-PD의 MultiOp-P·MultiOp-S)?</td><td>명령어 안에서 WAR·값 교환을 허용할지</td><td>명령어 안에 RAW·WAW 없음, WAR은 왼쪽에서 오른쪽으로만</td></tr>
           <tr><td>slot과 issue width</td><td>어떤 연산이 어느 slot에 갈 수 있는가? cycle당 최대 몇 개인가?</td><td>자원 모델의 slot·issue 용량(2장)</td><td>없음. 반드시 받아야 함</td></tr>
-          <tr><td>지연 기술자</td><td>연산마다 피연산자를 언제 읽고 결과를 언제 쓰는가? 피연산자마다 다른가?</td><td>edge 지연(4장)</td><td>RAW에는 앞 연산의 가장 늦은 쓰기와 뒤 연산의 가장 이른 읽기, WAR에는 앞 연산의 가장 늦은 읽기와 뒤 연산의 가장 이른 쓰기, WAW에는 앞의 가장 늦은 쓰기와 뒤의 가장 이른 쓰기</td></tr>
+          <tr><td>지연 기술자</td><td>연산마다 피연산자를 언제 읽고 결과를 언제 쓰는가? 피연산자마다 다른가?</td><td>edge 지연(4장)</td><td>offset의 범위는 받아야 함. 범위만 받으면 RAW에는 앞 연산의 가장 늦은 쓰기와 뒤 연산의 가장 이른 읽기, WAR에는 앞 연산의 가장 늦은 읽기와 뒤 연산의 가장 이른 쓰기, WAW에는 앞의 가장 늦은 쓰기와 뒤의 가장 이른 쓰기로 간격을 구함(성질 4.3)</td></tr>
           <tr><td>점유</td><td>각 연산이 어느 offset에 어떤 자원(유닛, 레지스터 파일 포트, 쓰기 포트, bank)을 몇 cycle 쓰는가?</td><td>예약표(2장), 자원 검사(5장)</td><td>extent까지 자원이 풀림을 보장받으면 그 전체 기간을 점유로 잡음. 상한이 없으면 확인 필요</td></tr>
           <tr><td>같은 cycle 순서</td><td>cycle t의 쓰기를 같은 cycle t의 읽기가 보는가?</td><td>RAW·WAR edge 지연</td><td>RAW는 지연 + 1, WAR은 쓰기가 읽기보다 1 cycle 뒤</td></tr>
           <tr><td>같은 명령어 안 전달</td><td>같은 명령어에서 만든 값을 읽을 수 있는 연산과 피연산자는 무엇인가?</td><td>지연 0인 RAW edge</td><td>전달 없음</td></tr>
@@ -517,7 +517,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
           <tr><td>결과는 언제 읽을 수 있고 자원은 언제 비는가</td><td>지연 ℓ, 점유, 예약표 ρ, 금지 거리, extent ε</td><td>합법성 (D)·(R), 자원 하한 ⌈D(r)/c(r)⌉(성질 2.2)</td><td>2장</td></tr>
           <tr><td>하드웨어가 시간표를 지키는가</td><td>실행 계약, 지연 기술자(R, W), 노출 파이프라인과 interlock, 동결과 발행만 멈춤</td><td>성질 3.1(interlock), 성질 3.2(동결), 계약 점검표(표 3.7)</td><td>3장</td></tr>
           <tr><td>레지스터는 언제 쓰이는가</td><td>EQ·LEQ 모델, 단일·다중 대입</td><td>성질 3.3(단일 대입의 안전성), 수명 계약별 레지스터 수 9·6·3</td><td>3장, 7장</td></tr>
-          <tr><td>명령어를 비트로 어떻게 적는가</td><td>고정 폭, NOP n, p-bit, parse bit, template, mask header</td><td>알고리즘 3.1(IMEM 칸 수)</td><td>3장</td></tr>
+          <tr><td>명령어를 비트로 어떻게 적는가</td><td>고정 폭, wait-N, mask header, stop bit, template</td><td>알고리즘 3.1(IMEM 칸 수)</td><td>3장</td></tr>
         </tbody>
       </table></div>
 
@@ -535,8 +535,8 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <li>지연 기술자는 피연산자를 읽는 offset과 결과가 기록될 수 있는 offset 집합을 적는다. 2장의 모델은 R = {0}, W = {ℓ}인 경우다.</li>
         <li>노출 파이프라인은 hazard를 검사하지 않고, interlock은 hazard가 풀릴 때까지 발행을 늦춘다. 노출 여부는 hazard 종류마다 정해진다. 성질 3.1의 발행·읽기·쓰기 조건과 RAW·WAW interlock 아래에서는 레지스터 값이 명령어 순서로 정해진다.</li>
         <li>stall에는 기계 전체 동결과 발행만 멈춤이 있다. 동결은 그 cycle을 제외하고 센 상대 시각과 사건 순서를 보존한다(성질 3.2). 정적 블록은 이 성질에 기댄다.</li>
-        <li>EQ 모델은 결과를 정확히 지연에, LEQ 모델은 늦어도 지연까지 기록한다. 내부 계산 완료 시점과 결과를 다른 연산에 공개하는 시점은 구별된다. 단일 대입 코드는 성질 3.3의 조건 아래에서 기록 시각과 발행만 멈춤이 바뀌어도 같은 레지스터 값을 읽는다. 레지스터를 보존하는 interrupt에도 이 보장을 적용할 수 있다. 같은 시간표가 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개의 레지스터를 쓴다.</li>
-        <li>인코딩은 여러 cycle NOP, parallel bit, parse bit, template, mask header로 nop을 줄이며, 그 대가는 해독과 fetch의 복잡도다.</li>
+        <li>EQ 모델은 결과를 정확히 지연에, LEQ 모델은 늦어도 지연까지 기록한다. 내부 계산 완료 시점과 결과를 기록하는 시점은 구별된다. 단일 대입 코드는 성질 3.3의 조건 아래에서 기록 시각과 발행만 멈춤이 바뀌어도 같은 레지스터 값을 읽는다. 레지스터를 보존하는 interrupt에도 이 보장을 적용할 수 있다. 같은 시간표가 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개의 레지스터를 쓴다.</li>
+        <li>인코딩은 wait-N, mask header, stop bit, template으로 nop을 줄이며, 그 대가는 해독과 fetch의 복잡도다.</li>
       </ul>
 
       <h2 id="notes">장 노트</h2>
@@ -559,7 +559,8 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
           <details><summary>답</summary><p>cycle 0에 r1 = mul(지연 3), cycle 1에 r1 = add(지연 1), cycle 4에 r1을 읽는 연산을 두자. 순차 의미로는 add의 값을 읽어야 한다. WAW interlock이 없으면 add는 cycle 1에 발행되어 cycle 2에, mul은 cycle 3에 기록하므로 cycle 4의 읽기는 mul의 값을 본다. RAW interlock은 cycle 4에 대기 중인 쓰기가 없으므로 아무것도 하지 않는다. 증명의 둘째 단계, 곧 앞선 쓰기 u′가 u보다 먼저 기록된다는 사실이 깨진다.</p></details></li>
         <li><span class="stars">★★</span>예제 3.5의 EQ 코드에서 cycle 2의 store 발행 직전에 1 cycle의 발행만 멈춤이 생기면 store와 마지막 add는 각각 어느 값을 읽는가?
           <details><summary>답</summary><p>add는 실제 cycle 2에, mul은 3에 기록한다. store는 3에 발행되어 같은 cycle의 쓰기를 먼저 보므로 mul의 값을 저장해 틀린다. 마지막 add는 4에 발행되어 mul의 값을 읽으므로 맞다.</p></details></li>
-        <li><span class="stars">★★</span>문서가 지연과 점유, 그리고 "레지스터 hazard는 interlock으로 처리한다"만 적고 stall 의미를 적지 않았다. 컴파일러는 어떤 코드를 만들어야 안전한가? 성질 3.1과 3.3을 써서 설명하라.</li>
+        <li><span class="stars">★★</span>문서가 지연과 점유, 그리고 "레지스터 hazard는 interlock으로 처리한다"만 적고 stall 의미를 적지 않았다. 컴파일러는 어떤 코드를 만들어야 안전한가? 성질 3.1과 3.3을 써서 설명하라.
+          <details><summary>답</summary><p>단일 대입 코드를 만든다. interlock이 RAW와 WAW를 막으면 성질 3.1에 의해 어떤 코드든 명령어를 하나씩 실행할 때의 값을 읽는다. 단일 대입 코드는 계획에서도 그 값을 읽도록 짜여 있고, stall이 발행만 멈춤이어도 성질 3.3에 의해 계획한 값을 읽는다. 동결이면 성질 3.2에 의해 계획과 같다. 다중 대입 코드는 기록 전의 이전 값을 읽도록 짠 것이라, interlock이 대기 중인 쓰기를 기다리게 하면 새 값을 읽어 계획과 달라진다(예제 3.5).</p></details></li>
         <li><span class="stars">★★★</span>예제 3.2에서 L<sub>3</sub>과 L<sub>4</sub>가 둘 다 자기 메모리 접근 시점부터 k cycle 늦게 응답한다고 하자(k ≥ 1). 동결 기계에서는 C67x처럼 메모리 접근이 파이프라인의 한 단계에서 일어나므로, 동결 중에는 다른 load의 접근도 진행하지 않고 늦는 load마다 따로 k cycle을 멈춘다. 이 동결 기계와, 레지스터 RAW에만 interlock이 있고 발행만 멈추는 기계의 완료 시간을 각각 구하라. 두 값이 다른 이유를 설명하라.
           <details><summary>답</summary><p>동결 기계는 두 load마다 k cycle씩 멈추어 14 + 2k다. 발행만 멈추는 기계에서 L<sub>4</sub>는 실제 cycle 4, 곧 M<sub>3</sub> 때문에 멈추기 전에 이미 발행되어 6 + k에 결과를 낸다. cycle 5부터의 명령어는 모두 k cycle 밀리므로 M<sub>4</sub>는 6 + k에 발행되고 L<sub>4</sub>의 결과를 바로 읽는다. 추가 stall이 없어 14 + k다. 발행만 멈추는 기계에서는 실행 중인 연산의 지연이 stall과 겹쳐 숨는다. 이 이득과 3.3절의 위험은 같은 성질에서 나온다.</p></details></li>
       </ol>
@@ -569,7 +570,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <h3>연습 문제 3.1</h3>
         <p>점유는 1이 되고 지연은 여전히 3, 4, 2다. 반복 하나의 사슬은 3 + 4 + 2 = 9이고 store의 extent 1을 더해 10 cycle이다. 반복을 매 cycle 시작할 수 있으므로 T = (N − 1) + 10 = N + 9, N = 8에서 17이다.</p>
         <h3>연습 문제 3.2</h3>
-        <p>M<sub>3</sub>가 틀린다. M<sub>3</sub>는 cycle 5에 발행되어 L<sub>3</sub>의 목적지에 남아 있던 이전 값을 읽는다. L<sub>3</sub>의 결과는 6에야 기록되므로, 늦은 양이 1 cycle이어도 노출 기계에서는 결과가 틀린다.</p>
+        <p>M<sub>3</sub>다. M<sub>3</sub>는 cycle 5에 발행되어 L<sub>3</sub>의 목적지에 남아 있던 이전 값을 읽는다. L<sub>3</sub>의 결과는 6에야 기록되므로, 늦은 양이 1 cycle이어도 노출 기계에서는 결과가 틀린다. A<sub>3</sub>와 S<sub>3</sub>는 계획대로 M<sub>3</sub>와 A<sub>3</sub>의 결과를 읽지만, 그 값이 틀린 입력으로 계산되었으므로 y[3]도 틀린다.</p>
         <h3>연습 문제 3.3</h3>
         <p>새 값을 저장한다. 발행만 멈추면 load는 실제 cycle 2에 기록하고, store도 2에 발행된다. 정의 2.3에 따라 같은 cycle에서는 쓰기가 먼저이므로 store는 새 값을 읽는다. 1 cycle의 stall로도 이 코드는 틀린다.</p>
         <h3>연습 문제 3.4</h3>
