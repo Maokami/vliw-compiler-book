@@ -108,7 +108,7 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       <div class="def"><span class="head">정의 10.4 (의미 보존과 refinement)</span>
         <p>허용된 모든 초기 상태 m에 대해 observe(run(source, m)) = observe(run(target, m))이면 target이 source의 의미를 보존한다고 한다. source가 여러 행동을 허용하거나 정의되지 않은 행동(UB)을 가질 수 있으면, target이 낼 수 있는 행동의 집합이 source가 허용하는 행동의 집합에 포함될 때 target이 source를 refine한다고 한다.</p>
       </div>
-      <p>32비트 정수 연산을 오버플로 시 순환하도록 정의한 결정적 모델에서는 UB가 없으므로 등식으로 충분하다. 일반 언어에서는 포함이 필요하다. 부록 C의 투기 load가 좋은 예다. source는 경계 검사를 통과한 뒤에만 load하므로 fault가 없다. load를 검사 앞으로 옮긴 target은 fault를 낼 수 있고, 이것은 source가 허용하지 않는 행동이므로 refinement가 아니다. fault를 미뤄 두었다가 검사에서 처리하는 load를 쓰거나 그 주소가 fault를 낼 수 없음을 보일 수 있을 때 그 이동이 허용된다.</p>
+      <p>32비트 정수 연산을 오버플로 시 순환하도록 정의한 결정적 모델에서는 UB가 없으므로 등식으로 충분하다. 일반 언어에서는 포함이 필요하다. 부록 B의 투기 load가 좋은 예다. source는 경계 검사를 통과한 뒤에만 load하므로 fault가 없다. load를 검사 앞으로 옮긴 target은 fault를 낼 수 있고, 이것은 source가 허용하지 않는 행동이므로 refinement가 아니다. fault를 미뤄 두었다가 검사에서 처리하는 load를 쓰거나 그 주소가 fault를 낼 수 없음을 보일 수 있을 때 그 이동이 허용된다.</p>
       <p>이 등식을 컴파일러가 만들 수 있는 모든 프로그램에 대해 증명하는 대신, 번역 하나가 끝날 때마다 그 번역에 대해서만 확인할 수도 있다.</p>
       <div class="def"><span class="head">정의 10.5 (translation validation)</span>
         <p>번역기(컴파일러나 그 한 단계)가 모든 입력에 대해 옳다고 미리 증명하는 대신, 번역을 한 번 할 때마다 그 결과가 그 입력의 의미를 보존(또는 refine)하는지 검사하는 방법을 translation validation이라고 한다.</p>

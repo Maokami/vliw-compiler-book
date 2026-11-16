@@ -17,6 +17,8 @@ try {
   for (const [sequence, commit, revision] of [[1, oldCommit, 'a'.repeat(64)], [2, newCommit, 'b'.repeat(64)]]) {
     const assets = Object.fromEntries(Object.entries(sourceAssets).filter(([p]) => p.startsWith('/course/')).map(([p, s]) => [p, s.replaceAll(corpus.revision, revision)]));
     if (sequence === 1) {
+      assets['/course/apC-regions.html'] = assets['/course/apC-regions.html'].replaceAll('부록 B.', '부록 C.');
+      assets['/course/apB-walkthrough.html'] = assets['/course/apB-walkthrough.html'].replaceAll('부록 A.', '부록 B.');
       assets['/course/ch01-ilp.html'] = assets['/course/ch01-ilp.html'].replace(/<p>프로그램의 연산 가운데[\s\S]*?<\/p>/, '<p>이전 판의 설명입니다.</p>');
       assets['/course/assets/course.js'] += '\nwindow.__editionAsset = "archived";';
     }
@@ -51,6 +53,15 @@ try {
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: 'build/qa/' + surface + '-architecture-map.png' });
+    await page.goto(origin + '/course/apB-walkthrough.html#isel');
+    await page.getByRole('heading', { name: /^부록 A\./ }).waitFor();
+    await page.locator('h2#isel').filter({ hasText: 'A.2' }).waitFor();
+    await page.goto(origin + '/course/apC-regions.html#speculation');
+    await page.getByRole('heading', { name: /^부록 B\./ }).waitFor();
+    await page.locator('h2#speculation').filter({ hasText: 'B.5' }).waitFor();
+    await page.screenshot({ path: 'build/qa/' + surface + '-appendix-renumber.png' });
+    await page.goto(origin + '/editions/' + oldCommit + '/course/apC-regions.html');
+    await page.getByRole('heading', { name: /^부록 C\./ }).waitFor();
     await page.goto(origin + '/course/ch02-machine.html');
     await page.getByText(/기준판 기록 ·/).waitFor();
     await page.goto(origin + '/course/ch01-ilp.html');

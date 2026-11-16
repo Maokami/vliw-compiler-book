@@ -21,7 +21,7 @@ DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 �
 | 9 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
 | 10 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
 | 11 | SOTA 지도와 연구 | 앞 장 종합; Exo 2, Halide, Filament, TauLang, Isaria, Diospyros | 2주 읽기 계획 |
-| 부록 C | 전역 스케줄링 | Fisher 1981; Hwu 외 1993; Mahlke 외 1992; Dragon Book 10.4 | — |
+| 부록 B | 전역 스케줄링 | Fisher 1981; Hwu 외 1993; Mahlke 외 1992; Dragon Book 10.4 | — |
 
 서지 정보는 `CONTRACT.md` §8과 각 이전 판 장의 참고 자료(검증됨)를 쓴다. 새 출처는 웹에서 확인한 뒤에만 쓴다.
 

@@ -24,8 +24,8 @@
     { part: "제4부 · 현재와 다음", items: [
       ["ch11-sota.html", "11", "공개 구현과 연구 지도"]] },
     { part: "부록", items: [
-      ["apB-walkthrough.html", "B", "커널 하나를 끝까지"],
-      ["apC-regions.html", "C", "분기를 넘는 스케줄링"]] },
+      ["apB-walkthrough.html", "A", "커널 하나를 끝까지"],
+      ["apC-regions.html", "B", "분기를 넘는 스케줄링"]] },
     { part: "참고", items: [
       ["cheatsheet.html", "", "한 장 요약"],
       ["glossary.html", "", "용어집"],

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>부록 B. 커널 하나를 끝까지: C 코드에서 packet까지 · VLIW 컴파일러</title>
+<title>부록 A. 커널 하나를 끝까지: C 코드에서 packet까지 · VLIW 컴파일러</title>
 <link rel="stylesheet" href="assets/course.css">
 <link rel="stylesheet" href="assets/w-core.css">
 <link rel="stylesheet" href="assets/w-accel.css">
@@ -15,7 +15,7 @@
   <main>
     <article class="content book">
       <div class="chapter-no">부록</div>
-      <h1>부록 B. 커널 하나를 끝까지: C 코드에서 packet까지</h1>
+      <h1>부록 A. 커널 하나를 끝까지: C 코드에서 packet까지</h1>
 
       <p>본문의 각 장은 컴파일 과정의 한 단계씩을 떼어 보았다. 4장은 의존성 그래프를, 6장은 modulo 스케줄을, 7장은 레지스터를, 3장은 명령어 인코딩을 다루었다. 실제 컴파일러에서는 이 단계들이 앞 단계의 결정을 입력으로 받아 차례로 이어지고, 한 단계의 제약이 다른 단계의 선택을 바꾼다.</p>
       <p>이 부록은 C 식을 예제 ISA의 연산으로 직접 옮기고, 스케줄·레지스터·packet의 결정을 계산으로 연결한다. 실제 컴파일러가 낸 코드가 아니라 본문의 기계 모델에서 구성한 예다. 공개 LLVM 도구체인의 실제 출력은 <a href="ch11-sota.html#hexagon-lab">11.6절</a>에서 확인한다.</p>
@@ -24,9 +24,9 @@
         <p>명령어 선택, 스케줄, 레지스터 할당, 코드 생성의 결정은 서로 어떻게 묶여 최종 실행 시간과 코드 크기를 정하는가?</p>
       </div>
 
-      <p class="roadmap-text"><strong>이 부록의 구성.</strong> B.1절은 출발점과 대상 기계의 가정을 정한다. B.2절은 두 가지 ISA에서 명령어를 고르고, B.3절은 각각의 의존성 그래프와 하한을 구한다. B.4절은 modulo 스케줄을, B.5절은 레지스터 예산이 II를 바꾸는 과정을 본다. B.6절은 코드와 packet의 크기를, B.7절은 반복 수가 작을 때의 선택을 계산한다. B.8절은 결과를 컴파일러 보고서의 형태로 모은다.</p>
+      <p class="roadmap-text"><strong>이 부록의 구성.</strong> A.1절은 출발점과 대상 기계의 가정을 정한다. A.2절은 두 가지 ISA에서 명령어를 고르고, A.3절은 각각의 의존성 그래프와 하한을 구한다. A.4절은 modulo 스케줄을, A.5절은 레지스터 예산이 II를 바꾸는 과정을 본다. A.6절은 코드와 packet의 크기를, A.7절은 반복 수가 작을 때의 선택을 계산한다. A.8절은 결과를 컴파일러 보고서의 형태로 모은다.</p>
 
-      <h2 id="setup"><span class="sec">B.1</span>출발점과 가정</h2>
+      <h2 id="setup"><span class="sec">A.1</span>출발점과 가정</h2>
       <p>출발점은 4장 예제 4.5의 포인터 판에 <code>restrict</code>를 붙인 함수다. 4.3절에 따라 store와 load 사이의 메모리 edge는 없다.</p>
 <pre><code>void axpy(int *restrict y, const int *restrict x, int n) {
     for (int i = 0; i &lt; n; i++)
@@ -34,14 +34,14 @@
 }</code></pre>
       <p>int는 32-bit이고 n ≥ 0이며, 두 배열에는 n개 이상의 유효한 원소가 있다고 가정한다. 두 배열은 겹치지 않고, 곱셈의 중간값과 최종 덧셈 결과는 모두 int 범위 안에 든다. 대상 기계는 표 1.1의 예제 기계에 다음 가정을 더한 것이다.</p>
       <ul>
-        <li><strong>유닛과 지연.</strong> LD, MUL, ADD, ST가 하나씩이고 issue width는 4다. 지연은 load 2, 곱셈 3, 덧셈 1, store 1이며 모두 파이프라인 유닛이다. 기본형 ISA(B.2절)에는 지연 1인 분기 유닛 BR이 하나 더 있다.</li>
+        <li><strong>유닛과 지연.</strong> LD, MUL, ADD, ST가 하나씩이고 issue width는 4다. 지연은 load 2, 곱셈 3, 덧셈 1, store 1이며 모두 파이프라인 유닛이다. 기본형 ISA(A.2절)에는 지연 1인 분기 유닛 BR이 하나 더 있다.</li>
         <li><strong>추가 자원 제약.</strong> x와 y의 메모리 접근은 bank 충돌 없이 진행하며, 레지스터 파일의 읽기·쓰기 포트에 추가 제한을 두지 않는다. post-increment는 메모리 유닛이 처리하여 ADD 자원을 쓰지 않는다. 2.3절의 별도 예에 둔 공유 WB 포트 하나를 이 기계에 추가하지 않는다.</li>
         <li><strong>레지스터.</strong> 이 루프가 쓸 수 있는 범용 레지스터는 8개다. 상수 3과 7은 명령의 즉치값으로 넣을 수 있다.</li>
         <li><strong>계약.</strong> 결과는 LEQ 모델로 기록된다(정의 3.6). interrupt는 새 발행을 막고 이미 발행한 쓰기를 끝낸 뒤 레지스터 상태를 저장하는 방식이며, 파이프라인 내부 상태를 따로 저장하지 않는다. 이 대기를 견디도록 LEQ 수명으로 할당한 단일 대입 코드를 쓴다(성질 7.1). rotating register와 술어 실행은 없다. 표의 실행 시간은 interrupt나 메모리 대기가 없는 경우다.</li>
         <li><strong>반복 수.</strong> n은 실행할 때 정해진다. 아래에서는 N = 100과 N = 8을 계산한다. hardware loop의 전용 제어 레지스터는 범용 레지스터 8개에 포함하지 않으며, 루프 설정·반환 비용은 계산에서 제외한다.</li>
       </ul>
 
-      <h2 id="isel"><span class="sec">B.2</span>명령어 선택</h2>
+      <h2 id="isel"><span class="sec">A.2</span>명령어 선택</h2>
       <p>두 가지 ISA를 비교한다. <strong>기본형</strong>은 주소를 "기준 레지스터 + 상수"로만 지정하고 루프를 분기로 닫는다. <strong>확장형</strong>은 load와 store가 주소를 쓴 뒤 포인터를 올리는 post-increment 주소 방식과, 반복 계수와 분기를 하드웨어가 맡는 hardware loop를 가진다. 확장형에서 포인터의 갱신은 발행 1 cycle 뒤에 보인다고 가정한다.</p>
 <pre><code>; 기본형: 반복 하나에 연산 8개                ; 확장형: 반복 하나에 연산 4개
 L : r1 = load [px + 0]                       L : r1 = load [px++4]
@@ -52,9 +52,9 @@ PX: px = add  px, 4                          ; 반복 계수와 분기는 hardwa
 PY: py = add  py, 4
 C : n  = add  n, -1
 B : br.nz n, loop</code></pre>
-      <p>4.1.1절의 예제가 말한 대로, 기본형에서는 주소 갱신 둘과 반복 계수 하나가 7을 더하는 덧셈과 ADD를 다툰다. 표 B.1은 반복 하나의 자원 수요다.</p>
+      <p>4.1.1절의 예제가 말한 대로, 기본형에서는 주소 갱신 둘과 반복 계수 하나가 7을 더하는 덧셈과 ADD를 다툰다. 표 A.1은 반복 하나의 자원 수요다.</p>
       <div class="tbl-wrap"><table>
-        <caption>표 B.1 반복 하나의 자원 수요</caption>
+        <caption>표 A.1 반복 하나의 자원 수요</caption>
         <thead><tr><th>ISA</th><th class="num">연산 수</th><th class="num">LD</th><th class="num">MUL</th><th class="num">ADD</th><th class="num">ST</th><th class="num">BR</th><th class="num">issue</th><th class="num">ResMII</th></tr></thead>
         <tbody>
           <tr><td>기본형</td><td class="num">8</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">⌈8/4⌉ = 2</td><td class="num">4</td></tr>
@@ -62,7 +62,7 @@ B : br.nz n, loop</code></pre>
         </tbody>
       </table></div>
 
-      <h2 id="graph"><span class="sec">B.3</span>의존성 그래프와 하한</h2>
+      <h2 id="graph"><span class="sec">A.3</span>의존성 그래프와 하한</h2>
       <p>두 판 모두 L → M ⟨2, 0⟩, M → A ⟨3, 0⟩, A → S ⟨1, 0⟩의 사슬을 가진다. 나머지 edge는 주소와 루프 제어에서 온다.</p>
       <ul>
         <li><strong>기본형.</strong> 포인터 갱신은 자기 자신에게 PX → PX ⟨1, 1⟩, PY → PY ⟨1, 1⟩의 순환을 만들고, 다음 반복의 접근에 PX → L ⟨1, 1⟩, PY → S ⟨1, 1⟩로 값을 넘긴다. 같은 반복에서는 L이 px를 읽은 뒤 PX가 px에 쓰므로 반의존 L → PX가 있고, LEQ에서 그 지연은 0이다(표 4.1). S → PY도 같다. 반복 계수는 C → C ⟨1, 1⟩, C → B ⟨1, 0⟩이다.</li>
@@ -70,44 +70,44 @@ B : br.nz n, loop</code></pre>
       </ul>
       <p>두 판에서 반복 거리가 양수인 순환은 모두 Σℓ = 1, Σd = 1이므로 RecMII = 1이다. 하한은 자원 쪽에서 정해진다. 기본형은 MII = max(4, 1) = 4, 확장형은 MII = max(1, 1) = 1이다. 스케줄러가 아무리 좋아도 기본형으로는 반복을 4 cycle보다 자주 시작할 수 없다.</p>
 
-      <h2 id="schedule"><span class="sec">B.4</span>Modulo 스케줄</h2>
+      <h2 id="schedule"><span class="sec">A.4</span>Modulo 스케줄</h2>
       <p>확장형은 6장의 스케줄 그대로 II = 1, s = {L: 0, M: 2, A: 5, S: 6}이 합법이다. stage 수 SC = 7, 반복 하나의 길이 len = 6 + 1 = 7이므로 성질 6.3에 따라 T(N) = N + 6이다.</p>
-      <p>기본형은 II = 4에서 다음 스케줄이 합법이다. 여기서는 분기를 BR 자원을 쓰는 연산으로만 모델링하고, 실제 분기의 위치·지연 slot·진입과 탈출 코드는 따로 다루지 않는다. 아래의 합법성은 이 의존·자원 모델에 대한 판정이다. 실행 가능한 루프로 만들 때는 6.6절의 시작·마무리 코드와 부록 C의 제어 흐름 조건도 만족해야 한다.</p>
+      <p>기본형은 II = 4에서 다음 스케줄이 합법이다. 여기서는 분기를 BR 자원을 쓰는 연산으로만 모델링하고, 실제 분기의 위치·지연 slot·진입과 탈출 코드는 따로 다루지 않는다. 아래의 합법성은 이 의존·자원 모델에 대한 판정이다. 실행 가능한 루프로 만들 때는 6.6절의 시작·마무리 코드와 부록 B의 제어 흐름 조건도 만족해야 한다.</p>
 <pre><code>s = {L: 0, PX: 0, M: 2, C: 3, B: 4, A: 5, S: 6, PY: 6},  II = 4
 ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code></pre>
-      <p>PX는 L과 같은 cycle에 발행되지만, 반의존의 지연이 0이고 PX의 결과는 빨라야 다음 cycle에 기록되므로 L은 이전 px를 읽는다. len = 7이므로 T(N) = 4(N − 1) + 7 = 4N + 3이다. 표 B.2에 두 판을 모았다.</p>
+      <p>PX는 L과 같은 cycle에 발행되지만, 반의존의 지연이 0이고 PX의 결과는 빨라야 다음 cycle에 기록되므로 L은 이전 px를 읽는다. len = 7이므로 T(N) = 4(N − 1) + 7 = 4N + 3이다. 표 A.2에 두 판을 모았다.</p>
       <div class="tbl-wrap"><table>
-        <caption>표 B.2 두 ISA의 modulo 스케줄</caption>
+        <caption>표 A.2 두 ISA의 modulo 스케줄</caption>
         <thead><tr><th>ISA</th><th class="num">MII</th><th class="num">II</th><th class="num">SC</th><th class="num">T(8)</th><th class="num">T(100)</th></tr></thead>
         <tbody>
           <tr><td>기본형</td><td class="num">4</td><td class="num">4</td><td class="num">2</td><td class="num">35</td><td class="num">403</td></tr>
           <tr><td>확장형</td><td class="num">1</td><td class="num">1</td><td class="num">7</td><td class="num">14</td><td class="num">106</td></tr>
         </tbody>
       </table></div>
-      <p>N = 100에서 약 3.8배 차이가 난다. 이 차이는 스케줄링 알고리즘이 아니라 B.2절의 명령어 선택과 ISA에서 나왔다. 이하에서는 확장형을 따라간다.</p>
+      <p>N = 100에서 약 3.8배 차이가 난다. 이 차이는 스케줄링 알고리즘이 아니라 A.2절의 명령어 선택과 ISA에서 나왔다. 이하에서는 확장형을 따라간다.</p>
 
-      <h2 id="registers"><span class="sec">B.5</span>레지스터 예산이 II를 정한다</h2>
+      <h2 id="registers"><span class="sec">A.5</span>레지스터 예산이 II를 정한다</h2>
       <p>II = 1에서 반복 하나의 값 L, M, A의 LEQ 수명은 [1, 3), [3, 6), [6, 7)로 길이가 2, 3, 1이다(예제 7.1). II = 1이므로 MaxLive는 그 합 6이다(성질 7.6). 여기에 포인터 px와 py가 루프 내내 레지스터를 하나씩 차지한다. 포인터는 매 cycle 갱신되지만 새 값이 기록되는 cycle에 다음 load가 바로 읽으므로 수명이 1이고, 이름 하나로 충분하다. 합은 8개로 예산과 정확히 같다.</p>
       <p>예산이 7개라면 II = 1은 불가능하다. MaxLive는 할당이 쓰는 레지스터 수의 하한이기 때문이다(성질 7.2). spill로도 줄일 수 없다. L, M, A의 값은 모두 완료 cycle에 바로 읽히므로 성질 7.4에 따라 spill이 수명을 줄이지 못하고, II = 1에서는 LD와 ST slot이 매 cycle 차 있어 reload를 넣을 자리도 없다. 그러므로 II를 올린다. 같은 모양의 스케줄을 II = 2로 두면 residue별 MaxLive는 3, 포인터를 더해 5다. 물리 할당도 구성할 수 있다. 모든 L 값은 r0을 쓰고, M과 A는 반복 번호의 짝수·홀수에 따라 r1·r2를 함께 쓴다. M의 수명이 끝난 뒤 같은 반복의 A가 그 이름을 이어 쓴다. px·py에 r3·r4를 주면 5개 안에 들어간다.</p>
       <div class="tbl-wrap"><table>
-        <caption>표 B.3 레지스터 예산과 II (확장형, LEQ 계약)</caption>
+        <caption>표 A.3 레지스터 예산과 II (확장형, LEQ 계약)</caption>
         <thead><tr><th class="num">레지스터</th><th class="num">II</th><th class="num">MaxLive(값 + 포인터)</th><th class="num">MVE 배수</th><th class="num">T(100)</th></tr></thead>
         <tbody>
           <tr><td class="num">8 이상</td><td class="num">1</td><td class="num">6 + 2 = 8</td><td class="num">3</td><td class="num">106</td></tr>
           <tr><td class="num">5–7</td><td class="num">2</td><td class="num">3 + 2 = 5</td><td class="num">2</td><td class="num">205</td></tr>
         </tbody>
       </table></div>
-      <p>EQ 계약이었다면 II = 1의 MaxLive가 3 + 2 = 5여서 7개로도 충분했다. 다만 이 EQ 재사용 코드는 B.1절의 interrupt 처리에 안전하지 않다(3.4절). EQ를 쓰려면 대기 중인 쓰기까지 보존하는 별도 장치나 interrupt를 받지 않는 구간이 필요하다. 레지스터 예산, 수명 계약, interrupt 요구가 함께 II를 정한 것이다.</p>
+      <p>EQ 계약이었다면 II = 1의 MaxLive가 3 + 2 = 5여서 7개로도 충분했다. 다만 이 EQ 재사용 코드는 A.1절의 interrupt 처리에 안전하지 않다(3.4절). EQ를 쓰려면 대기 중인 쓰기까지 보존하는 별도 장치나 interrupt를 받지 않는 구간이 필요하다. 레지스터 예산, 수명 계약, interrupt 요구가 함께 II를 정한 것이다.</p>
       <p>rotating register가 없으므로 이름은 MVE로 나눈다. II = 1에서는 kernel을 K = 3번 펼친다(성질 7.7). 반복 i의 L과 A에 r<sub>i mod 3</sub>, M에 r<sub>3 + (i mod 3)</sub>를 주면 값 여섯 개를 위한 이름을 구성할 수 있다. L과 A는 같은 세 이름을 서로 겹치지 않는 구간에 쓴다. 예를 들어 r0에는 L<sub>0</sub> [1, 3), L<sub>3</sub> [4, 6), A<sub>0</sub> [6, 7), L<sub>6</sub> [7, 9)가 차례로 놓인다. px·py는 r6·r7을 쓴다. 단순히 ⌈λ / II⌉의 합을 세는 것에 더해, K = 3으로 이름을 반복했을 때도 간섭이 없음을 확인한 할당이다.</p>
 
-      <h2 id="code"><span class="sec">B.6</span>코드와 packet</h2>
+      <h2 id="code"><span class="sec">A.6</span>코드와 packet</h2>
       <p>N ≥ 9이고 N − 6이 3의 배수인 경로만 보면, II = 1, SC = 7, K = 3의 코드는 prologue 6개, 세 번 펼친 kernel 3개, epilogue 6개의 명령어로 모두 15개다. 연산 수는 예제 6.8과 같은 셈으로 prologue 11개, kernel 4 × 3 = 12개, epilogue 13개, 합 36개다. 3.5절의 셈으로 고정 폭은 15 × 4 = 60칸, stop bit 방식은 36칸에 경계 bit 36개다.</p>
       <p>펼친 kernel에는 조건이 하나 붙는다. kernel은 N − SC + 1 = N − 6번 실행되는데, 세 사본이 한 묶음으로 돌므로 이 수가 3의 배수여야 한다. N = 100이면 94로 3의 배수가 아니다. 가장 단순한 처리는 반복 하나를 루프 앞에서 따로 실행하는 것이다. 그 반복이 7 cycle, 남은 99회가 99 + 6 = 105 cycle이라 합은 112다. 106을 지키려면 kernel 사본마다 빠져나가는 출구와 그에 맞는 epilogue를 따로 두어야 하고, 그만큼 코드가 커진다. 6.6.1절에서 MVE의 대가로 든 "남는 반복의 처리"가 이것이다.</p>
 
-      <h2 id="short"><span class="sec">B.7</span>반복 수가 작을 때</h2>
-      <p>N = 8이면 kernel이 N − 6 = 2번만 돈다. K = 3인 펼친 kernel은 한 묶음도 채우지 못하므로 B.6절의 코드는 쓸 수 없다. 표 B.4는 N = 8의 다른 선택지다.</p>
+      <h2 id="short"><span class="sec">A.7</span>반복 수가 작을 때</h2>
+      <p>N = 8이면 kernel이 N − 6 = 2번만 돈다. K = 3인 펼친 kernel은 한 묶음도 채우지 못하므로 A.6절의 코드는 쓸 수 없다. 표 A.4는 N = 8의 다른 선택지다.</p>
       <div class="tbl-wrap"><table>
-        <caption>표 B.4 N = 8의 선택지 (확장형)</caption>
+        <caption>표 A.4 N = 8의 선택지 (확장형)</caption>
         <thead><tr><th>코드</th><th class="num">완료 시간</th><th class="num">명령어 수</th><th class="num">IMEM(stop bit)</th><th class="num">레지스터</th><th>조건</th></tr></thead>
         <tbody>
           <tr><td>완전히 펼친 list 스케줄(표 1.2)</td><td class="num">14</td><td class="num">14</td><td class="num">32</td><td class="num">6 + 2 = 8</td><td>N을 컴파일할 때 알아야 함</td></tr>
@@ -118,7 +118,7 @@ ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code
       <p>파이프라인하지 않은 루프의 IMEM은 연산이 든 명령어 4개와 빈 구간 둘을 wait 한 칸씩으로 센 값이다(예제 3.8). 그 레지스터 수 1 + 2는, 한 반복 안의 세 값의 LEQ 수명 [1, 3), [3, 6), [6, 7)이 서로 겹치지 않아 레지스터 하나를 차례로 쓸 수 있기 때문이다.</p>
       <p>실제 컴파일러는 이 선택을 실행 시간에 한다. 반복 수를 검사해 충분히 크면 software pipelined 루프로, 작으면 다른 판으로 간다(6.6.3절). II가 작은 코드가 늘 빠른 것은 아니다. 짧은 루프에서는 prologue·epilogue와 나머지 처리의 비용이 정상 상태의 이득보다 클 수 있다.</p>
 
-      <h2 id="report"><span class="sec">B.8</span>보고서로 모으기</h2>
+      <h2 id="report"><span class="sec">A.8</span>보고서로 모으기</h2>
       <p>11.1.3절의 TI 보고서 형식을 빌려 확장형 결과를 적으면 다음과 같다. 형식만 빌린 것이고 실제 TI 컴파일러의 출력은 아니다.</p>
 <pre><code>;  Loop Carried Dependency Bound(RecMII) : 1   (포인터 post-increment)
 ;  Resource Bound(ResMII)                : 1   (LD, MUL, ADD, ST 각 1/1)
@@ -127,7 +127,7 @@ ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code
 ;  Register pressure (LEQ)                : 8 of 8   (값 6 + 포인터 2)
 ;  Modulo variable expansion              : 3
 ;  Code: prolog 6, kernel 3 (x3 unroll), epilog 6 instructions</code></pre>
-      <p>각 줄이 본문의 어느 결정에서 나왔는지 거꾸로 따라가면 이 부록의 요약이 된다. ResMII 1은 B.2절의 명령어 선택에서, II = 1이 레지스터 8개로 가능하다는 것은 B.5절의 LEQ 계약과 예산에서, kernel의 세 사본은 rotating register가 없다는 B.1절의 가정에서 나왔다. 기본형이었다면 첫 줄부터 ResMII 4가 찍혔을 것이다.</p>
+      <p>각 줄이 본문의 어느 결정에서 나왔는지 거꾸로 따라가면 이 부록의 요약이 된다. ResMII 1은 A.2절의 명령어 선택에서, II = 1이 레지스터 8개로 가능하다는 것은 A.5절의 LEQ 계약과 예산에서, kernel의 세 사본은 rotating register가 없다는 A.1절의 가정에서 나왔다. 기본형이었다면 첫 줄부터 ResMII 4가 찍혔을 것이다.</p>
 
       <h2 id="summary">요약</h2>
       <ul>
@@ -139,7 +139,7 @@ ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code
 
       <h2 id="notes">장 노트</h2>
       <div class="notes">
-        <p>이 부록의 수치는 본문의 정의에 따른 계산이다. 기본형과 확장형의 (D<sub>II</sub>)·(R<sub>II</sub>), residue별 live 수, B.5절의 물리 이름 배정, 시작·본문·마무리의 연산 수를 각각 대조한다. 실제 타깃의 지연·분기 규칙이나 실행 성능을 측정한 값은 아니다. 실제 컴파일러의 단계 순서는 LLVM 문서를<cite data-ref="llvm-codegen-design"></cite>, 반복 수에 따른 판 선택은 6.6.3절의 TI 문서를 보라.</p>
+        <p>이 부록의 수치는 본문의 정의에 따른 계산이다. 기본형과 확장형의 (D<sub>II</sub>)·(R<sub>II</sub>), residue별 live 수, A.5절의 물리 이름 배정, 시작·본문·마무리의 연산 수를 각각 대조한다. 실제 타깃의 지연·분기 규칙이나 실행 성능을 측정한 값은 아니다. 실제 컴파일러의 단계 순서는 LLVM 문서를<cite data-ref="llvm-codegen-design"></cite>, 반복 수에 따른 판 선택은 6.6.3절의 TI 문서를 보라.</p>
       </div>
 
       <h2 id="references">참고문헌</h2>
@@ -151,8 +151,8 @@ ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code
           <details><summary>답</summary><p>포인터 갱신 덧셈 둘이 사라져 ADD를 쓰는 연산은 7을 더하는 덧셈과 반복 계수 감소 둘이다. ADD 2, issue ⌈6/4⌉ = 2이므로 ResMII = 2다.</p></details></li>
         <li><span class="stars">★★</span>레지스터가 7개이고 이 루프를 실행하는 동안 interrupt를 꺼도 된다면, II = 1이 가능한가? 그 대가는 무엇인가?
           <details><summary>답</summary><p>가능하다. EQ 계약이면 II = 1의 MaxLive가 3 + 2 = 5이기 때문이다. 다만 이 코드는 대기 중인 쓰기가 있는 레지스터를 다시 목적지로 쓰는 다중 대입 코드이므로, 루프 동안 interrupt를 받을 수 없고 하드웨어가 정확한 기록 시각을 보장해야 한다(3.4절, 7.1.1절). 루프가 길면 interrupt 응답 시간이 그만큼 늘어난다.</p></details></li>
-        <li><span class="stars">★★</span>확장형에서 레지스터가 8개, N = 100일 때 B.6절의 112 cycle 코드와 II = 2(205 cycle)를 비교하라. II = 2의 코드는 kernel을 몇 번 펼쳐야 하고, 나머지 처리가 필요한가?
-          <details><summary>답</summary><p>II = 2에서 MVE 배수는 2이고(표 B.3), 같은 모양의 스케줄은 SC = 4라 kernel이 N − 3 = 97번 실행된다. 97은 2의 배수가 아니므로 역시 나머지 처리가 필요하다. 단순히 한 반복을 앞에서 따로 실행하면 II = 2 쪽도 7 + {2(99 − 1) + 7} = 210 cycle이다. 205는 나머지 처리 전의 시간표 값이다. 코드 크기는 인코딩에 따라 다르다. 이 예에서 II = 2의 시작 6행·두 번 펼친 본문 4행·마무리 5행은 합계 15행으로, 고정 폭 칸 수는 II = 1과 같다. stop bit 방식은 연산 20개와 빈 행 둘의 wait로 22칸이어서 36칸보다 작다. 이 비교에는 두 판의 나머지 처리 코드를 더하기 전이라는 조건이 붙는다.</p></details></li>
+        <li><span class="stars">★★</span>확장형에서 레지스터가 8개, N = 100일 때 A.6절의 112 cycle 코드와 II = 2(205 cycle)를 비교하라. II = 2의 코드는 kernel을 몇 번 펼쳐야 하고, 나머지 처리가 필요한가?
+          <details><summary>답</summary><p>II = 2에서 MVE 배수는 2이고(표 A.3), 같은 모양의 스케줄은 SC = 4라 kernel이 N − 3 = 97번 실행된다. 97은 2의 배수가 아니므로 역시 나머지 처리가 필요하다. 단순히 한 반복을 앞에서 따로 실행하면 II = 2 쪽도 7 + {2(99 − 1) + 7} = 210 cycle이다. 205는 나머지 처리 전의 시간표 값이다. 코드 크기는 인코딩에 따라 다르다. 이 예에서 II = 2의 시작 6행·두 번 펼친 본문 4행·마무리 5행은 합계 15행으로, 고정 폭 칸 수는 II = 1과 같다. stop bit 방식은 연산 20개와 빈 행 둘의 wait로 22칸이어서 36칸보다 작다. 이 비교에는 두 판의 나머지 처리 코드를 더하기 전이라는 조건이 붙는다.</p></details></li>
       </ol>
 
       <h2 id="next">이어서 읽을 곳</h2>

@@ -27,7 +27,7 @@
       <p class="roadmap-text"><strong>이 장의 구성.</strong> 5.1절은 basic block 스케줄링 문제를 정의하고 그 어려움을 정리한다. 5.2절은 list scheduling 알고리즘과 ready 집합을 정의하고, greedy-trap의 시간표를 한 cycle씩 따라간다. 합법성과 구현 비용도 확인한다. 5.3절은 높이, slack, successor 수 같은 우선순위 함수를 비교해 각각이 지는 입력을 들고, 레지스터 압력 키를 소개한다. 5.4절은 예약표 검사를 유한 자동기계로 미리 계산하는 방법을 다룬다. 5.5절은 앞서 만든 두 시간표의 완료 시간을 분석하고, 최적값이 7임을 증명한다. 5.6절은 list scheduling이 만드는 스케줄의 부류인 non-delay 스케줄을 정의하고, 스케줄링 방향을 비교한다. 5.7절은 LLVM, GCC, AMD Peano가 이 장의 알고리즘을 어떻게 구현하는지 본다.</p>
 
       <h2 id="problem"><span class="sec">5.1</span>basic block 스케줄링 문제</h2>
-      <p>4장의 하한은 어떤 스케줄도 그보다 짧을 수 없다는 선을 그을 뿐, 그 선에 닿는 시간표를 만들어 주지는 않는다. greedy-trap에서는 그 선에 닿는 시간표가 아예 없다. 시간표를 고르는 방법을 논하려면 먼저 무엇을 최적화하는지를 정확히 적어야 한다. Aho 외와 Cooper·Torczon은 이 문제를 basic block 하나, 곧 분기 없이 처음부터 끝까지 실행되는 직선 코드에 대해 먼저 다룬다<cite data-ref="aho2006" data-loc="10.3절"></cite><cite data-ref="cooper2011" data-loc="12.2절"></cite>. 이 장도 그렇게 한다. 루프는 6장에서, 여러 블록에 걸친 스케줄은 부록 C에서 다룬다.</p>
+      <p>4장의 하한은 어떤 스케줄도 그보다 짧을 수 없다는 선을 그을 뿐, 그 선에 닿는 시간표를 만들어 주지는 않는다. greedy-trap에서는 그 선에 닿는 시간표가 아예 없다. 시간표를 고르는 방법을 논하려면 먼저 무엇을 최적화하는지를 정확히 적어야 한다. Aho 외와 Cooper·Torczon은 이 문제를 basic block 하나, 곧 분기 없이 처음부터 끝까지 실행되는 직선 코드에 대해 먼저 다룬다<cite data-ref="aho2006" data-loc="10.3절"></cite><cite data-ref="cooper2011" data-loc="12.2절"></cite>. 이 장도 그렇게 한다. 루프는 6장에서, 여러 블록에 걸친 스케줄은 부록 B에서 다룬다.</p>
       <div class="def"><span class="head">정의 5.1 (basic block 스케줄링 문제)</span>
         <p>입력은 기계 모델(정의 2.7)과 직선 코드의 의존성 그래프 G = (V, E), 그리고 edge 지연 ℓ(u, v)(정의 4.3)다. 출력은 합법 스케줄 σ(정의 2.8) 가운데 완료 시간 T(σ)(정의 2.9)가 가장 작은 것이다. 판정 문제로 쓰면, 정수 K가 주어졌을 때 T(σ) ≤ K인 합법 스케줄 σ가 있는지를 묻는다.</p>
       </div>

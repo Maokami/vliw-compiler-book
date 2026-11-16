@@ -4,24 +4,24 @@
   [
    "apB-walkthrough.html",
    "notes",
-   "부록 B · 장 노트"
+   "부록 A · 장 노트"
   ]
  ],
  "aho2006": [
   [
    "apC-regions.html",
    "blocks",
-   "부록 C · C.1블록 하나의 한계"
+   "부록 B · B.1블록 하나의 한계"
   ],
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch01-ilp.html",
@@ -118,12 +118,12 @@
   [
    "apC-regions.html",
    "trace",
-   "부록 C · C.2Trace scheduling과 보정 코드"
+   "부록 B · B.2Trace scheduling과 보정 코드"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch01-ilp.html",
@@ -135,29 +135,29 @@
   [
    "apC-regions.html",
    "trace",
-   "부록 C · C.2Trace scheduling과 보정 코드"
+   "부록 B · B.2Trace scheduling과 보정 코드"
   ],
   [
    "apC-regions.html",
    "superblock",
-   "부록 C · C.3Superblock과 tail duplication"
+   "부록 B · B.3Superblock과 tail duplication"
   ],
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ]
  ],
  "ellis1986": [
   [
    "apC-regions.html",
    "trace",
-   "부록 C · C.2Trace scheduling과 보정 코드"
+   "부록 B · B.2Trace scheduling과 보정 코드"
   ],
   [
    "ch07-registers.html",
@@ -169,7 +169,7 @@
   [
    "apC-regions.html",
    "trace",
-   "부록 C · C.2Trace scheduling과 보정 코드"
+   "부록 B · B.2Trace scheduling과 보정 코드"
   ],
   [
    "ch01-ilp.html",
@@ -186,24 +186,24 @@
   [
    "apC-regions.html",
    "trace",
-   "부록 C · C.2Trace scheduling과 보정 코드"
+   "부록 B · B.2Trace scheduling과 보정 코드"
   ]
  ],
  "hplpd2000": [
   [
    "apC-regions.html",
    "predication",
-   "부록 C · C.4술어 실행과 hyperblock"
+   "부록 B · B.4술어 실행과 hyperblock"
   ],
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch03-contract.html",
@@ -245,24 +245,24 @@
   [
    "apC-regions.html",
    "predication",
-   "부록 C · C.4술어 실행과 hyperblock"
+   "부록 B · B.4술어 실행과 hyperblock"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ]
  ],
  "itanium-sdm": [
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch03-contract.html",
@@ -294,12 +294,12 @@
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch03-contract.html",
@@ -311,12 +311,12 @@
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch03-contract.html",
@@ -338,7 +338,7 @@
   [
    "apC-regions.html",
    "speculation",
-   "부록 C · C.5투기"
+   "부록 B · B.5투기"
   ],
   [
    "ch01-ilp.html",
@@ -370,7 +370,7 @@
   [
    "apC-regions.html",
    "code-size",
-   "부록 C · C.6코드 크기와 hardware loop"
+   "부록 B · B.6코드 크기와 hardware loop"
   ],
   [
    "ch01-ilp.html",
@@ -457,7 +457,7 @@
   [
    "apC-regions.html",
    "verification",
-   "부록 C · C.7분기를 넘는 스케줄을 믿는 근거"
+   "부록 B · B.7분기를 넘는 스케줄을 믿는 근거"
   ],
   [
    "ch03-contract.html",
@@ -489,14 +489,14 @@
   [
    "apC-regions.html",
    "verification",
-   "부록 C · C.7분기를 넘는 스케줄을 믿는 근거"
+   "부록 B · B.7분기를 넘는 스케줄을 믿는 근거"
   ]
  ],
  "cooper2023": [
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch04-deps.html",
@@ -523,7 +523,7 @@
   [
    "apC-regions.html",
    "notes",
-   "부록 C · 장 노트"
+   "부록 B · 장 노트"
   ],
   [
    "ch01-ilp.html",

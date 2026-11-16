@@ -59,7 +59,7 @@ try {
     if (mobile) await page.getByRole('button', { name: '목차 열기', exact: true }).click();
     await page.locator('.sidebar a[href="apB-walkthrough.html"]').click();
     await page.locator('#registers').scrollIntoViewIfNeeded();
-    assert.match(await page.locator('h1').textContent(), /부록 B/);
+    assert.match(await page.locator('h1').textContent(), /부록 A/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     await page.screenshot({ path: 'build/qa/' + name + '-walkthrough.png' });
     if (mobile) await page.getByRole('button', { name: '목차 열기', exact: true }).click();
