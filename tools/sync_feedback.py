@@ -160,7 +160,9 @@ class Client:
         self.last_endpoint, self.last_method = 'none', 'none'
 
     def request(self, url, method='GET', data=None, headers=None):
-        require(url == EXPORT or url.startswith(EXPORT + '?') or url.startswith(API + '/'), 'Unexpected network destination')
+        public_content = EXPORT.removesuffix('/feedback/export') + '/content/'
+        content_read = method == 'GET' and (url == public_content + 'status' or url.startswith(public_content + 'version?'))
+        require(url == EXPORT or url.startswith(EXPORT + '?') or url.startswith(API + '/') or content_read, 'Unexpected network destination')
         require(self.requests < MAX_REQUESTS, 'Request budget exhausted')
         self.last_endpoint = 'public-export' if url.startswith(EXPORT) else 'github'
         self.last_method = method if method in ('GET', 'POST', 'PATCH') else 'other'

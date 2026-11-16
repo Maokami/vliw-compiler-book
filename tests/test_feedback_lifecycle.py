@@ -12,9 +12,11 @@ class Lifecycle(unittest.TestCase):
         self.source = snapshot()
         self.issue = {'number': 7}
         self.pr = {'user': BOT, 'body': '<!-- book-feedback-fix:7:' + sync.fingerprint(self.source) + ' -->\nreport',
-                   'base': {'ref': 'main'}, 'head': {'ref': 'continuous-ai/123'}, 'state': 'closed', 'merged_at': '2026-11-16'}
+                   'base': {'ref': 'main'}, 'head': {'ref': 'continuous-ai/123'}, 'state': 'closed', 'merged_at': '2026-11-16', 'merge_commit_sha':'a'*40}
     def test_exact_merged_fix_closes(self):
-        self.assertEqual(life.classify(self.issue,self.source,[self.pr]), ('applied',True))
+        self.assertEqual(life.classify(self.issue,self.source,[self.pr],{'a'*40}), ('applied',True))
+    def test_merge_without_verified_publication_stays_open(self):
+        self.assertEqual(life.classify(self.issue,self.source,[self.pr]),('awaiting-publication',False))
     def test_changed_feedback_or_forged_pr_cannot_close(self):
         for change in [{'user':{'login':'reader','type':'User'}}, {'body':'Closes #7'}, {'base':{'ref':'other'}}, {'merged_at':None}]:
             with self.subTest(change=change):

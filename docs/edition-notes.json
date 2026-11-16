@@ -20,34 +20,19 @@
     ]
   },
   "ch03-contract.html": {
-    "content_hash": "97672025793ef738c7e310d80964553d68ff1ad731432c69d7356353fcb9b300",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "4101feaa3d23568ad07834b61890a55788c9c7891ce61439ae1bb00c8e6c94ea",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "f9cd8f19d59116769a7200d83120439a30f0324363e85d96e614f9672b1bab1c",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "f192c4fcfc041749400fc902d00f40d167925362aa2d83cc141736864fc9b0a8",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "93ab4107f25c36832112e2a920aa9786b5316b968741cabdbf1c035fdb0f3fc4",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "c8b79e926f112f9a06f870bcf704c08237a0878e5b7aa6b61afdaed75301a942",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
   },
   "ch06-modulo.html": {
     "content_hash": "5c3c9b558d80c25620c7e5fa9bc3ddb862a9cfec12bfb736c8dcc406991e2049",
@@ -90,33 +75,33 @@
     ]
   },
   "ch10-trust.html": {
-    "content_hash": "c5d9f6503a9eee35418a90a1527512f0dd856875c155fe1672291a96ac5789a3",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "b8fce37b7872c48503facb02a9f30a139ba9f8445c781ca5a8a2e05ebd027f71",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
   },
   "ch11-sota.html": {
-    "content_hash": "58ec442b93403da20a93c1b44b8b3d5116223ed98d93edff0c4aaf09adef0d3b",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모아 VLIW 본문의 학습 흐름을 유지했다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "a494a42a383d6601ba9e9bc0731f5385047ea68f0ca388036367722f2624f06a",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
   },
   "index.html": {
-    "content_hash": "63e25904c60496e4c9b61aacdc61f4a85676bfe2916422c875da446fa981ed27",
-    "summary": "독자 도식의 여덟 시기별 특징·등장 배경·남은 과제를 역사 연표로 보완하고, 학습 지도는 별도로 펼쳐 보도록 했다. 대표 제품·논문의 시기를 대조하고 RISC의 발행 폭과 NPU의 명령어 구조에 관한 범위를 명확히 했다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "276ad375-7d33-410c-869b-5b6c6845e583"
-      }
-    ]
+    "content_hash": "0cf88c25356e815330978a472bf963cc00e9688974bbc970ad520767b994d34a",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
+  },
+  "apB-walkthrough.html": {
+    "content_hash": "f44d24894431f085253838dd07b3941024cab438fdd41584f28d0347d300bf36",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
+  },
+  "glossary.html": {
+    "content_hash": "4b8bfec728a5ca79d213362aed86e870ab379f0208361498a7bfd3c551276431",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "feedback": []
+  },
+  "apC-regions.html": {
+    "content_hash": "a8dff72897184c6cafa562de06a5c350f8ab7ea2450f43aab4eaaeca652a4f43",
+    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다. 퇴역 구현 안내를 분기 지원 실행기·참조 의미·독립 검사기의 일반적인 설계 과제로 바꿨다.",
+    "feedback": []
   }
 }

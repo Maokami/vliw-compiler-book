@@ -96,3 +96,34 @@ python3 -m unittest discover -s tests -p 'test_feedback_sync.py' -v
 테스트는 공식 사이트 URL을 로컬 handler의 origin으로 사용하는 Miniflare D1과 모의 GitHub API만 사용한다. 실제 GitHub 이슈·운영 DB·사이트에는 쓰지 않는다. API pagination·바이트 제한·삭제 시 개인정보 제거와, 네 개 Test/no-op thread의 첫 생성/재실행 중복 방지·본문 변경·답글·삭제·사람 영역 보존·injection·네트워크 상한을 확인한다.
 
 운영 적용은 API 배포 → 수동 sync로 기존 네 thread가 각각 이슈가 되는지 확인 → 재실행 중복 없음 확인 → gate 활성화 순서로 진행한다. 이 문서의 구현 검증은 로컬 모의 결과이며 실제 배포·실제 이슈 생성은 운영 담당자가 별도로 확인한다.
+
+## Git 반영과 공개 게시 구별하기
+
+별도의 `feedback_lifecycle.py` 단계는 같은 fingerprint의 봇 PR이 병합됐는지 확인한다.
+병합만 됐으면 `feedback:awaiting-publication`으로 열어 둔다. 공개 source commit에 병합이 포함되고,
+그 페이지의 실제 공개 article이 병합 커밋의 article과 같을 때만 `feedback:applied`로 완료한다.
+AI 보고서만 있으면 관리자 검토가 필요하며, 보고서는 채택이나 게시의 증거가 아니다.
+이 단계도 PR을 스스로 병합하거나 사이트 본문을 쓰지 않는다.
+
+## 사람이 본문에 직접 반영한 의견 완료하기
+
+`tools/resolve_feedback.py`는 관리자가 검토를 마친 의견을 명시적으로 완료하는 CLI다.
+자동 AI 작업에서는 호출하지 않는다. 현재 원격 main에 커밋된 `docs/feedback-resolutions.json`에
+의견 번호·정확한 fingerprint·실제 반영 커밋·검토한 본문 커밋·페이지별 article hash·판단 이유를 남긴다.
+반영 커밋은 해당 페이지를 실제로 바꿨어야 하며, 검토한 본문은 공개판에서도 같은 hash여야 한다.
+과거 기록은 Git에 남기고, 원문이나 답글이 바뀌면 새 fingerprint로 다시 검토한다.
+
+```sh
+python3 tools/resolve_feedback.py --issue 11          # 확인만 수행
+python3 tools/resolve_feedback.py --issue 11 --apply  # 검증 뒤 명시적 완료
+```
+
+GitHub의 인증된 User이며 저장소 write 이상 권한이 있어야 한다. 봇 자격 증명, AI 보고서,
+라벨이나 `Closes #11` 같은 문자열만으로는 완료하지 않는다. 명시적 기록을 검토해 main에 채택한
+뒤 이 명령을 실행한다. 코드 반영만 됐고 공개 게시가 안 됐으면 완료를 거부한다.
+
+실행 시 실제 원문과 답글, Git 이력, 공개판을 대조하고 쓰기 직전 다시 확인한다. 성공하면
+근거 커밋·공개판 링크를 GitHub 의견에 남기고 `feedback:applied`로 닫는다. 사이트의 메모와
+답글은 변경하지 않는다. 사람이 이미 닫은 이슈는 건드리지 않으며, 완료 후 원문이 바뀌면
+기존 동기화가 관리한 종결만 다시 열어 검토한다. 원문이 삭제됐는데 타인의 답글이 남았으면
+이 명령으로 완료하지 않고 별도 관리자 판단을 요구한다.
