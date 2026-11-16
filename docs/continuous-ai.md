@@ -179,7 +179,7 @@ node --check tools/continuous_render.mjs
 
 ## 2026-11-16: 모델과 의견 수명 관리
 
-모델은 `claude-sonnet-5-5`로 명시한다. 이전에는 기본 모델에 맡겼으며
+일상 작업은 `claude-sonnet-5-5`, research는 `claude-opus-5-5`로 명시한다. 이전에는 기본 모델에 맡겼으며
 2026-11-16 실행 43785476792에서도 이 모델을 사용했다. 모델 변경은 workflow
 PR로 검토한다. 주기는 `.github/workflows/*.yml`, AI 판단 규칙은
 `.github/continuous-ai/PROMPT.md`, 허용되는 쓰기는 Python 검증 코드가 결정한다.
