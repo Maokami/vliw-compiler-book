@@ -8,6 +8,11 @@ on:
         options: [research, edit, organize, feedback]
         default: research
         required: true
+      model:
+        description: Model override; auto uses Opus for research and Sonnet otherwise
+        type: choice
+        options: [auto, claude-sonnet-5-5, claude-opus-5-5]
+        default: auto
       task:
         description: Focused research question, prose correction, or PR audit (max 1000 characters)
         type: string
@@ -131,7 +136,7 @@ jobs:
           display_report: 'false'
           settings: .github/continuous-ai/settings.json
           claude_args: >-
-            --model claude-sonnet-5-5
+            --model ${{ inputs.model != '' && inputs.model != 'auto' && inputs.model || (github.event_name == 'schedule' || inputs.mode == 'research') && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
             --max-turns 12
             --restricted
             --permission-mode manual
