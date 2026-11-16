@@ -6,6 +6,7 @@ on:
 permissions:
   contents: read
   issues: write
+  pull-requests: read
 concurrency:
   group: sync-reader-feedback
   cancel-in-progress: false
@@ -23,3 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/sync_feedback.py
+      - name: Reconcile feedback lifecycle without AI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/feedback_lifecycle.py

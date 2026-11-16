@@ -186,6 +186,10 @@ def select_feedback():
             if explicit:
                 raise
             continue
+        if not explicit and 'feedback:pr-open' in [label.get('name') for label in issue.get('labels', [])]:
+            continue
+        if snapshot.get('deleted_at') or snapshot.get('status') != 'open':
+            continue
         marker = feedback_marker(snapshot, digest)
         if feedback_reviewed(issue['number'], marker):
             continue
@@ -378,6 +382,8 @@ def draft(result, request, proposed):
             'Before merge, approve the pending Check textbook run, or trigger it with a reviewed push or reopen, '
             'then check the current head SHA and rendering artifacts. Keep this PR draft until review is complete. '
             'No approval, merge, or publication was performed by this workflow.\n')
+    if request['mode'] == 'feedback':
+        body = f"<!-- book-feedback-fix:{request['feedback_issue']}:{request['feedback_sha']} -->\n" + body
     pr = github('/pulls', {'title': '[Continuous AI] ' + request['chapter'] + ' prose proposal',
                           'head': branch, 'base': 'main', 'draft': True, 'body': body})
     print('Created draft PR:', pr['html_url'])
