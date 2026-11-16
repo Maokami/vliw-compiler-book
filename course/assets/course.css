@@ -390,8 +390,8 @@ table.glossary td:first-child { min-width: 9rem; }
 .formal-notes[open] > summary { margin-bottom: 1rem; }
 
 /* Historical comparison stays wide; the prose remains at the reading measure. */
-.processor-history-text, .learning-map { margin: 1.25rem 0; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
-.processor-history-text summary, .learning-map summary { cursor: pointer; font-weight: 600; }
+.processor-history-text { margin: 1.25rem 0; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.processor-history-text summary { cursor: pointer; font-weight: 600; }
 .processor-history-text ol { padding-left: 1.4rem; }
 .processor-history-text li { padding: .5rem 0 1rem; border-bottom: 1px solid var(--line); }
 .processor-history-text li:last-child { border-bottom: 0; }

@@ -42,7 +42,9 @@ try {
     const surface = mobile ? 'mobile' : 'desktop', context = await browser.newContext({ viewport: { width: mobile ? 390 : 1440, height: mobile ? 844 : 1000 }, isMobile: mobile, hasTouch: mobile });
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + '/course/index.html');
-    await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
+    await page.locator('#processor-history-title').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('.learning-map').count(), 0, 'The redundant learning-map diagram must stay removed.');
+    assert.equal(await page.locator('article').getByText(/그림 0\.2/).count(), 0);
     assert.deepEqual(await page.locator('ol[type="A"] > li').evaluateAll(nodes => nodes.map(n => n.value)), [1, 2], 'The native contents list must show A/B, too.');
     await page.getByText('v2 · 최신판', { exact: true }).waitFor();
     assert.equal(await page.locator('.processor-history svg circle').count(), 8);
@@ -63,7 +65,9 @@ try {
     await page.screenshot({ path: 'build/qa/' + surface + '-history-dark.png' });
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-    await page.screenshot({ path: 'build/qa/' + surface + '-architecture-map.png' });
+    await page.locator('#architecture-map').scrollIntoViewIfNeeded();
+    await page.getByText('그림의 분류는 서로 다른 기준을 포함한다.', { exact: false }).waitFor();
+    await page.screenshot({ path: 'build/qa/' + surface + '-architecture-classification.png' });
     await page.goto(origin + '/course/apB-walkthrough.html#isel');
     await page.getByRole('heading', { name: /^부록 A\./ }).waitFor();
     await page.locator('h2#isel').filter({ hasText: 'A.2' }).waitFor();
