@@ -396,7 +396,7 @@ table.glossary td:first-child { min-width: 9rem; }
 .processor-history-text li { padding: .5rem 0 1rem; border-bottom: 1px solid var(--line); }
 .processor-history-text li:last-child { border-bottom: 0; }
 .processor-history-text h3 { margin-bottom: .25rem; }
-.processor-history-text .history-examples, .processor-history-text .history-evidence { color: var(--muted); font-size: .9rem; }
+.processor-history-text .history-examples, .processor-history-text .history-evidence { color: var(--ink-2); font-size: .9rem; }
 .processor-history-text dl { display: grid; grid-template-columns: 5.5rem 1fr; gap: .4rem .75rem; }
 .processor-history-text dt { font-weight: 600; }
 .processor-history-text dd { margin: 0; }
