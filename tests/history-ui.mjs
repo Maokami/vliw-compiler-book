@@ -33,6 +33,8 @@ try {
     await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: 'build/qa/' + surface + '-architecture-map.png' });
+    await page.goto(origin + '/course/ch02-machine.html');
+    await page.getByText(/기준판 기록 ·/).waitFor();
     await page.goto(origin + '/course/ch01-ilp.html');
     assert.equal(await page.locator('.formal-notes').getAttribute('open'), null);
     assert.equal(await page.getByText('이 절의 주장은 Lean 저장소', { exact: false }).isVisible(), false);

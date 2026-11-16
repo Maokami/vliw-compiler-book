@@ -81,7 +81,7 @@ export async function initHistory(article) {
       }
       next = data.next; more.hidden = !next;
       message.textContent = list.children.length ? '' : '아직 기록된 게시본이 없습니다. 다음 본문 게시부터 이력이 쌓입니다.';
-      if (!edition && data.versions[0] && !cursor) updated.textContent = '최근 본문 수정 · ' + date(data.versions[0].published_at);
+      if (!edition && data.versions[0] && !cursor) updated.textContent = (data.versions[0].previous_hash ? '최근 본문 수정 · ' : '기준판 기록 · ') + date(data.versions[0].published_at);
     } catch (error) { message.textContent = error.message; } finally { more.disabled = false; }
   }
   // Fetch only metadata to show the date; version contents load on demand.
