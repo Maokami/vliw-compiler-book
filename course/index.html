@@ -20,6 +20,55 @@
       <p>이 책은 VLIW 코어를 가진 가속기의 컴파일러를 처음 공부하는 컴파일러 개발자를 위해 썼다. 독자가 IR, basic block, 컴파일러 pass를 안다고 가정하고, 명령 스케줄링과 VLIW는 처음부터 설명한다.</p>
       <p>이론의 뼈대는 이 분야의 검증된 교과서와 개관 논문에서 가져왔다. 각 장은 그 이론을 정의와 성질, 예제로 세운 뒤, 마지막 절에서 현재의 공개 구현이 그 이론을 실제로 어떻게 구현하는지 보인다. 1장부터 7장까지는 루프 하나를, 8장부터는 DMA·텐서·벡터 엔진이 있는 타일 파이프라인을 실행 예제로 끝까지 쓴다.</p>
 
+      <h2 id="architecture-map">프로세서 설계 속에서 VLIW의 위치</h2>
+      <p>프로세서를 빠르게 만드는 방법은 여러 가지이며, 한 칩이 여러 방법을 함께 쓸 수 있다. 그림 0.1은 한 명령 흐름에서 연산을 겹치는 방법과, 여러 작업을 나란히 처리하는 방법을 나누어 이 책의 범위를 보여 준다.</p>
+      <figure class="diagram">
+        <div class="diagram-scroll" role="region" aria-label="프로세서 비교 도식. 가로로 스크롤할 수 있습니다." tabindex="0">
+        <svg viewBox="0 0 920 520" role="img" aria-labelledby="architecture-map-title architecture-map-desc" style="min-width:680px">
+          <title id="architecture-map-title">프로세서의 병렬 실행 방식과 이 책의 범위</title>
+          <desc id="architecture-map-desc">superscalar는 하드웨어가 실행 중에 연산의 병렬성을 찾고, VLIW는 컴파일러가 함께 발행할 연산을 미리 정한다. 멀티코어와 GPU는 여러 스레드의 병렬 실행을 다룬다. 도메인 특화 가속기는 DMA와 계산 엔진을 함께 사용하며 그 내부에 VLIW 코어를 둘 수도 있다. 1장부터 7장은 연산의 시간표, 8장부터 10장은 엔진과 타일의 시간표를 다룬다.</desc>
+          <g font-family="inherit" font-size="18" fill="var(--ink)">
+            <text x="24" y="30" font-weight="700">병렬 실행을 구성하는 단위</text>
+            <text x="290" y="30" font-weight="700">누가 무엇을 정하는가</text>
+            <text x="700" y="30" font-weight="700">이 책과의 연결</text>
+            <rect x="16" y="52" width="888" height="88" rx="10" fill="var(--surface-2)" stroke="var(--line)"/>
+            <text x="32" y="86" font-weight="700">superscalar CPU</text>
+            <text x="32" y="116">한 명령 흐름의 연산</text>
+            <text x="290" y="86">하드웨어가 실행 중에 검사하고</text>
+            <text x="290" y="116">함께 발행할 연산을 고른다</text>
+            <text x="700" y="86">1장</text>
+            <text x="700" y="116">VLIW와 비교</text>
+            <rect x="16" y="156" width="888" height="88" rx="10" fill="var(--accent-soft)" stroke="var(--accent)"/>
+            <text x="32" y="190" font-weight="700">VLIW</text>
+            <text x="32" y="220">한 명령 흐름의 연산</text>
+            <text x="290" y="190">컴파일러가 시간표를 만들고</text>
+            <text x="290" y="220">함께 발행할 연산을 묶는다</text>
+            <text x="700" y="190" font-weight="700">1–7장</text>
+            <text x="700" y="220">명령 스케줄링</text>
+            <rect x="16" y="260" width="888" height="88" rx="10" fill="var(--surface-2)" stroke="var(--line)"/>
+            <text x="32" y="294" font-weight="700">멀티코어 · GPU</text>
+            <text x="32" y="324">여러 스레드와 데이터</text>
+            <text x="290" y="294">작업을 코어나 스레드에 나누고</text>
+            <text x="290" y="324">동시에 처리한다</text>
+            <text x="700" y="294">병렬성의 다른 단위</text>
+            <text x="700" y="324">이 책의 주제 밖</text>
+            <rect x="16" y="364" width="888" height="112" rx="10" fill="var(--src-bg)" stroke="var(--src)"/>
+            <text x="32" y="398" font-weight="700">도메인 특화 가속기</text>
+            <text x="32" y="428">DMA · 벡터 · 텐서 엔진</text>
+            <text x="290" y="398">컴파일러가 타일의 이동과</text>
+            <text x="290" y="428">계산을 겹치는 시간표를 만든다</text>
+            <text x="290" y="458">내부 코어가 VLIW일 수도 있다</text>
+            <text x="700" y="398" font-weight="700">8–10장</text>
+            <text x="700" y="428">타일과 엔진의</text>
+            <text x="700" y="458">스케줄링</text>
+          </g>
+        </svg>
+        </div>
+        <p class="diagram-hint">그림을 좌우로 움직여 세 열을 함께 비교할 수 있다.</p>
+        <figcaption>그림 0.1 병렬 실행의 여러 단위와 이 책의 범위. 각 행은 서로 배타적인 제품 분류나 발전 순서가 아니다. 독자 DStheG의 프로세서 비교 도식 제안을 바탕으로 재구성했다.</figcaption>
+      </figure>
+      <p>CISC와 RISC는 명령어 집합의 구성을 구분하는 말이다. superscalar와 VLIW는 연산의 병렬성을 찾고 전달하는 방식에 관한 구분이므로, 같은 분류 축에 놓지 않는다. EPIC도 명령어에 병렬성을 명시하는 설계다. 이 책은 이들 설계의 전체 역사를 따라가기보다, 컴파일러가 시간표를 만들려면 기계의 어떤 규칙을 알아야 하는지에 집중한다.</p>
+
       <h2 id="toc">차례</h2>
       <div class="roadmap">
         <div class="stage">
@@ -93,7 +142,7 @@
         <li>각 장은 개요와 핵심 질문으로 시작해, 번호 붙은 정의·성질·예제·그림으로 진행한다. "곁가지"는 건너뛰어도 흐름이 끊기지 않는다.</li>
         <li>본문 중간의 연습 문제는 장 끝에 풀이가 있다. 장 끝 연습문제는 ★부터 ★★★까지 난이도를 표시했다.</li>
         <li>"실습"의 위젯은 본문의 기계와 예제를 브라우저에서 그대로 실행한다. 인터넷 연결 없이 동작하며, 시간표와 검사 결과를 본문의 식·표와 비교할 수 있다.</li>
-        <li>"곁가지: Lean으로 확인하기" 상자는 그 절의 정의와 성질이 Lean 4 저장소 <code>vliw-lean</code>의 어느 파일, 어느 이름에 있는지 알려 준다. 저장소는 책의 정의를 같은 순서로 적고, 성질을 증명하고, 본문의 숫자를 컴파일러로 다시 계산한다. 지금은 1장의 실행 예제와 2장까지 있다.</li>
+        <li>각 장 끝의 접힌 "선택 읽기 · 형식 증명 자료"에는 증명 보조기 Lean 4의 파일과 정리 이름을 모았다. VLIW를 공부할 때는 읽지 않아도 된다.</li>
       </ul>
 
       <h2 id="previous">이전 판에 관하여</h2>

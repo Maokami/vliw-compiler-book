@@ -384,3 +384,7 @@ table.glossary td:first-child { min-width: 9rem; }
   table.glossary td:first-child { min-width: 0; }
   table.glossary td:last-child { white-space: normal; }
 }
+/* Optional formalization stays outside the main VLIW reading path. */
+.formal-notes { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.formal-notes > summary { cursor: pointer; color: var(--ink-3); font-weight: 600; }
+.formal-notes[open] > summary { margin-bottom: 1rem; }

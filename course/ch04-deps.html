@@ -82,7 +82,7 @@ i4:  r3 = mul  r1, 3</code></pre>
         <p>레지스터 이름 바꾸기를 한 코드에는 레지스터의 반의존과 출력 의존이 없고, 참 의존은 원래 코드의 참 의존과 일대일로 대응한다.</p>
         <p class="proof">이름 바꾸기 뒤에는 각 이름에 쓰는 연산이 하나뿐이므로 출력 의존이 없다. 새 이름 x를 읽는 연산은 그 이름을 정의한 연산보다 뒤에 있으므로, x를 읽은 뒤 다시 x에 쓰는 연산이 없고 반의존도 없다. 블록에 들어올 때 이미 있던 값을 읽는 경우에는 그 초기값의 이름을 유지한다. 각 읽기는 원래와 같은 쓰기가 만든 값을 새 이름으로 읽으므로, 원래의 참 의존 (u, v)는 새 코드의 참 의존 (u, v)로 그대로 옮겨 간다.</p>
       </div>
-      <p>예제 4.1에서 i3과 i4가 r1 대신 r4를 쓰게 하면 WAR과 WAW가 사라지고, i1→i2와 i3→i4 두 사슬만 남는다. 두 사슬은 서로 독립이므로 겹쳐 실행할 수 있다. 대가는 레지스터 하나다. SSA 형태의 IR은 이름 바꾸기를 이미 한 것과 같아서, 그 위에서는 레지스터 edge가 RAW뿐이다. 이 책의 예제가 그렇다. 연산의 이름이 곧 그 연산이 만든 값의 이름이고 값은 한 번만 정의된다. 레지스터 할당이 이름을 다시 나누어 쓰면 WAR과 WAW가 돌아오며, 스케줄링과 할당의 순서 문제는 7장에서 다룬다. 블록 밖에서 원래 이름으로 읽히는 값이 있으면, 이름을 바꾼 뒤 블록 끝에서 원래 이름으로 복사해야 의미가 보존된다. 이 복사는 원래 이름에 쓰므로, 성질 4.1은 복사를 넣기 전의 블록에 대한 말이다.</p>
+      <p>예제 4.1에서 i3과 i4가 r1 대신 r4를 쓰게 하면 WAR과 WAW가 사라지고, i1→i2와 i3→i4 두 사슬만 남는다. 두 사슬은 서로 독립이므로 겹쳐 실행할 수 있다. 대가는 레지스터 하나다. SSA 형태의 IR은 이름 바꾸기를 이미 한 것과 같아서, 그 위에서는 레지스터 edge가 RAW뿐이다. 이 책의 예제가 그렇다. 연산의 이름이 곧 그 연산이 만든 값의 이름이고 값은 한 번만 정의된다. 레지스터 할당이 이름을 다시 나누어 쓰면 WAR과 WAW가 돌아온다. 블록 밖에서 원래 이름으로 읽히는 값이 있으면, 이름을 바꾼 뒤 블록 끝에서 원래 이름으로 복사해야 의미가 보존된다. 이 복사는 원래 이름에 쓰므로, 성질 4.1은 복사를 넣기 전의 블록에 대한 말이다.</p>
       <p>메모리에는 이 변환을 쓸 수 없다. 메모리의 위치는 다른 코드가 기대하는 주소이기 때문이다. 메모리의 반의존과 출력 의존을 없애려면 배열을 스칼라로 바꾸거나 반복마다 사본을 두는 별도의 변환이 필요하다.</p>
       <p>의존을 정의한 목적은 다음 정리에 있다. 의존을 모두 지키는 재배치는 의미를 바꾸지 않는다. Allen과 Kennedy는 이를 의존의 기본 정리라 부른다<cite data-ref="allen2001" data-loc="정리 2.2"></cite>. 여기서는 직선 코드에 대해 증명한다. 가정은 셋이다. 모든 연산은 피연산자를 읽은 뒤에 결과를 쓴다(지연 ≥ 1). 두 접근이 같은 cycle에 일어나면 정의 2.3에 따라 쓰기가 먼저다. 같은 위치에 대한 두 쓰기는 같은 cycle에 두지 않는다. 한 연산이 피연산자를 여러 cycle에 걸쳐 읽으면 그 읽기를 각각 하나의 접근으로 센다.</p>
       <div class="prop"><span class="head">성질 4.2 (의존 기본 정리, 직선 코드)</span>
@@ -95,15 +95,6 @@ i4:  r3 = mul  r1, 3</code></pre>
         <p>다음 코드의 의존을 모두 적고 종류를 밝혀라. i1: r1 = add r2, 1; i2: r2 = mul r1, 3; i3: r1 = add r2, r1; i4: store [y0], r1.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 의존과 기본 정리</span>
-        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch04/Access.lean</code>, <code>Renaming.lean</code>, <code>Fundamental.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 4.1은 명제 <code>Code.IsDep</code>이고, 의존을 실제로 나열하는 함수가 <code>Code.deps</code>다. <code>mem_deps</code>가 둘이 같음을 보인다.</li>
-          <li>정의 4.2는 <code>Code.rename</code>이다. 성질 4.1은 <code>rename_no_war_reg</code>, <code>rename_no_waw_reg</code>, <code>rename_raw_reg</code> 셋으로 나뉘고, <code>rename_exec</code>는 이름을 바꾼 코드가 원래와 같은 값을 계산함을 더 보인다.</li>
-          <li>성질 4.2는 두 꼴로 증명한다. <code>Code.fundamental</code>은 의존을 지키는 임의의 실행 순서에 대해, <code>Code.timed_fundamental</code>은 cycle 시각이 붙은 실행에 대해 말한다. 두 정리 모두 모든 연산이 피연산자를 읽은 뒤에 쓴다는 가정(지연 ≥ 1)을 쓴다.</li>
-          <li>예제 4.1의 값 6과 15, 순서를 바꿨을 때의 15는 <code>Vliw/Ch04/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="graph"><span class="sec">4.2</span>의존성 그래프와 edge 지연</h2>
       <p>의존성 그래프는 연산을 node로 그리고, 지켜야 할 관계를 앞 연산에서 뒤 연산으로 향하는 edge로 잇는다. 예제 4.1에는 i1→i2, i2→i3, i1→i3, i3→i4가 있다. 이때 edge가 정하는 것은 <em>값에 접근하는 순서</em>다. 발행 시각 사이의 간격은 하드웨어의 읽기·쓰기 시점에서 구해야 한다.</p>
@@ -186,17 +177,6 @@ WAW (둘 다 씀):          ℓ(u, v) = max W<sub>u</sub> − min W<sub>v</sub> 
         <p>EQ 기계에서 예제 4.1의 i3을 i2보다 한 cycle 먼저 발행해도 되는 이유를, cycle 1과 2에 r1에 무엇이 들어 있는지로 설명하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 그래프와 edge 지연</span>
-        <p>그래프는 <code>Graph.lean</code>, 지연 규칙은 <code>Delay.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 4.3은 <code>DepGraph</code>와 <code>DepGraph.DepOk</code>다. 2장과 달리 edge 지연이 정수여서 0과 음수를 그대로 담는다. <code>Program.toDepGraph_legal</code>은 2장의 프로그램을 이 그래프로 옮겨도 합법성이 같음을 보인다.</li>
-          <li><code>Code.graph</code>는 프로그램에서 그래프를 만들고, <code>exists_edge_iff_isDep</code>은 그 edge가 정의 4.1의 의존과 정확히 같음을 보인다.</li>
-          <li>성질 4.3은 <code>raw_iff</code>, <code>war_iff</code>, <code>waw_iff</code>다. 표 4.1의 칸은 <code>Contract.rule</code>과 <code>conservRule</code>에서 <code>eq_rule_war</code>, <code>leq_rule_war</code> 같은 정리로 계산한다. LEQ 열은 지연이 1 이상일 때 성립한다.</li>
-          <li><code>Code.contract_sound</code>는 성질 4.3과 성질 4.2를 잇는다. 계약의 지연으로 만든 그래프에서 (D)를 만족하는 스케줄은 원래 순서와 같은 값을 읽고 같은 상태로 끝난다.</li>
-          <li>같은 결론이 3장의 기계에서도 성립한다는 것은 <code>Vliw/Ch03/Semantics.lean</code>의 <code>Code.machine_sound</code>다. EQ나 LEQ 계약의 지연으로 (D)를 만족하는 스케줄을 3장의 노출 파이프라인 기계로 실행하면, 모든 연산이 원래 순서와 같은 값을 읽고 같은 상태로 끝난다. 지연이 1 이상일 때의 정리이고, 지연 0에서는 성립하지 않는 예가 같은 파일에 있다. LEQ로 합법인 코드는 단일 대입 코드여서(<code>Code.toProg_singleAssign</code>) interlock과 stall이 있어도 같은 값을 읽는다(<code>Code.leq_machine_reads</code>).</li>
-          <li>표 4.2의 열두 칸과 예제 4.2, 4.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="memory"><span class="sec">4.3</span>메모리 의존과 alias 분석</h2>
       <p>4.2절의 유도는 두 연산이 같은 위치에 접근하는지 안다고 가정했다. 레지스터는 이름이 곧 위치이므로 이 가정이 공짜로 성립하지만, 메모리에서는 주소가 위치의 이름이고 주소는 실행 중에 계산된다. 이 책의 예제는 다음 규칙으로 메모리 edge를 만든다. 배열 이름이 다르면 서로 다른 객체이고, 배열 이름과 정수 index가 모두 같을 때만 같은 주소다. 같은 주소에 접근하는 두 연산 가운데 하나라도 store이면 프로그램 순서대로 edge를 두고, 지연은 앞 연산의 지연으로 한다.</p>
@@ -237,15 +217,6 @@ z: store x[0] ← s   ; 1 + 7 = 8</code></pre>
         <p><code>int f(int *p, int *q) { p[0] = 1; return q[0]; }</code>에서 alias 정보가 없을 때와 두 포인터에 <code>restrict</code>를 붙였을 때, store p[0]과 load q[0] 사이의 edge는 각각 어떻게 되는가? <code>f(a, a)</code>로 호출하면 어떻게 되는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — alias와 restrict</span>
-        <p>이 절은 <code>Vliw/Ch04/Alias.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 4.4는 답의 형 <code>AliasAns</code>와 답이 옳다는 조건 <code>AliasOracle.SoundFor</code>다.</li>
-          <li><code>Code.aliasGraph</code>는 질의의 답으로 그래프를 만든다. <code>aliasGraph_sound</code>는 답이 옳으면 이 그래프의 (D)가 실제 주소로 만든 그래프의 (D)를 함의함을 보인다. 본문이 말하는 "안전한 쪽의 근사"다.</li>
-          <li>정의 4.5는 <code>RestrictOk</code>이고, <code>ptrOracle_sound</code>는 약속을 지키는 실행에서 포인터만 보는 질의가 옳음을 보인다. 여기서 대상은 메모리 칸 하나이고, 포인터 복사와 부분 겹침은 다루지 않는다.</li>
-          <li>예제 4.4의 7과 6, 예제 4.5의 56과 14는 <code>Examples.lean</code>에서 최소 완료 시간으로 확인한다.</li>
-        </ul>
-      </div>
 
       <h2 id="resources"><span class="sec">4.4</span>자원 충돌은 의존이 아니다</h2>
       <p>4.3절은 같은 주소일 수 있는 쌍에 edge를 두었다. 그 반대쪽, 곧 주소는 다르지만 같은 cycle에 실행할 수 없는 쌍은 edge로 적지 않는다. 2.5절은 x와 y를 같은 bank에 두면 예제 루프가 느려지는 것을 보았다. N = 12이면 18 cycle이 24 cycle이 된다. 이때 그래프에는 edge가 하나도 더해지지 않았다. N = 8의 시간표인 표 1.2에서 같은 cycle 6에 발행되는 load x[6]과 store y[0]은 다른 주소이므로 어느 쪽을 먼저 실행해도 결과가 같고, 금지되는 것은 둘이 같은 cycle에 bank의 포트 하나를 함께 쓰는 것뿐이다. 이것은 (R)의 문제이고, 성질 2.2가 24라는 하한을 준다.</p>
@@ -267,13 +238,6 @@ z: store x[0] ← s   ; 1 + 7 = 8</code></pre>
       </div>
       <p>8장의 공유 DMA에서도 같은 일이 일어난다. DMA 엔진의 충돌을 소스 순서의 edge로 바꾸면 엔진이 노는 구간이 생긴다. 의존과 자원은 해결하는 방법도 다르다. 의존은 분석과 약속(이름 바꾸기, <code>restrict</code>)으로 줄이고, 자원 충돌은 배치와 순서 선택으로 피한다.</p>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 자원 충돌</span>
-        <p>이 절의 관찰은 <code>Graph.lean</code>의 한 줄짜리 정리다.</p>
-        <ul>
-          <li><code>DepGraph.DepOk.mono</code>는 edge를 더하면 (D)를 만족하는 스케줄이 줄기만 함을 보인다.</li>
-          <li>같은 프로그램의 18과 24, 그리고 store와 load의 순서를 바꾸면 옛 값을 읽는 예는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="bounds"><span class="sec">4.5</span>경로 길이와 하한</h2>
       <p>4.4절까지로 그래프가 무엇을 담고 무엇을 담지 않는지가 정해졌다. 그래프는 순서와 최소 간격을 준다. 여기서 얻는 첫 정보는 어느 연산이 급한가이고, 가장 흔한 척도가 높이다. 높이는 어떤 스케줄도 그보다 짧을 수 없는 하한도 준다.</p>
@@ -340,17 +304,6 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
         <p>greedy-trap에 n6 = copy n5와 s3: y[3] ← n6을 더하면 각 node의 높이는 어떻게 바뀌는가? 길이 6인 경로는 몇 개가 되는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 높이와 하한</span>
-        <p>이 절은 <code>Vliw/Ch04/Height.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 4.6은 재귀식 <code>HeightEq</code>와 그것을 계산하는 <code>height</code>다. 정의 4.7은 <code>IsPath</code>, <code>pathLength</code>, <code>criticalPath</code>다.</li>
-          <li>성질 4.4는 <code>height_bound</code>다. 증명은 높이를 정한 경로를 따라 (D)를 더하는 방식이어서, edge 지연이 음수여도 성립한다. 장 끝 연습문제의 물음에 대한 답이 여기 있다. Lean의 <code>height</code>는 재귀식을 연산 수만큼 펼친 값이라 순환이 있어도 정의되고, 그때도 이 정리가 성립한다. 본문의 정의 4.6은 순환이 없는 그래프로 한정한다.</li>
-          <li>성질 4.5는 <code>combined_bound</code>이고, 자원 쪽 항은 2장의 <code>resourceBound_le_makespan</code>을 그대로 쓴다.</li>
-          <li>알고리즘 4.1은 <code>heightsAlong</code>이고 <code>heightsAlong_eq</code>가 정확성이다. 위상 순서는 입력으로 받으며, 그것을 만드는 방법과 계산량은 형식화하지 않았다.</li>
-          <li>정의 4.8은 <code>asap</code>이다. <code>asapN_le</code>는 이 시각이 (D)를 만족하는 어떤 스케줄보다도 늦지 않음을 보인다.</li>
-          <li>예제 4.7의 높이와 하한 6, 예제 4.8의 자원 위반 네 곳은 <code>Examples.lean</code>의 <code>greedyTrap</code>에서 확인한다.</li>
-        </ul>
-      </div>
 
       <h2 id="loops"><span class="sec">4.6</span>반복을 건너는 의존</h2>
       <p>지금까지의 그래프는 직선 코드였다. 루프의 본체를 그래프로 그리면 반복 i의 연산이 반복 i + 1의 연산에 값을 넘기는 edge가 생긴다. 합을 구하는 루프를 보자.</p>
@@ -422,15 +375,6 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
         <p><code>y[i] = y[i-3] + x[i]</code>의 본체 그래프를 예제 기계의 지연으로 그리고, edge마다 ⟨ℓ, d⟩를 적어라. 반복을 시작하는 간격의 하한은 얼마인가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 반복을 건너는 의존</span>
-        <p>이 절은 <code>Vliw/Ch04/Loop.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 4.9는 <code>LoopEdge</code>와 <code>LoopEdge.Holds</code>다. 예제의 거리는 가정하지 않고, 반복을 펼친 코드(<code>unroll</code>)에 정의 4.1을 적용해 계산한다(<code>carriedDeps</code>).</li>
-          <li>성질 4.6은 <code>no_schedule_of_zero_distance_cycle</code>이다. 그 뒤의 하한은 <code>cycle_bound</code>(Σℓ ≤ II·Σd)와 올림 꼴 <code>cycle_bound_ceil</code>로 나뉜다.</li>
-          <li>정의 4.10은 <code>distVec</code>, <code>dirVec</code>, <code>carrier</code>다.</li>
-          <li>합 루프의 II ≥ 1, <code>y[i] = y[i−2]*3</code>의 II ≥ 3, 예제 4.10의 거리 벡터 (1, −1)은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="implementations"><span class="sec">4.7</span>실제 구현: 그래프를 만드는 코드</h2>
       <p>LLVM과 GCC의 구현은 모두 레지스터 edge, 메모리 edge, 지연의 세 부분으로 나뉜다. 차이는 메모리 edge를 얼마나 정밀하게 만들고, 그 정밀도를 컴파일 시간과 어떻게 바꾸는가에 있다.</p>
@@ -514,6 +458,66 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
 
       <h2 id="next">다음 장으로</h2>
       <p>이 장의 그래프는 순서와 최소 간격을 주고, 그 위에서 계산한 높이는 어떤 스케줄도 그보다 짧을 수 없는 하한을 준다. 그러나 greedy-trap에서 보았듯이 하한 6과 실제 최적 7 사이에는 자원이 만든 간격이 있다. 5장은 이 그래프와 2장의 예약표를 함께 써서 실제 cycle을 고르는 list scheduling을 다루고, 높이를 우선순위로 쓰는 탐욕적 선택이 왜 8에 머무는지 해부한다.</p>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">의존과 기본 정리</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch04/Access.lean</code>, <code>Renaming.lean</code>, <code>Fundamental.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 4.1은 명제 <code>Code.IsDep</code>이고, 의존을 실제로 나열하는 함수가 <code>Code.deps</code>다. <code>mem_deps</code>가 둘이 같음을 보인다.</li>
+          <li>정의 4.2는 <code>Code.rename</code>이다. 성질 4.1은 <code>rename_no_war_reg</code>, <code>rename_no_waw_reg</code>, <code>rename_raw_reg</code> 셋으로 나뉘고, <code>rename_exec</code>는 이름을 바꾼 코드가 원래와 같은 값을 계산함을 더 보인다.</li>
+          <li>성질 4.2는 두 꼴로 증명한다. <code>Code.fundamental</code>은 의존을 지키는 임의의 실행 순서에 대해, <code>Code.timed_fundamental</code>은 cycle 시각이 붙은 실행에 대해 말한다. 두 정리 모두 모든 연산이 피연산자를 읽은 뒤에 쓴다는 가정(지연 ≥ 1)을 쓴다.</li>
+          <li>예제 4.1의 값 6과 15, 순서를 바꿨을 때의 15는 <code>Vliw/Ch04/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">그래프와 edge 지연</span>
+        <p>그래프는 <code>Graph.lean</code>, 지연 규칙은 <code>Delay.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 4.3은 <code>DepGraph</code>와 <code>DepGraph.DepOk</code>다. 2장과 달리 edge 지연이 정수여서 0과 음수를 그대로 담는다. <code>Program.toDepGraph_legal</code>은 2장의 프로그램을 이 그래프로 옮겨도 합법성이 같음을 보인다.</li>
+          <li><code>Code.graph</code>는 프로그램에서 그래프를 만들고, <code>exists_edge_iff_isDep</code>은 그 edge가 정의 4.1의 의존과 정확히 같음을 보인다.</li>
+          <li>성질 4.3은 <code>raw_iff</code>, <code>war_iff</code>, <code>waw_iff</code>다. 표 4.1의 칸은 <code>Contract.rule</code>과 <code>conservRule</code>에서 <code>eq_rule_war</code>, <code>leq_rule_war</code> 같은 정리로 계산한다. LEQ 열은 지연이 1 이상일 때 성립한다.</li>
+          <li><code>Code.contract_sound</code>는 성질 4.3과 성질 4.2를 잇는다. 계약의 지연으로 만든 그래프에서 (D)를 만족하는 스케줄은 원래 순서와 같은 값을 읽고 같은 상태로 끝난다.</li>
+          <li>같은 결론이 3장의 기계에서도 성립한다는 것은 <code>Vliw/Ch03/Semantics.lean</code>의 <code>Code.machine_sound</code>다. EQ나 LEQ 계약의 지연으로 (D)를 만족하는 스케줄을 3장의 노출 파이프라인 기계로 실행하면, 모든 연산이 원래 순서와 같은 값을 읽고 같은 상태로 끝난다. 지연이 1 이상일 때의 정리이고, 지연 0에서는 성립하지 않는 예가 같은 파일에 있다. LEQ로 합법인 코드는 단일 대입 코드여서(<code>Code.toProg_singleAssign</code>) interlock과 stall이 있어도 같은 값을 읽는다(<code>Code.leq_machine_reads</code>).</li>
+          <li>표 4.2의 열두 칸과 예제 4.2, 4.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">alias와 restrict</span>
+        <p>이 절은 <code>Vliw/Ch04/Alias.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 4.4는 답의 형 <code>AliasAns</code>와 답이 옳다는 조건 <code>AliasOracle.SoundFor</code>다.</li>
+          <li><code>Code.aliasGraph</code>는 질의의 답으로 그래프를 만든다. <code>aliasGraph_sound</code>는 답이 옳으면 이 그래프의 (D)가 실제 주소로 만든 그래프의 (D)를 함의함을 보인다. 본문이 말하는 "안전한 쪽의 근사"다.</li>
+          <li>정의 4.5는 <code>RestrictOk</code>이고, <code>ptrOracle_sound</code>는 약속을 지키는 실행에서 포인터만 보는 질의가 옳음을 보인다. 여기서 대상은 메모리 칸 하나이고, 포인터 복사와 부분 겹침은 다루지 않는다.</li>
+          <li>예제 4.4의 7과 6, 예제 4.5의 56과 14는 <code>Examples.lean</code>에서 최소 완료 시간으로 확인한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">자원 충돌</span>
+        <p>이 절의 관찰은 <code>Graph.lean</code>의 한 줄짜리 정리다.</p>
+        <ul>
+          <li><code>DepGraph.DepOk.mono</code>는 edge를 더하면 (D)를 만족하는 스케줄이 줄기만 함을 보인다.</li>
+          <li>같은 프로그램의 18과 24, 그리고 store와 load의 순서를 바꾸면 옛 값을 읽는 예는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">높이와 하한</span>
+        <p>이 절은 <code>Vliw/Ch04/Height.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 4.6은 재귀식 <code>HeightEq</code>와 그것을 계산하는 <code>height</code>다. 정의 4.7은 <code>IsPath</code>, <code>pathLength</code>, <code>criticalPath</code>다.</li>
+          <li>성질 4.4는 <code>height_bound</code>다. 증명은 높이를 정한 경로를 따라 (D)를 더하는 방식이어서, edge 지연이 음수여도 성립한다. 장 끝 연습문제의 물음에 대한 답이 여기 있다. Lean의 <code>height</code>는 재귀식을 연산 수만큼 펼친 값이라 순환이 있어도 정의되고, 그때도 이 정리가 성립한다. 본문의 정의 4.6은 순환이 없는 그래프로 한정한다.</li>
+          <li>성질 4.5는 <code>combined_bound</code>이고, 자원 쪽 항은 2장의 <code>resourceBound_le_makespan</code>을 그대로 쓴다.</li>
+          <li>알고리즘 4.1은 <code>heightsAlong</code>이고 <code>heightsAlong_eq</code>가 정확성이다. 위상 순서는 입력으로 받으며, 그것을 만드는 방법과 계산량은 형식화하지 않았다.</li>
+          <li>정의 4.8은 <code>asap</code>이다. <code>asapN_le</code>는 이 시각이 (D)를 만족하는 어떤 스케줄보다도 늦지 않음을 보인다.</li>
+          <li>예제 4.7의 높이와 하한 6, 예제 4.8의 자원 위반 네 곳은 <code>Examples.lean</code>의 <code>greedyTrap</code>에서 확인한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">반복을 건너는 의존</span>
+        <p>이 절은 <code>Vliw/Ch04/Loop.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 4.9는 <code>LoopEdge</code>와 <code>LoopEdge.Holds</code>다. 예제의 거리는 가정하지 않고, 반복을 펼친 코드(<code>unroll</code>)에 정의 4.1을 적용해 계산한다(<code>carriedDeps</code>).</li>
+          <li>성질 4.6은 <code>no_schedule_of_zero_distance_cycle</code>이다. 그 뒤의 하한은 <code>cycle_bound</code>(Σℓ ≤ II·Σd)와 올림 꼴 <code>cycle_bound_ceil</code>로 나뉜다.</li>
+          <li>정의 4.10은 <code>distVec</code>, <code>dirVec</code>, <code>carrier</code>다.</li>
+          <li>합 루프의 II ≥ 1, <code>y[i] = y[i−2]*3</code>의 II ≥ 3, 예제 4.10의 거리 벡터 (1, −1)은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

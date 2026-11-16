@@ -54,14 +54,6 @@
         <p>tensor 엔진이 내부 파이프라인이어서 작업 하나가 엔진 입구를 첫 2 cycle만 점유하고 결과는 여전히 6 cycle 뒤에 나온다고 하자. 정의 8.1의 예약표는 어떻게 바뀌는가? 예제 8.1에서 T<sub>1</sub>은 언제 시작할 수 있는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 작업</span>
-        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch08/Task.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 8.1은 <code>taskMachine</code>이다. 새 기계를 만들지 않고 2장의 기계를 그대로 쓴다. 용량은 1이고, 예약표는 엔진을 작업 시간 내내 붙잡는 2장의 <code>hold</code>다. <code>taskMachine_extent</code>는 extent가 작업 시간과 같음을 보인다.</li>
-          <li>예제 8.1의 금지 거리는 <code>forbidden_task_iff</code>가 일반형으로 준다. <code>task_disjoint</code>는 합법 스케줄에서 같은 엔진의 두 작업이 겹치지 않음을 보인다.</li>
-          <li>표 8.1과 예제 8.1, 연습 문제 8.1의 숫자는 <code>Vliw/Ch08/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="tile-ii"><span class="sec">8.2</span>타일 파이프라인은 modulo 스케줄이다</h2>
       <p>8.1절은 작업 하나가 엔진을 얼마나 붙잡는지 정했다. 타일 여러 개를 겹칠 때 그 간격을 무엇이 정하는지는 아직 말하지 않았다. 그림 8.1은 타일 6개, 버퍼 2개, 독립 LOAD·STORE 엔진에서 8.4절의 실행기(알고리즘 8.1)가 만든 45 cycle 스케줄이다. 위 네 줄은 엔진별 작업, 아래 네 줄은 버퍼별로 타일 하나의 값이 자리를 차지하는 구간이다.</p>
@@ -169,15 +161,6 @@
         <p>작업 시간을 L = 4, T = 3, V = 2, S = 3으로 바꾸면 독립 엔진의 II<sub>tile</sub> 하한은 얼마이고 어느 엔진이 정하는가? 성질 8.2와 같은 논증을 그 엔진에 적용해 여섯 타일 완료 시간의 하한을 구하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 주기 타일 스케줄과 두 하한</span>
-        <p>이 절은 <code>Vliw/Ch08/Periodic.lean</code>에 있다.</p>
-        <ul>
-          <li>타일 N개의 작업 그래프는 타일 하나의 본체를 6장의 <code>LoopBody.unrollN</code>으로 펼친 4장의 그래프다. 정의 8.2는 <code>PeriodicTile</code>이고, <code>periodic_legal_iff_modLegal</code>은 주기 타일 스케줄이 모든 N에서 합법인 것과 6장의 modulo 스케줄이 합법인 것이 같음을 보인다.</li>
-          <li>성질 8.1은 <code>engine_bound</code>다. 본문의 극한 논증을 유한한 셈 <code>engine_bound_finite</code>에서 얻는다. 같은 하한을 6장의 ResMII로 얻는 증명이 <code>resMII_taskMachine</code>과 <code>engine_bound_of_modLegal</code>이다.</li>
-          <li>성질 8.2는 <code>tensor_bound</code>다. 임의의 단계에 대한 일반형이 <code>stage_bound</code>이고, 연습 문제 8.2는 그 단계를 L로 둔 경우다. 엔진 배정이 무엇이든 성립하므로 L과 S가 DMA를 공유해도 성립한다.</li>
-          <li>45와 32가 최적이라는 것은 <code>Examples.lean</code>의 <code>minMakespan_45</code>, <code>minMakespan_32</code>다.</li>
-        </ul>
-      </div>
 
       <h2 id="buffers"><span class="sec">8.3</span>버퍼와 두 종류의 의존</h2>
       <p>8.2절의 하한은 엔진만 보았다. 그런데 그림 8.1에서 T<sub>1</sub>이 x<sub>1</sub>을 읽는 동안 L<sub>2</sub>가 x<sub>0</sub>를 채운다. 타일을 겹치려면 버퍼가 두 개 이상 있어야 한다. 버퍼가 B개이면 타일 k는 x<sub>k mod B</sub>와 y<sub>k mod B</sub>를 쓰고, 타일 k와 타일 k + B가 같은 자리를 쓴다. B = 2인 경우를 흔히 double buffering 또는 ping-pong buffering이라 한다. 자리를 나누어 쓰면 작업 사이에 두 종류의 순서 제약이 생긴다.</p>
@@ -253,7 +236,7 @@
         <li><strong>지연이 타일마다 다를 때.</strong> DMA 지연이 흔들리면 H가 타일마다 달라진다(9장).</li>
         <li><strong>그 밖의 경우.</strong> 타일 크기나 작업 시간이 섞일 때, 버퍼를 k mod B가 아닌 방식으로 배정할 때, 첫 타일과 마지막 타일처럼 정상 상태가 아닐 때도 H가 일정하지 않다.</li>
       </ul>
-      <p>이런 경우에는 실제 스케줄의 보유 구간을 모두 그리고, 같은 버퍼에 배정된 구간이 겹치지 않는지 확인해야 한다. 7장의 구간 할당(<a href="ch07-registers.html#maxlive">성질 7.3</a>)을 버퍼에 적용하는 일이다. 검사기가 이것을 어떻게 놓칠 수 있는지는 10장에서 본다.</p>
+      <p>이런 경우에는 실제 스케줄의 보유 구간을 모두 그리고, 같은 버퍼에 배정된 구간이 겹치지 않는지 확인해야 한다. 7장의 구간 할당(<a href="ch07-registers.html#maxlive">성질 7.3</a>)을 버퍼에 적용하는 일이다.</p>
       <div class="practice"><span class="head">연습 문제 8.3</span>
         <p>타일 6개, B = 3일 때 버퍼 재사용 의존을 모두 나열하라. 데이터 준비 의존은 빼라.</p>
       </div>
@@ -261,17 +244,6 @@
         <p>독립 엔진, B = 2에서 tensor 작업 시간만 7로 늘리면 재사용 순환이 처리량을 정하는가? 정하지 않는다면 무엇이 정하는가? 출력 쪽 순환의 여유는 몇 cycle인가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 버퍼</span>
-        <p>이 절은 <code>Vliw/Ch08/Buffer.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 8.3은 <code>dataEdges</code>, 정의 8.4는 <code>reuseEdges</code>, 타일 그래프는 <code>tileGraph</code>다.</li>
-          <li>버퍼는 자원이 아니고 검사다. 버퍼 접근 구간의 겹침 검사는 <code>AccessOk</code>이고, <code>accessOk_of_depOk</code>는 재사용 의존을 지키는 스케줄이 이 검사를 통과함을 보인다.</li>
-          <li>수치 실행은 <code>ReadsOwn</code>으로 적는다. 작업은 발행 cycle에 보이는 마지막 완료된 쓰기를 읽는다. <code>readsOwn_of_depOk</code>는 재사용 의존을 지키면 모든 작업이 자기 타일의 값을 읽음을 보이고, <code>Exec.out_eq</code>는 그때 출력이 입력과 엔진 함수가 무엇이든 순차 실행의 값과 같음을 보인다. 구체적인 행렬 계산은 하지 않는다.</li>
-          <li>정의 8.5는 <code>holdIn</code>, <code>holdOut</code>이다. 성질 8.3은 <code>buffer_count_iff</code>와 <code>buffer_count_ceil</code>이고 7장 성질 7.7의 경우로 증명한다. 성질 8.4는 <code>reuse_cycle_bound</code>이고 6장 정리 6.2의 경우다. <code>tile_recMII</code>는 RecMII의 정확한 값을 준다.</li>
-          <li>8.3.1절의 구간 할당은 <code>inHolds_valid</code>와 <code>inHolds_maxLive_le</code>다. 타일 k의 값을 버퍼 k mod B에 두는 배정이 7장의 뜻으로 유효하다.</li>
-          <li>재사용 의존을 뺀 그래프의 스케줄이 (D)와 (R)과 수치 실행을 통과하지만 버퍼 접근 검사에서 걸린다는 것은 <code>Examples.lean</code>의 <code>sNoReuse</code>에 있다. 출력 쪽 edge를 V에서 출발시키는 실수는 버퍼가 하나일 때의 실행에서 겹침으로 나타난다.</li>
-        </ul>
-      </div>
 
       <h2 id="dissect"><span class="sec">8.4</span>45, 70, 49의 해부</h2>
       <p>8.2절과 8.3절의 하한은 정상 상태에 관한 것이다. 유한한 타일 수의 실제 스케줄이 그 하한과 어떻게 만나는지는 실행기를 돌려 보아야 보인다. 이 절의 숫자는 모두 같은 실행기에서 나온다. 실행기는 준비된 작업을 소스 순서대로 훑어 엔진이 비어 있으면 바로 시작시키고, 다음 완료 사건으로 시간을 건너뛴다. 5장의 list scheduling을 작업 단위로, 사건 기반으로 돌린 것이다.</p>
@@ -489,15 +461,6 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
       </figure>
       <p>예제 8.6은 15 + 5·7 = 50이 하한이 아님을 보여 준다. 처음 두 타일 사이에는 아직 store가 없으므로 T<sub>0</sub> → T<sub>1</sub> 간격이 6으로 끝난다. 성질 8.1은 정상 상태에 관한 것이고, 채움 구간은 그보다 빠를 수 있다. 다음 절은 49보다 빠른 스케줄이 없음을 증명한다.</p>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 실행기와 45, 70, 49</span>
-        <p>이 절은 <code>Vliw/Ch08/Executor.lean</code>에 있다.</p>
-        <ul>
-          <li>알고리즘 8.1은 <code>runTasks</code>이고, 5장의 알고리즘 5.1을 작업 그래프에 돌린 것이다. 타일 그래프에 돌린 것이 <code>tileRun</code>이다.</li>
-          <li><code>tileRun_legal</code>은 실행기의 스케줄이 합법임을, <code>tileRun_nonDelay</code>는 non-delay임을, <code>tileRun_safe</code>는 버퍼 검사 셋을 모두 통과함을 보인다. 작업 시간, 버퍼 수, 타일 수가 무엇이든 성립한다.</li>
-          <li>의사 코드를 그대로 옮긴 사건 기반 실행기는 <code>eventRun</code>이다. <code>eventRun_eq_runTasks</code>는 순환이 없는 그래프에서 이 실행기가 언제나 끝나고, <code>runTasks</code>와 같은 스케줄을 내며, 반복이 2|V|번을 넘지 않음을 보인다. 작업 시간이 1 이상이고 의존이 완료를 기다릴 때의 정리다. <code>eventRun_deadlock_iff</code>는 이 실행기가 교착을 보고하는 것과 5장 방식 실행기가 모든 작업을 놓지 못하는 것이 같음을 보인다. "반복마다 작업 하나 이상이 시작하거나 끝난다"는 첫 반복에서 바로 교착하는 경우만 빼고 성립한다.</li>
-          <li>표 8.2, 그림 8.1과 8.3, 예제 8.4–8.6의 시각은 <code>Examples.lean</code>의 <code>s45</code>, <code>s70</code>, <code>s49</code>에 있다. 70이 버퍼 하나의 최적값이라는 것은 <code>minMakespan_70</code>이다.</li>
-        </ul>
-      </div>
 
       <h2 id="optimal49"><span class="sec">8.5</span>49의 최적성</h2>
       <p>8.4절은 49가 정상 상태의 하한만으로 설명되지 않음을 보였다. DMA를 공유하면 엔진 하나가 load와 store를 모두 해야 하고, 입력을 준비하는 일과 출력 버퍼를 비우는 일이 같은 시간을 두고 다툰다. cycle 16에서 17로 밀린 T<sub>2</sub>는 손해처럼 보인다. 다음 성질은 이 손해를 어떤 순서로도 없앨 수 없음을 보인다.</p>
@@ -627,16 +590,6 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
         <p>위 위젯은 <strong>L/S가 DMA 공유</strong>를 켠 상태다. 완료 시간 49와 <strong>II_tile 하한</strong> 7(DMA)을 확인하라. <strong>DMA 우선순위</strong>를 store 우선으로 바꾸고 T<sub>2</sub> 시작과 완료 시간이 그대로인지 보라. 이어서 <strong>버퍼 수</strong>를 3으로 올리면 완료 시간이 얼마가 되는지 보고, 성질 8.5의 증명에서 어느 단계가 약해지는지 생각해 보라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 49의 최적성</span>
-        <p>이 절은 <code>Vliw/Ch08/Optimal.lean</code>에 있다.</p>
-        <ul>
-          <li>성질 8.5는 <code>shared_minMakespan_49</code>다. 하한은 일반 정리 <code>shared_dma_bound</code>에서 나온다. 작업 시간과 버퍼 수 B, 타일 수 N &gt; B가 무엇이든 모든 합법 스케줄의 완료 시간에 대한 하한이고, B = 3을 넣으면 장 끝 연습문제 4의 44가 나온다.</li>
-          <li>증명의 셈은 <code>engine_work</code> 하나다. 엔진이 어떤 구간에서 하는 일은 그 구간의 길이를 넘지 않는다. cycle마다의 사용량만 세므로 본문이 말하는 대로 작업을 중간에 끊을 수 있어도 같은 셈이 성립하지만, 끊는 실행 자체는 형식화하지 않았다.</li>
-          <li>정의 8.6은 <code>TaskDelays</code>, <code>TaskNonDelay</code>다. <code>taskDelays_iff</code>는 이것이 5장 정의 5.6과 같음을 보인다. 장 끝 연습문제 6의 예는 <code>pq_nonDelay_ge</code>와 <code>pq_minMakespan</code>이다. 모든 non-delay 스케줄이 14 이상인데 최적은 12다.</li>
-          <li>DMA 순서 924개의 전수 계산은 <code>interleavings</code>와 <code>orderMakespan</code>으로 다시 했다. 49를 주는 순서가 하나이고 50을 주는 순서가 다섯이라는 것이 그대로 나온다. 이 계산기가 주어진 순서의 가장 이른 스케줄을 낸다는 증명은 없고, 최적성 증명은 이 계산에 기대지 않는다.</li>
-          <li>예제 8.7과 그림 8.5의 51 스케줄은 <code>Examples.lean</code>의 <code>s51</code>이다.</li>
-        </ul>
-      </div>
 
       <h2 id="reader"><span class="sec">8.6</span>보수적 reader 구간과 input_consumed</h2>
       <p>8.5절의 증명은 정의 8.4의 재사용 의존에 기댔다. 그 의존의 지연은 reader가 버퍼를 언제까지 읽느냐에서 나온다. 입력 쪽 재사용 순환의 지연 합 10에는 T의 작업 시간 6이 통째로 들어 있다. 이 장의 계약은 T가 시작부터 끝까지 내내 x를 읽을 수 있다고 보기 때문이다.</p>
@@ -652,14 +605,6 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
         <p>예제 8.8에서 입력 버퍼 하나로 II = 6을 유지하려면 c가 얼마 이하여야 하는가? load 시간이 5로 늘면 어떤가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — reader 구간</span>
-        <p>이 절은 <code>Vliw/Ch08/Release.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 8.7은 <code>InReader</code>, <code>InWriter</code>다.</li>
-          <li><code>AccessOk.mono</code>는 reader 구간을 길게 잡은 검사를 통과하는 스케줄이 더 짧게 잡은 검사도 통과함을 보인다. 보수적인 구간이 안전한 쪽이라는 뜻이다. <code>consumed_safe</code>는 input_consumed 가설의 의존을 지키는 스케줄이 그 가설의 접근 검사를 통과함을 보인다.</li>
-          <li>연습 문제 8.5의 조건은 <code>one_input_buffer_iff</code>다. 예제 8.8의 45와 65는 <code>Examples.lean</code>의 <code>s45c2</code>, <code>s65</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="registers-view"><span class="sec">8.7</span>한 단계 위의 레지스터</h2>
       <p>지금까지의 계산은 6장과 7장의 계산과 모양이 같다. 표 8.3은 그 대응을 적은 것이다. 대응은 저자의 해석이지만, 그 가운데 두 줄(ResMII와 RecMII)은 성질 8.1과 8.4에서 실제로 같은 식임을 보였다.</p>
@@ -682,14 +627,6 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
         <p>45 스케줄에서 동시에 살아 있는 입력 값의 최대 수(버퍼 수준의 MaxLive)를 그림 8.1의 x 줄에서 구하라. 이 값은 B와 어떤 관계인가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 한 단계 위의 레지스터</span>
-        <p>표 8.3의 줄 가운데 정리로 적을 수 있는 것이 <code>Vliw/Ch08/Registers.lean</code>에 있다.</p>
-        <ul>
-          <li><code>tile_resMII</code>와 <code>tile_mii</code>는 타일 본체의 ResMII와 MII를 엔진 부하와 두 재사용 순환으로 적는다.</li>
-          <li><code>inValues_intervals</code>는 입력 버퍼의 보유 구간이 7장의 수명과 같음을 보인다. <code>periodic_buffer_iff</code>는 성질 8.3을 실제 주기 타일 스케줄 위에서 적은 것이다.</li>
-          <li>rotating register와의 비유와 대응이 깨지는 곳은 해석이어서 형식화하지 않았다.</li>
-        </ul>
-      </div>
 
       <h2 id="implementations"><span class="sec">8.8</span>실제 구현: 타일 파이프라인과 버퍼</h2>
       <p>공개 구현은 이 장의 세 가지, 곧 작업의 순서, 버퍼 수, 버퍼를 놓아주는 시점을 서로 다른 층에서 다룬다. 소스 링크는 모두 고정 commit을 가리킨다. AMD 문서의 tile은 AI Engine 배열을 이루는 하드웨어 칸으로, 이 장의 타일(데이터 한 덩어리)과 다르다. 이 절에서는 그것을 AIE tile이라고 적는다.</p>
@@ -703,8 +640,8 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
       <p><strong>교과서 모델과 다른 점.</strong> objectFifo의 깊이 규칙은 프로그램의 획득 패턴에서 버퍼 수를 센다. 성질 8.3처럼 H와 II에서 계산하지 않는다(저자의 해석). 또 lock은 사건 기반이어서, 버퍼를 언제 놓아주는가는 <code>Release</code>를 코드의 어디에 두느냐로 정해진다. 8.6절의 reader 구간을 컴파일러가 lock 위치로 직접 고르는 셈이다.</p>
       <h3 id="impl-tpu-tsp"><span class="sec">8.8.3</span>TPU v2·v3와 Groq TSP</h3>
       <p>TPU와 TSP는 공개된 소스가 없어 발표 자료와 논문 초록이 말하는 범위만 옮긴다.</p>
-      <p>Google TPU v2·v3의 Hot Chips 32 발표는 메모리 체계를 이렇게 요약한다. TPU 코어는 SRAM scratchpad에 대해 load와 store를 하며 이것이 코어 안의 예측 가능한 스케줄링을 준다. HBM은 비동기 DMA로 접근하고, DMA는 완료를 sync flag로 알린다. 코어는 sync flag에서 stall할 수 있다<cite data-ref="norrie2020" data-loc="Memory System 슬라이드"></cite>. 이 장의 말로는 L과 S가 비동기 엔진이고 scratchpad가 버퍼다. 타일 파이프라인을 짜고 버퍼를 배정하는 일은 컴파일러의 몫이지만, 발표 자료는 컴파일러가 이것을 어떻게 하는지 말하지 않는다. flag를 기다리는 일은 9장에서 다룬다.</p>
-      <p>Groq TSP는 반대쪽 끝이다. 초록은 메모리 유닛과 벡터·행렬 유닛을 번갈아 놓은 functionally-sliced 구조를 소개하고, arbiter와 cache 같은 reactive 요소를 하드웨어에서 모두 없애 결정적 실행을 보장하며, producer-consumer stream 프로그래밍 모델을 쓴다고 적는다<cite data-ref="abts2020" data-loc="초록"></cite>. 하드웨어가 시점을 조정하지 않으므로 타일 파이프라인 전체가 컴파일러가 정한 하나의 정적 스케줄이 된다(저자의 해석). 이 장의 모델에서 flag나 token 없이 σ만으로 실행하는 경우이며, 모든 지연이 고정되어야 성립한다. 9장은 이 전제가 깨질 때를 다룬다.</p>
+      <p>Google TPU v2·v3의 Hot Chips 32 발표는 메모리 체계를 이렇게 요약한다. TPU 코어는 SRAM scratchpad에 대해 load와 store를 하며 이것이 코어 안의 예측 가능한 스케줄링을 준다. HBM은 비동기 DMA로 접근하고, DMA는 완료를 sync flag로 알린다. 코어는 sync flag에서 stall할 수 있다<cite data-ref="norrie2020" data-loc="Memory System 슬라이드"></cite>. 이 장의 말로는 L과 S가 비동기 엔진이고 scratchpad가 버퍼다. 타일 파이프라인을 짜고 버퍼를 배정하는 일은 컴파일러의 몫이지만, 발표 자료는 컴파일러가 이것을 어떻게 하는지 말하지 않는다.</p>
+      <p>Groq TSP는 반대쪽 끝이다. 초록은 메모리 유닛과 벡터·행렬 유닛을 번갈아 놓은 functionally-sliced 구조를 소개하고, arbiter와 cache 같은 reactive 요소를 하드웨어에서 모두 없애 결정적 실행을 보장하며, producer-consumer stream 프로그래밍 모델을 쓴다고 적는다<cite data-ref="abts2020" data-loc="초록"></cite>. 하드웨어가 시점을 조정하지 않으므로 타일 파이프라인 전체가 컴파일러가 정한 하나의 정적 스케줄이 된다(저자의 해석). 이 장의 모델에서 flag나 token 없이 σ만으로 실행하는 경우이며, 모든 지연이 고정되어야 성립한다.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
@@ -770,6 +707,73 @@ T(k+1)  시작 = max(L(k+1) 끝 t+10, S(k) 끝 t+11, TENSOR 빔 t+6) = t+11</cod
 
       <h2 id="next">다음 장으로</h2>
       <p>이 장의 모든 계산은 작업 시간이 고정이라는 가정 위에 있었다. 45 계획은 load가 언제나 4 cycle에 끝난다고 믿고 T를 시작시킨다. DMA가 메모리를 다른 장치와 다투어 늦게 끝나면 이 계획은 아직 채워지지 않은 버퍼를 읽는다. 9장은 지연이 흔들릴 때의 세 가지 대응과, 기다림을 들일 때 새로 생기는 교착을 다룬다.</p>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">작업</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch08/Task.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 8.1은 <code>taskMachine</code>이다. 새 기계를 만들지 않고 2장의 기계를 그대로 쓴다. 용량은 1이고, 예약표는 엔진을 작업 시간 내내 붙잡는 2장의 <code>hold</code>다. <code>taskMachine_extent</code>는 extent가 작업 시간과 같음을 보인다.</li>
+          <li>예제 8.1의 금지 거리는 <code>forbidden_task_iff</code>가 일반형으로 준다. <code>task_disjoint</code>는 합법 스케줄에서 같은 엔진의 두 작업이 겹치지 않음을 보인다.</li>
+          <li>표 8.1과 예제 8.1, 연습 문제 8.1의 숫자는 <code>Vliw/Ch08/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">주기 타일 스케줄과 두 하한</span>
+        <p>이 절은 <code>Vliw/Ch08/Periodic.lean</code>에 있다.</p>
+        <ul>
+          <li>타일 N개의 작업 그래프는 타일 하나의 본체를 6장의 <code>LoopBody.unrollN</code>으로 펼친 4장의 그래프다. 정의 8.2는 <code>PeriodicTile</code>이고, <code>periodic_legal_iff_modLegal</code>은 주기 타일 스케줄이 모든 N에서 합법인 것과 6장의 modulo 스케줄이 합법인 것이 같음을 보인다.</li>
+          <li>성질 8.1은 <code>engine_bound</code>다. 본문의 극한 논증을 유한한 셈 <code>engine_bound_finite</code>에서 얻는다. 같은 하한을 6장의 ResMII로 얻는 증명이 <code>resMII_taskMachine</code>과 <code>engine_bound_of_modLegal</code>이다.</li>
+          <li>성질 8.2는 <code>tensor_bound</code>다. 임의의 단계에 대한 일반형이 <code>stage_bound</code>이고, 연습 문제 8.2는 그 단계를 L로 둔 경우다. 엔진 배정이 무엇이든 성립하므로 L과 S가 DMA를 공유해도 성립한다.</li>
+          <li>45와 32가 최적이라는 것은 <code>Examples.lean</code>의 <code>minMakespan_45</code>, <code>minMakespan_32</code>다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">버퍼</span>
+        <p>이 절은 <code>Vliw/Ch08/Buffer.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 8.3은 <code>dataEdges</code>, 정의 8.4는 <code>reuseEdges</code>, 타일 그래프는 <code>tileGraph</code>다.</li>
+          <li>버퍼는 자원이 아니고 검사다. 버퍼 접근 구간의 겹침 검사는 <code>AccessOk</code>이고, <code>accessOk_of_depOk</code>는 재사용 의존을 지키는 스케줄이 이 검사를 통과함을 보인다.</li>
+          <li>수치 실행은 <code>ReadsOwn</code>으로 적는다. 작업은 발행 cycle에 보이는 마지막 완료된 쓰기를 읽는다. <code>readsOwn_of_depOk</code>는 재사용 의존을 지키면 모든 작업이 자기 타일의 값을 읽음을 보이고, <code>Exec.out_eq</code>는 그때 출력이 입력과 엔진 함수가 무엇이든 순차 실행의 값과 같음을 보인다. 구체적인 행렬 계산은 하지 않는다.</li>
+          <li>정의 8.5는 <code>holdIn</code>, <code>holdOut</code>이다. 성질 8.3은 <code>buffer_count_iff</code>와 <code>buffer_count_ceil</code>이고 7장 성질 7.7의 경우로 증명한다. 성질 8.4는 <code>reuse_cycle_bound</code>이고 6장 정리 6.2의 경우다. <code>tile_recMII</code>는 RecMII의 정확한 값을 준다.</li>
+          <li>8.3.1절의 구간 할당은 <code>inHolds_valid</code>와 <code>inHolds_maxLive_le</code>다. 타일 k의 값을 버퍼 k mod B에 두는 배정이 7장의 뜻으로 유효하다.</li>
+          <li>재사용 의존을 뺀 그래프의 스케줄이 (D)와 (R)과 수치 실행을 통과하지만 버퍼 접근 검사에서 걸린다는 것은 <code>Examples.lean</code>의 <code>sNoReuse</code>에 있다. 출력 쪽 edge를 V에서 출발시키는 실수는 버퍼가 하나일 때의 실행에서 겹침으로 나타난다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">실행기와 45, 70, 49</span>
+        <p>이 절은 <code>Vliw/Ch08/Executor.lean</code>에 있다.</p>
+        <ul>
+          <li>알고리즘 8.1은 <code>runTasks</code>이고, 5장의 알고리즘 5.1을 작업 그래프에 돌린 것이다. 타일 그래프에 돌린 것이 <code>tileRun</code>이다.</li>
+          <li><code>tileRun_legal</code>은 실행기의 스케줄이 합법임을, <code>tileRun_nonDelay</code>는 non-delay임을, <code>tileRun_safe</code>는 버퍼 검사 셋을 모두 통과함을 보인다. 작업 시간, 버퍼 수, 타일 수가 무엇이든 성립한다.</li>
+          <li>의사 코드를 그대로 옮긴 사건 기반 실행기는 <code>eventRun</code>이다. <code>eventRun_eq_runTasks</code>는 순환이 없는 그래프에서 이 실행기가 언제나 끝나고, <code>runTasks</code>와 같은 스케줄을 내며, 반복이 2|V|번을 넘지 않음을 보인다. 작업 시간이 1 이상이고 의존이 완료를 기다릴 때의 정리다. <code>eventRun_deadlock_iff</code>는 이 실행기가 교착을 보고하는 것과 5장 방식 실행기가 모든 작업을 놓지 못하는 것이 같음을 보인다. "반복마다 작업 하나 이상이 시작하거나 끝난다"는 첫 반복에서 바로 교착하는 경우만 빼고 성립한다.</li>
+          <li>표 8.2, 그림 8.1과 8.3, 예제 8.4–8.6의 시각은 <code>Examples.lean</code>의 <code>s45</code>, <code>s70</code>, <code>s49</code>에 있다. 70이 버퍼 하나의 최적값이라는 것은 <code>minMakespan_70</code>이다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">49의 최적성</span>
+        <p>이 절은 <code>Vliw/Ch08/Optimal.lean</code>에 있다.</p>
+        <ul>
+          <li>성질 8.5는 <code>shared_minMakespan_49</code>다. 하한은 일반 정리 <code>shared_dma_bound</code>에서 나온다. 작업 시간과 버퍼 수 B, 타일 수 N &gt; B가 무엇이든 모든 합법 스케줄의 완료 시간에 대한 하한이고, B = 3을 넣으면 장 끝 연습문제 4의 44가 나온다.</li>
+          <li>증명의 셈은 <code>engine_work</code> 하나다. 엔진이 어떤 구간에서 하는 일은 그 구간의 길이를 넘지 않는다. cycle마다의 사용량만 세므로 본문이 말하는 대로 작업을 중간에 끊을 수 있어도 같은 셈이 성립하지만, 끊는 실행 자체는 형식화하지 않았다.</li>
+          <li>정의 8.6은 <code>TaskDelays</code>, <code>TaskNonDelay</code>다. <code>taskDelays_iff</code>는 이것이 5장 정의 5.6과 같음을 보인다. 장 끝 연습문제 6의 예는 <code>pq_nonDelay_ge</code>와 <code>pq_minMakespan</code>이다. 모든 non-delay 스케줄이 14 이상인데 최적은 12다.</li>
+          <li>DMA 순서 924개의 전수 계산은 <code>interleavings</code>와 <code>orderMakespan</code>으로 다시 했다. 49를 주는 순서가 하나이고 50을 주는 순서가 다섯이라는 것이 그대로 나온다. 이 계산기가 주어진 순서의 가장 이른 스케줄을 낸다는 증명은 없고, 최적성 증명은 이 계산에 기대지 않는다.</li>
+          <li>예제 8.7과 그림 8.5의 51 스케줄은 <code>Examples.lean</code>의 <code>s51</code>이다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">reader 구간</span>
+        <p>이 절은 <code>Vliw/Ch08/Release.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 8.7은 <code>InReader</code>, <code>InWriter</code>다.</li>
+          <li><code>AccessOk.mono</code>는 reader 구간을 길게 잡은 검사를 통과하는 스케줄이 더 짧게 잡은 검사도 통과함을 보인다. 보수적인 구간이 안전한 쪽이라는 뜻이다. <code>consumed_safe</code>는 input_consumed 가설의 의존을 지키는 스케줄이 그 가설의 접근 검사를 통과함을 보인다.</li>
+          <li>연습 문제 8.5의 조건은 <code>one_input_buffer_iff</code>다. 예제 8.8의 45와 65는 <code>Examples.lean</code>의 <code>s45c2</code>, <code>s65</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">한 단계 위의 레지스터</span>
+        <p>표 8.3의 줄 가운데 정리로 적을 수 있는 것이 <code>Vliw/Ch08/Registers.lean</code>에 있다.</p>
+        <ul>
+          <li><code>tile_resMII</code>와 <code>tile_mii</code>는 타일 본체의 ResMII와 MII를 엔진 부하와 두 재사용 순환으로 적는다.</li>
+          <li><code>inValues_intervals</code>는 입력 버퍼의 보유 구간이 7장의 수명과 같음을 보인다. <code>periodic_buffer_iff</code>는 성질 8.3을 실제 주기 타일 스케줄 위에서 적은 것이다.</li>
+          <li>rotating register와의 비유와 대응이 깨지는 곳은 해석이어서 형식화하지 않았다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

@@ -31,7 +31,7 @@
       <p>이 책의 1장부터 7장까지는 다음 루프 하나를 예제로 쓴다. 8장부터는 같은 생각을 타일 단위 작업으로 넓힌다.</p>
 <pre><code>for (i = 0; i &lt; N; i++)
     y[i] = 3 * x[i] + 7;</code></pre>
-      <p>반복 하나는 연산 네 개가 된다. <code>x[i]</code>를 읽는 load, 3을 곱하는 multiply, 7을 더하는 add, 결과를 <code>y[i]</code>에 쓰는 store다. 반복 i의 연산을 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>, S<sub>i</sub>로 쓴다. 주소 계산, i의 증가, 루프의 비교와 분기는 이 네 연산에 넣지 않는다. 주소는 반복 번호에서 바로 정해지고, 반복 횟수와 분기는 하드웨어가 맡는다고 둔다. 이런 일을 연산으로 적으면 무엇이 달라지는지는 4.1.1절과 부록 B.2절에서 본다.</p>
+      <p>반복 하나는 연산 네 개가 된다. <code>x[i]</code>를 읽는 load, 3을 곱하는 multiply, 7을 더하는 add, 결과를 <code>y[i]</code>에 쓰는 store다. 반복 i의 연산을 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>, S<sub>i</sub>로 쓴다. 주소 계산, i의 증가, 루프의 비교와 분기는 이 네 연산에 넣지 않는다. 주소는 반복 번호에서 바로 정해지고, 반복 횟수와 분기는 하드웨어가 맡는다고 둔다.</p>
       <div class="def"><span class="head">정의 1.1 (연산, operation)</span>
         <p>연산은 실행 유닛 하나가 한 번에 수행하는 일의 단위다.</p>
       </div>
@@ -47,7 +47,7 @@
         </tbody>
       </table></div>
       <p>store에는 다른 연산이 읽는 결과가 없다. store의 1 cycle은 메모리에 쓰기가 끝날 때까지의 시간으로 본다. 연산이 끝나는 시각은 연산을 시작한 cycle에 표 1.1의 수를 더한 것이다.</p>
-      <p>배열 <code>x</code>와 <code>y</code>는 서로 다른 메모리 bank에 있어서, 같은 cycle의 load와 store가 메모리 포트를 두고 다투지 않는다. 이 가정을 바꾸면 무슨 일이 생기는지는 2.5절에서 본다.</p>
+      <p>배열 <code>x</code>와 <code>y</code>는 서로 다른 메모리 bank에 있어서, 같은 cycle의 load와 store가 메모리 포트를 두고 다투지 않는다.</p>
       <p>연산이 유닛에 들어가 실행을 시작하는 것을 발행(issue)이라고 한다. 스케줄링은 연산마다 발행할 cycle을 정하는 일이다. 같은 종류의 유닛이 여럿인 기계에서는 어느 유닛을 쓸지도 함께 정하지만, 예제 기계는 종류마다 유닛이 하나라서 cycle만 정하면 된다.</p>
 
       <h2 id="serial-vs-overlap"><span class="sec">1.2</span>순차 실행과 겹친 실행</h2>
@@ -125,14 +125,6 @@
         <p>위 위젯은 표 1.1의 기계로 이 루프를 실행한다. <strong>알고리즘</strong>을 serial과 list로 바꿔 56과 14를 확인하라. serial은 순차 실행, list는 반복을 겹치는 실행이다. <strong>N</strong>을 1로 줄이면 겹칠 반복이 없으므로 둘 다 7이 된다. <strong>MUL latency</strong>를 5로 올리면 list의 완료 시간이 N + 8이 되는 것도 확인하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 성질 1.1</span>
-        <p>이 절의 주장은 Lean 저장소 <code>vliw-lean</code>에서 모든 N ≥ 1에 대해 증명되어 있다. 기계와 스케줄의 정의는 2장에서 하므로 파일도 2장 디렉터리에 있다.</p>
-        <ul>
-          <li>표 1.1의 기계는 <code>tiny</code>, 예제 루프는 <code>axpy</code>, 표 1.2의 겹친 실행은 <code>overlapped</code>다(<code>Vliw/Ch02/TinyMachine.lean</code>).</li>
-          <li>성질 1.1의 하한 T ≥ N + 6은 <code>axpy_makespan_ge</code>(<code>Bounds.lean</code>), 겹친 실행이 합법이고 정확히 N + 6에 끝난다는 것은 <code>minMakespan_overlapped</code>(<code>Attain.lean</code>)다.</li>
-          <li>56, 14 같은 숫자는 <code>Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="who-decides"><span class="sec">1.3</span>병렬성을 찾고 전달하는 방식</h2>
       <p>표 1.2의 cycle 6에서는 L<sub>6</sub>, M<sub>4</sub>, A<sub>1</sub>, S<sub>0</sub>가 함께 발행된다. 이 넷을 함께 발행해도 된다는 것을 누군가 알아내야 하고, 각 연산을 어느 유닛에 언제 넣을지도 누군가 정해야 한다. 장 첫머리에서 말한 찾는 일과 정하는 일이다. Rau와 Fisher는 찾는 일을 둘로 나누어, ILP를 얻으려면 컴파일러와 하드웨어 가운데 누군가가 다음 세 가지 일을 해야 한다고 정리한다<cite data-ref="rau1993" data-loc="§2, p.9"></cite>.</p>
@@ -160,7 +152,7 @@
       </div>
       <p>out-of-order 프로세서는 수십에서 수백 개의 연산을 창(window)에 담아 두고, 준비된 연산부터 실행해 이 한계를 넘는다. 그만큼 레지스터 이름 바꾸기, 재정렬 버퍼, 준비된 연산을 고르는 회로가 커지고 전력이 든다.</p>
       <p><strong>VLIW</strong>는 세 가지 일을 모두 컴파일러가 미리 한다. 컴파일러는 루프 전체를 보고 표 1.2 같은 시간표를 만들어, cycle마다 시작할 연산들을 한 명령어에 담는다. 하드웨어는 명령어를 받은 그대로 각 유닛에 나눠 주고, 독립성을 다시 확인하지 않는다. 컴파일러는 실행 중의 하드웨어보다 훨씬 넓은 범위, 예컨대 루프 전체를 볼 수 있고, 같은 분석을 한 번만 하면 된다.</p>
-      <p><strong>EPIC</strong>(Explicitly Parallel Instruction Computing)은 Intel과 HP가 IA-64(Itanium)에서 택한 중간 형태다. 컴파일러가 독립인 연산의 묶음과 연산의 유닛 종류를 명령어에 표시하지만, 연산의 지연이 기대와 다르면 하드웨어가 멈춰서 기다린다<cite data-ref="schlansker2000"></cite>. 지연이 어긋날 때 하드웨어가 멈추느냐가 컴파일러에 무엇을 바꾸는지는 3장에서 다룬다.</p>
+      <p><strong>EPIC</strong>(Explicitly Parallel Instruction Computing)은 Intel과 HP가 IA-64(Itanium)에서 택한 중간 형태다. 컴파일러가 독립인 연산의 묶음과 연산의 유닛 종류를 명령어에 표시하지만, 연산의 지연이 기대와 다르면 하드웨어가 멈춰서 기다린다<cite data-ref="schlansker2000"></cite>.</p>
       <div class="aside"><span class="head">곁가지: 비교기 수 W(W − 1)</span>
         <p>연산 j(0 ≤ j &lt; W)가 읽는 레지스터 두 개를, 앞선 연산 i &lt; j가 쓰는 레지스터와 모두 비교하려면 2j번의 비교가 든다. j에 대해 더하면 2(0 + 1 + … + (W − 1)) = W(W − 1)이다. W = 4이면 12, 8이면 56, 16이면 240이다. 여기에 이미 실행 중인 연산과의 비교, 같은 레지스터에 두 연산이 쓰는지의 검사가 더해지며, 이 비교는 매 cycle 일어난다.</p>
       </div>
@@ -199,7 +191,7 @@
       </div>
 
       <h2 id="premises"><span class="sec">1.5</span>정적 스케줄링의 전제와 대가</h2>
-      <p>지금까지의 예제는 컴파일러가 정한 cycle에 연산을 발행하는 고정 시간표를 가정했다. 하드웨어가 값이 준비되었는지 검사하지 않는 기계에서는 이 시간표의 간격을 정확히 지켜야 한다. 이런 기계를 노출 파이프라인(exposed pipeline)이라 하고, 하드웨어가 검사해서 기다려 주는 기계를 interlock을 가진 기계라고 한다. 두 말의 정확한 정의와 둘의 차이는 3장에서 다룬다. 먼저 이 고정 시간표를 만들 때 필요한 정보를 정리한다.</p>
+      <p>지금까지의 예제는 컴파일러가 정한 cycle에 연산을 발행하는 고정 시간표를 가정했다. 하드웨어가 값이 준비되었는지 검사하지 않는 기계에서는 이 시간표의 간격을 정확히 지켜야 한다. 이런 기계를 노출 파이프라인(exposed pipeline)이라 하고, 하드웨어가 검사해서 기다려 주는 기계를 interlock을 가진 기계라고 한다. 먼저 이 고정 시간표를 만들 때 필요한 정보를 정리한다.</p>
       <ol>
         <li><strong>시간과 자원 사용을 안다.</strong> 컴파일러는 연산마다 결과를 언제 읽을 수 있는지, 어떤 자원을 언제 쓰는지 알아야 한다. 노출 파이프라인에서는 하드웨어가 보장하는 간격을 지켜 배치해야 한다.</li>
         <li><strong>대상 기계의 slot 구성과 지연에 맞춘다.</strong> 시간표는 그것을 만든 기계에서만 맞다. 새 기계가 slot 구성이나 지연을 바꾸면 다시 컴파일해야 한다. 지연 차이를 하드웨어가 기다려 맞추는 설계에서는 같은 코드를 실행할 수도 있다.</li>
@@ -210,7 +202,7 @@
       <p>가속기에서는 사정이 다르다. 데이터가 칩 안의 SRAM(scratchpad)에 있으면 접근 지연을 예측하기 쉽다. 컴파일러를 칩과 함께 배포하므로 세대가 바뀌면 다시 컴파일하면 되고, 같은 논문은 TPU가 바이너리 호환 대신 컴파일러 호환을 택했다고 적는다<cite data-ref="jouppi2021"></cite>. 실행 시간의 대부분이 행렬 곱이나 attention 같은 소수의 큰 루프에 몰려 있어, 컴파일러가 루프 전체를 보고 시간을 들여 최적화할 수 있다. 지연을 미리 알 수 없는 DRAM 접근은 비동기 DMA로 분리하고 완료 신호로 동기화한다(9장).</p>
 
       <h2 id="today"><span class="sec">1.6</span>실제 구현: 오늘의 VLIW</h2>
-      <p>표 1.4는 현재 쓰이는 프로세서 가운데 컴파일러가 연산의 발행 시각을 미리 정하고, 공개 자료로 구조를 확인할 수 있는 것들이다. 앞의 넷은 VLIW 명령어를 쓴다. Groq TSP는 VLIW 명령어 형식 때문이 아니라, 모든 연산의 시각을 컴파일러가 정한다는 점 때문에 함께 적었다. 각 구현의 세부는 표의 오른쪽 열에 적은 장에서 다시 다룬다.</p>
+      <p>표 1.4는 현재 쓰이는 프로세서 가운데 컴파일러가 연산의 발행 시각을 미리 정하고, 공개 자료로 구조를 확인할 수 있는 것들이다. 앞의 넷은 VLIW 명령어를 쓴다. Groq TSP는 VLIW 명령어 형식 때문이 아니라, 모든 연산의 시각을 컴파일러가 정한다는 점 때문에 함께 적었다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 1.4 정적으로 스케줄하는 프로세서와 공개 자료</caption>
         <thead><tr><th>구현</th><th>특징</th><th>공개 자료</th><th>다시 보는 곳</th></tr></thead>
@@ -229,7 +221,7 @@
         <li><span class="claim">오해: VLIW와 SIMD는 같은 것이다.</span> 둘은 다른 축이다. SIMD는 연산 하나가 여러 데이터 원소를 처리하는 것이고, VLIW는 서로 다른 연산 여러 개를 한 명령어로 함께 발행하는 것이다. AMD AI Engine과 TPU처럼 VLIW의 한 slot에 SIMD 벡터 연산을 담는 설계가 흔하다.</li>
         <li><span class="claim">오해: 한 명령어의 연산들은 함께 끝난다.</span> 함께 시작할 뿐이다. 표 1.2의 cycle 6 명령어에서 S<sub>0</sub>는 cycle 7에, M<sub>4</sub>는 cycle 9에 결과를 낸다. 컴파일러가 연산마다 지연을 따로 알아야 하는 이유다.</li>
         <li><span class="claim">오해: issue width가 4이면 아무 연산 4개나 함께 발행할 수 있다.</span> slot마다 실을 수 있는 연산 종류가 정해져 있다. 예제 기계에서는 load 두 개도 한 명령어에 담을 수 없다.</li>
-        <li><span class="claim">오해: VLIW 하드웨어는 hazard를 전혀 검사하지 않는다.</span> 어디까지 검사하는지는 ISA마다 다르다. TI C6000은 레지스터 지연을 컴파일러에 노출하지만, Kalray KVX는 레지스터 의존을 하드웨어가 검사해 멈추는 VLIW다<cite data-ref="six2020"></cite>. 이 차이가 컴파일러에 주는 의미는 3장에서 다룬다.</li>
+        <li><span class="claim">오해: VLIW 하드웨어는 hazard를 전혀 검사하지 않는다.</span> 어디까지 검사하는지는 ISA마다 다르다. TI C6000은 레지스터 지연을 컴파일러에 노출하지만, Kalray KVX는 레지스터 의존을 하드웨어가 검사해 멈추는 VLIW다<cite data-ref="six2020"></cite>.</li>
       </ol>
 
       <h2 id="summary">요약</h2>
@@ -277,6 +269,18 @@
 
       <h2 id="next">다음 장으로</h2>
       <p>이 장은 곱셈 결과가 3 cycle 뒤에 준비되고 매 cycle 새 곱셈을 받을 수 있는 기계로 시간표를 만들었다. 결과를 언제 읽을 수 있는가와 유닛을 언제 다시 쓸 수 있는가는 서로 다른 정보이며, 유닛 말고도 함께 쓰는 자원이 있다. 2장은 컴파일러가 기계에 관해 알아야 하는 것을 이 둘로 나누어 정식으로 적고, 시간표가 합법이라는 말의 뜻을 정의한다.</p>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">성질 1.1</span>
+        <p>이 절의 주장은 Lean 저장소 <code>vliw-lean</code>에서 모든 N ≥ 1에 대해 증명되어 있다. 기계와 스케줄의 정의는 2장에서 하므로 파일도 2장 디렉터리에 있다.</p>
+        <ul>
+          <li>표 1.1의 기계는 <code>tiny</code>, 예제 루프는 <code>axpy</code>, 표 1.2의 겹친 실행은 <code>overlapped</code>다(<code>Vliw/Ch02/TinyMachine.lean</code>).</li>
+          <li>성질 1.1의 하한 T ≥ N + 6은 <code>axpy_makespan_ge</code>(<code>Bounds.lean</code>), 겹친 실행이 합법이고 정확히 N + 6에 끝난다는 것은 <code>minMakespan_overlapped</code>(<code>Attain.lean</code>)다.</li>
+          <li>56, 14 같은 숫자는 <code>Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

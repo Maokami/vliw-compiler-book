@@ -57,14 +57,6 @@ for (r, t), n ∈ occ:                          # 조건 (R)
         <p>예제 10.1의 기계에서 곱셈 다음 덧셈을 발행할 수 없는 간격은 무엇인가? 스케줄러의 자원 예약 절차가 WB 예약을 빠뜨렸을 때, 스케줄러 자신의 장부로 하는 검사와 알고리즘 10.1은 각각 어떤 답을 내는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 독립 검사기</span>
-        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch10/Checker.lean</code>에 있다.</p>
-        <ul>
-          <li>알고리즘 10.1은 실행되는 함수 <code>DepGraph.schedCheck</code>다. <code>DepGraph.schedCheck_iff</code>는 이 함수가 통과시키는 스케줄이 정의 2.8의 합법 스케줄과 정확히 같음을 보인다. 스케줄을 연산에서 자연수로 가는 함수로 적으므로 알고리즘의 첫 줄은 형이 보장한다.</li>
-          <li>성질 10.1은 <code>compile_legal</code>이다. 스케줄러가 어떤 함수이든, 검사기를 통과하지 못하면 합법인 다른 스케줄을 쓰는 컴파일러의 출력은 합법이다. 그 다른 스케줄로 5장의 직렬 스케줄을 쓰는 경우가 <code>compile_serial_legal</code>이다.</li>
-          <li>예제 10.1과 연습 문제 10.1의 숫자는 <code>Vliw/Ch10/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="guarantees"><span class="sec">10.2</span>검사마다 다른 보장</h2>
       <p>10.1절의 검사기는 주어진 의존 그래프에 대해 (D)와 (R)만 본다. 그래프가 프로그램의 의미를 빠짐없이 담았는지, 결과 값이 맞는지는 보지 않는다. 그래서 "검사를 통과했다"는 말은 어떤 검사를 통과했는지 함께 말해야 뜻이 정해진다.</p>
@@ -105,19 +97,11 @@ for (r, t), n ∈ occ:                          # 조건 (R)
           <tr><td>6. 계획은 그대로, DMA 시간만 증가</td><td>타임라인(토큰)</td><td>L0 완료 9 &gt; T0 시작 4</td></tr>
         </tbody>
       </table></div>
-      <p>각 손상은 표에 적힌 조건을 어기는 입력을 구성해 시험한다. 손상 실험이 증명하는 것은 좁다. 검사기가 이 여섯 입력을 거부한다는 것뿐이다. 손상 5가 그 경계를 보여 준다. 재사용 의존을 뺀 스케줄이 거부된 이유는 L2와 T0의 실행 구간이 마침 겹쳤기 때문이다. 구간이 겹치지 않게 손상을 만들면 결과가 달라지며, 10.6절이 그 경우를 다룬다.</p>
+      <p>각 손상은 표에 적힌 조건을 어기는 입력을 구성해 시험한다. 손상 실험이 증명하는 것은 좁다. 검사기가 이 여섯 입력을 거부한다는 것뿐이다. 손상 5가 그 경계를 보여 준다. 재사용 의존을 뺀 스케줄이 거부된 이유는 L2와 T0의 실행 구간이 마침 겹쳤기 때문이다. 구간이 겹치지 않게 손상을 만들면 결과가 달라진다.</p>
       <div class="practice"><span class="head">연습 문제 10.2</span>
         <p>다음 중 차분 실행만으로 잡을 수 없는 것은? (가) 같은 bank를 두 연산이 같은 cycle에 쓰는 스케줄 (나) 상수 바꾸기(원본을 reference로 사용) (다) 기계 모델과 실제 하드웨어의 지연 차이</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 검사마다 다른 보장</span>
-        <p>이 절은 <code>Vliw/Ch10/Guarantee.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 10.2는 <code>Guarantees</code>다. 표 10.1의 줄은 2–9장의 검사기에 대한 정리로 적었다. 첫 줄이 <code>schedCheck_guarantee</code>이고, 그 줄의 신뢰 기반을 가정으로 적은 정리가 <code>schedCheck_semantic</code>이다. 의존 추출이 모든 의존을 계약의 지연 이상으로 담고 하드웨어가 계약이 허락하는 cycle에 기록하면, 검사기를 통과한 스케줄은 순차 실행과 같은 값을 낸다.</li>
-          <li>정의 10.3은 <code>corruptionTest</code>다. 모든 스케줄을 통과시키는 검사기가 이 시험에서 걸린다는 것이 <code>acceptAll_fails</code>다.</li>
-          <li>표 10.2의 손상 여섯 개는 <code>Examples.lean</code>에 있다. 손상 3과 4는 표에 적은 프로그램으로 확인했다. 손상 2에서는 LD와 함께 bank0도 넘친다.</li>
-        </ul>
-      </div>
 
       <h2 id="tv"><span class="sec">10.3</span>Translation validation</h2>
       <p>10.2절의 스케줄 검사는 스케줄을 의존 그래프에 대해 검사할 뿐, 원래 프로그램과 같은 의미인지는 보지 않는다. 차분 실행은 의미를 보지만 시험한 입력에서만 본다. 모든 입력에서 의미가 같다고 말하려면 의미를 먼저 정해야 한다.</p>
@@ -148,14 +132,6 @@ for (r, t), n ∈ occ:                          # 조건 (R)
         <p>interlock VLIW용 translation validator를 노출 파이프라인 기계에 그대로 쓰면 무엇을 놓칠 수 있는가? 놓치는 스케줄의 예를 3장의 예제로 하나 들어라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — translation validation</span>
-        <p>이 절은 <code>Vliw/Ch10/Validation.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 10.4는 <code>Preserves</code>와 <code>Refines</code>, 정의 10.5는 <code>validated</code>와 <code>validated_correct</code>다.</li>
-          <li>스케줄링 검사기 <code>Code.schedValidate</code>는 원래 프로그램에서 4장의 의존성 그래프를 다시 만들어 (D)를 본다. <code>Code.schedValidate_sound</code>는 이 검사기를 통과한 스케줄이 의미를 보존함을 보이고, 4장의 정리에서 나온다. 두 block을 기호 실행으로 비교하는 검사기는 만들지 않았다.</li>
-          <li>투기 load의 예는 <code>hoisted_not_refines</code>와 <code>deferred_preserves</code>다. 연습 문제 10.3의 검사기는 <code>Code.orderValidate</code>다.</li>
-        </ul>
-      </div>
 
       <h2 id="bounds"><span class="sec">10.4</span>하한과 최적성</h2>
       <p>10.1–10.3절은 스케줄이 맞다는 주장을 다뤘다. 이제 좋다는 주장이다. 5장의 greedy-trap에서 list scheduler는 8 cycle을 낸다. 이 숫자 하나로는 좋은지 나쁜지 말할 수 없다.</p>
@@ -207,15 +183,6 @@ for (r, t), n ∈ occ:                          # 조건 (R)
         <p>곱셈기의 점유가 3이면 경로·자원 하한과 LB<sub>MUL</sub>은 각각 얼마인가? list는 12, 탐색 결과는 11이다. 어느 하한이 최적값과 같은가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 하한</span>
-        <p>이 절은 <code>Vliw/Ch10/Bound.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 10.6은 <code>DepGraph.IsLowerBound</code>다. <code>optimal_of_lowerBound</code>는 하한과 완료 시간이 같은 합법 스케줄이 최적임을 보인다. <code>not_lowerBound_of_legal</code>은 완료 시간이 더 작은 합법 스케줄이 있으면 그 값이 하한이 아님을 보인다.</li>
-          <li>성질 10.2는 <code>DepGraph.res_path_bound</code>다. 그래프, 기계, 용량 1인 자원, offset, 점유 길이가 무엇이든 성립한다.</li>
-          <li>성질 5.5(나)는 같은 논증을 쓰지만 스케줄에 따라 달라지는 값으로 완료 시간을 묶으므로, 성질 10.2의 경우로 적지는 않았다.</li>
-          <li>greedy-trap의 하한 6, 7, 7과 타일 예제의 11, 45, 49는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="exact"><span class="sec">10.5</span>정확 탐색</h2>
       <p>10.4절의 결합 하한은 greedy-trap에서 7을 보였지만, 7인 스케줄이 실제로 있는지는 말하지 않는다. 또 문제마다 맞춤 하한을 손으로 찾을 수는 없다. 하한과 상한 사이를 기계적으로 좁히는 방법이 탐색이다.</p>
@@ -300,18 +267,9 @@ return optimal(U)                                       # 더 짧은 H는 모두
       <div class="def"><span class="head">정의 10.8 (탐색 결과의 상태)</span>
         <p>정확 탐색의 결과는 다음 넷 중 하나다. <strong>optimal</strong>: 해와, 더 짧은 모든 H(또는 더 작은 모든 II)의 불가능 증명을 가졌다. <strong>feasible</strong>: 해와 그보다 작은 증명된 하한을 가졌고, 최적은 [lower, upper] 안에 있다. <strong>infeasible</strong>: 이 H(또는 II)에 해가 없다는 증명을 가졌다. <strong>unknown</strong>: 이 H에 대해 해도 불가능 증명도 없다.</p>
       </div>
-      <p>앞의 둘은 탐색 전체에 대한 주장이고, 뒤의 둘은 horizon 하나의 판정 F(H)에 대한 주장이다. 표 10.3의 budget_exhausted는 검사 통과 해를 유지하므로 feasible이다. unknown은 infeasible이 아니다. 시간 제한 안에 해를 찾지 못한 solver의 기록으로 "이 루프는 II = k가 불가능하다"는 보고서를 쓰면 unknown이 infeasible로 둔갑한다. 예산의 단위도 결과의 의미를 바꾼다. 고정한 탐색 순서에서 node 수로 세면 같은 입력에서 늘 같은 결과가 나오지만, wall-clock 시간으로 끊으면 기계 부하에 따라 같은 소스가 다른 코드로 컴파일될 수 있다. Peano가 이 문제를 어떻게 피하는지는 10.7.3절에서 본다.</p>
+      <p>앞의 둘은 탐색 전체에 대한 주장이고, 뒤의 둘은 horizon 하나의 판정 F(H)에 대한 주장이다. 표 10.3의 budget_exhausted는 검사 통과 해를 유지하므로 feasible이다. unknown은 infeasible이 아니다. 시간 제한 안에 해를 찾지 못한 solver의 기록으로 "이 루프는 II = k가 불가능하다"는 보고서를 쓰면 unknown이 infeasible로 둔갑한다. 예산의 단위도 결과의 의미를 바꾼다. 고정한 탐색 순서에서 node 수로 세면 같은 입력에서 늘 같은 결과가 나오지만, wall-clock 시간으로 끊으면 기계 부하에 따라 같은 소스가 다른 코드로 컴파일될 수 있다.</p>
       <p>하한이 약하면 그 대가를 탐색이 치른다. greedy-trap에서는 약한 하한 6의 비용이 node 4개라 작다. 곱셈기의 점유를 3으로 바꾸면 list는 12, 자원 하한은 MUL 수요 3·3 = 9, 탐색 결과는 11이고 node 2712개가 든다. horizon별로 나누면 H = 9 반박에 467개, H = 10 반박에 1328개, H = 11에서 해를 찾는 데 917개다. LB<sub>MUL</sub> = 1 + 2·3 + 4 = 11로 시작하면 앞의 두 horizon을 건너뛰어 node의 약 3분의 2가 사라진다. 하한을 강하게 하는 일과 탐색을 빠르게 하는 일은 같은 일이다.</p>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — horizon 탐색</span>
-        <p>이 절은 <code>Vliw/Ch10/Search.lean</code>에 있다.</p>
-        <ul>
-          <li>알고리즘 10.2는 실행되는 함수 <code>DepGraph.horizonSearch</code>다. node 예산이 무엇이든 끝난다.</li>
-          <li>탐색의 답은 모두 정리다. <code>DepGraph.dfsTop_found</code>는 찾은 스케줄이 합법이고 horizon 안에 끝남을, <code>DepGraph.dfsTop_fail</code>은 탐색이 실패하면 그 horizon 안에 끝나는 합법 스케줄이 없음을 보인다. <code>DepGraph.horizonSearch_optimal</code>은 optimal이라는 답이 최소 완료 시간임을, <code>DepGraph.horizonSearch_exhausted</code>는 예산이 다한 답의 하한이 증명된 하한임을 보인다.</li>
-          <li>탐색의 세부는 본문의 알고리즘 10.2와 같다. 후보는 작은 cycle부터 시도하고, 검사를 통과하든 못하든 후보 하나가 node 하나이며, 예산은 후보를 시도하기 전에 본다. 이 규칙으로 본문의 node 수가 모두 그대로 나온다.</li>
-          <li>4, 27, 31, 표 10.3, 2712와 그림 10.3의 기록은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h3 id="ilp"><span class="sec">10.5.1</span>time-indexed 정수 계획</h3>
       <p>위의 깊이 우선 탐색은 작은 그래프에서만 버틴다. 실제 연구와 구현은 문제를 solver의 언어로 옮긴다. 같은 greedy-trap을 정수 계획, CP, SAT/SMT로 차례로 써 본다. 첫째는 정수 계획법(integer programming)이다.</p>
@@ -358,15 +316,6 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
         <p>H = 8에서 greedy-trap의 창을 쓰면 정수 계획의 변수는 몇 개인가? 변수가 늘면 탐색이 꼭 어려워지는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — time-indexed 정수 계획</span>
-        <p>이 절은 <code>Vliw/Ch10/TimeIndexed.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 10.9의 정수 계획은 0과 1의 배정에 대한 조건 <code>DepGraph.IlpSol</code>로 적었다. <code>DepGraph.feasible_iff_ilp</code>는 이 계획의 해가 있는 것과 horizon 안에 끝나는 합법 스케줄이 있는 것이 같음을 보인다. solver는 만들지 않았다.</li>
-          <li>예제 10.4의 LP 완화가 H = 6에서 해가 없다는 것은 <code>gt_lp6</code>이다. 분모가 무엇이든 분수 해가 없다.</li>
-          <li>의존 조건의 세 꼴이 0-1 해 위에서 같다는 것은 <code>cumDep_iff</code>와 <code>clauseDep_iff</code>다. 누적합 꼴의 LP 완화가 같거나 더 좁다는 비교는 형식화하지 않았다.</li>
-          <li>예제 10.4의 23, 63, 27과 연습 문제 10.5의 32는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="gap"><span class="sec">10.6</span>검사기의 허점: 구간 겹침과 값 수명</h2>
       <p>10.5절의 탐색이 찾은 해도 검사기를 거쳐서야 쓰인다. 탐색기는 찾은 스케줄을 알고리즘 10.1로 다시 검사하고, 10.7.3절의 Peano도 solver의 답을 다시 검사한다. 그러니 최적성의 주장도 검사기가 옳다는 데 기댄다. 그런데 10.2절의 손상 5에서 재사용 의존을 뺀 스케줄이 거부된 이유는 L2와 T0의 실행 구간이 마침 겹쳤기 때문이었다. 구간이 겹치지 않는 경우를 만들어 본다. 토큰·엔진·구간 겹침만 확인하는 검사기를 생각하자. 이 검사기는 세 가지를 본다. 모든 완료 토큰이 소비자보다 먼저 오는지, 한 엔진에서 두 작업이 겹치지 않는지, 그리고 같은 버퍼에 접근하고 적어도 한쪽이 쓰는 두 작업의 실행 구간이 겹치지 않는지다. 셋째 검사가 비교하는 것은 두 작업의 실행 구간이며, 버퍼 값이 보존되어야 하는 전체 수명이 아니다.</p>
@@ -437,15 +386,6 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
         <p>알고리즘 10.3을 구현하다가 live의 끝을 reader의 끝이 아니라 시작으로 잘못 계산했다. gap 타임라인은 여전히 거부되는가? 이 버그를 드러내는 타임라인을 만들어라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 구간 겹침과 값 수명</span>
-        <p>이 절은 <code>Vliw/Ch10/Lifetime.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 10.10은 <code>liveEnd</code>, 알고리즘 10.3은 실행되는 함수 <code>lifeIssues</code>다. <code>lifeIssues_eq_nil_iff</code>는 이 함수가 아무것도 보고하지 않는 것과 값 수명 조건 <code>ValueLifeOk</code>가 성립하는 것이 같음을 보인다.</li>
-          <li>성질 10.3은 <code>tile_valueLifeOk</code>다. 8장의 타일 그래프에서 완료 토큰을 지키는 타임라인은 값 수명 검사를 통과한다. 버퍼 수, 타일 수, 작업마다의 시간이 무엇이든 성립하고, 9장 성질 9.2의 경로 가정에서 나온다.</li>
-          <li><code>bufOk_of_valueLifeOk</code>는 완료 토큰을 지키는 타임라인에서 값 수명 검사가 구간 겹침 검사를 함의함을 보인다. 역은 성립하지 않고, 예제 10.5의 타임라인이 그 예다.</li>
-          <li>표 10.5의 일곱 줄과 예제 10.5의 30, [0, 14), [0, 10)은 <code>Examples.lean</code>의 <code>gapTimeline</code>에 있다. 연습 문제 10.6의 타임라인은 풀이에 적은 것이다.</li>
-        </ul>
-      </div>
 
       <h2 id="implementations"><span class="sec">10.7</span>실제 구현: 검증된 스케줄러와 최적 스케줄러</h2>
       <p>이 장의 두 주장은 실제 구현에서 서로 다른 자리에 놓인다. CompCert-KVX는 맞다는 주장을 증명하고 좋다는 주장은 휴리스틱에 맡긴다. Unison은 모델 안의 최적을 주장한다. Peano는 휴리스틱을 기본으로 두고 solver를 좁은 경우에만 부른다. 상용 컴파일러에서 두 방식을 비교한 연구도 있다.</p>
@@ -553,6 +493,70 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
 
       <h2 id="next">다음 장으로</h2>
       <p>이 책은 루프 하나와 작은 기계에서 출발해 기계 모델, 스케줄링, 레지스터, 가속기의 작업과 버퍼, 그리고 그 결과를 믿는 근거까지 왔다. 각 장의 "실제 구현" 절은 같은 개념이 LLVM, GCC, Peano, MLIR-AIR, CompCert, Unison에서 어떤 모양인지 따로따로 보았다. 그렇다면 이 구현들과 최근 연구를 한 지도 위에 놓으면 어디가 비어 있고, 새 가속기의 컴파일러를 검토할 때 무엇부터 읽어야 하는가? 11장은 공개 구현과 연구를 이 책의 도구로 다시 정리하고 읽기 계획을 세운다.</p>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">독립 검사기</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch10/Checker.lean</code>에 있다.</p>
+        <ul>
+          <li>알고리즘 10.1은 실행되는 함수 <code>DepGraph.schedCheck</code>다. <code>DepGraph.schedCheck_iff</code>는 이 함수가 통과시키는 스케줄이 정의 2.8의 합법 스케줄과 정확히 같음을 보인다. 스케줄을 연산에서 자연수로 가는 함수로 적으므로 알고리즘의 첫 줄은 형이 보장한다.</li>
+          <li>성질 10.1은 <code>compile_legal</code>이다. 스케줄러가 어떤 함수이든, 검사기를 통과하지 못하면 합법인 다른 스케줄을 쓰는 컴파일러의 출력은 합법이다. 그 다른 스케줄로 5장의 직렬 스케줄을 쓰는 경우가 <code>compile_serial_legal</code>이다.</li>
+          <li>예제 10.1과 연습 문제 10.1의 숫자는 <code>Vliw/Ch10/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">검사마다 다른 보장</span>
+        <p>이 절은 <code>Vliw/Ch10/Guarantee.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 10.2는 <code>Guarantees</code>다. 표 10.1의 줄은 2–9장의 검사기에 대한 정리로 적었다. 첫 줄이 <code>schedCheck_guarantee</code>이고, 그 줄의 신뢰 기반을 가정으로 적은 정리가 <code>schedCheck_semantic</code>이다. 의존 추출이 모든 의존을 계약의 지연 이상으로 담고 하드웨어가 계약이 허락하는 cycle에 기록하면, 검사기를 통과한 스케줄은 순차 실행과 같은 값을 낸다.</li>
+          <li>정의 10.3은 <code>corruptionTest</code>다. 모든 스케줄을 통과시키는 검사기가 이 시험에서 걸린다는 것이 <code>acceptAll_fails</code>다.</li>
+          <li>표 10.2의 손상 여섯 개는 <code>Examples.lean</code>에 있다. 손상 3과 4는 표에 적은 프로그램으로 확인했다. 손상 2에서는 LD와 함께 bank0도 넘친다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">translation validation</span>
+        <p>이 절은 <code>Vliw/Ch10/Validation.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 10.4는 <code>Preserves</code>와 <code>Refines</code>, 정의 10.5는 <code>validated</code>와 <code>validated_correct</code>다.</li>
+          <li>스케줄링 검사기 <code>Code.schedValidate</code>는 원래 프로그램에서 4장의 의존성 그래프를 다시 만들어 (D)를 본다. <code>Code.schedValidate_sound</code>는 이 검사기를 통과한 스케줄이 의미를 보존함을 보이고, 4장의 정리에서 나온다. 두 block을 기호 실행으로 비교하는 검사기는 만들지 않았다.</li>
+          <li>투기 load의 예는 <code>hoisted_not_refines</code>와 <code>deferred_preserves</code>다. 연습 문제 10.3의 검사기는 <code>Code.orderValidate</code>다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">하한</span>
+        <p>이 절은 <code>Vliw/Ch10/Bound.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 10.6은 <code>DepGraph.IsLowerBound</code>다. <code>optimal_of_lowerBound</code>는 하한과 완료 시간이 같은 합법 스케줄이 최적임을 보인다. <code>not_lowerBound_of_legal</code>은 완료 시간이 더 작은 합법 스케줄이 있으면 그 값이 하한이 아님을 보인다.</li>
+          <li>성질 10.2는 <code>DepGraph.res_path_bound</code>다. 그래프, 기계, 용량 1인 자원, offset, 점유 길이가 무엇이든 성립한다.</li>
+          <li>성질 5.5(나)는 같은 논증을 쓰지만 스케줄에 따라 달라지는 값으로 완료 시간을 묶으므로, 성질 10.2의 경우로 적지는 않았다.</li>
+          <li>greedy-trap의 하한 6, 7, 7과 타일 예제의 11, 45, 49는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">horizon 탐색</span>
+        <p>이 절은 <code>Vliw/Ch10/Search.lean</code>에 있다.</p>
+        <ul>
+          <li>알고리즘 10.2는 실행되는 함수 <code>DepGraph.horizonSearch</code>다. node 예산이 무엇이든 끝난다.</li>
+          <li>탐색의 답은 모두 정리다. <code>DepGraph.dfsTop_found</code>는 찾은 스케줄이 합법이고 horizon 안에 끝남을, <code>DepGraph.dfsTop_fail</code>은 탐색이 실패하면 그 horizon 안에 끝나는 합법 스케줄이 없음을 보인다. <code>DepGraph.horizonSearch_optimal</code>은 optimal이라는 답이 최소 완료 시간임을, <code>DepGraph.horizonSearch_exhausted</code>는 예산이 다한 답의 하한이 증명된 하한임을 보인다.</li>
+          <li>탐색의 세부는 본문의 알고리즘 10.2와 같다. 후보는 작은 cycle부터 시도하고, 검사를 통과하든 못하든 후보 하나가 node 하나이며, 예산은 후보를 시도하기 전에 본다. 이 규칙으로 본문의 node 수가 모두 그대로 나온다.</li>
+          <li>4, 27, 31, 표 10.3, 2712와 그림 10.3의 기록은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">time-indexed 정수 계획</span>
+        <p>이 절은 <code>Vliw/Ch10/TimeIndexed.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 10.9의 정수 계획은 0과 1의 배정에 대한 조건 <code>DepGraph.IlpSol</code>로 적었다. <code>DepGraph.feasible_iff_ilp</code>는 이 계획의 해가 있는 것과 horizon 안에 끝나는 합법 스케줄이 있는 것이 같음을 보인다. solver는 만들지 않았다.</li>
+          <li>예제 10.4의 LP 완화가 H = 6에서 해가 없다는 것은 <code>gt_lp6</code>이다. 분모가 무엇이든 분수 해가 없다.</li>
+          <li>의존 조건의 세 꼴이 0-1 해 위에서 같다는 것은 <code>cumDep_iff</code>와 <code>clauseDep_iff</code>다. 누적합 꼴의 LP 완화가 같거나 더 좁다는 비교는 형식화하지 않았다.</li>
+          <li>예제 10.4의 23, 63, 27과 연습 문제 10.5의 32는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">구간 겹침과 값 수명</span>
+        <p>이 절은 <code>Vliw/Ch10/Lifetime.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 10.10은 <code>liveEnd</code>, 알고리즘 10.3은 실행되는 함수 <code>lifeIssues</code>다. <code>lifeIssues_eq_nil_iff</code>는 이 함수가 아무것도 보고하지 않는 것과 값 수명 조건 <code>ValueLifeOk</code>가 성립하는 것이 같음을 보인다.</li>
+          <li>성질 10.3은 <code>tile_valueLifeOk</code>다. 8장의 타일 그래프에서 완료 토큰을 지키는 타임라인은 값 수명 검사를 통과한다. 버퍼 수, 타일 수, 작업마다의 시간이 무엇이든 성립하고, 9장 성질 9.2의 경로 가정에서 나온다.</li>
+          <li><code>bufOk_of_valueLifeOk</code>는 완료 토큰을 지키는 타임라인에서 값 수명 검사가 구간 겹침 검사를 함의함을 보인다. 역은 성립하지 않고, 예제 10.5의 타임라인이 그 예다.</li>
+          <li>표 10.5의 일곱 줄과 예제 10.5의 30, [0, 14), [0, 10)은 <code>Examples.lean</code>의 <code>gapTimeline</code>에 있다. 연습 문제 10.6의 타임라인은 풀이에 적은 것이다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

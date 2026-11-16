@@ -248,16 +248,9 @@
       </figure>
       <p>그림의 반복들은 모두 같은 모양 {L: 0, M: 2, A: 5, S: 6}을 1 cycle씩 밀어 놓은 것이다. 그 모양과 간격만 알면 32개 연산의 시간표 전체를 다시 만들 수 있고, 펼친 list 스케줄과 같은 14 cycle에 끝난다. 다음 절은 이 관찰을 정의로 적는다.</p>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — software pipelining</span>
-        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch06/Pipelining.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 6.1의 "반복이 겹친다"는 <code>Overlaps</code>다. <code>expand_overlaps_iff</code>는 modulo 스케줄에서 겹침 여부가 반복 번호와 무관하게 반복 하나의 모양으로 정해짐을 보인다.</li>
-          <li>예제 6.1의 7, 2.5, 1.5와 그림 6.1의 묶음 일곱 개, 32개 연산, 14 cycle은 <code>Vliw/Ch06/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="definition"><span class="sec">6.2</span>modulo 스케줄과 그 합법성</h2>
-      <p>반복 하나의 시간표를 s = {L: 0, M: 2, A: 5, S: 7}, 시작 간격을 II = 2로 두면 각 반복의 발행 시각은 다음과 같다. x와 y가 같은 bank에 있을 때의 스케줄이며, 예제 6.2에서 다시 본다. 다음 반복은 앞 반복이 끝나기 전에 시작하지만, 반복 안의 연산 간격은 같다.</p>
+      <p>반복 하나의 시간표를 s = {L: 0, M: 2, A: 5, S: 7}, 시작 간격을 II = 2로 두면 각 반복의 발행 시각은 다음과 같다. x와 y가 같은 bank에 있을 때의 스케줄이며, 다음 반복은 앞 반복이 끝나기 전에 시작하지만, 반복 안의 연산 간격은 같다.</p>
       <div class="tbl-wrap"><table>
         <thead><tr><th>반복</th><th class="num">L</th><th class="num">M</th><th class="num">A</th><th class="num">S</th></tr></thead>
         <tbody><tr><td>0</td><td class="num">0</td><td class="num">2</td><td class="num">5</td><td class="num">7</td></tr><tr><td>1</td><td class="num">2</td><td class="num">4</td><td class="num">7</td><td class="num">9</td></tr><tr><td>2</td><td class="num">4</td><td class="num">6</td><td class="num">9</td><td class="num">11</td></tr></tbody>
@@ -298,16 +291,6 @@
         <p>예제 루프를 II = 2, s = {L: 0, M: 2, A: 5, S: 6}으로 둔다(bank 분리). 각 연산의 stage와 SC, MRT의 issue 줄을 구하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — modulo 스케줄의 합법성</span>
-        <p>이 절은 <code>Vliw/Ch06/ModSched.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 6.2는 반복 몸체 <code>LoopBody</code>, 펼친 스케줄 <code>expand</code>, 그리고 <code>stage</code>, <code>row</code>, <code>stageCount</code>다. 정의 6.3은 <code>mrt</code>다.</li>
-          <li>조건 (DII)와 (RII)는 <code>DepII</code>와 <code>ResII</code>, 둘을 합친 것이 <code>ModLegal</code>이고 판정 함수와의 일치는 <code>modCheck_iff</code>다.</li>
-          <li>성질 6.1은 <code>modulo_legal_iff</code>다. 새 합법성을 정의하지 않고, 반복을 N번 펼친 4장의 그래프가 모든 N ≥ 1에서 합법인 것이 (DII)와 (RII)가 성립하는 것과 같다고 증명한다. <code>unrollN_legal_ch2</code>가 이를 2장의 합법성으로 옮긴다.</li>
-          <li><code>axpy_legal_of_modLegal</code>는 예제 루프에서 2장의 "겹친 스케줄은 모든 N에서 합법"을 modulo 스케줄 하나의 검사에서 다시 얻는다.</li>
-          <li>예제 6.2의 MRT, 예제 6.3의 곱셈기 점유, 연습 문제 6.1은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="bounds"><span class="sec">6.3</span>시작 간격의 하한</h2>
       <p>같은 bank를 쓰는 예제는 반복 하나마다 load와 store, 두 번의 접근이 필요하다. bank가 cycle당 한 번만 처리한다면 반복을 평균 2 cycle보다 자주 시작할 수 없다. 이것이 자원에서 나오는 하한이다.</p>
@@ -352,16 +335,6 @@
         <p>edge가 a → b ⟨2, 0⟩, b → c ⟨3, 0⟩, c → a ⟨1, 2⟩, b → b ⟨3, 1⟩인 루프의 RecMII를 구하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 시작 간격의 하한</span>
-        <p>이 절은 <code>Vliw/Ch06/Bounds.lean</code>에 있다.</p>
-        <ul>
-          <li>정리 6.1은 <code>resMII</code>와 <code>resMII_le</code>다. 정리 6.2는 <code>recurrence_bound</code>이고, 거리 0인 양의 순환이 있으면 modulo 스케줄이 없다는 것은 <code>no_modSched_of_zero_cycle</code>이다.</li>
-          <li>성질 6.2는 <code>bfCheck_iff</code>다. |V|번 완화하는 검사가 "양의 순환이 없다"와 정확히 같음을 양방향으로 증명한다. 가정은 edge의 양 끝이 몸체의 연산이라는 것이다.</li>
-          <li><code>recMII</code>는 순환을 나열하지 않고 이 검사로 계산한다. <code>recMII_spec</code>은 그 값이 본문의 정의, 곧 순환에 대한 ⌈L/D⌉의 최댓값과 같음을 보인다.</li>
-          <li><code>mii_le</code>는 합법인 모든 modulo 스케줄에서 MII ≤ II임을 보인다. 예제 6.4에서 II = 2가 어떤 s로도 불가능하다는 것은 <code>ex64_no_II2</code>다.</li>
-          <li>표 6.1의 다섯 행은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="ims"><span class="sec">6.4</span>배치 알고리즘: 반복 modulo 스케줄링</h2>
       <p>6.3절의 하한은 II를 max(1, MII)에서 찾기 시작하라고 말한다. 남은 일은 주어진 II에서 (D<sub>II</sub>)와 (R<sub>II</sub>)를 함께 만족하는 s를 찾는 것이다. 가장 단순한 방법은 5.2절에서 언급한 Aho 외의 연산 단위 판을 옮기는 것이다. cycle 단위 알고리즘 5.1과 달리 연산을 우선순위 순으로 한 번씩 보며, 이미 배치된 이웃이 허락하는 구간에서 MRT가 비어 있는 가장 이른 cycle에 놓고, 놓을 곳이 없으면 II를 1 올린다. 예제 6.5는 이 방법이 실패하는 경우다.</p>
@@ -402,16 +375,6 @@ loop:
         <p>같은 bank의 예제 루프(예제 6.2)를 II = 2에서 IMS로 손으로 돌려라. 높이는 정의 4.6으로 계산하고(모든 edge의 거리가 0이므로 II와 무관하다), 축출이 일어나는지 확인하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 알고리즘 6.1</span>
-        <p>이 절은 <code>Vliw/Ch06/IMS.lean</code>에 있다. 알고리즘 6.1은 실제로 실행되는 함수 <code>ims</code>다.</p>
-        <ul>
-          <li><code>ims_legal</code>은 <code>ims</code>가 스케줄을 돌려주면 그것이 합법이고 II ≥ MII임을 증명한다. 예산 안에 찾지 못하면 결과가 없다.</li>
-          <li><code>imsTrace</code>는 배치마다 고른 cycle과 쫓겨난 연산을 기록한다. 예제 6.6의 과정과 예제 6.4의 II = 2에서 예산이 바닥나는 과정을 <code>Examples.lean</code>에서 이것으로 확인한다.</li>
-          <li>예제 6.5의 단순한 방법은 <code>naiveSched</code>이고 <code>naiveSched_legal</code>이 합법성을 보인다.</li>
-          <li>후보를 II개만 보면 되는 이유는 <code>pmrt_set_add_II</code>다. 연산을 t + II에 놓은 MRT는 t에 놓은 것과 같다.</li>
-          <li>쫓아낼 "자원이 충돌하는 연산"은 Lean에서 넘친 MRT 칸을 쓰는 다른 연산 모두로 정했고, 본문의 과정은 그대로 나온다.</li>
-        </ul>
-      </div>
 
       <h2 id="sms"><span class="sec">6.5</span>Swing modulo scheduling: 순서로 수명을 줄이기</h2>
       <p>IMS는 축출로 순서의 실수를 고친다. 그러나 IMS가 연산을 Estart부터, 곧 가능한 한 이르게 놓는다는 점은 다른 비용을 남긴다. 값이 일찍 만들어지고 늦게 읽히면 그 사이에 레지스터를 붙잡는다. modulo 스케줄에서 긴 수명은 겹친 반복들의 값이 동시에 살아 있는 수를 늘리므로 레지스터 수로 곧바로 이어진다(7장).</p>
@@ -443,15 +406,6 @@ loop:
         <p>예제 6.7의 두 배치에서 Lz의 수명 [a, b)를 발행 계약, LEQ 계약, EQ 계약(정의 7.2)으로 각각 구하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — Swing modulo scheduling</span>
-        <p>이 절은 <code>Vliw/Ch06/Swing.lean</code>에 있다.</p>
-        <ul>
-          <li>배치는 <code>sms</code>이고 <code>sms_legal</code>이 결과의 합법성을 증명한다.</li>
-          <li>순서는 <code>swingOrder</code>다. 본문은 순서가 만족할 목표만 말하므로 이 함수는 그 목표에 맞춘 단순한 구성이다. 이 순서가 실제로 보장하는 것은 <code>Vliw/Ch06/SwingOrder.lean</code>에 있다. 순서는 연산의 순열이고(<code>swingOrder_perm</code>), 순환 위의 연산이 모두 앞에 온다(<code>swingOrder_recurrenceFirst</code>). 순환이 없고 모든 edge의 ℓ − d·II가 1 이상인 본체에서는 놓일 때 선행과 후행이 둘 다 이미 놓여 있는 연산이 없다(<code>swingOrder_bothSided_nil</code>). 순환이 있으면 그런 연산은 순환 위에만 생긴다는 것을 세 가정 아래에서 증명했다(<code>swingOrder_bothSided_onCycle</code>). "순환마다 하나만"과 "⌈L(C)/D(C)⌉가 가장 큰 순환부터"는 이 단순한 순서에서는 성립하지 않고, 반례가 같은 파일에 있다. 예제 6.5의 [M, A, X]와 예제 6.7의 순서는 그대로 나온다.</li>
-          <li>수명은 <code>lifetime</code>으로 적고, <code>lifetime_shift</code>는 발행을 δ cycle 늦추면 수명이 δ cycle 줄어든다는 예제 6.7의 관찰을 일반 명제로 증명한다.</li>
-          <li>예제 6.7과 연습 문제 6.4의 수명은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="codegen"><span class="sec">6.6</span>코드 생성: prologue, kernel, epilogue</h2>
       <p>찾은 (s, II)는 연산의 발행 시각을 정한 시간표다. 이를 기계가 실행할 명령어 열로 옮기려면, 처음에 일부 stage만 실행되는 구간과 끝에 남은 stage를 마치는 구간도 코드로 만들어야 한다. 먼저 시간표의 완료 시간과 코드의 길이를 구분한다.</p>
@@ -491,7 +445,7 @@ loop:
       <p>일반적으로 발행 구간의 길이는 (N + SC − 1)·II다. 모든 연산의 완료 시각은 별도로 성질 6.3으로 계산해야 한다. SC는 <em>마지막 발행</em>이 놓인 stage까지 세므로, 결과가 SC·II 안에 모두 나온다는 보장은 없다. 예를 들어 s(M) = 0, II = 1, 곱셈 지연 3이면 SC = 1이다. N = 8에서 발행은 cycle 0–7, 모두 여덟 칸이지만 마지막 결과는 cycle 10에 나온다. 제어 흐름이 kernel을 빠져나오는 것과 모든 결과가 준비되는 것은 다른 사건이다.</p>
       <p>DSP는 같은 일을 명령어 버퍼로 하기도 한다. TI C64x+의 SPLOOP는 반복 하나를 전용 버퍼에 담고, 하드웨어가 그 반복의 사본들을 ii 간격으로 겹쳐 실행한다. 버퍼에는 execute packet을 14개까지 담을 수 있다<cite data-ref="ti-spru732" data-loc="§7.2, §7.4.1"></cite>. TI 컴파일러 문서는 이 방식에서 반복 하나만 program memory에 두므로 코드가 작고 루프가 interrupt를 받을 수 있다고 적으며, ii가 14 cycle을 넘거나 반복 하나의 동적 길이가 48 cycle을 넘으면 이 버퍼를 쓰지 않는다고 적는다<cite data-ref="ti-sprui04" data-loc="4.8절"></cite>. 하드웨어 버퍼의 크기가 II와 stage 수의 상한이 되는 실제 예다. 3장 3.5절에서 본 IMEM 비용을 하드웨어로 줄이는 방법이기도 하다.</p>
       <h3 id="tripcount"><span class="sec">6.6.3</span>짧은 반복 수</h3>
-      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. N = SC − 1이면 kernel이 0번 돌아 prologue 바로 뒤에 epilogue가 와야 하고, N &lt; SC − 1이면 prologue부터 존재하지 않는 반복의 연산을 발행한다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다. N = 0이면 루프 전체를 건너뛴다. N ≥ 1인 짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 LC와 EC만 맞추면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다. LLVM과 GCC가 쓰는 방법은 6.8절에서 본다.</p>
+      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. N = SC − 1이면 kernel이 0번 돌아 prologue 바로 뒤에 epilogue가 와야 하고, N &lt; SC − 1이면 prologue부터 존재하지 않는 반복의 연산을 발행한다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다. N = 0이면 루프 전체를 건너뛴다. N ≥ 1인 짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 LC와 EC만 맞추면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다.</p>
       <div class="widget" data-widget="modulo" data-kernel="axpy" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.2</span>
         <p>위 위젯의 펼친 실행표를 그림 6.1과 맞추어 보라. stage 수 SC = 7이고 kernel 구간이 cycle 6–7이다. <strong>펼칠 반복</strong>을 6으로 줄이면 kernel 구간이 사라지고 경고가 나온다. 반복 수가 SC − 1 이하이면 모든 stage가 함께 차는 cycle이 없기 때문이다. <strong>수명 계약</strong>을 세 가지로 바꾸어 MVE 배수가 4, 3, 1로 바뀌는 것도 확인하라(7.4절).</p>
@@ -500,16 +454,6 @@ loop:
         <p>같은 bank의 예제 루프(II = 2, SC = 4)를 N = 2로 kernel-only 코드로 돌리면 kernel은 몇 번 실행되고 몇 cycle이 걸리는가? prologue·epilogue를 따로 만든 코드는 이 N에서 실행할 수 있는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 코드 생성</span>
-        <p>이 절은 <code>Vliw/Ch06/CodeGen.lean</code>에 있다.</p>
-        <ul>
-          <li>성질 6.3은 <code>completion_time</code>이다. 몸체에 연산이 하나 이상 있을 때 T(N) = (N − 1)·II + len이다.</li>
-          <li>prologue, kernel, epilogue를 이어 붙인 코드가 cycle t에 발행하는 연산은 <code>bundleAt</code>이고, <code>mem_bundleAt</code>는 그것이 정확히 modulo 스케줄의 연산임을 증명한다. 이 정리는 N ≥ SC − 1에서 성립한다. N = SC − 1이면 kernel이 0번 돈다.</li>
-          <li><code>prologueOps_add_epilogueOps</code>는 prologue와 epilogue의 연산 수가 합쳐서 (SC − 1)·|V|임을 보인다. kernel 실행 횟수 <code>kernelCount</code>는 정수로 적어 음수를 표현한다.</li>
-          <li>6.6.1절의 복사본 수는 <code>mveFactor</code>다. 6.6.2절의 kernel-only 코드는 <code>ctopRuns_eq</code>와 <code>mem_kernelOnlyAt</code>가 다룬다. kernel은 N + SC − 1번 실행되고 stage j는 j ≤ e &lt; j + N일 때 켜진다.</li>
-          <li>예제 6.8의 11, 13, 28과 표 6.3의 여섯 행은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="recurrences"><span class="sec">6.7</span>하한을 낮추는 변환</h2>
       <p>6.3절의 하한은 주어진 그래프의 하한이다. 그래프를 바꾸면 하한도 바뀐다. 스케줄러가 MII에 닿았는데도 처리량이 모자라면, 남은 길은 루프를 고쳐 MII 자체를 낮추는 것이다. 대표적인 두 변환을 계산으로 본다.</p>
@@ -531,15 +475,6 @@ loop:
         <p>dot 루프에서 load 두 개가 LD 하나를 쓰고 부동소수점 덧셈의 지연이 4라면, II를 가장 작게 만드는 누산기 수와 그때의 II는 얼마인가? LD를 둘로 늘리면 어떻게 바뀌는가? x와 y는 서로 다른 bank에 있다고 하자.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 하한을 낮추는 변환</span>
-        <p>이 절은 <code>Vliw/Ch06/Transform.lean</code>에 있다.</p>
-        <ul>
-          <li>누산기 나누기는 <code>splitAcc</code>이고 <code>splitAcc_cycle_bound</code>가 하한 ⌈ℓ/(K·d)⌉를 준다.</li>
-          <li>wrap-around 덧셈에서는 나눈 합이 순차 합과 같다(<code>splitSum_eq_wrapSum</code>). 예제 6.10의 binary32 반올림은 정수 값 위에서 <code>roundB32</code>로 적어, 순차 합 1과 두 누산기 합 2를 확인한다.</li>
-          <li>성질 6.4는 <code>resMII_unrollBy_ge</code>와 <code>resMII_unrollBy_eq</code>다. 펼친 몸체는 <code>LoopBody.unrollBy</code>다. 순환 쪽의 같은 주장은 <code>Vliw/Ch06/Unroll.lean</code>에 있다. <code>depII_unrollBy_iff</code>는 U번 펼친 본체의 의존만 본 스케줄이 II에서 있는 것이, 모든 순환 C에서 U·L(C) ≤ II·D(C)인 것과 같음을 보인다. 그래서 펼친 본체의 RecMII는 순환마다의 ⌈U·L/D⌉ 가운데 가장 큰 값이다(<code>recMII_unrollBy_ge</code>, <code>recMII_unrollBy_attained</code>). 장 끝 ★★★ 문제의 답은 U = 3, II = 5다.</li>
-          <li>예제 6.9와 연습 문제 6.6은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="implementations"><span class="sec">6.8</span>실제 구현: pipeliner를 읽는 법</h2>
       <p>이 장의 세 단계, 곧 하한을 계산하고 (s, II)를 찾고 코드로 펼치는 일은 실제 구현에서도 나뉘어 있다. 아래 구현은 모두 고정 commit으로 읽었다<cite data-ref="llvm-snapshot"></cite><cite data-ref="gcc-snapshot"></cite><cite data-ref="llvm-aie-snapshot"></cite>. 줄 번호는 <a href="#source-lines">장 노트의 소스 위치 표</a>에 모았다.</p>
@@ -556,7 +491,7 @@ loop:
       <p><strong>어디를 읽나.</strong> <code>tryApproaches</code>는 우선순위 조합의 표를 차례로 시도하는 heuristic들을 먼저 돌리고, 모두 실패했을 때 II가 TargetII와 같을 때만 solver를 부른다. 주석은 TargetII를 "이 II에 닿으려고 시간을 더 써도 된다는 사용자의 허락"이라 부르며, 값은 숨은 옵션 <code>-aie-postpipeliner-target-ii</code>나 루프 metadata에서 온다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · tryApproaches L1845–1858, L205–212"></cite>. solver 목록은 <code>LLVM_WITH_Z3</code>로 빌드했을 때만 Z3 solver를 담고, 아니면 비어 있다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · getSolvers"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> <code>applySolver</code>의 주석은 solver 모델이 자원 hazard를 모델하지 않는다고 밝힌다. 자원 사용이 명령 cycle에서 offset만큼 떨어져 있어 modulo 제약이 어색해지기 때문이다. 그래서 solver가 답을 내면 cycle만 꺼내 <code>CheckFixedSchedule</code> 전략으로 모든 제약을 다시 확인한다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver"></cite>. solver는 의존 제약과 slot·memory bank 충돌을 모델링하지만, itinerary의 offset별 자원 hazard는 생략한다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · SWPSolver::slots, latencies, conflicts; AIEPostPipeliner.cpp · applySolver"></cite>. 생략한 제약까지 포함한 합법성은 최종 검사로 확인한다. 같은 소스와 같은 pragma라도 Z3를 넣고 빌드했는지에 따라 결과 II가 달라질 수 있다. 반복 수는 zero-overhead loop가 0번 반복을 지원하지 않으므로 pipelining 뒤에도 1 이상이어야 한다(<code>hasSufficientMinTripCount</code>)<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · hasSufficientMinTripCount L2043–2050"></cite>.</p>
       <h3 id="impl-showdown"><span class="sec">6.8.4</span>최적과 heuristic의 비교</h3>
-      <p>최적 modulo 스케줄을 정수 계획으로 구해 production heuristic과 비교한 연구가 있다. Ruttenberg 외는 SGI MIPSpro 컴파일러의 pipeliner(가지치기를 많이 한 branch-and-bound 열거)와 스케줄과 레지스터 할당을 함께 정수 계획으로 푸는 방법을 SPEC92 부동소수점 프로그램에서 비교했다. 최적 방법이 heuristic보다 나은 II를 찾는 일은 매우 드물었고, 최적 방법으로 컴파일한 벤치마크가 뚜렷이 빠르지도 않았으며, 전체 기하평균은 heuristic 쪽이 8% 좋았다고 보고했다(저자 보고)<cite data-ref="ruttenberg1996" data-loc="1절, 4.5절"></cite>. 정확한 탐색이 언제 비용을 감당할 만한지는 10장에서 다룬다.</p>
+      <p>최적 modulo 스케줄을 정수 계획으로 구해 production heuristic과 비교한 연구가 있다. Ruttenberg 외는 SGI MIPSpro 컴파일러의 pipeliner(가지치기를 많이 한 branch-and-bound 열거)와 스케줄과 레지스터 할당을 함께 정수 계획으로 푸는 방법을 SPEC92 부동소수점 프로그램에서 비교했다. 최적 방법이 heuristic보다 나은 II를 찾는 일은 매우 드물었고, 최적 방법으로 컴파일한 벤치마크가 뚜렷이 빠르지도 않았으며, 전체 기하평균은 heuristic 쪽이 8% 좋았다고 보고했다(저자 보고)<cite data-ref="ruttenberg1996" data-loc="1절, 4.5절"></cite>.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
@@ -648,6 +583,75 @@ loop:
         <h3>연습 문제 6.6</h3>
         <p>ResMII = ⌈2/1⌉ = 2이므로 II는 2 아래로 내려갈 수 없다. RecMII = ⌈4/K⌉ ≤ 2가 되려면 K = 2면 충분하고 II = 2다. LD가 둘이면 ResMII가 1이 되어 RecMII를 1로 낮추는 K = 4가 필요하고 II = 1이다. 누산기마다 레지스터를 하나씩 더 쓰고, 루프 뒤에 부분합을 합치는 덧셈이 K − 1개 붙는다.</p>
       </div>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">software pipelining</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch06/Pipelining.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 6.1의 "반복이 겹친다"는 <code>Overlaps</code>다. <code>expand_overlaps_iff</code>는 modulo 스케줄에서 겹침 여부가 반복 번호와 무관하게 반복 하나의 모양으로 정해짐을 보인다.</li>
+          <li>예제 6.1의 7, 2.5, 1.5와 그림 6.1의 묶음 일곱 개, 32개 연산, 14 cycle은 <code>Vliw/Ch06/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">modulo 스케줄의 합법성</span>
+        <p>이 절은 <code>Vliw/Ch06/ModSched.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 6.2는 반복 몸체 <code>LoopBody</code>, 펼친 스케줄 <code>expand</code>, 그리고 <code>stage</code>, <code>row</code>, <code>stageCount</code>다. 정의 6.3은 <code>mrt</code>다.</li>
+          <li>조건 (DII)와 (RII)는 <code>DepII</code>와 <code>ResII</code>, 둘을 합친 것이 <code>ModLegal</code>이고 판정 함수와의 일치는 <code>modCheck_iff</code>다.</li>
+          <li>성질 6.1은 <code>modulo_legal_iff</code>다. 새 합법성을 정의하지 않고, 반복을 N번 펼친 4장의 그래프가 모든 N ≥ 1에서 합법인 것이 (DII)와 (RII)가 성립하는 것과 같다고 증명한다. <code>unrollN_legal_ch2</code>가 이를 2장의 합법성으로 옮긴다.</li>
+          <li><code>axpy_legal_of_modLegal</code>는 예제 루프에서 2장의 "겹친 스케줄은 모든 N에서 합법"을 modulo 스케줄 하나의 검사에서 다시 얻는다.</li>
+          <li>예제 6.2의 MRT, 예제 6.3의 곱셈기 점유, 연습 문제 6.1은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">시작 간격의 하한</span>
+        <p>이 절은 <code>Vliw/Ch06/Bounds.lean</code>에 있다.</p>
+        <ul>
+          <li>정리 6.1은 <code>resMII</code>와 <code>resMII_le</code>다. 정리 6.2는 <code>recurrence_bound</code>이고, 거리 0인 양의 순환이 있으면 modulo 스케줄이 없다는 것은 <code>no_modSched_of_zero_cycle</code>이다.</li>
+          <li>성질 6.2는 <code>bfCheck_iff</code>다. |V|번 완화하는 검사가 "양의 순환이 없다"와 정확히 같음을 양방향으로 증명한다. 가정은 edge의 양 끝이 몸체의 연산이라는 것이다.</li>
+          <li><code>recMII</code>는 순환을 나열하지 않고 이 검사로 계산한다. <code>recMII_spec</code>은 그 값이 본문의 정의, 곧 순환에 대한 ⌈L/D⌉의 최댓값과 같음을 보인다.</li>
+          <li><code>mii_le</code>는 합법인 모든 modulo 스케줄에서 MII ≤ II임을 보인다. 예제 6.4에서 II = 2가 어떤 s로도 불가능하다는 것은 <code>ex64_no_II2</code>다.</li>
+          <li>표 6.1의 다섯 행은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">알고리즘 6.1</span>
+        <p>이 절은 <code>Vliw/Ch06/IMS.lean</code>에 있다. 알고리즘 6.1은 실제로 실행되는 함수 <code>ims</code>다.</p>
+        <ul>
+          <li><code>ims_legal</code>은 <code>ims</code>가 스케줄을 돌려주면 그것이 합법이고 II ≥ MII임을 증명한다. 예산 안에 찾지 못하면 결과가 없다.</li>
+          <li><code>imsTrace</code>는 배치마다 고른 cycle과 쫓겨난 연산을 기록한다. 예제 6.6의 과정과 예제 6.4의 II = 2에서 예산이 바닥나는 과정을 <code>Examples.lean</code>에서 이것으로 확인한다.</li>
+          <li>예제 6.5의 단순한 방법은 <code>naiveSched</code>이고 <code>naiveSched_legal</code>이 합법성을 보인다.</li>
+          <li>후보를 II개만 보면 되는 이유는 <code>pmrt_set_add_II</code>다. 연산을 t + II에 놓은 MRT는 t에 놓은 것과 같다.</li>
+          <li>쫓아낼 "자원이 충돌하는 연산"은 Lean에서 넘친 MRT 칸을 쓰는 다른 연산 모두로 정했고, 본문의 과정은 그대로 나온다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">Swing modulo scheduling</span>
+        <p>이 절은 <code>Vliw/Ch06/Swing.lean</code>에 있다.</p>
+        <ul>
+          <li>배치는 <code>sms</code>이고 <code>sms_legal</code>이 결과의 합법성을 증명한다.</li>
+          <li>순서는 <code>swingOrder</code>다. 본문은 순서가 만족할 목표만 말하므로 이 함수는 그 목표에 맞춘 단순한 구성이다. 이 순서가 실제로 보장하는 것은 <code>Vliw/Ch06/SwingOrder.lean</code>에 있다. 순서는 연산의 순열이고(<code>swingOrder_perm</code>), 순환 위의 연산이 모두 앞에 온다(<code>swingOrder_recurrenceFirst</code>). 순환이 없고 모든 edge의 ℓ − d·II가 1 이상인 본체에서는 놓일 때 선행과 후행이 둘 다 이미 놓여 있는 연산이 없다(<code>swingOrder_bothSided_nil</code>). 순환이 있으면 그런 연산은 순환 위에만 생긴다는 것을 세 가정 아래에서 증명했다(<code>swingOrder_bothSided_onCycle</code>). "순환마다 하나만"과 "⌈L(C)/D(C)⌉가 가장 큰 순환부터"는 이 단순한 순서에서는 성립하지 않고, 반례가 같은 파일에 있다. 예제 6.5의 [M, A, X]와 예제 6.7의 순서는 그대로 나온다.</li>
+          <li>수명은 <code>lifetime</code>으로 적고, <code>lifetime_shift</code>는 발행을 δ cycle 늦추면 수명이 δ cycle 줄어든다는 예제 6.7의 관찰을 일반 명제로 증명한다.</li>
+          <li>예제 6.7과 연습 문제 6.4의 수명은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">코드 생성</span>
+        <p>이 절은 <code>Vliw/Ch06/CodeGen.lean</code>에 있다.</p>
+        <ul>
+          <li>성질 6.3은 <code>completion_time</code>이다. 몸체에 연산이 하나 이상 있을 때 T(N) = (N − 1)·II + len이다.</li>
+          <li>prologue, kernel, epilogue를 이어 붙인 코드가 cycle t에 발행하는 연산은 <code>bundleAt</code>이고, <code>mem_bundleAt</code>는 그것이 정확히 modulo 스케줄의 연산임을 증명한다. 이 정리는 N ≥ SC − 1에서 성립한다. N = SC − 1이면 kernel이 0번 돈다.</li>
+          <li><code>prologueOps_add_epilogueOps</code>는 prologue와 epilogue의 연산 수가 합쳐서 (SC − 1)·|V|임을 보인다. kernel 실행 횟수 <code>kernelCount</code>는 정수로 적어 음수를 표현한다.</li>
+          <li>6.6.1절의 복사본 수는 <code>mveFactor</code>다. 6.6.2절의 kernel-only 코드는 <code>ctopRuns_eq</code>와 <code>mem_kernelOnlyAt</code>가 다룬다. kernel은 N + SC − 1번 실행되고 stage j는 j ≤ e &lt; j + N일 때 켜진다.</li>
+          <li>예제 6.8의 11, 13, 28과 표 6.3의 여섯 행은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">하한을 낮추는 변환</span>
+        <p>이 절은 <code>Vliw/Ch06/Transform.lean</code>에 있다.</p>
+        <ul>
+          <li>누산기 나누기는 <code>splitAcc</code>이고 <code>splitAcc_cycle_bound</code>가 하한 ⌈ℓ/(K·d)⌉를 준다.</li>
+          <li>wrap-around 덧셈에서는 나눈 합이 순차 합과 같다(<code>splitSum_eq_wrapSum</code>). 예제 6.10의 binary32 반올림은 정수 값 위에서 <code>roundB32</code>로 적어, 순차 합 1과 두 누산기 합 2를 확인한다.</li>
+          <li>성질 6.4는 <code>resMII_unrollBy_ge</code>와 <code>resMII_unrollBy_eq</code>다. 펼친 몸체는 <code>LoopBody.unrollBy</code>다. 순환 쪽의 같은 주장은 <code>Vliw/Ch06/Unroll.lean</code>에 있다. <code>depII_unrollBy_iff</code>는 U번 펼친 본체의 의존만 본 스케줄이 II에서 있는 것이, 모든 순환 C에서 U·L(C) ≤ II·D(C)인 것과 같음을 보인다. 그래서 펼친 본체의 RecMII는 순환마다의 ⌈U·L/D⌉ 가운데 가장 큰 값이다(<code>recMII_unrollBy_ge</code>, <code>recMII_unrollBy_attained</code>). 장 끝 ★★★ 문제의 답은 U = 3, II = 5다.</li>
+          <li>예제 6.9와 연습 문제 6.6은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

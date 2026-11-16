@@ -66,14 +66,6 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
         <p>예제 3.1의 문서에 "곱셈기는 파이프라인 유닛이다"라는 한 줄만 더 있으면 N = 8의 완료 시간은 얼마인가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 계약</span>
-        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch03/Contract.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 3.1은 <code>ExecContract</code>, 정의 3.2는 <code>LatencyDesc</code>다.</li>
-          <li><code>Machine.readable_iff_desc</code>는 2장의 "결과를 읽을 수 있다"(정의 2.3)가 이 지연 기술자로 적은 조건과 같음을 보인다.</li>
-          <li>표 3.1과 예제 3.1의 숫자는 <code>Vliw/Ch03/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
-        </ul>
-      </div>
 
       <h2 id="exposed"><span class="sec">3.2</span>노출 파이프라인과 interlock</h2>
       <p>load를 cycle 0에 발행하고 그 결과를 읽는 곱셈을 cycle 2에 배치했다고 하자. 결과가 실제로 cycle 2에 준비되면 계획대로 실행된다. 메모리 응답이 늦어 cycle 6에야 준비된다면, 하드웨어가 곱셈을 그대로 발행할지 기다리게 할지를 정해야 한다.</p>
@@ -178,16 +170,6 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
         <p>예제 3.2의 노출 기계에서 L<sub>3</sub>의 결과가 1 cycle 늦어 cycle 6에 기록된다면, 레지스터에서 계획과 다른 값을 읽는 연산은 무엇이고 그 연산이 읽는 값은 무엇인가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 노출 파이프라인과 interlock</span>
-        <p>기계는 <code>Vliw/Ch03/Pipeline.lean</code>, 실행의 비교는 <code>Trace.lean</code>, 이 절의 정의와 성질은 <code>Hazard.lean</code>에 있다.</p>
-        <ul>
-          <li>기계는 스케줄을 cycle 단위로 실행한다. 레지스터와 실행 중인 결과를 들고 있고, 같은 cycle에서는 쓰기가 읽기보다 먼저다. cycle마다 진행, 발행만 멈춤, 전체 동결 가운데 하나를 한다.</li>
-          <li>정의 3.3은 <code>Trace.RawHazard</code>, <code>Trace.WawHazard</code>, <code>Trace.WarHazard</code>다. <code>Trace.not_warHazard</code>는 명령어를 순서대로 발행하고 결과를 빨라야 다음 cycle에 기록하는 기계에서 WAR hazard가 생기지 않음을 보인다. 정의 3.4는 <code>Handling</code>이다.</li>
-          <li>성질 3.1은 <code>interlock_reads_seq</code>다. RAW와 WAW를 검사하는 interlock이 있으면 결과가 언제 기록되든, stall이 어디에 끼든 모든 연산이 명령어를 하나씩 실행할 때와 같은 값을 읽는다. <code>interlock_noHazard</code>는 그 실행에 두 hazard가 없음을 보인다.</li>
-          <li>성질 3.1과 3.3은 비교 정리 <code>Trace.rd_agree</code> 하나에서 나온다. 두 실행에서 각 쓰기가 각 읽기보다 먼저인지와 쓰기들의 순서가 같으면 읽는 값이 같다.</li>
-          <li>예제 3.2와 표 3.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="stall"><span class="sec">3.3</span>stall의 두 의미</h2>
       <p>3.2절은 하드웨어가 "기다린다"고만 했고, 기다리는 동안 이미 발행된 연산이 어떻게 되는지는 정하지 않았다. 대기 중인 레지스터 쓰기를 기다리는 interlock에서는 그 쓰기가 진행해야 대기가 풀리므로 실행 중인 연산은 계속 진행한다. 메모리 응답처럼 파이프라인 밖의 사건을 기다릴 때에는 실행 중인 연산도 함께 멈출지를 고를 수 있다. 어느 쪽이냐에 따라 같은 코드가 맞기도 하고 틀리기도 한다.</p>
@@ -224,7 +206,7 @@ cycle 1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code
 <div class="frame" data-caption="cycle 4: 동결 기계에서 load가 계획보다 2 cycle 늦게 r2에 기록한다. 계획의 순서, 곧 store의 읽기 뒤에 load의 쓰기가 그대로 지켜졌다."><svg viewBox="0 0 640 170" role="img" aria-label="real cycle 4까지의 두 stall 방식 비교"><g class="mono muted" font-size="12"><text x="195" y="18" text-anchor="middle">0</text><text x="285" y="18" text-anchor="middle">1</text><text x="375" y="18" text-anchor="middle">2</text><text x="465" y="18" text-anchor="middle">3</text><text x="555" y="18" text-anchor="middle">4</text><text x="615" y="18" text-anchor="end">실제 cycle</text></g><text x="8" y="58" font-size="13" font-weight="700">기계 전체 동결</text><rect x="154" y="30" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1"/><text x="195" y="49" text-anchor="middle" font-size="12" font-weight="700">load</text><text x="195" y="66" text-anchor="middle" font-size="12">발행</text><rect x="244" y="30" width="82" height="46" rx="5" fill="var(--c-stall)" stroke="var(--line-2)" stroke-width="1"/><text x="285" y="49" text-anchor="middle" font-size="12" font-weight="700">동결</text><rect x="334" y="30" width="82" height="46" rx="5" fill="var(--c-stall)" stroke="var(--line-2)" stroke-width="1"/><text x="375" y="49" text-anchor="middle" font-size="12" font-weight="700">동결</text><rect x="424" y="30" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1"/><text x="465" y="49" text-anchor="middle" font-size="12" font-weight="700">store 발행</text><text x="465" y="66" text-anchor="middle" font-size="12">이전 값 읽음</text><rect x="514" y="30" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/><text x="555" y="49" text-anchor="middle" font-size="12" font-weight="700">r2 ← load</text><text x="8" y="124" font-size="13" font-weight="700">발행만 멈춤</text><rect x="154" y="96" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1"/><text x="195" y="115" text-anchor="middle" font-size="12" font-weight="700">load</text><text x="195" y="132" text-anchor="middle" font-size="12">발행</text><rect x="244" y="96" width="82" height="46" rx="5" fill="var(--c-stall)" stroke="var(--line-2)" stroke-width="1"/><text x="285" y="115" text-anchor="middle" font-size="12" font-weight="700">멈춤</text><rect x="334" y="96" width="82" height="46" rx="5" fill="var(--c-stall)" stroke="var(--line-2)" stroke-width="1"/><text x="375" y="115" text-anchor="middle" font-size="12" font-weight="700">멈춤</text><text x="375" y="132" text-anchor="middle" font-size="12">r2 ← load</text><rect x="424" y="96" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--line-2)" stroke-width="1"/><text x="465" y="115" text-anchor="middle" font-size="12" font-weight="700">store 발행</text><text x="465" y="132" text-anchor="middle" font-size="12" style="fill:var(--bad)">새 값 읽음</text><rect x="514" y="96" width="82" height="46" rx="5" fill="var(--surface)" stroke="var(--accent)" stroke-width="2.5"/></svg></div>
 <figcaption>그림 3.2 예제 3.4를 실제 cycle 하나씩 진행한 것. 회색 칸은 발행하지 않는 cycle이다. 두 기계는 cycle 2에 갈린다. 발행만 멈추는 기계에서는 실행 중이던 load가 원래 시각에 기록을 마친다.</figcaption></figure>
 
-      <p>9장의 정적 블록은 블록 안의 연산을 미리 정한 간격으로 발행한다. 동결이 생기면 그 cycle을 제외하고 같은 시간표를 이어 갈 수 있다. 발행만 멈추는 경우에는 앞선 연산의 결과 기록이 계속 진행하므로 별도 조건이 필요하다. 이 구분과 블록 경계의 조건은 <a href="ch09-async.html#static-block">9.3절</a>에서 다룬다. 표 3.4는 두 방식을 비교한다.</p>
+      <p>연산을 묶어 고정된 시간표대로 실행할 때도 같은 차이가 생긴다. 동결이 생기면 그 cycle을 제외하고 같은 시간표를 이어 갈 수 있다. 발행만 멈추는 경우에는 앞선 연산의 결과 기록이 계속 진행하므로 별도 조건이 필요하다. 표 3.4는 두 방식을 비교한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 3.4 두 가지 stall의 비교</caption>
         <thead><tr><th></th><th>기계 전체 동결</th><th>발행만 멈춤</th></tr></thead>
@@ -243,15 +225,6 @@ cycle 1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code
         <p>예제 3.4에서 stall이 2 cycle이 아니라 1 cycle이면, 발행만 멈추는 기계에서 store는 어느 값을 저장하는가?</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — stall</span>
-        <p>이 절은 <code>Vliw/Ch03/Stall.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 3.5는 <code>StallKind</code>다.</li>
-          <li>성질 3.2는 <code>freeze_invisible</code>이다. 동결 cycle을 지워도 기계의 상태가 같다. 지연을 동결 cycle을 빼고 센다는, 성질 3.2가 가정으로 적은 관례에서 성립한다.</li>
-          <li><code>run_realIss</code>는 계획된 cycle의 사건이 모두 같은 실제 cycle에 일어남을 보인다.</li>
-          <li>예제 3.4의 두 실행은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="eq-leq"><span class="sec">3.4</span>레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델</h2>
       <p>cycle 0에 발행한 곱셈의 지연이 3이라고 하자. 결과를 반드시 cycle 3에 기록하는 기계와, cycle 3까지 기록하되 더 일찍 기록할 수도 있는 기계는 모두 cycle 3의 읽기에 새 값을 제공한다. 그러나 cycle 1이나 2에 레지스터에 들어 있는 값은 다를 수 있다. 이전 값을 그때까지 이용하는 코드는 이 차이에 영향을 받는다.</p>
@@ -333,14 +306,14 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
       <p>TI 문서는 interrupt될 수 있는 코드에 단일 대입을 쓰라고 한다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. TI 컴파일러는 기본으로 software pipelined loop 주위에서만 interrupt를 끈다. <code>--interrupt_threshold=n</code>을 주면, loop가 n cycle 안에 끝난다고 증명하지 못하는 경우 interrupt를 받을 수 있는 단일 대입 코드로 만든다<cite data-ref="ti-sprui04-interrupt" data-loc="§3.12"></cite>. 컴파일러가 이 규칙을 어긴 공개 버그 기록도 있다. 제목은 "Compiler generates software pipelined loop that has multiple assignment code, and is not interrupt safe"다<cite data-ref="ti-sir-ep8130"></cite>. EQ가 주는 레지스터 이득을 interrupt 응답 시간과 바꾸는 셈이다. Merten과 Hwu는 EQ 모델에서 interrupt 지연을 루프 전체가 아니라 반복 하나로 줄이는 하드웨어를 제안했다<cite data-ref="merten2001"></cite>.</p>
       <p>예외도 같은 질문을 낳는다. Hennessy와 Patterson은 예외를 낸 명령보다 앞선 명령은 모두 끝나고 뒤의 명령은 처음부터 다시 시작할 수 있게 파이프라인을 멈출 수 있을 때 예외가 정밀하다(precise)고 한다<cite data-ref="hennessy2017" data-loc="부록 C"></cite>. 노출 VLIW에서는 예외를 낸 명령어보다 앞서 발행된 긴 연산이 아직 실행 중이고, 뒤에 발행된 짧은 연산이 이미 끝났을 수 있다. 계약은 예외가 무엇에 대해 정밀한지, 곧 어느 연산까지 끝내고 복귀할 때 무엇을 다시 실행하는지를 밝혀야 한다. 앞서 설명한 것처럼 실행 중인 연산을 끝내고 레지스터를 보존했다가 복귀하는 경우에는, 레지스터 값에 대한 단일 대입의 보장이 적용된다. 메모리 부작용이나 예외 명령어의 재실행까지 이 성질만으로 보장되는 것은 아니다.</p>
       </details>
-      <p>같은 시간표라도 목적지 레지스터를 언제부터 확보하느냐에 따라 필요한 레지스터 수가 달라진다. 목적지를 발행 cycle부터 확보하는 가장 보수적인 규칙을 발행 계약이라 하자. 표 1.2의 시간표는 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개의 레지스터를 쓴다. EQ의 3개는 다중 대입 코드에서만 가능하므로, 발행만 멈춤이나 interrupt가 끼면 틀릴 수 있다. 수명과 할당은 <a href="ch07-registers.html#lifetime">7.1절</a>에서 이어서 다룬다.</p>
+      <p>같은 시간표라도 목적지 레지스터를 언제부터 확보하느냐에 따라 필요한 레지스터 수가 달라진다. 목적지를 발행 cycle부터 확보하는 가장 보수적인 규칙을 발행 계약이라 하자. 표 1.2의 시간표는 발행 계약에서 9개, LEQ에서 6개, EQ에서 3개의 레지스터를 쓴다. EQ의 3개는 다중 대입 코드에서만 가능하므로, 발행만 멈춤이나 interrupt가 끼면 틀릴 수 있다.</p>
       <details class="impl"><summary>미리 보기: 표 1.2의 시간표와 레지스터 9·6·3개 (예제 3.7, 자세한 계산은 7.1절)</summary>
       <p>결과를 기록할 수 있는 시점이 달라지면 레지스터를 미리 확보해야 하는 기간도 달라진다. 표 1.2의 시간표를 그대로 두고, 값마다 레지스터를 언제부터 잡아야 하는지만 바꾸어 센다. 가장 보수적인 계약은 목적지를 발행 cycle부터 잡는 발행 계약이다.</p>
       <div class="example"><span class="head">예제 3.7 (같은 시간표, 세 가지 레지스터 수)</span>
         <p>표 1.2에서는 매 cycle 반복 하나가 시작되므로, 시간표의 가운데 구간에서 동시에 살아 있는 값의 수는 반복 하나의 값들이 레지스터를 잡는 cycle 수의 합과 같다. 반복 i의 세 값 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>는 각각 i + 2, i + 5, i + 6에 마지막으로 읽힌다.</p>
         <p>발행 계약은 목적지 레지스터를 발행 cycle부터 확보한다. 세 값의 구간은 [i, i + 3), [i + 2, i + 6), [i + 5, i + 7)이므로 길이의 합은 3 + 4 + 2 = 9다. 이 책의 LEQ 모델에서는 발행 다음 cycle부터 기록될 수 있으므로 그때부터 확보하면 2 + 3 + 1 = 6이다. EQ에서는 정확한 기록 cycle부터 확보하면 되어 1 + 1 + 1 = 3이다.
         </p>
-        <p>이 계산은 발행 시각을 바꾸지 않고 레지스터 확보 기간만 바꾼 것이다. EQ의 3개를 실현하려면 결과가 아직 기록되지 않은 레지스터도 다른 값에 쓸 수 있어야 하므로 다중 대입 코드가 필요하다. 할당 알고리즘과 구간 계산은 7장에서 다룬다.</p>
+        <p>이 계산은 발행 시각을 바꾸지 않고 레지스터 확보 기간만 바꾼 것이다. EQ의 3개를 실현하려면 결과가 아직 기록되지 않은 레지스터도 다른 값에 쓸 수 있어야 하므로 다중 대입 코드가 필요하다.</p>
       </div>
       </details>
 
@@ -349,16 +322,6 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
         <p>HPL-PD는 명령어 안의 연산을 동시에 발행하는 MultiOp-P와, 왼쪽부터 순서대로 발행해도 결과가 같도록 의존 방향을 제한하는 MultiOp-S를 구분한다. MultiOp-S에서는 위와 같은 값 교환을 copy 두 개로 표현할 수 없다. 이는 EQ·LEQ의 기록 시각과는 별개의 선택이다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.<!-- TODO(원문 확인): HPL-PD §3.2가 MultiOp-P/S와 EQ/LEQ를 짝짓는지 확인. 7장 장 노트에 있던 반대 서술은 삭제함. --></p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — EQ와 LEQ</span>
-        <p>이 절은 <code>Vliw/Ch03/WriteTime.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 3.6은 <code>WriteModel</code>이다. <code>planSafe_eq_of_leq</code>는 LEQ의 모든 기록 시각에서 맞는 코드가 EQ에서도 맞음을 보인다. 역이 성립하지 않는 예가 예제 3.5다.</li>
-          <li>정의 3.7은 <code>Prog.SingleAssign</code>이다. 성질 3.3은 <code>singleAssign_reads</code>다. 단일 대입 코드는 LEQ가 허락하는 어느 기록 시각에서도, 어떤 stall에서도 계획한 값을 읽는다. 지연 ≥ 1을 쓴다.</li>
-          <li><code>singleAssign_safe</code>는 단일 대입 코드가 interlock이 무엇을 검사하든 순차 실행과 같은 값을 읽음을 보인다. 장 끝 ★★ 연습문제의 답이다. interrupt는 <code>singleAssign_interrupt</code>가 다룬다.</li>
-          <li>4장과 7장이 미리 쓴 EQ/LEQ 계약, 단일 대입, stall 모형이 이 장의 정의와 같다는 것은 <code>Vliw/Ch03/Bridge.lean</code>이 증명한다(<code>Contract.rule_eq_desc</code>, <code>Values.singleAssign_iff</code>).</li>
-          <li>예제 3.5–3.7과 표 3.5는 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="encoding"><span class="sec">3.5</span>명령어 인코딩과 코드 크기</h2>
       <p>표 1.2의 명령어 14개는 slot 56개 가운데 24개가 nop이고, 순차 실행이면 224개 가운데 192개가 nop이다. 모든 slot을 그대로 비트로 적으면 명령어 메모리(IMEM)의 상당 부분을 아무 일도 하지 않는 연산이 차지한다. 명령어 인코딩(encoding)은 이 시간표를 메모리에 저장할 비트열로 바꾸는 규칙이다. 빈 slot과 연속된 빈 cycle을 어떻게 적느냐에 따라 같은 시간표도 코드 크기가 달라진다.</p>
@@ -456,15 +419,6 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <p>N = 1인 예제 루프의 시간표는 cycle 0, 2, 5, 6에 연산이 하나씩 있고 cycle 1, 3, 4가 빈다. 고정 폭, wait-N, mask, stop bit의 칸 수를 구하라.</p>
       </div>
 
-      <div class="aside"><span class="head">곁가지: Lean으로 확인하기 — 인코딩</span>
-        <p>이 절은 <code>Vliw/Ch03/Encoding.lean</code>에 있다.</p>
-        <ul>
-          <li>정의 3.8은 <code>fixedCost</code>, 알고리즘 3.1은 실행되는 함수 <code>encodingCost</code>다. <code>encodingCost_eq</code>가 다섯 방식의 칸 수를 닫힌 식으로 준다.</li>
-          <li>크기 비교는 일반 정리다. <code>waitN_le_fixed</code>, <code>stop_le_waitN</code>, <code>tmpl_le_waitN</code>.</li>
-          <li><code>splitPBits_encode</code>는 stop bit 인코딩이 명령어의 경계를 잃지 않음을 증명한다.</li>
-          <li>예제 3.8의 144, 80, 48은 <code>Examples.lean</code>에 있다.</li>
-        </ul>
-      </div>
 
       <h2 id="implementations"><span class="sec">3.6</span>실제 구현: 네 가지 계약</h2>
       <p>같은 VLIW라도 하드웨어가 기다리는 조건, 결과 전달 방식, 명령어 형식은 다르다. TI C67x는 레지스터 지연을 컴파일러에 맡기고 메모리 지연은 동결로 처리한다. KVX에서는 피연산자를 기다리는 interlock에 맞추어 컴파일러가 대기를 줄이는 순서를 찾는다. Hexagon은 하드웨어의 파이프라인 hazard 처리와 컴파일러의 packet 구성 규칙을 구분한다. 다음 네 설계에서 이 책임 분담을 확인한다.</p>
@@ -474,7 +428,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       <p><strong>교과서 모델과 다른 점.</strong> 지연 대신 delay slot(ℓ − 1)으로 적고, 피연산자를 여러 cycle에 걸쳐 읽는 연산이 있어 R<sub>v</sub>(i)가 한 점이 아니다. 메모리 지연과 bank 충돌을 동결로 처리하므로, 이 둘은 정확성이 아니라 성능의 문제다. 반면 레지스터에 대해서는 EQ 다중 대입 코드를 허용하므로 interrupt 안전성은 컴파일러가 책임진다.</p>
       <h3 id="impl-kvx"><span class="sec">3.6.2</span>Kalray KVX와 CompCert</h3>
       <p><strong>무엇을.</strong> KVX는 interlock을 가진 VLIW다. 피연산자가 준비되지 않으면 명령어의 발행이 멈춘다. Six, Boulmé, Monniaux는 검증된 C 컴파일러 CompCert에 이 코어를 위한 명령어 스케줄링을 넣었다<cite data-ref="six2020"></cite>. 검증되지 않은 스케줄러(oracle)가 bundle의 순서를 제안하고, 증명된 검사기가 원래 코드와 스케줄한 코드를 기호 실행해 같은 의미인지 확인한다. 발표 자료는 원래 순서로 실행하면 준비되지 않은 레지스터 때문에 stall이 생기고, 두 연산의 순서를 바꾸면 그 stall이 사라진다는 예로 이 분담을 설명한다<cite data-ref="six2020" data-loc="OOPSLA 2020 발표"></cite>.</p>
-      <p><strong>어디를.</strong> OOPSLA 2020 논문 "Certified and Efficient Instruction Scheduling: Application to Interlocked VLIW Processors"<cite data-ref="six2020"></cite>와 CompCert-KVX의 Coq 문서에 있는 <code>PostpassScheduling</code> 모듈(oracle 공리 <code>schedule</code>, 검사 <code>verify_schedule</code>)<cite data-ref="compcert-kvx-doc" data-loc="PostpassScheduling"></cite>. 분기를 넘는 superblock 스케줄링으로 넓힌 후속 연구는 부록 C와 10장에서 다룬다<cite data-ref="six2022"></cite>.</p>
+      <p><strong>어디를.</strong> OOPSLA 2020 논문 "Certified and Efficient Instruction Scheduling: Application to Interlocked VLIW Processors"<cite data-ref="six2020"></cite>와 CompCert-KVX의 Coq 문서에 있는 <code>PostpassScheduling</code> 모듈(oracle 공리 <code>schedule</code>, 검사 <code>verify_schedule</code>)<cite data-ref="compcert-kvx-doc" data-loc="PostpassScheduling"></cite>. 후속 연구는 분기를 넘는 superblock 스케줄링으로 검증 범위를 넓혔다<cite data-ref="six2022"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> KVX의 interlock을 반영한 의미에서는 성질 3.1처럼 bundle을 순서대로 실행하는 모델로 정확성을 검사할 수 있다. 지연 모델은 좋은 시간표를 찾는 성능 휴리스틱에 쓰인다. 노출 기계에서는 지연 모델이 틀리면 결과가 틀리므로 이렇게 나눌 수 없다.</p>
       <h3 id="impl-hexagon"><span class="sec">3.6.3</span>Qualcomm Hexagon</h3>
       <p><strong>무엇을.</strong> 32-bit word 최대 4개를 packet 하나로 묶고, word마다 parse bit로 packet과 hardware loop의 끝을 표시한다. 같은 packet에서 만든 predicate나 값을 <code>.new</code> 형태로 바로 읽는 경우를 허용한다. V73 명세는 파이프라인 hazard를 하드웨어가 처리한다고 규정한다<cite data-ref="hexagon-v73-prm" data-loc="§1.2.3"></cite>. 컴파일러는 그 보호를 전제로 하되, 함께 넣을 수 있는 연산과 slot·의존 규칙을 지켜 packet을 만들어야 한다.</p>
@@ -581,6 +535,56 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
 
       <h2 id="next">다음 장으로</h2>
       <p>이 장은 연산 하나가 언제 피연산자를 읽고 언제 결과를 쓰는지를 계약으로 정했다. 스케줄러가 이 정보를 쓰려면 프로그램의 어느 연산 쌍이 순서를 지켜야 하는지, 그리고 그 둘이 최소 몇 cycle 떨어져야 하는지로 바꾸어야 한다. 4장은 그 결과인 의존성 그래프를 만들고, edge의 지연을 이 장의 지연 기술자와 EQ·LEQ 모델에서 유도한다.</p>
+      <details class="formal-notes" id="formal-notes">
+        <summary>선택 읽기 · 형식 증명 자료</summary>
+        <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
+        <div class="aside"><span class="head">계약</span>
+        <p>이 절은 Lean 저장소 <code>vliw-lean</code>의 <code>Vliw/Ch03/Contract.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.1은 <code>ExecContract</code>, 정의 3.2는 <code>LatencyDesc</code>다.</li>
+          <li><code>Machine.readable_iff_desc</code>는 2장의 "결과를 읽을 수 있다"(정의 2.3)가 이 지연 기술자로 적은 조건과 같음을 보인다.</li>
+          <li>표 3.1과 예제 3.1의 숫자는 <code>Vliw/Ch03/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">노출 파이프라인과 interlock</span>
+        <p>기계는 <code>Vliw/Ch03/Pipeline.lean</code>, 실행의 비교는 <code>Trace.lean</code>, 이 절의 정의와 성질은 <code>Hazard.lean</code>에 있다.</p>
+        <ul>
+          <li>기계는 스케줄을 cycle 단위로 실행한다. 레지스터와 실행 중인 결과를 들고 있고, 같은 cycle에서는 쓰기가 읽기보다 먼저다. cycle마다 진행, 발행만 멈춤, 전체 동결 가운데 하나를 한다.</li>
+          <li>정의 3.3은 <code>Trace.RawHazard</code>, <code>Trace.WawHazard</code>, <code>Trace.WarHazard</code>다. <code>Trace.not_warHazard</code>는 명령어를 순서대로 발행하고 결과를 빨라야 다음 cycle에 기록하는 기계에서 WAR hazard가 생기지 않음을 보인다. 정의 3.4는 <code>Handling</code>이다.</li>
+          <li>성질 3.1은 <code>interlock_reads_seq</code>다. RAW와 WAW를 검사하는 interlock이 있으면 결과가 언제 기록되든, stall이 어디에 끼든 모든 연산이 명령어를 하나씩 실행할 때와 같은 값을 읽는다. <code>interlock_noHazard</code>는 그 실행에 두 hazard가 없음을 보인다.</li>
+          <li>성질 3.1과 3.3은 비교 정리 <code>Trace.rd_agree</code> 하나에서 나온다. 두 실행에서 각 쓰기가 각 읽기보다 먼저인지와 쓰기들의 순서가 같으면 읽는 값이 같다.</li>
+          <li>예제 3.2와 표 3.3의 숫자는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">stall</span>
+        <p>이 절은 <code>Vliw/Ch03/Stall.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.5는 <code>StallKind</code>다.</li>
+          <li>성질 3.2는 <code>freeze_invisible</code>이다. 동결 cycle을 지워도 기계의 상태가 같다. 지연을 동결 cycle을 빼고 센다는, 성질 3.2가 가정으로 적은 관례에서 성립한다.</li>
+          <li><code>run_realIss</code>는 계획된 cycle의 사건이 모두 같은 실제 cycle에 일어남을 보인다.</li>
+          <li>예제 3.4의 두 실행은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">EQ와 LEQ</span>
+        <p>이 절은 <code>Vliw/Ch03/WriteTime.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.6은 <code>WriteModel</code>이다. <code>planSafe_eq_of_leq</code>는 LEQ의 모든 기록 시각에서 맞는 코드가 EQ에서도 맞음을 보인다. 역이 성립하지 않는 예가 예제 3.5다.</li>
+          <li>정의 3.7은 <code>Prog.SingleAssign</code>이다. 성질 3.3은 <code>singleAssign_reads</code>다. 단일 대입 코드는 LEQ가 허락하는 어느 기록 시각에서도, 어떤 stall에서도 계획한 값을 읽는다. 지연 ≥ 1을 쓴다.</li>
+          <li><code>singleAssign_safe</code>는 단일 대입 코드가 interlock이 무엇을 검사하든 순차 실행과 같은 값을 읽음을 보인다. 장 끝 ★★ 연습문제의 답이다. interrupt는 <code>singleAssign_interrupt</code>가 다룬다.</li>
+          <li>4장과 7장이 미리 쓴 EQ/LEQ 계약, 단일 대입, stall 모형이 이 장의 정의와 같다는 것은 <code>Vliw/Ch03/Bridge.lean</code>이 증명한다(<code>Contract.rule_eq_desc</code>, <code>Values.singleAssign_iff</code>).</li>
+          <li>예제 3.5–3.7과 표 3.5는 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+        <div class="aside"><span class="head">인코딩</span>
+        <p>이 절은 <code>Vliw/Ch03/Encoding.lean</code>에 있다.</p>
+        <ul>
+          <li>정의 3.8은 <code>fixedCost</code>, 알고리즘 3.1은 실행되는 함수 <code>encodingCost</code>다. <code>encodingCost_eq</code>가 다섯 방식의 칸 수를 닫힌 식으로 준다.</li>
+          <li>크기 비교는 일반 정리다. <code>waitN_le_fixed</code>, <code>stop_le_waitN</code>, <code>tmpl_le_waitN</code>.</li>
+          <li><code>splitPBits_encode</code>는 stop bit 인코딩이 명령어의 경계를 잃지 않음을 증명한다.</li>
+          <li>예제 3.8의 144, 80, 48은 <code>Examples.lean</code>에 있다.</li>
+        </ul>
+      </div>
+      </details>
     </article>
   </main>
 </div>

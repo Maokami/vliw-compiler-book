@@ -1,0 +1,126 @@
+{
+  "ch01-ilp.html": {
+    "content_hash": "abd9e5b42fe9b29dc9f00b75cb353d0aee0a48221ded224e1eb4ee9d761793ed",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch02-machine.html": {
+    "content_hash": "19d007a002745c888b45dfab4fc29a79a7effe6934c6f20e75928a2b8b7cf86e",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch03-contract.html": {
+    "content_hash": "97672025793ef738c7e310d80964553d68ff1ad731432c69d7356353fcb9b300",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch04-deps.html": {
+    "content_hash": "f9cd8f19d59116769a7200d83120439a30f0324363e85d96e614f9672b1bab1c",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch05-list.html": {
+    "content_hash": "93ab4107f25c36832112e2a920aa9786b5316b968741cabdbf1c035fdb0f3fc4",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch06-modulo.html": {
+    "content_hash": "5c3c9b558d80c25620c7e5fa9bc3ddb862a9cfec12bfb736c8dcc406991e2049",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch07-registers.html": {
+    "content_hash": "7134489c3e3b9bf46012778e5032009249ff1143631a60b7d4752f00a970db1a",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch08-tiles.html": {
+    "content_hash": "5c480aaa0be44d065313349009ed778c1cf88bfc4ca668750f6c19ac2c7f3d3d",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch09-async.html": {
+    "content_hash": "76eb481cd6b63e104aa79fab2edc59ecd06f6de0d9b715afe10760437eb14496",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch10-trust.html": {
+    "content_hash": "c5d9f6503a9eee35418a90a1527512f0dd856875c155fe1672291a96ac5789a3",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "ch11-sota.html": {
+    "content_hash": "58ec442b93403da20a93c1b44b8b3d5116223ed98d93edff0c4aaf09adef0d3b",
+    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모아 VLIW 본문의 학습 흐름을 유지했다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  },
+  "index.html": {
+    "content_hash": "a64ebc5f58a6253a7d7e0414878ed9b09a26c29730259e3345fd460ecbc1c1a4",
+    "summary": "독자의 비교 도식을 바탕으로 프로세서 병렬 실행 방식과 이 책의 학습 지도를 추가하고, 선택 읽기의 위치를 안내했다.",
+    "feedback": [
+      {
+        "page": "ch01-ilp.html",
+        "id": "276ad375-7d33-410c-869b-5b6c6845e583"
+      },
+      {
+        "page": "ch01-ilp.html",
+        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
+      }
+    ]
+  }
+}
