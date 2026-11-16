@@ -43,6 +43,7 @@ try {
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + '/course/index.html');
     await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
+    assert.deepEqual(await page.locator('ol[type="A"] > li').evaluateAll(nodes => nodes.map(n => n.value)), [1, 2], 'The native contents list must show A/B, too.');
     await page.getByText('v2 · 최신판', { exact: true }).waitFor();
     assert.equal(await page.locator('.processor-history svg circle').count(), 8);
     await page.evaluate(() => document.fonts.ready);
