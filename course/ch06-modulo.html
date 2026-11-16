@@ -18,13 +18,12 @@
       <h1>6장. Modulo scheduling</h1>
 
       <p>5장의 list scheduling은 예제 루프를 N번 완전히 펼친 직선 코드에서 N + 6 cycle을 냈고, 성질 1.1에 따라 이것이 최적이다. 그러나 펼친 코드에는 연산이 4N개 있고, N은 컴파일할 때 알려져 있어야 한다. 실제 루프는 N이 수백만이거나 실행할 때 정해지며, 컴파일러 앞에는 본체 하나만 있다. 펼치지 않은 본체를 그대로 스케줄하면 반복마다 7 cycle, 곧 7N이 걸린다.</p>
-      <p>이 장은 본체 하나의 스케줄과 간격 하나로 펼친 코드와 같은 처리량을 얻는 방법인 modulo scheduling을 다룬다. 4장은 반복 사이의 의존에 거리를 붙이고, 반복을 일정한 간격으로 시작할 때 그 간격이 내려갈 수 없는 하한을 얻었다. 이 장은 그 생각을 스케줄의 정의, 자원 조건, 두 하한, 스케줄을 찾는 알고리즘, 그리고 스케줄을 실행 가능한 코드로 바꾸는 방법까지 이어 간다.</p>
+      <p><strong>modulo scheduling</strong>은 본체 하나의 스케줄과 간격 하나로 펼친 코드와 같은 처리량을 얻는 방법이다. 4장은 반복 사이의 의존에 거리를 붙이고, 반복을 일정한 간격으로 시작할 때 그 간격이 내려갈 수 없는 하한을 얻었다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>루프 본체 하나의 스케줄을 겹쳐 실행할 때 반복을 얼마나 자주 시작할 수 있고, 그 스케줄을 어떻게 찾아 코드로 만드는가?</p>
       </div>
 
-      <p class="roadmap-text"><strong>이 장의 구성.</strong> 6.1절은 본체를 펼쳐 list scheduling하는 방법이 반복 묶음 사이에서 무엇을 잃는지 보이고, 반복을 계속 겹치는 software pipelining을 정의한다. 6.2절은 modulo 스케줄과 그 합법성 조건을 정의하고, 자원 조건을 modulo 예약표로 적는다. 6.3절은 시작 간격의 두 하한 ResMII와 RecMII를 증명하고, 두 하한이 맞지 않는 루프를 든다. 6.4절은 단순한 배치 방법이 실패하는 지점을 보인 뒤 Rau의 반복 modulo 스케줄링을 다루고, 6.5절은 수명을 줄이려는 Swing modulo scheduling의 순서 매기기를 본다. 6.6절은 스케줄을 prologue, kernel, epilogue로 펼치는 방법과 레지스터 이름, 하드웨어 지원, 짧은 반복 수를 다룬다. 6.7절은 하한 자체를 낮추는 변환을 보고, 6.8절은 LLVM, GCC, AMD Peano의 구현을 읽는다.</p>
 
       <h2 id="swp"><span class="sec">6.1</span>software pipelining</h2>
       <p>본체를 몇 번 펼쳐 list scheduling하면 서로 다른 반복의 연산을 함께 배치할 수 있다. 다만 각 묶음을 끝까지 실행한 뒤 다음 묶음을 시작하면, 묶음 사이에서 겹칠 기회를 놓친다.</p>
@@ -246,7 +245,7 @@
           </svg></div>
         <figcaption>그림 6.1 예제 루프 8번을 II = 1, s = {L: 0, M: 2, A: 5, S: 6}으로 겹친 실행. 가로는 cycle, 세로는 반복이고, 테두리 친 열이 지금 cycle이다. 같은 열의 연산들이 한 bundle이다. 가운데 짙은 띠가 kernel, 앞뒤가 prologue와 epilogue다.</figcaption>
       </figure>
-      <p>그림의 반복들은 모두 같은 모양 {L: 0, M: 2, A: 5, S: 6}을 1 cycle씩 밀어 놓은 것이다. 그 모양과 간격만 알면 32개 연산의 시간표 전체를 다시 만들 수 있고, 펼친 list 스케줄과 같은 14 cycle에 끝난다. 다음 절은 이 관찰을 정의로 적는다.</p>
+      <p>그림의 반복들은 모두 같은 모양 {L: 0, M: 2, A: 5, S: 6}을 1 cycle씩 밀어 놓은 것이다. 그 모양과 간격만 알면 32개 연산의 시간표 전체를 다시 만들 수 있고, 펼친 list 스케줄과 같은 14 cycle에 끝난다.</p>
 
 
       <h2 id="definition"><span class="sec">6.2</span>modulo 스케줄과 그 합법성</h2>
@@ -378,7 +377,7 @@ loop:
 
       <h2 id="sms"><span class="sec">6.5</span>Swing modulo scheduling: 순서로 수명을 줄이기</h2>
       <p>IMS는 축출로 순서의 실수를 고친다. 그러나 IMS가 연산을 Estart부터, 곧 가능한 한 이르게 놓는다는 점은 다른 비용을 남긴다. 값이 일찍 만들어지고 늦게 읽히면 그 사이에 레지스터를 붙잡는다. modulo 스케줄에서 긴 수명은 겹친 반복들의 값이 동시에 살아 있는 수를 늘리므로 레지스터 수로 곧바로 이어진다(7장).</p>
-      <p>값의 수명은 그 값이 레지스터를 붙잡는 구간 [a, b)다. 끝 b는 완료 cycle과 마지막 읽기 cycle 가운데 늦은 쪽의 다음 cycle이고, 반복 거리 d인 edge 너머의 읽기는 s(소비자) + d·II에 일어난다고 센다. 시작 a는 하드웨어 계약에 따라 발행 cycle(발행 계약), 발행 다음 cycle(LEQ 계약), 완료 cycle(EQ 계약)이다. 정식 정의는 7장(정의 7.1, 7.2)에 있다.</p>
+      <p>값의 수명은 그 값이 레지스터를 붙잡는 구간 [a, b)다. 끝 b는 완료 cycle과 마지막 읽기 cycle 가운데 늦은 쪽의 다음 cycle이고, 반복 거리 d인 edge 너머의 읽기는 s(소비자) + d·II에 일어난다고 센다. 시작 a는 하드웨어 계약에 따라 발행 cycle(발행 계약), 발행 다음 cycle(LEQ 계약), 완료 cycle(EQ 계약)이다.</p>
       <div class="example"><span class="head">예제 6.7 (이른 배치가 늘리는 수명)</span>
         <p>본체가 load Lx, Lz, 곱셈 M = Lx × 3, 덧셈 A = M + Lz, store S이고 LD는 하나다. load 둘 때문에 ResMII = 2다. II = 2에서 높이 순서 Lx, M, Lz, A, S로 Estart부터 놓으면 Lx 0, M 2, Lz 1(행 0은 Lx가 차지), A 5, S 6을 얻는다. Lz의 결과는 1 + 2 = 3에 나오지만 A가 5에 읽으므로 2 cycle을 기다린다.</p>
         <p>A를 먼저 놓고 Lz를 그 뒤에 놓는다면, Lz는 후행 A만 배치된 상태이므로 가장 늦은 허용 시각 5 − 2 = 3에서 거꾸로 찾아 3(행 1)에 놓인다. 결과가 5에 나와 바로 읽힌다. 7장의 세 수명 계약(정의 7.2) 가운데 어느 것으로 세어도 Lz의 수명이 2 cycle 줄어든다.</p>
@@ -420,7 +419,7 @@ loop:
       </div>
       <h3 id="names"><span class="sec">6.6.1</span>겹친 반복의 레지스터 이름</h3>
       <p>kernel은 모든 반복이 같은 명령어를 실행하므로, 값 하나에는 반복마다 같은 레지스터 이름이 붙는다. 값의 수명이 II보다 길면 다음 반복이 같은 이름에 새 값을 쓰는 순간 앞 반복의 값이 아직 읽히지 않았을 수 있다. 예제 루프에서 M의 값은 발행 2부터 A가 읽는 5까지 살아 있어야 하는데, II = 1이므로 발행 계약으로 세면 그 사이에 다음 세 반복의 M이 같은 이름을 목적지로 발행된다(마지막은 A의 읽기와 같은 cycle이다).</p>
-      <p>Lam의 해법은 kernel을 K번 펼치고 사본마다 다른 레지스터 이름을 붙이는 것이다. 이것을 modulo variable expansion(MVE)이라 한다<cite data-ref="lam1988" data-loc="software pipelining과 modulo variable expansion 절"></cite><cite data-ref="aho2006" data-loc="10.5.10절"></cite>. 필요한 K는 값의 수명 λ를 II로 나눈 올림의 최댓값이고, 수명을 어떤 계약으로 세느냐에 따라 같은 스케줄에서도 달라진다. 예제 루프는 발행 계약에서 4, LEQ 계약에서 3, EQ 계약에서 1이다. 정식 정의와 필요충분조건은 7.4절(정의 7.8, 성질 7.7)에 있다. kernel이 K배가 되고, 펼친 kernel은 K 반복 단위로 돌므로 남는 반복을 따로 처리해야 한다. GCC는 kernel을 펼치는 대신 레지스터 복사를 넣어 같은 목적을 이룬다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · 머리 주석 L77–81"></cite>.</p>
+      <p>Lam의 해법은 kernel을 K번 펼치고 사본마다 다른 레지스터 이름을 붙이는 것이다. 이것을 modulo variable expansion(MVE)이라 한다<cite data-ref="lam1988" data-loc="software pipelining과 modulo variable expansion 절"></cite><cite data-ref="aho2006" data-loc="10.5.10절"></cite>. 필요한 K는 값의 수명 λ를 II로 나눈 올림의 최댓값이고, 수명을 어떤 계약으로 세느냐에 따라 같은 스케줄에서도 달라진다. 예제 루프는 발행 계약에서 4, LEQ 계약에서 3, EQ 계약에서 1이다. kernel이 K배가 되고, 펼친 kernel은 K 반복 단위로 돌므로 남는 반복을 따로 처리해야 한다. GCC는 kernel을 펼치는 대신 레지스터 복사를 넣어 같은 목적을 이룬다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · 머리 주석 L77–81"></cite>.</p>
       <p>하드웨어로 이름을 바꿀 수도 있다. rotating register file(정의 7.9)은 레지스터 번호에 반복마다 바뀌는 기준을 더해 물리 레지스터를 고르므로, 같은 이름이 반복마다 다른 레지스터를 가리킨다. Cydra 5가 이 하드웨어를 넣었고<cite data-ref="dehnert1989" data-loc="초록; pp. 26–38"></cite><cite data-ref="rau1992tr" data-loc="§1.1"></cite>, IA-64가 이어받았다. Rau 외는 두 방식을 각각 MVE에 의한 정적 이름 바꾸기와 rotating register에 의한 동적 재배정이라 부르고, MVE는 언제나 kernel을 펼쳐야 한다고 적는다<cite data-ref="rau1992tr" data-loc="§2"></cite>.</p>
       <h3 id="kernel-only"><span class="sec">6.6.2</span>kernel만 있는 코드</h3>
       <p>각 stage의 연산에 실행 여부를 나타내는 술어(predicate)를 붙이면, 같은 kernel 코드로 처음과 끝도 처리할 수 있다. 처음에는 stage 0만 켜고, 반복을 시작할 때마다 다음 stage를 켠다. 새 반복을 그만 시작하면 앞 stage부터 차례로 끈다. prologue와 epilogue의 <em>실행 구간</em>은 남지만, 그 구간을 위한 별도 코드는 필요하지 않다.</p>
@@ -511,7 +510,6 @@ loop:
         <li>누산기 나누기와 펼침은 하한 자체를 낮춘다. 부동소수점의 재결합은 결과를 바꾸므로 허락이 필요하다.</li>
         <li>LLVM과 GCC는 SMS 계열이고, Peano는 heuristic 뒤에 사용자가 지정한 II에서만 solver를 쓴다. 세 구현 모두 하한, 배치, 펼치기를 나누어 둔다.</li>
       </ul>
-      <p>이 장은 II를 자원과 반복 사이의 의존만으로 정했다. 값이 레지스터를 얼마나 오래 붙잡는지는 어느 하한에도 들어가지 않았고, MVE의 배수와 rotating register의 개수는 뒤로 미루었다. 7장은 그 수명을 정의하고, 같은 스케줄이 하드웨어 계약에 따라 레지스터 9개를 요구하기도 하고 3개로 충분하기도 한 이유를 다룬다.</p>
 
       <h2 id="notes">장 노트</h2>
       <div class="notes">

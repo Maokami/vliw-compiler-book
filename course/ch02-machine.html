@@ -18,13 +18,12 @@
       <h1>2장. 기계 모델: 지연·점유·예약표</h1>
 
       <p>1장은 곱셈 결과가 3 cycle 뒤에 준비되고, 곱셈기는 매 cycle 새 연산을 받을 수 있다고 두었다. 결과를 언제 읽을 수 있는가와 유닛을 언제 다시 쓸 수 있는가는 서로 다른 정보다. 둘을 구분하지 않으면 컴파일러가 의존이나 자원 제약을 어기는 시간표를 만들거나, 필요한 간격보다 더 기다리게 할 수 있다.</p>
-      <p>이 장은 컴파일러가 기계에 관해 알아야 하는 것을 정식으로 적는다. 연산마다 지연과 예약표를 주고, 이 둘로 스케줄이 합법인지를 정의한다. 3장부터 10장까지는 모두 이 장의 정의 위에서 진행한다.</p>
+      <p>기계 모델은 연산마다 지연과 예약표를 준다. 스케줄이 합법이려면 이 정보가 정한 의존과 자원 제약을 모두 만족해야 한다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>컴파일러가 시간표를 만들려면 기계에 관해 무엇을 알아야 하고, 그것을 어떻게 적는가?</p>
       </div>
 
-      <p class="roadmap-text"><strong>이 장의 구성.</strong> 2.1절은 연산의 시작과 결과 사이의 시간인 지연을 정의하고, 같은 cycle 안의 쓰기와 읽기 순서를 정한다. 2.2절은 자원을 붙잡는 시간인 점유를 정의하고, 루프에서 지연과 점유가 서로 다른 비용을 낸다는 것을 보인다. 2.3절은 연산의 자원 사용을 cycle별로 적는 예약표와, 거기서 나오는 금지 거리를 정의한다. 2.4절은 이를 모아 스케줄과 그 합법성을 정의한다. 2.5절은 자원 하한을 유도하고 메모리 bank를 예로 든다. 2.6절은 LLVM과 GCC가 같은 정보를 어떻게 적는지 본다.</p>
 
       <h2 id="latency"><span class="sec">2.1</span>지연: 결과를 언제 읽을 수 있는가</h2>
       <div class="def"><span class="head">정의 2.1 (발행, issue)</span>
@@ -43,7 +42,7 @@
       </div>
       <p>반대 규칙도 가능하다. 같은 cycle에서 읽기가 먼저 일어나면, cycle t에 완료된 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다(3장).</p>
       <div class="aside"><span class="head">곁가지: 같은 말, 다른 숫자</span>
-        <p>하드웨어 문서의 "latency"가 이 책의 지연과 같다는 보장은 없다. TI C6000 문서는 결과를 쓰기 전에 더 기다려야 하는 cycle 수를 delay slot이라 부른다. 이는 이 책의 지연에서 1을 뺀 값이다. 같은 문서의 functional unit latency는 다음 절에서 정의할 점유에 해당한다. 예컨대 C67x의 32-bit 정수 곱셈 MPYI는 delay slot 8, functional unit latency 4로 적혀 있다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. 이 책의 말로는 지연 9, 점유 4다.</p>
+        <p>하드웨어 문서의 "latency"가 이 책의 지연과 같다는 보장은 없다. TI C6000 문서는 결과를 쓰기 전에 더 기다려야 하는 cycle 수를 delay slot이라 부른다. 이는 이 책의 지연에서 1을 뺀 값이다. 같은 문서의 functional unit latency는 유닛이 다음 연산을 받기까지 붙잡히는 시간, 곧 점유에 해당한다. 예컨대 C67x의 32-bit 정수 곱셈 MPYI는 delay slot 8, functional unit latency 4로 적혀 있다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. 이 책의 말로는 지연 9, 점유 4다.</p>
       </div>
 
 
@@ -83,7 +82,7 @@
         </svg>
         <figcaption>그림 2.1 입력이 준비된 곱셈 세 개. 두 곱셈기 모두 지연은 3이다. 진한 구간이 유닛을 붙잡은 cycle이며, 다음 곱셈은 그 구간이 끝나야 들어갈 수 있다.</figcaption>
       </figure>
-      <p>지연과 점유는 루프에서 서로 다른 비용을 낸다. 예제 루프에 두 변화를 따로 주면 표 2.1을 얻는다. 완료 시간 T는 1.2절의 뜻, 곧 모든 연산이 끝나는 가장 늦은 시각으로 쓰며, 정확한 정의는 2.4절의 정의 2.9에서 한다.</p>
+      <p>지연과 점유는 루프에서 서로 다른 비용을 낸다. 예제 루프에 두 변화를 따로 주면 표 2.1을 얻는다. 완료 시간 T는 모든 연산의 결과와 자원 점유가 끝나는 가장 늦은 시각이다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.1 곱셈기의 지연과 점유에 따른 완료 시간</caption>
         <thead><tr><th>곱셈기</th><th class="num">지연</th><th class="num">점유</th><th class="num">N = 8</th><th class="num">N = 100</th><th>식</th></tr></thead>
@@ -194,7 +193,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
 (R) 모든 자원 r과 cycle t에 대해   Σ<sub>v∈V</sub> ρ<sub>v</sub>(r, t − σ(v)) ≤ c(r)</div>
         <p>(R)에서 k &lt; 0인 ρ<sub>v</sub>(r, k)는 0으로 둔다.</p>
       </div>
-      <p>이 장에서는 v가 u의 결과를 읽는 쌍만 E에 넣고 ℓ(u, v) = ℓ(u)로 둔다. 따라서 ℓ(u, v)는 음이 아닌 정수다. 4장은 E를 의존성 그래프의 edge로 만들고 ℓ(u, v)를 edge 지연이라 부르며, E에 무엇이 더 들어가는지와 ℓ(u, v)가 ℓ(u)와 달라지거나 음수가 되는 경우를 다룬다.</p>
+      <p>이 장에서는 v가 u의 결과를 읽는 쌍만 E에 넣고 ℓ(u, v) = ℓ(u)로 둔다. 따라서 ℓ(u, v)는 음이 아닌 정수다.</p>
       <p>2.3절의 예에서 t = 5이면 M의 offset은 5 − 2 = 3, A의 offset은 5 − 4 = 1이다. 따라서 (R)의 왼쪽은 ρ<sub>M</sub>(WB, 3) + ρ<sub>A</sub>(WB, 1) = 1 + 1 = 2가 되어 WB의 용량 1을 넘는다. 발행 전에는 t − σ(v)가 음수이므로 사용량을 0으로 센다.</p>
       <p>(D)는 값이 준비된 뒤에 읽는다는 조건이고, (R)은 어느 cycle에도 어느 자원도 용량을 넘지 않는다는 조건이다. 두 조건은 서로 독립이다. 2.3절의 곱셈과 덧셈은 (D)를 만족했지만 (R)을 어겼다. 반대로 M<sub>0</sub>를 cycle 1에 발행하면 자원은 비어 있어도 (D)를 어긴다. L<sub>0</sub>가 cycle 2에야 완료되기 때문이다.</p>
       <p>합법성은 시간과 자원만 말한다. 스케줄이 원래 프로그램과 같은 결과를 내는지는 E가 프로그램의 의존을 빠짐없이 담았는지에 달려 있다.</p>
@@ -214,7 +213,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p>합법인 모든 스케줄 σ와 모든 자원 r에 대해, r의 총 수요를 D(r) = Σ<sub>v</sub> Σ<sub>k</sub> ρ<sub>v</sub>(r, k)라 하면 D(r) ≤ c(r) · T(σ)이다. 따라서 T(σ) ≥ max ⌈D(r) / c(r)⌉이다. 여기서 max는 c(r) ≥ 1인 자원에 대해 잡는다.</p>
         <p class="proof">모든 점유는 구간 [0, T(σ)) 안에 있다(정의 2.9). 이 구간의 각 cycle에서 r은 많아야 c(r)만큼 쓰이므로(조건 R) D(r) ≤ c(r) · T(σ)다. c(r) ≥ 1이면 양변을 c(r)로 나누고 T가 정수임을 쓰면 된다.</p>
       </div>
-      <p>성질 1.1은 이 자원 하한(ST 유닛)과 사슬의 길이를 결합한 것이었다. 4장은 사슬 쪽 하한을 의존성 그래프의 가장 긴 경로로 일반화한다. 두 하한 가운데 큰 쪽이 스케줄을 평가하는 첫 기준이 된다.</p>
+      <p>성질 1.1은 이 자원 하한(ST 유닛)과 사슬의 길이를 결합한 것이었다. 두 하한 가운데 큰 쪽이 스케줄을 평가하는 첫 기준이 된다.</p>
       <p>메모리 bank는 이 하한이 실제로 작동하는 예다. 예제 기계에서 <code>x</code>와 <code>y</code>를 포트 하나짜리 같은 bank에 두면, 반복마다 load 하나와 store 하나가 같은 bank를 쓴다. 두 접근의 주소는 서로 다르므로 값에는 아무 영향이 없지만, bank의 총 수요가 2N이 되어 T ≥ 2N이다. 표 2.2의 완료 시간은 성질 1.1의 하한 N + 6과 bank의 자원 하한 2N 가운데 큰 값과 정확히 같다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 2.2 x와 y가 같은 bank에 있을 때</caption>
@@ -241,7 +240,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <p>GCC는 기계 설명 파일(<code>.md</code>)에 <code>define_cpu_unit</code>으로 자원을, <code>define_insn_reservation</code>으로 연산 종류마다 지연과 cycle별 자원 사용을 정규식처럼 적는다. build 때 <code>genautomata</code>가 이 설명에서 자원 충돌을 판정하는 자동기계를 만든다<cite data-ref="gcc-pipeline-doc"></cite>.</p>
       <h3 id="impl-aie"><span class="sec">2.6.3</span>AMD Peano</h3>
       <p>AI Engine용 Peano(llvm-aie)는 LLVM의 형식 위에 자체 hazard 검사를 둔다. <code>AIEHazardRecognizer</code>는 기능 유닛 사용을 cycle별 scoreboard(<code>ResourceScoreboard&lt;FuncUnitWrapper&gt;</code>)로 추적하고, 메모리 접근의 bank 정보(<code>getMemoryBanks</code>)도 함께 검사한다<cite data-ref="llvm-aie-snapshot" data-loc="llvm/lib/Target/AIE/AIEHazardRecognizer.h"></cite>. 2.5절의 bank 충돌을 컴파일러 안에서 다루는 예다.</p>
-      <p>세 구현 모두 이 장의 두 가지, 결과를 언제 읽을 수 있는가(지연)와 무엇을 언제 붙잡는가(예약표)를 적는다. 차이는 그 정보를 스케줄러가 어떻게 빨리 묻느냐에 있고, 그것은 5장의 주제다.</p>
+      <p>세 구현 모두 이 장의 두 가지, 결과를 언제 읽을 수 있는가(지연)와 무엇을 언제 붙잡는가(예약표)를 적는다. 자원 충돌을 빠르게 판정하는 데 자동기계 표나 scoreboard를 사용한다.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
@@ -292,8 +291,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p>WB를 쓰는 offset은 곱셈 3, load 2, 덧셈 1이다. a 다음 b의 금지 거리는 k<sub>a</sub> − k<sub>b</sub>가 양수일 때 그 값이다. 곱셈 다음 덧셈 2, 곱셈 다음 load 1, load 다음 덧셈 1이다. 나머지 순서쌍은 차가 0 이하라서 양의 금지 거리가 없다. 같은 종류끼리는 차가 0이므로 같은 cycle에 두 개를 발행하는 것만 금지된다(WB 용량 1).</p>
       </div>
 
-      <h2 id="next">다음 장으로</h2>
-      <p>이 장의 기계 모델은 하드웨어가 지연과 예약표를 정확히 지킨다고 가정했다. 실제 하드웨어는 load가 늦게 오기도 하고, 멈추기도 하고, 결과를 약속보다 일찍 쓰기도 한다. 그때 컴파일러가 만든 시간표가 여전히 옳으려면 하드웨어와 컴파일러가 무엇을 약속해야 하는가? 3장은 이 약속, 곧 ISA 계약의 항목들을 하나씩 정한다.</p>
+      <span id="next" aria-hidden="true"></span>
       <details class="formal-notes" id="formal-notes">
         <summary>선택 읽기 · 형식 증명 자료</summary>
         <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
