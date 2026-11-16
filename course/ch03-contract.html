@@ -48,16 +48,21 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
           <tr><td>인코딩</td><td>정하지 않았다</td><td>3.5절</td></tr>
         </tbody>
       </table></div>
-      <p>입력이 언제까지 유지되어야 하고 결과가 언제 레지스터를 바꿀 수 있는지 알려면, 읽기와 쓰기의 시점을 따로 적어야 한다. 위 곱셈은 발행 cycle에 a와 b를 읽고, 3 cycle 뒤에 r1에 쓴다. 이를 발행 기준 offset으로 적으면 읽기는 {0}, 쓰기는 {3}이다. HPL-PD 명세는 연산마다 이런 정보를 적는 지연 기술자(latency descriptor)를 둔다<cite data-ref="hplpd2000" data-loc="§2.2"></cite>.</p>
+      <p>곱셈 M을 cycle 2에 발행하고 결과를 cycle 5에 기록한다고 하자.</p>
+      <pre><code>r1 = mul r2, r3</code></pre>
+      <p>입력은 r2와 r3이고 목적지는 r1이다. 두 입력을 발행 즉시 읽으므로 읽기 offset은 각각 0이다. 결과는 발행 3 cycle 뒤에 기록하므로 쓰기 offset은 3이다. 입력 r2와 r3에 차례로 번호 1과 2를, 목적지 r1에 번호 1을 붙이면 다음과 같이 적을 수 있다.</p>
+      <div class="math">R<sub>M</sub>(1) = R<sub>M</sub>(2) = {0},   W<sub>M</sub>(1) = {3}</div>
+      <p>이렇게 입력마다 읽는 시점을, 목적지마다 기록될 수 있는 시점을 적은 것이 <strong>지연 기술자(latency descriptor)</strong>다. 각 시점은 발행 기준 offset으로 나타낸다. HPL-PD 명세도 연산마다 이런 정보를 둔다<cite data-ref="hplpd2000" data-loc="§2.2"></cite>.</p>
       <div class="def"><span class="head">정의 3.2 (지연 기술자, latency descriptor)</span>
-        <p>연산 v의 지연 기술자는 원천 피연산자 i마다 그것을 읽는 발행 기준 offset들의 집합 R<sub>v</sub>(i)와, 목적지 j마다 결과가 기록될 수 있는 offset들의 집합 W<sub>v</sub>(j)로 이루어진다.</p>
+        <p>연산 v의 지연 기술자는 입력 피연산자 i마다 읽는 발행 기준 offset들의 집합 R<sub>v</sub>(i)와, 목적지 j마다 결과가 기록될 수 있는 발행 기준 offset들의 집합 W<sub>v</sub>(j)로 이루어진다.</p>
       </div>
-      <p>두 집합은 역할이 다르다. R<sub>v</sub>(i)에 여러 offset이 있으면 그 각각에서 입력을 읽으므로, 마지막 읽기까지 필요한 입력값을 유지해야 한다. W<sub>v</sub>(j)는 기록 시점의 후보들을 모은 집합이다. 후보가 여럿이라는 것은 한 실행에서 그 시점마다 모두 쓴다는 뜻이 아니라, 실행에 따라 그중 어느 시점에 기록될 수 있다는 뜻이다. 목적지가 하나뿐이면 W<sub>v</sub>로 줄여 쓴다.</p>
-      <p>2장의 곱셈은 R<sub>M</sub>(i) = {0}, W<sub>M</sub> = {3}이다. M을 cycle 2에 발행하면 입력은 2 + 0 = 2에 읽고 결과는 2 + 3 = 5에 기록한다. 예약표 ρ는 이 과정에서 <em>어떤 자원을 쓰는지</em>를 적고, 지연 기술자는 <em>어떤 값을 읽고 쓰는지</em>를 적는다.</p>
+      <p>R<sub>v</sub>(i)에 offset이 여럿이면 그 각각에서 입력을 읽으므로 마지막 읽기까지 필요한 입력값을 유지해야 한다. W<sub>v</sub>(j)의 여러 offset은 기록 시점의 후보들이며, 한 실행에서 모두 쓰는 것이 아니다. 목적지가 하나뿐이면 W<sub>v</sub>로 줄여 쓴다.</p>
+      <p>곱셈 M의 실제 읽기 시각은 2 + 0 = 2, 기록 시각은 2 + 3 = 5다. 예약표 ρ는 자원을 언제 얼마나 쓰는지 적는다. 지연 기술자는 각 입력을 언제 읽고 각 결과가 언제 기록될 수 있는지 적는다.</p>
       <details class="impl" id="multi-cycle-read"><summary>곁가지: 입력을 여러 cycle에 걸쳐 읽는 곱셈</summary>
       <p>실제 연산은 입력을 여러 번 읽기도 한다. TI C67x의 32-bit 정수 곱셈 MPYI는 발행 cycle부터 4 cycle에 걸쳐 피연산자를 읽으므로 R = {0, 1, 2, 3}이다. 컴파일러는 그동안 입력 레지스터를 바꾸면 안 된다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>.</p>
       </details>
-      <p>명세에서 빠진 정보가 있으면 컴파일러는 확인된 범위 안에서 보수적으로 배치해야 한다. 그 범위조차 없다면 하드웨어의 보장을 먼저 확인해야 한다. 다음 예제는 계산 중에만 MUL 유닛을 쓴다는 것은 알지만, 다음 곱셈을 언제 받을 수 있는지는 모르는 경우다.</p>
+      <details class="impl" id="incomplete-spec"><summary>곁가지: 명세가 불완전할 때의 비용</summary>
+      <p>명세에서 빠진 정보가 있으면 컴파일러는 확인된 범위 안에서 보수적으로 배치해야 한다. 그 범위조차 없다면 하드웨어의 보장을 먼저 확인해야 한다.</p>
       <div class="example"><span class="head">예제 3.1 (빈칸의 비용)</span>
         <p>곱셈의 결과는 3 cycle 뒤에 나오고, MUL 유닛은 늦어도 그때 풀린다고 하자. 파이프라인 여부를 모르면 그 3 cycle 동안 유닛을 계속 쓰는 것으로 잡는다. 따라서 곱셈은 3 cycle에 하나씩 발행한다.</p>
         <p>같은 cycle의 읽기·쓰기 순서도 모른다면, 새 결과를 읽는 연산은 기록 다음 cycle에 배치한다. 2장의 예제 기계에 이 간격을 적용하면 load·곱셈·덧셈의 지연은 각각 2·3·1에서 3·4·2가 된다. 이는 실제 계산 시간이 늘어난 것이 아니라, 읽기를 안전하게 늦추기 위한 모델이다. store의 결과를 읽는 연산은 없으므로 store의 extent는 1로 둔다.</p>
@@ -68,14 +73,26 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       </div>
 
 
+      </details>
+
       <h2 id="exposed"><span class="sec">3.2</span>노출 파이프라인과 interlock</h2>
       <p>load를 cycle 0에 발행하고 그 결과를 읽는 곱셈을 cycle 2에 배치했다고 하자. 결과가 실제로 cycle 2에 준비되면 계획대로 실행된다. 메모리 응답이 늦어 cycle 6에야 준비된다면, 하드웨어가 곱셈을 그대로 발행할지 기다리게 할지를 정해야 한다.</p>
       <p>아직 준비되지 않은 결과를 읽거나, 필요한 값을 너무 일찍 덮어쓰거나, 두 쓰기의 순서가 바뀌거나, 같은 자원을 용량보다 많이 쓰는 상황을 <strong>hazard</strong>라고 한다. 데이터와 자원의 두 경우를 구분한다.</p>
       <div class="def"><span class="head">정의 3.3 (hazard)</span>
-        <p>앞선 명령어의 연산 u와 뒤 명령어의 연산 v가 같은 위치에 접근한다고 하자. 실행 중에 v가 u의 아직 기록되지 않은 결과를 읽으려 하는 상황(RAW hazard), u가 읽어야 할 값을 v가 먼저 덮어쓰려 하는 상황(WAR hazard), v의 쓰기가 u의 쓰기보다 먼저 또는 같은 cycle에 기록되려 하는 상황(WAW hazard)을 데이터 hazard라 한다. 어느 cycle에 자원 사용이 용량을 넘는 상황을 구조 hazard라 한다. RAW, WAR, WAW는 각각 read after write, write after read, write after write의 줄임이다.</p>
+        <p>앞선 명령어의 연산 u와 뒤 명령어의 연산 v가 같은 저장 위치(레지스터나 메모리 주소)에 접근한다고 하자. 다음 상황을 <strong>데이터 hazard</strong>라 한다.</p>
+        <ul>
+          <li><strong>RAW(read after write).</strong> u의 결과가 아직 기록되지 않았는데 v가 그 결과를 읽으려 한다.</li>
+          <li><strong>WAR(write after read).</strong> u가 읽어야 할 값을 읽기 전에 v가 같은 위치를 덮어쓰려 한다.</li>
+          <li><strong>WAW(write after write).</strong> v의 쓰기가 u의 쓰기보다 먼저 또는 같은 cycle에 기록되려 한다.</li>
+        </ul>
+        <p>어느 cycle에 자원 사용량이 그 자원의 용량을 넘는 상황을 <strong>구조 hazard</strong>라 한다.</p>
       </div>
       <div class="def"><span class="head">정의 3.4 (노출 파이프라인, interlock)</span>
-        <p>어떤 종류의 hazard를 하드웨어가 검사해 막지 않고 컴파일러가 피하도록 맡기는 기계를 그 hazard에 대해 노출 파이프라인(exposed pipeline)이라 한다. 하드웨어가 그 hazard를 감지해 해소될 때까지 발행을 늦추면, 그 기계는 그 hazard에 대해 interlock을 가진다고 한다.</p>
+        <p>특정 종류의 hazard를 누가 막는지에 따라 다음과 같이 구분한다.</p>
+        <ul>
+          <li><strong>노출 파이프라인(exposed pipeline).</strong> 하드웨어는 그 hazard를 검사해 막지 않는다. 컴파일러가 그 hazard를 피하도록 연산을 배치해야 한다.</li>
+          <li><strong>interlock.</strong> 하드웨어가 그 hazard를 감지하면, 해소될 때까지 명령어의 발행을 늦춘다.</li>
+        </ul>
       </div>
       <p>interlock을 구현하려면 하드웨어가 아직 기록되지 않은 결과를 추적해야 한다. 발행되었지만 아직 기록되지 않은 쓰기를 <strong>대기 중인 쓰기</strong>라 하자. 하드웨어는 레지스터에 대기 중인 쓰기나 연산의 완료 신호를 확인해, 피연산자가 준비되기 전에는 그 값을 읽는 연산을 발행하지 않게 한다.</p>
       <p>노출 파이프라인에서 컴파일러는 필요한 간격을 직접 확보해야 한다. 이를 어겼을 때 이전 값을 읽는지, 동작이 정의되지 않는지는 기계마다 다르다. interlock이 있으면 하드웨어가 기다리지만, 기다린 cycle만큼 실행 시간이 늘어날 수 있다.</p>
