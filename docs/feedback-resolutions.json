@@ -5,9 +5,9 @@
       "issue": 11,
       "fingerprint": "5947335978c2a69ca3a1a6f96c4b237cf37e75386427c1c753c798d26dc622ff",
       "applied_commit": "5b33238a5331cfb59a1ce6f1628cd1375ebf234d",
-      "reviewed_commit": "a7e644e6dd7c9fa858d86d165a87fcf92ea9c1af",
+      "reviewed_commit": "69217c389a4ebacb0a9a17a94864e3b0b31a3897",
       "pages": {
-        "index.html": "0cf88c25356e815330978a472bf963cc00e9688974bbc970ad520767b994d34a"
+        "index.html": "83596377d966efb64823d11d6f3c9fd9b046ae1e53d4652d5b9110f229460928"
       },
       "summary": "도입부에 여덟 시기의 특징·등장 배경·남은 과제를 비교하는 연표를 추가했다. 제공된 도식의 구성을 살리고 대표 제품·논문의 시기와 설명 범위를 대조했다."
     },
@@ -15,7 +15,7 @@
       "issue": 12,
       "fingerprint": "0267c1c8e05dbda54f34929f083b0550f39918213718df7453d48bda4d7a3d58",
       "applied_commit": "fb694d19335a2e3d9be9492d268fe7ac410d73eb",
-      "reviewed_commit": "a7e644e6dd7c9fa858d86d165a87fcf92ea9c1af",
+      "reviewed_commit": "69217c389a4ebacb0a9a17a94864e3b0b31a3897",
       "pages": {
         "ch01-ilp.html": "abd9e5b42fe9b29dc9f00b75cb353d0aee0a48221ded224e1eb4ee9d761793ed"
       },
