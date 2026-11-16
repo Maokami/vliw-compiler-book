@@ -1,97 +1,67 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "abd9e5b42fe9b29dc9f00b75cb353d0aee0a48221ded224e1eb4ee9d761793ed",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "7c160071c516714fb9d7804496ea7652737549ad554858f3831653df931b9ee2",
+    "summary": "장·절의 예고를 덜어내고 주요 용어의 첫 정의를 굵게 표시했다. 같은 cycle의 읽기 규칙을 직접 서술하고, bank 조건을 겹친 실행 설명으로 옮겼다. 겹친 실행의 뜻과 N + 6 계산의 근거를 덧붙였다.",
+    "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "19d007a002745c888b45dfab4fc29a79a7effe6934c6f20e75928a2b8b7cf86e",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "6983b7364c88f7e16caf0c475267313a497aac560bfc044657fc308e82361f6b",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "4101feaa3d23568ad07834b61890a55788c9c7891ce61439ae1bb00c8e6c94ea",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "286d6326348e8fb06b6631ed39a2aed109be7aff2d7b25650f00db037fc9eb0f",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "f192c4fcfc041749400fc902d00f40d167925362aa2d83cc141736864fc9b0a8",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "42c5ac3f38e4cbb5fdfa4dc6f45198456425c99fad83f8744f6eda13671675cb",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "c8b79e926f112f9a06f870bcf704c08237a0878e5b7aa6b61afdaed75301a942",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "6b27e82229dfcdcc4683f4311f4ca599494017086c4a7ad06935fa0388863c8f",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "5c3c9b558d80c25620c7e5fa9bc3ddb862a9cfec12bfb736c8dcc406991e2049",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "314a33ba36023b636b2bc3293844c165d9de7d7bbe2c31b7591ac3a83ba30ff9",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "7134489c3e3b9bf46012778e5032009249ff1143631a60b7d4752f00a970db1a",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "ead242a2de173ac1db4d1717f3406fe46717ae0d131f633d63155626f44b9729",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "feedback": []
   },
   "ch08-tiles.html": {
-    "content_hash": "5c480aaa0be44d065313349009ed778c1cf88bfc4ca668750f6c19ac2c7f3d3d",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "fe5bf8d077ac02e554b87f2327e38f65eb31cb49a35db54bff509ccee75034dc",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "feedback": []
   },
   "ch09-async.html": {
-    "content_hash": "76eb481cd6b63e104aa79fab2edc59ecd06f6de0d9b715afe10760437eb14496",
-    "summary": "Lean의 파일·정리 안내를 장 끝의 접힌 선택 읽기로 모으고, 본문에 반복되던 뒷절 예고를 줄였다.",
-    "feedback": [
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
-      }
-    ]
+    "content_hash": "6573a594e8f8dfd5f47ee63203a6ba782eb3f8bfcfbb4a8a2733fdf26d218590",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "b8fce37b7872c48503facb02a9f30a139ba9f8445c781ca5a8a2e05ebd027f71",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "3e4b019cbcc9f22b518c7c61c8f83a13d314ab3aa39f08faf369603c9a92d7f9",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "ch11-sota.html": {
-    "content_hash": "a494a42a383d6601ba9e9bc0731f5385047ea68f0ca388036367722f2624f06a",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "5359672624454795a22539e32a66f464b91c8331e3e8f38763e8ac7af1fd7c2d",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "index.html": {
-    "content_hash": "2936420a49b144f629cab51221be46f99dfd27627b96c1351286232782d4180d",
-    "summary": "프로세서 역사 도식(그림 0.1)은 유지하고, 중복되던 학습 지도(그림 0.2)를 덜어냈다. 분류 기준의 차이는 짧은 문단으로 남겼다.",
+    "content_hash": "56487be1876268a20af81c3dbe11b46d89230da5970c76199d27baf044c64e4a",
+    "summary": "그림 0.1 뒤의 중복 분류 설명을 제거해 차례로 바로 이어지게 했다. 기존 링크 앵커는 유지했다.",
     "feedback": []
   },
   "apB-walkthrough.html": {
-    "content_hash": "f44d24894431f085253838dd07b3941024cab438fdd41584f28d0347d300bf36",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "fd8fba7d5d2ff30a51214f389609f08b7a5781adf0509b2e9fc86e93781bff91",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   },
   "glossary.html": {
@@ -100,8 +70,8 @@
     "feedback": []
   },
   "apC-regions.html": {
-    "content_hash": "58d923873e6a1f9ccfe30f4d8795678f6f750508369729f2479bc898c973da5e",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다. 퇴역 구현 안내를 분기 지원 실행기·참조 의미·독립 검사기의 일반적인 설계 과제로 바꿨다.",
+    "content_hash": "d022115c0f5a329188f088478b2f03019bd8c350f111a026b323110c14f3b219",
+    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
     "feedback": []
   }
 }

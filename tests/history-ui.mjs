@@ -66,7 +66,9 @@ try {
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.locator('#architecture-map').scrollIntoViewIfNeeded();
-    await page.getByText('그림의 분류는 서로 다른 기준을 포함한다.', { exact: false }).waitFor();
+    assert.equal(await page.locator('#architecture-map').textContent(), '', 'The removed paragraph keeps only its legacy anchor.');
+    assert.equal(await page.getByText('그림의 분류는 서로 다른 기준을 포함한다.', { exact: false }).count(), 0);
+    await page.locator('h2#toc').scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'build/qa/' + surface + '-architecture-classification.png' });
     await page.goto(origin + '/course/apB-walkthrough.html#isel');
     await page.getByRole('heading', { name: /^부록 A\./ }).waitFor();
