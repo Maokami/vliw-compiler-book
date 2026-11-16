@@ -85,7 +85,7 @@
     "feedback": []
   },
   "index.html": {
-    "content_hash": "0cf88c25356e815330978a472bf963cc00e9688974bbc970ad520767b994d34a",
+    "content_hash": "83596377d966efb64823d11d6f3c9fd9b046ae1e53d4652d5b9110f229460928",
     "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
     "feedback": []
   },
@@ -100,7 +100,7 @@
     "feedback": []
   },
   "apC-regions.html": {
-    "content_hash": "a8dff72897184c6cafa562de06a5c350f8ab7ea2450f43aab4eaaeca652a4f43",
+    "content_hash": "58d923873e6a1f9ccfe30f4d8795678f6f750508369729f2479bc898c973da5e",
     "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다. 퇴역 구현 안내를 분기 지원 실행기·참조 의미·독립 검사기의 일반적인 설계 과제로 바꿨다.",
     "feedback": []
   }

@@ -28,11 +28,22 @@ try {
   }
   const quote = '이전 판의 설명입니다.';
   await db.prepare('INSERT INTO threads(id,page,revision,anchor,kind,body,author_id,author_name,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(noteId, 'ch01-ilp.html', 'a'.repeat(64), JSON.stringify({ exact: quote, prefix: '', suffix: '', section: '', start: 0, end: quote.length }), 'comment', '설명을 보완해 주세요.', 'test-reader', '독자', '2026-11-14T00:00:00.000Z', '2026-11-14T00:00:00.000Z').run();
+  // Opening the dialog during its initial metadata fetch must reuse that fetch.
+  const racing = await browser.newPage(); let releaseMetadata, requests = 0;
+  const metadataGate = new Promise(resolve => { releaseMetadata = resolve; });
+  await racing.route('**/api/content/history?*', async route => { requests++; await metadataGate; await route.continue(); });
+  await racing.goto(origin + '/course/ch01-ilp.html');
+  await racing.getByRole('button', { name: '변경 이력', exact: true }).click();
+  releaseMetadata(); await racing.waitForLoadState('networkidle');
+  assert.equal(requests, 1, 'Initial metadata and a fast dialog click must share one request.');
+  assert.equal(await racing.locator('.book-history-list li').count(), 2);
+  await racing.close();
   for (const mobile of [false, true]) {
     const surface = mobile ? 'mobile' : 'desktop', context = await browser.newContext({ viewport: { width: mobile ? 390 : 1440, height: mobile ? 844 : 1000 }, isMobile: mobile, hasTouch: mobile });
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + '/course/index.html');
     await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
+    assert.deepEqual(await page.locator('ol[type="A"] > li').evaluateAll(nodes => nodes.map(n => n.value)), [1, 2], 'The native contents list must show A/B, too.');
     await page.getByText('v2 · 최신판', { exact: true }).waitFor();
     assert.equal(await page.locator('.processor-history svg circle').count(), 8);
     await page.evaluate(() => document.fonts.ready);
