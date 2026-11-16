@@ -4,7 +4,7 @@
     {
       "issue": 11,
       "fingerprint": "5947335978c2a69ca3a1a6f96c4b237cf37e75386427c1c753c798d26dc622ff",
-      "applied_commit": "5b33238a5331cfb59a1ce6f1628cd1375ebf234d",
+      "applied_commit": "0acafe2a22461950c589e9cda89fc9af9e279c6c",
       "reviewed_commit": "69217c389a4ebacb0a9a17a94864e3b0b31a3897",
       "pages": {
         "index.html": "83596377d966efb64823d11d6f3c9fd9b046ae1e53d4652d5b9110f229460928"
@@ -14,7 +14,7 @@
     {
       "issue": 12,
       "fingerprint": "0267c1c8e05dbda54f34929f083b0550f39918213718df7453d48bda4d7a3d58",
-      "applied_commit": "fb694d19335a2e3d9be9492d268fe7ac410d73eb",
+      "applied_commit": "dfeea851c1f0d2fa8912108cc2783e3157b54df2",
       "reviewed_commit": "69217c389a4ebacb0a9a17a94864e3b0b31a3897",
       "pages": {
         "ch01-ilp.html": "abd9e5b42fe9b29dc9f00b75cb353d0aee0a48221ded224e1eb4ee9d761793ed"
