@@ -35,7 +35,7 @@ export async function initHistory(article) {
     const latest = node('a', '현재 판으로'); latest.href = '/course/' + page + location.hash; bar.append(latest);
   }
   article.querySelector('h1')?.after(bar); document.body.append(dialog);
-  let loaded = false, next = null, current, latestHash;
+  let loaded = false, loading = false, next = null, current, latestHash;
   async function compare(version) {
     message.textContent = '변경 내용을 불러오는 중입니다.'; comparison.replaceChildren();
     try {
@@ -64,6 +64,8 @@ export async function initHistory(article) {
     } catch (error) { message.textContent = error.message; }
   }
   async function load(cursor) {
+    if (loading) return;
+    loading = true;
     more.disabled = true; message.textContent = '변경 이력을 불러오는 중입니다.';
     try {
       const data = await get('/api/content/history?page=' + encodeURIComponent(page) + (edition ? '&at=' + edition : revision ? '&revision=' + revision : '') + (cursor ? '&before=' + encodeURIComponent(cursor) : ''));
@@ -89,7 +91,7 @@ export async function initHistory(article) {
       next = data.next; more.hidden = !next;
       message.textContent = list.children.length ? '' : '아직 기록된 게시본이 없습니다. 다음 본문 게시부터 이력이 쌓입니다.';
       if (!edition && data.versions[0] && !cursor) updated.textContent = (data.versions[0].previous_hash ? '최근 본문 수정 · ' : '기준판 기록 · ') + date(data.versions[0].published_at);
-    } catch (error) { message.textContent = error.message; if (!loaded) versionBadge.textContent = '판 정보 확인 불가'; } finally { more.disabled = false; }
+    } catch (error) { message.textContent = error.message; if (!loaded) versionBadge.textContent = '판 정보 확인 불가'; } finally { loading = false; more.disabled = false; }
   }
   // Fetch only metadata to show the date; version contents load on demand.
   await load();
