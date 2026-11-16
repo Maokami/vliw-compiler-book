@@ -5,8 +5,8 @@
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "6983b7364c88f7e16caf0c475267313a497aac560bfc044657fc308e82361f6b",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "5480468c28bec73291c83ca8479f6ea33a3e51d46258cab766cc53a6a682ae3c",
+    "summary": "예제와 그림을 유지하며 예약표의 정의역·발행 전 사용량·총사용량 U를 명시했다. 점유·금지 거리 집합은 접힌 심화로, 읽기 우선 규칙과 TI 용어 차이는 곁가지로 배치했다. 완료 시간과 자원 하한의 수식을 정돈했다.",
     "feedback": []
   },
   "ch03-contract.html": {

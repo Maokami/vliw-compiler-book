@@ -17,8 +17,8 @@
       <div class="chapter-no">제1부 · 기계</div>
       <h1>2장. 기계 모델: 지연·점유·예약표</h1>
 
-      <p>1장은 곱셈 결과가 3 cycle 뒤에 준비되고, 곱셈기는 매 cycle 새 연산을 받을 수 있다고 두었다. 결과를 언제 읽을 수 있는가와 유닛을 언제 다시 쓸 수 있는가는 서로 다른 정보다. 둘을 구분하지 않으면 컴파일러가 의존이나 자원 제약을 어기는 시간표를 만들거나, 필요한 간격보다 더 기다리게 할 수 있다.</p>
-      <p>기계 모델은 연산마다 지연과 예약표를 준다. 스케줄이 합법이려면 이 정보가 정한 의존과 자원 제약을 모두 만족해야 한다.</p>
+      <p>1장의 곱셈기에 곱셈 하나를 cycle 0에 넣으면 결과는 cycle 3에 나온다. 하지만 그 결과를 기다리는 동안에도 cycle 1에 다음 곱셈을 넣을 수 있다.</p>
+      <p>결과를 읽기까지 기다리는 시간과 다음 연산을 시작하기까지 기다리는 시간은 다르다. 둘을 혼동하면 준비되지 않은 값을 읽거나, 비어 있는 유닛을 불필요하게 놀리게 된다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>컴파일러가 시간표를 만들려면 기계에 관해 무엇을 알아야 하고, 그것을 어떻게 적는가?</p>
@@ -26,29 +26,29 @@
 
 
       <h2 id="latency"><span class="sec">2.1</span>지연: 결과를 언제 읽을 수 있는가</h2>
+      <p>시간은 음이 아닌 정수 cycle로 나타낸다. ℕ₀ = {0, 1, 2, …}로 쓰며, 발행 기준의 상대 시간은 offset이라 부른다.</p>
       <div class="def"><span class="head">정의 2.1 (발행, issue)</span>
         <p>연산 v가 실행 유닛에 들어가 실행을 시작하는 cycle을 v의 발행 cycle이라 하고 σ(v)로 쓴다.</p>
       </div>
       <div class="def"><span class="head">정의 2.2 (지연, latency)</span>
         <p>연산 v를 cycle σ(v)에 발행했을 때, v의 결과를 다른 연산이 읽을 수 있다고 하드웨어가 <em>보장하는</em> 가장 이른 cycle을 v의 완료 시각이라 한다. 완료 시각에서 σ(v)를 뺀 수를 v의 지연 ℓ(v)라 한다. 곧 완료 시각은 σ(v) + ℓ(v)다.</p>
       </div>
-      <p>정의가 "보장"을 말하는 이유가 있다. 결과가 정확히 σ(v) + ℓ(v)에 기록되는 기계도 있고, 그보다 일찍 기록될 수도 있는 기계도 있다. 어느 쪽이든 σ(v) + ℓ(v)부터 읽으면 새 값을 얻으므로, 1장과 이 장의 스케줄은 두 기계에서 똑같이 맞다. 두 기계의 차이는 결과가 기록되기 전에 같은 레지스터를 다른 값에 쓰려 할 때 드러난다.</p>
-      <p>이 정의는 "읽을 수 있는 가장 이른 cycle"로 지연을 정한다. 그래서 같은 cycle 안에서 쓰기와 읽기 중 무엇이 먼저 일어나는지를 함께 정해야 한다. 이 책은 다음 규칙을 쓴다.</p>
+      <p>곱셈 결과를 cycle 3에 기록하고 덧셈도 cycle 3에 발행하려면, 그 cycle 안에서 곱셈의 쓰기가 덧셈의 읽기보다 먼저여야 한다.</p>
       <div class="def"><span class="head">정의 2.3 (같은 cycle의 쓰기와 읽기)</span>
         <p>cycle t에 완료되는 결과는 cycle t에 발행되는 연산이 읽을 수 있다. 즉 한 cycle 안에서는 완료된 결과의 기록이 새 연산의 피연산자 읽기보다 먼저 일어난다. 연산은 피연산자를 발행 cycle에 읽는다.</p>
       </div>
       <div class="example"><span class="head">예제 2.1 (사슬의 시각)</span>
         <p>예제 기계에서 ℓ(L) = 2, ℓ(M) = 3, ℓ(A) = 1, ℓ(S) = 1이다. σ(L<sub>0</sub>) = 0이면 L<sub>0</sub>는 cycle 2에 완료되고, 정의 2.3에 따라 M<sub>0</sub>는 cycle 2에 발행할 수 있다. 같은 식으로 σ(A<sub>0</sub>) ≥ 2 + 3 = 5, σ(S<sub>0</sub>) ≥ 5 + 1 = 6이다.</p>
       </div>
-      <p>반대 규칙도 가능하다. 같은 cycle에서 읽기가 먼저 일어나면, cycle t에 완료된 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다(3장).</p>
-      <div class="aside"><span class="head">곁가지: 같은 말, 다른 숫자</span>
-        <p>하드웨어 문서의 "latency"가 이 책의 지연과 같다는 보장은 없다. TI C6000 문서는 결과를 쓰기 전에 더 기다려야 하는 cycle 수를 delay slot이라 부른다. 이는 이 책의 지연에서 1을 뺀 값이다. 같은 문서의 functional unit latency는 유닛이 다음 연산을 받기까지 붙잡히는 시간, 곧 점유에 해당한다. 예컨대 C67x의 32-bit 정수 곱셈 MPYI는 delay slot 8, functional unit latency 4로 적혀 있다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. 이 책의 말로는 지연 9, 점유 4다.</p>
-      </div>
+      <details class="impl" id="read-first"><summary>곁가지: 읽기가 먼저인 기계에서는</summary>
+      <p>같은 cycle에서 읽기가 먼저 일어나면, cycle t에 완료된 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다.</p>
+      </details>
+
 
 
       <h2 id="occupancy"><span class="sec">2.2</span>점유: 자원을 언제 다시 쓸 수 있는가</h2>
       <div class="def"><span class="head">정의 2.4 (자원과 점유, occupancy)</span>
-        <p>자원(resource)은 한 cycle에 정해진 양까지만 쓸 수 있는 하드웨어 요소다. 실행 유닛, 레지스터 파일의 쓰기 포트, 메모리 bank가 그 예다. 자원 r이 한 cycle에 받아들일 수 있는 양을 용량 c(r)라고 한다. 연산 v가 발행 뒤 몇 번째 cycle에 자원 r을 쓰는지를 모은 것을 v의 r에 대한 점유라고 한다(예: 발행 cycle과 그다음 두 cycle). 점유한 cycle의 개수를 점유 길이라 하며, 혼동이 없으면 "점유 3"처럼 줄여 쓴다. 이 책에서 "점유 3"이라고 줄여 쓸 때는 발행 cycle부터 연속한 세 cycle을 뜻한다.</p>
+        <p>자원(resource)은 한 cycle에 정해진 양까지만 쓸 수 있는 하드웨어 요소다. 실행 유닛, 레지스터 파일의 쓰기 포트, 메모리 bank가 그 예다. 자원들의 집합을 R이라 하고, 자원 r이 한 cycle에 받아들일 수 있는 양을 용량 c(r)라고 한다. 연산 v가 발행 뒤 몇 번째 cycle에 자원 r을 쓰는지를 모은 것을 v의 r에 대한 점유라고 한다(예: 발행 cycle과 그다음 두 cycle). 점유한 cycle의 개수를 점유 길이라 하며, 혼동이 없으면 "점유 3"처럼 줄여 쓴다. 이 책에서 "점유 3"이라고 줄여 쓸 때는 발행 cycle부터 연속한 세 cycle을 뜻한다.</p>
       </div>
       <p>지연과 점유는 서로 독립이다. 그림 2.1의 두 곱셈기는 지연이 모두 3이지만 점유가 다르다. 위쪽은 유닛 안이 세 단계로 나뉘어 있어, 앞선 곱셈이 다음 단계로 넘어가면 새 곱셈을 받을 수 있다. 따라서 발행 간격은 1 cycle이다. 이런 유닛을 <strong>파이프라인 유닛</strong>이라고 한다. 아래쪽은 곱셈 하나가 유닛 전체를 세 cycle 동안 붙잡는다.</p>
       <figure class="diagram">
@@ -101,6 +101,10 @@
         <p>곱셈의 지연이 5이고 점유가 3이면 N = 8의 완료 시간은 얼마인가? 두 효과는 더해지는가, 곱해지는가?</p>
       </div>
 
+
+      <details class="impl" id="latency-terminology"><summary>곁가지: 문서마다 다른 latency의 뜻</summary>
+        <p>하드웨어 문서의 "latency"가 이 책의 지연과 같다는 보장은 없다. TI C6000 문서는 결과를 쓰기 전에 더 기다려야 하는 cycle 수를 delay slot이라 부른다. 이는 이 책의 지연에서 1을 뺀 값이다. 같은 문서의 functional unit latency는 유닛이 다음 연산을 받기까지 붙잡히는 시간, 곧 점유에 해당한다. 예컨대 C67x의 32-bit 정수 곱셈 MPYI는 delay slot 8, functional unit latency 4로 적혀 있다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>. 이 책의 말로는 지연 9, 점유 4다.</p>
+      </details>
 
       <h2 id="reservation"><span class="sec">2.3</span>예약표</h2>
       <p>연산은 실행하는 동안 여러 자원을 서로 다른 cycle에 쓴다. 곱셈과 덧셈이 서로 다른 유닛을 쓰더라도, 결과를 레지스터에 기록할 때는 같은 자원이 필요할 수 있다. 이런 사용을 cycle별로 적은 것이 <strong>예약표(reservation table)</strong>다.</p>
@@ -163,16 +167,27 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
 
       <p id="reservation-notation">예약표의 각 칸을 ρ<sub>v</sub>(r, k)로 쓴다. v는 연산, r은 자원, k는 발행 시점부터 센 offset이다.</p>
       <div class="def"><span class="head">정의 2.5 (예약표, reservation table)</span>
-        <p>연산 v의 예약표 ρ<sub>v</sub>(r, k)는 v가 발행 k cycle 뒤에 자원 r을 쓰는 양이다(k ≥ 0). 발행 자체도 자원으로 다루어, issue width가 W인 기계에서는 모든 v에 대해 ρ<sub>v</sub>(issue, 0) = 1, c(issue) = W로 둔다.</p>
+        <p>연산 v의 예약표는 함수 ρ<sub>v</sub> : R × ℕ₀ → ℕ₀다. 값 ρ<sub>v</sub>(r, k)는 v가 발행 k cycle 뒤에 자원 r을 쓰는 양이다. 각 연산은 유한한 시간 안에 자원 사용을 마치므로 0이 아닌 칸은 유한 개다. 발행 전인 k &lt; 0에서는 ρ<sub>v</sub>(r, k) = 0으로 확장한다.</p>
       </div>
+      <p>발행 자체도 자원으로 다룬다. issue width가 W이면 c(issue) = W로 두고, 모든 연산은 발행 cycle에만 이 자원을 하나 쓴다. 즉 ρ<sub>v</sub>(issue, 0) = 1이고 다른 offset의 사용량은 0이다.</p>
       <div class="math">ρ_M(WB, 3) = 1   곱셈 M은 발행 3 cycle 뒤에 WB를 하나 쓴다.
 ρ_A(WB, 1) = 1   덧셈 A는 발행 1 cycle 뒤에 WB를 하나 쓴다.</div>
       <p>offset은 연산의 발행 시점부터 센다. 따라서 실제 cycle t에서 v의 자원 사용량은 ρ<sub>v</sub>(r, t − σ(v))다. 정의 2.4의 점유는 ρ<sub>v</sub>(r, k) &gt; 0인 offset k들이다.</p>
+      <details class="impl"><summary>수학적 표현: 점유 집합</summary>
+        <div class="math">Occ<sub>v</sub>(r) = {k ∈ ℕ₀ : ρ<sub>v</sub>(r, k) &gt; 0}</div>
+        <p>예약표는 언제 얼마나 쓰는지를, 점유 집합은 그중 언제 쓰는지를 나타낸다. 점유 길이는 이 집합의 원소 수다.</p>
+      </details>
       <p id="forbidden-distances">예약표 두 개를 겹치면 피해야 하는 발행 간격도 구할 수 있다. M 다음 A를 2 cycle 뒤에 발행하면 언제나 WB가 겹친다. σ(M) + 3 = σ(A) + 1, 즉 σ(A) − σ(M) = 2이기 때문이다. 이런 간격을 <strong>금지 거리(forbidden latency)</strong>라 한다. 영어 이름의 latency는 정의 2.2의 지연이 아니라 두 발행 사이의 간격을 뜻하므로, 이 책은 거리라고 옮긴다. 예약표에서 금지 거리를 구하는 방법은 파이프라인 설계의 충돌 벡터(collision vector)와 연결된다<cite data-ref="kogge1981"></cite>.</p>
       <div class="def"><span class="head">정의 2.6 (금지 거리, forbidden latency)</span>
         <p>연산 a를 발행하고 j cycle 뒤에 연산 b를 발행할 때(j ≥ 0), 어떤 자원 r과 offset k<sub>a</sub>, k<sub>b</sub>에 대해 ρ<sub>a</sub>(r, k<sub>a</sub>) &gt; 0, ρ<sub>b</sub>(r, k<sub>b</sub>) &gt; 0, k<sub>a</sub> = j + k<sub>b</sub>이고 두 사용량의 합이 c(r)를 넘으면, j를 a 다음 b의 금지 거리라고 한다.</p>
       </div>
       <p>k<sub>a</sub> = j + k<sub>b</sub>는 두 연산이 같은 cycle에 자원을 쓴다는 조건이다. a를 cycle 0에 발행하면 a의 사용 시각은 k<sub>a</sub>, b의 사용 시각은 j + k<sub>b</sub>다.</p>
+      <details class="impl"><summary>수학적 표현: 금지 거리 집합</summary>
+        <p>a와 b가 각각 단독으로는 자원 용량을 넘지 않는다고 하자. a를 cycle 0, b를 cycle j에 발행하면 금지 거리 집합은 다음과 같다.</p>
+        <div class="math">F<sub>a,b</sub> = {j ∈ ℕ₀ : 어떤 r ∈ R, t ∈ ℕ₀에 대해
+          ρ<sub>a</sub>(r, t) + ρ<sub>b</sub>(r, t − j) &gt; c(r)}</div>
+        <p>t는 두 예약표를 겹쳐 보는 cycle이고, t − j는 b의 발행 이후 지난 cycle 수다. 단독 사용이 용량을 넘지 않는다는 가정 아래에서는 합이 용량을 넘을 때 두 사용량이 모두 양수이므로 정의 2.6과 같다.</p>
+      </details>
       <div class="example"><span class="head">예제 2.2 (그림 2.2의 금지 거리)</span>
         <p>M 다음 A의 금지 거리는 3 − 1 = 2다. 순서를 바꾸면 A는 발행 1 cycle 뒤에 WB를 쓰고, 뒤따르는 M은 그보다 늦게 쓰므로 WB 충돌이 없다. issue 자원도 용량이 4라서 두 연산의 같은 cycle 발행을 허용한다. 반면 점유 3인 MUL 유닛에서 곱셈 둘의 금지 거리는 {0, 1, 2}다.</p>
       </div>
@@ -185,23 +200,26 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <h2 id="schedule"><span class="sec">2.4</span>스케줄과 합법성</h2>
       <p>이제 기계에 관해 컴파일러가 알아야 하는 것을 모아 적을 수 있다. 자원 예약과 데이터 의존을 따로 정의하고 둘을 함께 만족하는 배치를 스케줄로 보는 방식은 Aho 외의 교과서를 따른다<cite data-ref="aho2006" data-loc="10.1–10.2절"></cite>.</p>
       <div class="def"><span class="head">정의 2.7 (기계 모델)</span>
-        <p>기계 모델은 자원 집합 R과 용량 c : R → ℕ, 그리고 연산 종류마다 지연 ℓ와 예약표 ρ로 이루어진다. issue width는 자원 issue의 용량으로 들어간다.</p>
+        <p>기계 모델은 유한한 자원 집합 R과 용량 c : R → ℕ₀, 그리고 연산 종류마다 지연 ℓ와 예약표 ρ로 이루어진다. issue width는 자원 issue의 용량으로 들어간다.</p>
       </div>
+      <p>연산들의 유한 집합을 V라 하고, 각 연산의 발행 cycle을 정한 함수 σ : V → ℕ₀를 스케줄이라 하자. 스케줄 σ에서 cycle t의 자원 r <strong>총사용량</strong>을 U<sub>σ</sub>(r, t)로 쓴다.</p>
+      <div class="math">U<sub>σ</sub>(r, t) = Σ<sub>v∈V</sub> ρ<sub>v</sub>(r, t − σ(v))</div>
+      <p>t − σ(v)는 v를 발행한 뒤 지난 cycle 수다. 각 연산의 예약표를 실제 발행 시각에 맞추어 옮기고, 같은 cycle의 사용량을 더한 값이 U<sub>σ</sub>(r, t)다.</p>
       <div class="def"><span class="head">정의 2.8 (스케줄과 합법성)</span>
-        <p>연산 집합 V의 스케줄은 함수 σ : V → ℕ다. v가 u를 기다려야 하는 연산 쌍 (u, v)의 집합 E와, 그때 σ(v) − σ(u)가 가져야 하는 최솟값 ℓ(u, v)가 주어졌을 때, 스케줄 σ가 다음 두 조건을 만족하면 합법(legal)이라고 한다.</p>
+        <p>연산 집합 V의 <strong>스케줄(schedule)</strong>은 함수 σ : V → ℕ₀다. v가 u를 기다려야 하는 연산 쌍 (u, v)의 집합 E와, 그때 σ(v) − σ(u)가 가져야 하는 최솟값 ℓ(u, v)가 주어졌을 때, 스케줄 σ가 다음 두 조건을 만족하면 합법(legal)이라고 한다.</p>
         <div class="math">(D) 모든 (u, v) ∈ E에 대해   σ(v) ≥ σ(u) + ℓ(u, v)
-(R) 모든 자원 r과 cycle t에 대해   Σ<sub>v∈V</sub> ρ<sub>v</sub>(r, t − σ(v)) ≤ c(r)</div>
-        <p>(R)에서 k &lt; 0인 ρ<sub>v</sub>(r, k)는 0으로 둔다.</p>
+(R) 모든 r ∈ R, t ∈ ℕ₀에 대해   U<sub>σ</sub>(r, t) ≤ c(r)</div>
+        <p>(R)은 어느 cycle에서든 연산들의 자원 사용량 합이 그 자원의 용량 이하여야 한다는 뜻이다.</p>
       </div>
       <p>이 장에서는 v가 u의 결과를 읽는 쌍만 E에 넣고 ℓ(u, v) = ℓ(u)로 둔다. 따라서 ℓ(u, v)는 음이 아닌 정수다.</p>
       <p>2.3절의 예에서 t = 5이면 M의 offset은 5 − 2 = 3, A의 offset은 5 − 4 = 1이다. 따라서 (R)의 왼쪽은 ρ<sub>M</sub>(WB, 3) + ρ<sub>A</sub>(WB, 1) = 1 + 1 = 2가 되어 WB의 용량 1을 넘는다. 발행 전에는 t − σ(v)가 음수이므로 사용량을 0으로 센다.</p>
       <p>(D)는 값이 준비된 뒤에 읽는다는 조건이고, (R)은 어느 cycle에도 어느 자원도 용량을 넘지 않는다는 조건이다. 두 조건은 서로 독립이다. 2.3절의 곱셈과 덧셈은 (D)를 만족했지만 (R)을 어겼다. 반대로 M<sub>0</sub>를 cycle 1에 발행하면 자원은 비어 있어도 (D)를 어긴다. L<sub>0</sub>가 cycle 2에야 완료되기 때문이다.</p>
-      <p>합법성은 시간과 자원만 말한다. 스케줄이 원래 프로그램과 같은 결과를 내는지는 E가 프로그램의 의존을 빠짐없이 담았는지에 달려 있다.</p>
+      <p>이 검사는 주어진 의존 관계 E와 기계 모델을 기준으로 한다. E에서 필요한 의존을 빠뜨렸다면 두 조건을 모두 통과해도 잘못된 결과가 나올 수 있다. 예를 들어 load의 결과를 곱셈이 읽는다는 관계를 E에서 빼면, (D)는 곱셈이 load보다 먼저 발행되어도 막지 못한다.</p>
       <p>전체 완료 시간은 완료 시각의 최댓값과 다를 수 있다. 결과뿐 아니라 마지막 자원 점유가 끝나는 시각도 세어야 하기 때문이다. 연산이 발행된 뒤 결과가 준비되고 자원도 모두 놓을 때까지의 cycle 수를 extent라고 한다.</p>
       <div class="def"><span class="head">정의 2.9 (extent와 완료 시간)</span>
-        <p>연산 v의 extent는 ε(v) = max(ℓ(v), max{k + 1 : 어떤 r에 대해 ρ<sub>v</sub>(r, k) &gt; 0})이다. 스케줄 σ의 완료 시간은 T(σ) = max<sub>v∈V</sub> (σ(v) + ε(v))다.</p>
+        <p>연산 v의 extent는 ε(v) = max({ℓ(v)} ∪ {k + 1 : r ∈ R, k ∈ ℕ₀, ρ<sub>v</sub>(r, k) &gt; 0})이다. 스케줄 σ의 완료 시간은 T(σ) = max<sub>v∈V</sub> (σ(v) + ε(v))다. V가 비어 있으면 T(σ) = 0으로 둔다.</p>
       </div>
-      <p>예를 들어 지연 1인 store가 bank를 offset 0과 1에 쓴다면, 결과는 1 cycle 뒤에 준비되어도 bank 점유는 2 cycle 뒤에 끝난다. 따라서 extent는 max(1, 1 + 1) = 2다. 정의의 k + 1은 마지막으로 자원을 쓰는 cycle의 끝을 뜻한다.</p>
+      <p>예를 들어 지연 1인 store가 bank를 offset 0과 1에 쓴다면, 결과는 1 cycle 뒤에 준비되어도 bank 점유는 2 cycle 뒤에 끝난다. 따라서 extent는 max(1, 1 + 1) = 2다. offset k의 사용은 발행 기준 구간 [k, k + 1)을 차지한다. 따라서 k + 1은 마지막 자원 사용이 끝나는 시각이다. 자원을 전혀 쓰지 않는 연산도 {ℓ(v)}가 있으므로 extent가 정의된다.</p>
       <div class="example"><span class="head">예제 2.3 (합법성 검사)</span>
         <p>예제 기계에서 N = 2인 루프를 σ(L<sub>0</sub>) = 0, σ(L<sub>1</sub>) = 0으로 배치하면 (R)을 어긴다. cycle 0에 LD 유닛(용량 1)을 둘이 쓴다. σ(M<sub>0</sub>) = 1로 배치하면 (D)를 어긴다. σ(M<sub>0</sub>) − σ(L<sub>0</sub>) = 1 &lt; ℓ(L<sub>0</sub>, M<sub>0</sub>) = 2다.</p>
       </div>
@@ -210,8 +228,8 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <h2 id="bounds"><span class="sec">2.5</span>자원 하한과 메모리 bank</h2>
       <p>예약표가 있으면 어떤 스케줄도 그보다 짧을 수 없는 <strong>하한(lower bound)</strong>을 얻는다. 결과 9개를 각각 한 번씩 기록하고 포트의 용량이 2라면, 적어도 ⌈9 / 2⌉ = 5 cycle이 필요하다. 일반적으로 각 자원의 총 사용량을 용량으로 나누고 올림하면 된다. 연산 하나가 자원을 3 cycle 쓰면 총 사용량에는 3을 더한다.</p>
       <div class="prop"><span class="head">성질 2.2 (자원 하한)</span>
-        <p>합법인 모든 스케줄 σ와 모든 자원 r에 대해, r의 총 수요를 D(r) = Σ<sub>v</sub> Σ<sub>k</sub> ρ<sub>v</sub>(r, k)라 하면 D(r) ≤ c(r) · T(σ)이다. 따라서 T(σ) ≥ max ⌈D(r) / c(r)⌉이다. 여기서 max는 c(r) ≥ 1인 자원에 대해 잡는다.</p>
-        <p class="proof">모든 점유는 구간 [0, T(σ)) 안에 있다(정의 2.9). 이 구간의 각 cycle에서 r은 많아야 c(r)만큼 쓰이므로(조건 R) D(r) ≤ c(r) · T(σ)다. c(r) ≥ 1이면 양변을 c(r)로 나누고 T가 정수임을 쓰면 된다.</p>
+        <p>합법인 모든 스케줄 σ와 모든 자원 r에 대해, r의 총 수요를 D(r) = Σ<sub>v∈V</sub> Σ<sub>k≥0</sub> ρ<sub>v</sub>(r, k)라 하면 D(r) ≤ c(r) · T(σ)이다. 따라서 T(σ) ≥ max ⌈D(r) / c(r)⌉이다. 여기서 max는 c(r) ≥ 1인 자원에 대해 잡는다.</p>
+        <p class="proof">모든 점유는 구간 [0, T(σ)) 안에 있다(정의 2.9). 총 수요는 D(r) = Σ<sub>t=0</sub><sup>T(σ)−1</sup> U<sub>σ</sub>(r, t)이고, 각 항은 c(r) 이하이므로(조건 R) D(r) ≤ c(r) · T(σ)다. c(r) ≥ 1이면 양변을 c(r)로 나누고 T가 정수임을 쓰면 된다.</p>
       </div>
       <p>성질 1.1은 이 자원 하한(ST 유닛)과 사슬의 길이를 결합한 것이었다. 두 하한 가운데 큰 쪽이 스케줄을 평가하는 첫 기준이 된다.</p>
       <p>메모리 bank는 이 하한이 실제로 작동하는 예다. 예제 기계에서 <code>x</code>와 <code>y</code>를 포트 하나짜리 같은 bank에 두면, 반복마다 load 하나와 store 하나가 같은 bank를 쓴다. 두 접근의 주소는 서로 다르므로 값에는 아무 영향이 없지만, bank의 총 수요가 2N이 되어 T ≥ 2N이다. 표 2.2의 완료 시간은 성질 1.1의 하한 N + 6과 bank의 자원 하한 2N 가운데 큰 값과 정확히 같다.</p>
@@ -300,7 +318,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <ul>
           <li>정의 2.1은 <code>Schedule</code>, 정의 2.2는 <code>Machine.lat</code>과 <code>Machine.completion</code>, 정의 2.3은 <code>Machine.Readable</code>이다.</li>
           <li><code>axpy_depOk_iff_readable</code>(<code>TinyMachine.lean</code>)은 예제 루프에서 조건 (D)가 정의 2.3의 "결과를 읽을 수 있다"와 같은 말임을 보인다.</li>
-          <li>예제 2.1의 숫자와 "반대 규칙"의 17, 80은 <code>Vliw/Ch02/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
+          <li>예제 2.1의 숫자와 "읽기가 먼저인 기계"의 17, 80은 <code>Vliw/Ch02/Examples.lean</code>에서 컴파일러가 다시 계산한다.</li>
         </ul>
       </div>
         <div class="aside"><span class="head">점유</span>
