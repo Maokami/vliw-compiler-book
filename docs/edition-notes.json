@@ -10,8 +10,8 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "286d6326348e8fb06b6631ed39a2aed109be7aff2d7b25650f00db037fc9eb0f",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "61748afd7ecb3e4a86128b605c0c295c2b4a1661871da74c8789ce3b6cd21ca6",
+    "summary": "2장의 보장된 읽기 시점과 EQ의 정확한 기록 시점을 구분했다. 읽기·쓰기 집합의 역할과 계획·실제 발행·실제 기록 시각을 명시했다. 다중 cycle 읽기와 단일 대입 증명은 접고, 보장 조건과 실행 예제는 본문에 유지했다.",
     "feedback": []
   },
   "ch04-deps.html": {
