@@ -8,6 +8,7 @@ const source_commit = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'ut
 const sequence = Number(execFileSync('git', ['rev-list', '--count', 'HEAD'], { encoding: 'utf8' }).trim());
 const origin = process.env.BOOK_ORIGIN || 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site';
 const data = { source_commit, sequence, revision: corpus.revision, pages: [...new Set(corpus.sections.map(s => s.page))], assets: Object.fromEntries(Object.entries(assets).filter(([path]) => path.startsWith('/course/'))) };
+try { data.notes = JSON.parse(await readFile('docs/edition-notes.json', 'utf8')); } catch (error) { if (error.code !== 'ENOENT') throw error; }
 const response = await fetch(origin + '/api/content/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
 if (!response.ok) throw Error('Content publication failed: ' + response.status + ' ' + await response.text());
 const status = await fetch(origin + '/api/content/status', { cache: 'no-store' }).then(r => r.json());

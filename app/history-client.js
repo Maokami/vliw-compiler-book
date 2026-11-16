@@ -1,0 +1,89 @@
+import { diffBlocks } from './history-diff.js';
+const node = (tag, text, cls) => { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; };
+const date = value => new Intl.DateTimeFormat('ko-KR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+function action(text, run) { const b = node('button', text); b.type = 'button'; b.addEventListener('click', run); return b; }
+async function get(path) { const r = await fetch(path, { cache: 'no-store' }), data = await r.json(); if (!r.ok) throw Error(data.error || '변경 이력을 불러오지 못했습니다.'); return data; }
+export function textBlocks(html) {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script,style,.widget').forEach(n => n.remove());
+  const selector = 'h1,h2,h3,h4,p,li,pre,table,figcaption,summary';
+  return [...doc.querySelectorAll(selector)].filter(n => !n.parentElement?.closest(selector))
+    .map(n => n.tagName === 'PRE' ? n.textContent.replace(/\r\n/g, '\n').trimEnd() : n.tagName === 'TABLE'
+      ? [...n.querySelectorAll('tr')].map(row => [...row.querySelectorAll('th,td')].map(cell => cell.textContent.replace(/\s+/g, ' ').trim()).join(' | ')).join('\n')
+      : n.textContent.replace(/\s+/g, ' ').trim()).filter(Boolean);
+}
+export async function initHistory(article) {
+  const page = location.pathname.split('/').at(-1) || 'index.html';
+  if (!/^[\w-]+\.html$/.test(page)) return;
+  const edition = document.querySelector('meta[name="book-edition"]')?.content;
+  const bar = node('div', undefined, 'book-history-bar'), updated = node('small', edition ? '이전 판 · 읽기 전용' : '');
+  const dialog = node('dialog', undefined, 'book-history-dialog'); dialog.setAttribute('aria-label', '교재 변경 이력');
+  const header = node('header'), title = node('h2', '이 장의 변경 이력'), close = action('닫기', () => dialog.close());
+  header.append(title, close);
+  const message = node('p', '', 'book-history-message'); message.setAttribute('role', 'status');
+  const list = node('ol', undefined, 'book-history-list'), comparison = node('section', undefined, 'book-history-comparison');
+  const more = action('이전 이력 더 보기', () => load(next)); more.hidden = true;
+  const explanation = node('p', '본문이 바뀌어 게시된 판을 자동으로 기록합니다. 이력 수집을 시작하기 전의 모든 Git 커밋을 게시본으로 표시하지는 않습니다.', 'book-history-explanation');
+  dialog.append(header, explanation, message, list, more, comparison);
+  const open = action('변경 이력', () => { dialog.showModal(); if (!loaded) load(); });
+  bar.append(updated, open);
+  if (edition) {
+    const time = document.querySelector('meta[name="book-edition-time"]')?.content;
+    if (time) updated.textContent = date(time) + ' 게시본 · 읽기 전용';
+    const latest = node('a', '현재 판으로'); latest.href = '/course/' + page + location.hash; bar.append(latest);
+  }
+  article.querySelector('h1')?.after(bar); document.body.append(dialog);
+  let loaded = false, next = null, current, latestHash;
+  async function compare(version) {
+    message.textContent = '변경 내용을 불러오는 중입니다.'; comparison.replaceChildren();
+    try {
+      const query = '/api/content/version?page=' + encodeURIComponent(page) + '&version=';
+      const [old, now] = await Promise.all([get(query + version.source_commit), get(query + current)]);
+      const before = textBlocks(old.article), after = textBlocks(now.article), diff = diffBlocks(before, after);
+      comparison.append(node('h3', '현재 판과 비교'), node('p', '이전: ' + date(old.published_at) + ' / 현재: ' + date(now.published_at)));
+      if (diff) {
+        const changed = diff.filter(v => v.kind !== 'same');
+        message.textContent = changed.length ? '바뀐 문단 ' + changed.length + '개를 표시합니다. 그림의 모양과 위젯 동작은 각 판에서 확인할 수 있습니다.' : '비교할 문장 차이가 없습니다. 그림·구조 변경은 각 판에서 확인할 수 있습니다.';
+        for (let i = 0; i < diff.length; i++) {
+          const part = diff[i];
+          // A little unchanged context keeps an edit understandable without
+          // forcing readers to scroll through every unchanged paragraph.
+          if (part.kind === 'same' && ![diff[i - 1]?.kind, diff[i + 1]?.kind].some(k => k && k !== 'same')) continue;
+          const row = node('div', undefined, 'book-history-diff ' + part.kind);
+          row.append(node('strong', { removed: '삭제', added: '추가', same: '문맥' }[part.kind]), node('p', part.text)); comparison.append(row);
+        }
+      } else {
+        message.textContent = '긴 장이므로 두 판의 전체 문장을 나란히 표시합니다.';
+        const columns = node('div', undefined, 'book-history-columns');
+        for (const [label, blocks] of [['이전 내용', before], ['현재 내용', after]]) { const section = node('section'); section.append(node('h4', label)); blocks.forEach(t => section.append(node('p', t))); columns.append(section); }
+        comparison.append(columns);
+      }
+      comparison.scrollIntoView({ block: 'start' });
+    } catch (error) { message.textContent = error.message; }
+  }
+  async function load(cursor) {
+    more.disabled = true; message.textContent = '변경 이력을 불러오는 중입니다.';
+    try {
+      const data = await get('/api/content/history?page=' + encodeURIComponent(page) + (cursor ? '&before=' + encodeURIComponent(cursor) : ''));
+      loaded = true; current = data.current_source_commit;
+      if (!cursor) latestHash = data.versions[0]?.content_hash;
+      for (const version of data.versions) {
+        const row = node('li'), stamp = node('strong', date(version.published_at)), links = node('div');
+        const read = node('a', '이 판 읽기'); read.href = '/editions/' + version.source_commit + '/course/' + page;
+        const compareButton = action('현재 판과 비교', () => compare(version)); compareButton.disabled = !current || version.content_hash === latestHash;
+        links.append(read, compareButton);
+        const source = node('small', version.source_commit.slice(0, 8)); source.title = '교재 소스 커밋';
+        row.append(stamp, source, node('p', version.summary || (version.previous_hash ? '본문 개정' : '이력 수집 기준판'), 'book-history-summary'));
+        for (const feedback of version.feedback || []) {
+          const link = node('a', '관련 독자 의견'); link.href = '/course/' + feedback.page + '?note=' + feedback.id; links.append(link);
+        }
+        row.append(links); list.append(row);
+      }
+      next = data.next; more.hidden = !next;
+      message.textContent = list.children.length ? '' : '아직 기록된 게시본이 없습니다. 다음 본문 게시부터 이력이 쌓입니다.';
+      if (!edition && data.versions[0] && !cursor) updated.textContent = '최근 본문 수정 · ' + date(data.versions[0].published_at);
+    } catch (error) { message.textContent = error.message; } finally { more.disabled = false; }
+  }
+  // Fetch only metadata to show the date; version contents load on demand.
+  await load();
+}

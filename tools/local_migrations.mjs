@@ -18,4 +18,5 @@ export async function applyLocalMigrations(db) {
   if (!await column('replies', 'updated_at')) await apply('0002_note_edits.sql');
   if (!await table('content_state')) await apply('0003_content_releases.sql');
   if (!await column('sessions', 'github_id')) await apply('0004_github_auth.sql');
+  if (!await table('content_releases')) await apply('0005_content_history.sql');
 }

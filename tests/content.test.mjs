@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 import { Miniflare } from 'miniflare';
 import { readFile } from 'node:fs/promises';
 import { activeContent, publishContent } from '../app/content.js';
+import { applyLocalMigrations } from '../tools/local_migrations.mjs';
 test('signed content releases persist, preserve app assets, and reject older commits', async () => {
   const mf = new Miniflare({ modules: true, script: 'export default {fetch(){return new Response("ok")}}', d1Databases: ['DB'], r2Buckets: ['BUCKET'] });
   try {
     const DB = await mf.getD1Database('DB'), BUCKET = await mf.getR2Bucket('BUCKET');
-    await DB.exec((await readFile('drizzle/0003_content_releases.sql', 'utf8')).replaceAll('\n', ' '));
+    await applyLocalMigrations(DB);
     const env = { DB, BUCKET, BOOK_PUBLISH_TOKEN: 'test-only-key' }, revision = 'a'.repeat(64);
     const data = { source_commit: 'b'.repeat(40), sequence: 2, revision, pages: ['index.html'], assets: { '/course/index.html': '<article>' + revision + '</article>' } };
     const request = (data, token) => new Request('https://book.test/api/content/publish', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(data) });

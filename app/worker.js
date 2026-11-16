@@ -1,4 +1,5 @@
 import { activeContent, publishContent } from './content.js';
+import { historyAPI, loadEdition } from './content-history.js';
 import assets from '../build/assets.json' with { type: 'json' };
 import corpus from '../build/corpus.json' with { type: 'json' };
 import { reader, createReader, cookie, owns, renameReader, revokeReader } from './session.js';
@@ -71,7 +72,10 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
     try {
       if (path === '/api/content/publish' && request.method === 'POST') return publishContent(request, env);
       const book = await activeContent(env, { assets, revision: corpus.revision, pages: [...pages] });
-      const revision = book.revision, validPages = new Set(book.pages), servedAssets = book.assets;
+      const revision = book.revision, validPages = new Set(book.pages);
+      let servedAssets = book.assets;
+      const history = await historyAPI(request, env, book);
+      if (history) { history.headers.set('Cache-Control', 'no-store'); history.headers.set('X-Content-Type-Options', 'nosniff'); return history; }
       if (path === '/api/content/status' && request.method === 'GET') return json({ revision, source_commit: book.source_commit || null, published_at: book.published_at || null });
       if (path === '/api/config' && request.method === 'GET') return json({ revision, commentsReady: !!env.DB, githubReady: githubReady(env, request), mode: 'open' });
       if (path.startsWith('/api/')) {
@@ -162,11 +166,23 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
       }
       if (!['GET', 'HEAD'].includes(request.method)) problem('허용되지 않은 요청입니다.', 405);
       if (path === '/' || path === '/course') return Response.redirect(url.origin + '/course/', 302);
-      let key = decodeURIComponent(path); if (key.endsWith('/')) key += 'index.html';
+      const archived = /^\/editions\/([a-f0-9]{40})(\/course(?:\/.*)?)$/.exec(path);
+      let archiveTime;
+      if (archived) {
+        const edition = await loadEdition(env, archived[1]);
+        servedAssets = edition.assets; archiveTime = edition.published_at;
+        if (archived[2] === '/course') return Response.redirect(url.origin + '/editions/' + archived[1] + '/course/', 302);
+      }
+      let key = decodeURIComponent(archived ? archived[2] : path); if (key.endsWith('/')) key += 'index.html';
       if (!(key in servedAssets) && !key.split('/').at(-1).includes('.')) key += '.html';
       if (!(key in servedAssets)) problem('페이지를 찾을 수 없습니다.', 404);
       const ext = key.split('.').at(-1), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', py: 'text/plain', md: 'text/plain' }[ext] || 'text/plain';
-      return new Response(request.method === 'HEAD' ? null : servedAssets[key], { headers: { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Content-Security-Policy': "frame-ancestors 'self' https://*.chatgpt.com https://chatgpt.com; object-src 'none'; base-uri 'self'" } });
+      let source = servedAssets[key];
+      if (archived && ext === 'html') {
+        const marker = '<meta name="book-edition" content="' + archived[1] + '"><meta name="book-edition-time" content="' + archiveTime + '">';
+        source = source.replace('</head>', marker + '</head>');
+      }
+      return new Response(request.method === 'HEAD' ? null : source, { headers: { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Content-Security-Policy': "frame-ancestors 'self' https://*.chatgpt.com https://chatgpt.com; object-src 'none'; base-uri 'self'" } });
     } catch (error) {
       if (error instanceof Response) return json({ error: await error.text() }, error.status);
       console.error('Request failed', { path, name: error?.name });

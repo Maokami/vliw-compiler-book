@@ -1,7 +1,11 @@
 import { locate, quote } from './anchors.js';
 import { authorHue, rangeAt, sectionFor } from './note-view.js';
+import { initHistory } from './history-client.js';
 const article = document.querySelector('article');
-if (article) start().catch(error => console.warn('Notes unavailable:', error.message));
+if (article) {
+  initHistory(article).catch(error => console.warn('History unavailable:', error.message));
+  if (!document.querySelector('meta[name="book-edition"]')) start().catch(error => console.warn('Notes unavailable:', error.message));
+}
 function el(tag, text, cls) { const n = document.createElement(tag); if (text !== undefined) n.textContent = text; if (cls) n.className = cls; return n; }
 function button(text, action, cls) { const n = el('button', text, cls); n.type = 'button'; n.addEventListener('click', action); return n; }
 function avatar(name, id) { const n = el('span', Array.from(name || '?')[0], 'note-avatar'); n.style.setProperty('--hue', authorHue(id)); n.setAttribute('aria-hidden', 'true'); return n; }
@@ -134,6 +138,13 @@ async function start() {
       box.append(el('p', thread.deleted_at ? '작성자가 삭제한 메모입니다.' : thread.body, thread.deleted_at ? 'note-deleted' : 'note-text'));
       if (thread.replacement && !thread.deleted_at) box.append(el('small', '제안하는 문장', 'note-hint'), el('div', thread.replacement, 'book-collab-replacement'));
       const hit = locate(article.textContent, thread.anchor); if (!['exact', 'moved'].includes(hit.status)) box.append(el('small', '이전 판의 메모 · 원래 문장이 바뀌었습니다.', 'book-collab-stale'));
+      if (thread.revision !== revision) box.append(button('작성 당시 판 보기', async () => {
+        try {
+          const original = await api('/api/content/original?page=' + encodeURIComponent(page) + '&revision=' + encodeURIComponent(thread.revision));
+          if (original.url) location.assign(original.url);
+          else message('이 메모의 판은 이력 수집을 시작하기 전입니다. 메모에 남은 인용문으로 당시 문장을 확인할 수 있습니다.');
+        } catch (error) { message(error.message); }
+      }, 'note-quiet'));
       box.append(actions(thread));
       for (const reply of thread.replies) { const item = el('div', undefined, 'book-collab-reply'); item.dataset.reply = reply.id; item.append(authorLine(reply.author_name, reply.author_id, reply.created_at, reply.updated_at, reply.author_github_login), el('p', reply.body, 'note-text'), actions(reply, true)); box.append(item); }
       const form = el('form', undefined, 'note-reply-form'), input = el('textarea'); input.placeholder = user ? '답글을 남겨 보세요' : '위에서 이름을 설정하면 답글을 남길 수 있습니다'; input.setAttribute('aria-label', '답글'); input.required = true; input.maxLength = 6000; input.disabled = !user; input.rows = 2;
@@ -224,6 +235,8 @@ async function start() {
   if (globalThis.ResizeObserver) new ResizeObserver(queuePosition).observe(article);
   let mutationTimer; new MutationObserver(() => { clearTimeout(mutationTimer); mutationTimer = setTimeout(indexBlocks, 150); }).observe(article, { childList: true, subtree: true, characterData: true });
   user = await api('/api/me').catch(() => null); authUI(); indexBlocks(); await refresh();
+  const linkedNote = new URL(location.href).searchParams.get('note');
+  if (linkedNote && threads.some(t => t.id === linkedNote)) { listing(linkedNote); open(); }
   const loginResult = new URL(location.href).searchParams.get('github_login');
   if (loginResult) {
     const url = new URL(location.href); url.searchParams.delete('github_login'); history.replaceState(null, '', url.pathname + url.search + url.hash);
