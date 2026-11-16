@@ -175,6 +175,11 @@
    "ch01-ilp.html",
    "notes",
    "1장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "lowney1993": [
@@ -354,6 +359,11 @@
    "ch03-contract.html",
    "notes",
    "3장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "llvm-snapshot": [
@@ -534,6 +544,11 @@
    "ch04-deps.html",
    "notes",
    "4장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "rau1993": [
@@ -556,6 +571,11 @@
    "ch11-sota.html",
    "plan",
    "11장 · 11.5두 주 읽기 계획"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "norrie2020": [
@@ -802,6 +822,11 @@
    "ch06-modulo.html",
    "notes",
    "6장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "anu-register-file": [
@@ -944,6 +969,11 @@
    "ch05-list.html",
    "notes",
    "5장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ],
  "killian1991": [
@@ -2124,6 +2154,48 @@
    "ch11-sota.html",
    "hexagon-lab",
    "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
+  ]
+ ],
+ "ibm360-history": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "patterson1980": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "intel-history": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "amd-x2-history": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "nvidia-cuda-history": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "jouppi2017-tpu": [
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
   ]
  ]
 }; })(typeof window !== 'undefined' ? window : this);

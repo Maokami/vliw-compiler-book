@@ -10,6 +10,13 @@
 (function (root) {
   "use strict";
   var R = {
+    "ibm360-history": {"type": "doc", "authors": "IBM", "title": "The IBM System/360", "venue": "IBM History", "url": "https://www.ibm.com/history/system-360", "note": "1964년 발표와 기종 간 소프트웨어 호환. 웹페이지에 발행연도는 표시되지 않는다.", "checked": "2026-11-16 IBM 원문 확인"},
+    "patterson1980": {"type": "paper", "authors": "David A. Patterson, David R. Ditzel", "title": "The Case for the Reduced Instruction Set Computer", "venue": "ACM SIGARCH Computer Architecture News 8(6), 25–33", "year": 1980, "url": "https://people.eecs.berkeley.edu/~kubitron/courses/cs252-F00/handouts/papers/patterson80.pdf", "note": "복잡한 명령어 집합의 비용과 RISC의 설계 동기. 명령어 집합과 발행 폭은 별개다.", "checked": "2026-11-16 Berkeley 저자 서지·색인된 서론 대조. PDF 직접 요청은 401 응답"},
+    "intel-history": {"type": "doc", "authors": "Intel", "title": "Microprocessor Quick Reference Guide — Product Family", "venue": "Intel Pressroom", "url": "https://www.intel.com/pressroom/kits/quickreffam.htm", "note": "8086(1978), Pentium Pro(1995), Itanium(2001), Core 2 Duo(2006)의 출시 시기. 2008년까지의 역사 자료.", "checked": "2026-11-16 제품별 introduction date 원문 대조"},
+    "amd-x2-history": {"type": "spec", "authors": "AMD", "title": "AMD Athlon 64 X2 Dual-Core Processor Product Data Sheet", "venue": "33425 Rev. 3.10", "year": 2007, "url": "https://www.amd.com/content/dam/amd/en/documents/archived-tech-docs/datasheets/33425.pdf", "note": "dual-core 구조와 독립 L1/L2. p.3 revision history의 첫 공개판은 2005년 5월.", "checked": "2026-11-16 pp.1–3 원문 확인"},
+    "nvidia-cuda-history": {"type": "doc", "authors": "NVIDIA", "title": "CUDA Programming Guide — 1.1 Introduction", "url": "https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/introduction.html", "note": "§1.1.1: CUDA 도입을 2006년으로 기술. 그래픽에서 범용 병렬 계산으로 확장한 배경.", "checked": "2026-11-16 §1.1.1–1.1.2 원문 확인"},
+    "jouppi2017-tpu": {"type": "paper", "authors": "Norman P. Jouppi 외", "title": "In-Datacenter Performance Analysis of a Tensor Processing Unit", "venue": "ISCA", "year": 2017, "url": "https://research.google/pubs/in-datacenter-performance-analysis-of-a-tensor-processing-unit/", "note": "2015년부터 운용한 TPU의 2017년 논문. 8-bit MAC 배열, 소프트웨어 관리 메모리, 도메인 특화 동기.", "checked": "2026-11-16 저자 공개 페이지·초록 확인"},
+
     "anu-register-file": { type: "doc", authors: "ANU School of Computing",
       title: "Lab 3: State and Registers", venue: "Computer Architecture",
       url: "https://comp.anu.edu.au/courses/comp2300/labs/03-registers/",

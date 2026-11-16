@@ -388,3 +388,22 @@ table.glossary td:first-child { min-width: 9rem; }
 .formal-notes { margin-top: 3rem; border-top: 1px solid var(--line); padding-top: 1rem; }
 .formal-notes > summary { cursor: pointer; color: var(--ink-3); font-weight: 600; }
 .formal-notes[open] > summary { margin-bottom: 1rem; }
+
+/* Historical comparison stays wide; the prose remains at the reading measure. */
+.processor-history-text, .learning-map { margin: 1.25rem 0; padding: .85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.processor-history-text summary, .learning-map summary { cursor: pointer; font-weight: 600; }
+.processor-history-text ol { padding-left: 1.4rem; }
+.processor-history-text li { padding: .5rem 0 1rem; border-bottom: 1px solid var(--line); }
+.processor-history-text li:last-child { border-bottom: 0; }
+.processor-history-text h3 { margin-bottom: .25rem; }
+.processor-history-text .history-examples, .processor-history-text .history-evidence { color: var(--muted); font-size: .9rem; }
+.processor-history-text dl { display: grid; grid-template-columns: 5.5rem 1fr; gap: .4rem .75rem; }
+.processor-history-text dt { font-weight: 600; }
+.processor-history-text dd { margin: 0; }
+@media (min-width: 961px) {
+  .processor-history { width: min(1280px, calc(100vw - 22rem)); max-width: none; position: relative; left: 50%; transform: translateX(-50%); }
+}
+@media (max-width: 600px) {
+  .processor-history-text dl { grid-template-columns: 1fr; gap: .25rem; }
+  .processor-history-text dd { margin-bottom: .5rem; }
+}

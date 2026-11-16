@@ -26,10 +26,18 @@ test('publication history retains the live baseline, deduplicates per chapter, a
     };
     assert.equal((await post(edition(2, '고친 문장'), 'wrong')).status, 403);
     assert.equal((await post(edition(2, '고친 문장'))).status, 200);
-    assert.equal((await post(edition(3, '고친 문장', 'new CSS'))).status, 200);
+    const cssOnly = edition(3, '고친 문장', 'new CSS'); cssOnly.pages.reverse();
+    assert.equal((await post(cssOnly)).status, 200);
+    assert.deepEqual((await read('/api/content/history?page=ch01-ilp.html')).edition, { number: 2, latest: 2, is_latest: true });
+    assert.deepEqual((await read('/api/content/history?page=ch01-ilp.html&at=' + edition(2).source_commit)).edition, { number: 2, latest: 2, is_latest: true });
     assert.equal((await post(edition(4, '고친 문장', 'new CSS', '다른 장의 수정'))).status, 200);
     let history = await read('/api/content/history?page=ch01-ilp.html');
     assert.deepEqual(history.versions.map(v => v.source_commit), [edition(2).source_commit, old.source_commit]);
+    assert.deepEqual(history.edition, { number: 3, latest: 3, is_latest: true });
+    assert.deepEqual(history.versions.map(v => v.edition_number), [2, 1], 'Other-chapter edits advance only the book number.');
+    assert.deepEqual((await read('/api/content/history?page=ch01-ilp.html&at=' + old.source_commit)).edition, { number: 1, latest: 3, is_latest: false });
+    assert.deepEqual((await read('/api/content/history?page=ch01-ilp.html&revision=' + old.revision)).edition, { number: 1, latest: 3, is_latest: false }, 'A stale current-page HTML revision must not claim to be latest.');
+    assert.deepEqual((await read('/api/content/history?page=ch01-ilp.html&revision=' + 'f'.repeat(64))).edition, { number: null, latest: 3, is_latest: false });
     assert.equal(history.versions.at(-1).published_at, '2026-11-14T00:00:00.000Z');
     assert.equal((await loadEdition(env, old.source_commit)).assets['/course/ch01-ilp.html'], old.assets['/course/ch01-ilp.html']);
     assert.equal((await read('/api/content/original?page=ch01-ilp.html&revision=' + old.revision)).url, '/editions/' + old.source_commit + '/course/ch01-ilp.html');
@@ -37,6 +45,7 @@ test('publication history retains the live baseline, deduplicates per chapter, a
     assert.equal((await post(edition(5, '예전 문장', 'new CSS', '다른 장의 수정'))).status, 200);
     history = await read('/api/content/history?page=ch01-ilp.html');
     assert.deepEqual(history.versions.map(v => v.source_commit), [edition(5).source_commit, edition(2).source_commit, old.source_commit]);
+    assert.deepEqual(history.versions.map(v => v.edition_number), [4, 2, 1]);
     assert.equal((await post(edition(5, '다르게 덮어쓰기'))).status, 409);
     const changedRevision = edition(5, '예전 문장');
     for (const key of ['/course/index.html', '/course/ch01-ilp.html']) changedRevision.assets[key] = changedRevision.assets[key].replace(changedRevision.revision, 'c'.repeat(64));
@@ -47,9 +56,11 @@ test('publication history retains the live baseline, deduplicates per chapter, a
     const first = await read('/api/content/history?page=ch01-ilp.html');
     const second = await read('/api/content/history?page=ch01-ilp.html&before=' + first.next);
     assert.equal(first.versions.length, 20);
+    assert.equal(first.edition.number, 25);
+    assert.deepEqual([...first.versions, ...second.versions].map(v => v.edition_number), [...Array.from({ length: 22 }, (_, i) => 25 - i), 2, 1]);
     assert.equal(new Set([...first.versions, ...second.versions].map(v => v.source_commit)).size, 24);
     assert.equal(second.next, null);
-    for (const path of ['/api/content/history?page=../../secret.html', '/api/content/history?page=index.html&page=ch01-ilp.html', '/api/content/history?page=index.html&before=no', '/api/content/version?page=index.html&version=private']) {
+    for (const path of ['/api/content/history?page=../../secret.html', '/api/content/history?page=index.html&page=ch01-ilp.html', '/api/content/history?page=index.html&before=no', '/api/content/version?page=index.html&version=private', '/api/content/history?page=index.html&at=' + 'f'.repeat(40), '/api/content/history?page=index.html&revision=bad', '/api/content/history?page=index.html&revision=' + old.revision + '&at=' + old.source_commit]) {
       await assert.rejects(read(path), error => error instanceof Response && [400, 404].includes(error.status));
     }
   } finally { await mf.dispose(); }

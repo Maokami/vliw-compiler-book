@@ -31,6 +31,23 @@ try {
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(origin + '/course/index.html');
     await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
+    await page.getByText('v2 · 최신판', { exact: true }).waitFor();
+    assert.equal(await page.locator('.processor-history svg circle').count(), 8);
+    const overflow = await page.locator('.processor-history svg').evaluate(svg => [...svg.querySelectorAll('text')].filter(t => {
+      const x = Number(t.getAttribute('x')), box = t.getBBox();
+      const right = x < 140 ? 135 : x < 390 ? 369 : x < 675 ? 654 : x < 965 ? 939 : 1229;
+      return box.x + box.width > right + 1;
+    }).map(t => t.textContent));
+    assert.deepEqual(overflow, [], 'Timeline labels must fit within their columns.');
+    await page.locator('#architecture-history').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'build/qa/' + surface + '-architecture-history.png', fullPage: false });
+    await page.locator('.processor-history-text summary').click();
+    await page.getByRole('heading', { name: '1980년대 · VLIW', exact: true }).waitFor();
+    await page.screenshot({ path: 'build/qa/' + surface + '-history-text.png' });
+    await page.locator('.processor-history-text summary').click();
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.screenshot({ path: 'build/qa/' + surface + '-history-dark.png' });
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: 'build/qa/' + surface + '-architecture-map.png' });
     await page.goto(origin + '/course/ch02-machine.html');
@@ -54,6 +71,7 @@ try {
     await page.waitForURL('**/editions/' + oldCommit + '/course/ch01-ilp.html');
     await page.getByText('이전 판의 설명입니다.', { exact: true }).waitFor();
     await page.getByText(/게시본 · 읽기 전용/).waitFor();
+    await page.getByText('v1 · 이전 판 (최신 v2)', { exact: true }).waitFor();
     assert.equal(await page.locator('.book-collab-toggle').count(), 0, 'Archived editions must not expose editing/comment creation UI.');
     assert.equal(await page.evaluate(() => window.__editionAsset), 'archived', 'Archived pages must load their own navigation/widget assets.');
     await page.screenshot({ path: 'build/qa/' + surface + '-history-archive.png' });
@@ -64,9 +82,15 @@ try {
     await page.getByRole('button', { name: '작성 당시 판 보기', exact: true }).click();
     await page.waitForURL('**/editions/' + oldCommit + '/course/ch01-ilp.html');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
-    assert.deepEqual(errors, []); evidence.push({ surface, chapter_history: true, comparison: true, archived_assets: true, archived_navigation: true, archive_read_only: true, optional_formal_notes: true, errors });
+    assert.deepEqual(errors, []); evidence.push({ surface, chapter_history: true, comparison: true, archived_assets: true, archived_navigation: true, archive_read_only: true, optional_formal_notes: true, eight_period_timeline: true, latest_badge: true, archived_badge: true, errors });
     await context.close();
   }
+  const stalePage = await browser.newPage();
+  await stalePage.route('**/course/ch02-machine.html', route => route.fulfill({ contentType: 'text/html', body: sourceAssets['/course/ch02-machine.html'].replaceAll(corpus.revision, 'a'.repeat(64)) }));
+  await stalePage.goto(origin + '/course/ch02-machine.html');
+  await stalePage.getByText('v1 · 이전 판 (최신 v2)', { exact: true }).waitFor();
+  assert.equal(await stalePage.getByRole('link', { name: '최신판으로', exact: true }).getAttribute('href'), '/course/ch02-machine.html');
+  await stalePage.close();
   assert.equal((await mf.dispatchFetch(origin + '/editions/' + 'c'.repeat(40) + '/course/ch01-ilp.html')).status, 404);
   assert.equal((await mf.dispatchFetch(origin + '/editions/' + oldCommit + '/course/secrets.json')).status, 404);
   await writeFile('build/qa/history.json', JSON.stringify(evidence, null, 2) + '\n');

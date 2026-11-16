@@ -64,3 +64,5 @@
 .book-history-columns{display:grid;grid-template-columns:1fr 1fr;gap:1rem;overflow-wrap:anywhere}
 @media(max-width:600px){.book-history-dialog{padding:1rem}.book-history-dialog header{top:-1rem}.book-history-list li>div{margin-left:0;width:100%}.book-history-columns{grid-template-columns:1fr}}
 .book-history-list .book-history-summary{width:100%;margin:0;color:var(--ink-2);font-size:.9rem}.book-history-list li>div{flex-wrap:wrap;margin-left:0}
+.book-history-version{display:inline-block;font-size:.78rem;padding:.2rem .55rem;border:1px solid var(--accent);border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+.book-history-version.book-history-old{border-color:var(--warn);background:var(--warn-bg);color:var(--warn)}

@@ -16,6 +16,8 @@ export async function initHistory(article) {
   const page = location.pathname.split('/').at(-1) || 'index.html';
   if (!/^[\w-]+\.html$/.test(page)) return;
   const edition = document.querySelector('meta[name="book-edition"]')?.content;
+  const revision = document.querySelector('meta[name="book-revision"]')?.content;
+  const versionBadge = node('strong', '판 확인 중', 'book-history-version'); versionBadge.setAttribute('aria-live', 'polite');
   const bar = node('div', undefined, 'book-history-bar'), updated = node('small', edition ? '이전 판 · 읽기 전용' : '');
   const dialog = node('dialog', undefined, 'book-history-dialog'); dialog.setAttribute('aria-label', '교재 변경 이력');
   const header = node('header'), title = node('h2', '이 장의 변경 이력'), close = action('닫기', () => dialog.close());
@@ -23,10 +25,10 @@ export async function initHistory(article) {
   const message = node('p', '', 'book-history-message'); message.setAttribute('role', 'status');
   const list = node('ol', undefined, 'book-history-list'), comparison = node('section', undefined, 'book-history-comparison');
   const more = action('이전 이력 더 보기', () => load(next)); more.hidden = true;
-  const explanation = node('p', '본문이 바뀌어 게시된 판을 자동으로 기록합니다. 이력 수집을 시작하기 전의 모든 Git 커밋을 게시본으로 표시하지는 않습니다.', 'book-history-explanation');
+  const explanation = node('p', '번호는 교재 전체의 개정 순서이며, 이 장이 바뀐 판만 목록에 표시합니다. 이력 수집 전 모든 Git 커밋을 게시본으로 표시하지는 않습니다.', 'book-history-explanation');
   dialog.append(header, explanation, message, list, more, comparison);
   const open = action('변경 이력', () => { dialog.showModal(); if (!loaded) load(); });
-  bar.append(updated, open);
+  bar.append(versionBadge, updated, open);
   if (edition) {
     const time = document.querySelector('meta[name="book-edition-time"]')?.content;
     if (time) updated.textContent = date(time) + ' 게시본 · 읽기 전용';
@@ -64,11 +66,16 @@ export async function initHistory(article) {
   async function load(cursor) {
     more.disabled = true; message.textContent = '변경 이력을 불러오는 중입니다.';
     try {
-      const data = await get('/api/content/history?page=' + encodeURIComponent(page) + (cursor ? '&before=' + encodeURIComponent(cursor) : ''));
+      const data = await get('/api/content/history?page=' + encodeURIComponent(page) + (edition ? '&at=' + edition : revision ? '&revision=' + revision : '') + (cursor ? '&before=' + encodeURIComponent(cursor) : ''));
+      const number = data.edition?.number, latest = data.edition?.latest;
+      versionBadge.textContent = !number ? '판 정보 없음' : !edition && data.edition.is_latest ? 'v' + number + ' · 최신판'
+        : edition && data.edition.is_latest ? 'v' + number + ' · 최신 본문의 보관본' : 'v' + number + ' · 이전 판 (최신 v' + latest + ')';
+      versionBadge.classList.toggle('book-history-old', !!number && !data.edition?.is_latest);
+      if (number && !data.edition.is_latest && !bar.querySelector('a')) { const latestLink = node('a', '최신판으로'); latestLink.href = '/course/' + page + location.hash; bar.append(latestLink); }
       loaded = true; current = data.current_source_commit;
       if (!cursor) latestHash = data.versions[0]?.content_hash;
       for (const version of data.versions) {
-        const row = node('li'), stamp = node('strong', date(version.published_at)), links = node('div');
+        const row = node('li'), stamp = node('strong', 'v' + version.edition_number + ' · ' + date(version.published_at)), links = node('div');
         const read = node('a', '이 판 읽기'); read.href = '/editions/' + version.source_commit + '/course/' + page;
         const compareButton = action('현재 판과 비교', () => compare(version)); compareButton.disabled = !current || version.content_hash === latestHash;
         links.append(read, compareButton);
@@ -82,7 +89,7 @@ export async function initHistory(article) {
       next = data.next; more.hidden = !next;
       message.textContent = list.children.length ? '' : '아직 기록된 게시본이 없습니다. 다음 본문 게시부터 이력이 쌓입니다.';
       if (!edition && data.versions[0] && !cursor) updated.textContent = (data.versions[0].previous_hash ? '최근 본문 수정 · ' : '기준판 기록 · ') + date(data.versions[0].published_at);
-    } catch (error) { message.textContent = error.message; } finally { more.disabled = false; }
+    } catch (error) { message.textContent = error.message; if (!loaded) versionBadge.textContent = '판 정보 확인 불가'; } finally { more.disabled = false; }
   }
   // Fetch only metadata to show the date; version contents load on demand.
   await load();

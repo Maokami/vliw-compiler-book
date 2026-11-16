@@ -110,16 +110,12 @@
     ]
   },
   "index.html": {
-    "content_hash": "a64ebc5f58a6253a7d7e0414878ed9b09a26c29730259e3345fd460ecbc1c1a4",
-    "summary": "독자의 비교 도식을 바탕으로 프로세서 병렬 실행 방식과 이 책의 학습 지도를 추가하고, 선택 읽기의 위치를 안내했다.",
+    "content_hash": "5b66ab8d205fb7127fa876f3faf37c3d0a5e2c8ad76cc64cbb2ee23047f78e8a",
+    "summary": "독자 도식의 여덟 시기별 특징·등장 배경·남은 과제를 역사 연표로 보완하고, 학습 지도는 별도로 펼쳐 보도록 했다. 대표 제품·논문의 시기를 대조하고 RISC의 발행 폭과 NPU의 명령어 구조에 관한 범위를 명확히 했다.",
     "feedback": [
       {
         "page": "ch01-ilp.html",
         "id": "276ad375-7d33-410c-869b-5b6c6845e583"
-      },
-      {
-        "page": "ch01-ilp.html",
-        "id": "37b8c673-d723-4059-adeb-03bd6850a3f0"
       }
     ]
   }
