@@ -131,6 +131,7 @@ jobs:
           display_report: 'false'
           settings: .github/continuous-ai/settings.json
           claude_args: >-
+            --model claude-sonnet-5-5
             --max-turns 12
             --restricted
             --permission-mode manual

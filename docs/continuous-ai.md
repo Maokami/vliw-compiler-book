@@ -176,3 +176,54 @@ node --check tools/continuous_render.mjs
 스키마·출처 날짜·오래된 main·후보 fingerprint와 한 파일 draft API 호출을 네트워크 없이 검사한다.
 실제 OAuth 인증·Action runtime·GitHub 정책·원격 PR 생성·원격 candidate rendering은
 등록 후 첫 제한된 수동 실행으로 별도 검증해야 한다.
+
+## 2026-11-16: 모델과 의견 수명 관리
+
+모델은 `claude-sonnet-5-5`로 명시한다. 이전에는 기본 모델에 맡겼으며
+2026-11-16 실행 43785476792에서도 이 모델을 사용했다. 모델 변경은 workflow
+PR로 검토한다. 주기는 `.github/workflows/*.yml`, AI 판단 규칙은
+`.github/continuous-ai/PROMPT.md`, 허용되는 쓰기는 Python 검증 코드가 결정한다.
+Markdown만으로 실행 권한을 제한하지 않는다. 현재 구현은 Claude Code Action을
+이용한 직접 GitHub Actions 구성이지 gh-aw Markdown 컴파일 방식은 아니다.
+
+매시간 의견 동기화 직후 `feedback_lifecycle.py`가 공개 export와 봇 소유 미러를
+다시 대조한다. 삭제된 원문에 살아 있는 답글도 없으면 `feedback:source-deleted`로
+종결한다. 답글이 남으면 `feedback:needs-maintainer`로 보존한다. 삭제된 의견은
+AI 호출 대상에서 제외한다. 원문 변경 시 자동 종결했던 이슈만 다시 연다.
+
+실제 의견은 `feedback:needs-review`, 현재 fingerprint의 AI 보고서가 있으면
+`feedback:needs-maintainer`, 연결된 draft PR이 있으면 `feedback:pr-open`으로
+분류한다. 보고서만으로 해결됐다고 판단하지 않는다. 그림·정의·구조 변경처럼
+기존 문장 교체 한도를 넘는 작업은 사람이 처리한다. 기존 AI는 하루 최대 두 번
+검토하고 검사된 작은 수정안만 draft PR로 만든다.
+
+PR에는 고정된 issue 번호와 원문 fingerprint를 남긴다. 같은 fingerprint의 봇 PR이
+main에 실제 병합됐을 때만 `feedback:applied`로 종결한다. 이것은 Git 반영 상태이며
+사이트 게시 성공과는 다르다. 게시 증거는 Publish textbook content 실행과
+`/api/content/status`에서 별도로 확인한다. 자동 병합하지 않는다.
+
+## 추가 자동화 조사와 우선순위
+
+1. 교재/Lean 대응 검토: 매주 공개 교재의 source commit과 Lean SHA를 묶어,
+   가정 누락·숫자 불일치·형식화되지 않은 주장만 최대 세 개 보고한다.
+   Lean 저장소의 주간 workflow로 구현하며 증명 변경이나 자동 채택은 하지 않는다.
+2. 배포 불일치 감시: 성공한 main 검사 SHA와 공개 source_commit이 다르면
+   지연 시간을 둔 뒤 기존 운영 이슈 하나를 갱신한다. 자동 복원은 하지 않는다.
+3. CI 실패 요약: 같은 실패 signature를 묶어 재현 명령·처음 실패한 SHA를 보고한다.
+   자격 증명 제거와 로그 크기 제한 후 읽기 전용 분석을 한다.
+4. 교재 예제/위젯 회귀 검사: 기존 결정적 검사를 먼저 실행하고 AI는 실패 의미만
+   설명한다. 숫자를 자동 수정해서 검사를 통과시키지 않는다.
+5. Lean 증명 범위 검토: 정리 statement/가정의 diff를 검토하고 README의 완료
+   주장과 대조한다. `lake build`와 금지 표식 검사는 기본 CI로 먼저 시행한다.
+
+2~5의 새 AI 기능은 이 변경에서 활성화하지 않는다. 보고서가 유용한지 확인한 뒤
+작은 범위로 추가하며, 주간 이슈를 계속 새로 만들거나 무의미한 no-op 보고를 쌓지 않는다.
+공식 참고(2026-11-16 확인):
+- https://code.claude.com/docs/en/model-config
+- https://github.com/anthropics/claude-code-action/blob/main/docs/configuration.md
+- https://github.github.com/gh-aw/gallery/ai-issue-triage/
+- https://github.github.com/gh-aw/reference/safe-outputs/
+
+주기적 정리는 결정적 코드와 AI 판단을 조합한다. gh-aw도 분석 단계의 읽기와
+safe outputs의 쓰기를 분리한다. 이 원칙을 기존 검증 경로에 적용하고, 이번에
+프레임워크 전체를 교체하지 않는다.

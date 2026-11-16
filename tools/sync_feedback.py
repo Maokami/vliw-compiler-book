@@ -295,7 +295,11 @@ def synchronize(client):
             # GitHub issues reject conditional PATCH (HTTP 400). The fresh GET
             # above preserves human text as observed immediately before writing;
             # the API provides no atomic compare-and-swap for the issue body.
-            client.request(API + '/issues/' + str(number), 'PATCH', {'body': replacement})
+            update = {'body': replacement}
+            managed = {label.get('name') for label in latest.get('labels', [])} & {'feedback:applied', 'feedback:source-deleted'}
+            if managed and latest.get('state') == 'closed' and not snapshot.get('deleted_at') and fingerprint(previous) != fingerprint(snapshot):
+                update.update(state='open', labels=[label['name'] for label in latest.get('labels', []) if not label['name'].startswith('feedback:')] + ['feedback:needs-review'])
+            client.request(API + '/issues/' + str(number), 'PATCH', update)
             counts['updated'] += 1
         counts['issues'].append(number)
     return counts
