@@ -33,6 +33,7 @@ try {
     await page.locator('#architecture-map-title').waitFor({ state: 'attached' });
     await page.getByText('v2 · 최신판', { exact: true }).waitFor();
     assert.equal(await page.locator('.processor-history svg circle').count(), 8);
+    await page.evaluate(() => document.fonts.ready);
     const overflow = await page.locator('.processor-history svg').evaluate(svg => [...svg.querySelectorAll('text')].filter(t => {
       const x = Number(t.getAttribute('x')), box = t.getBBox();
       const right = x < 140 ? 135 : x < 390 ? 369 : x < 675 ? 654 : x < 965 ? 939 : 1229;
