@@ -10,8 +10,8 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "61748afd7ecb3e4a86128b605c0c295c2b4a1661871da74c8789ce3b6cd21ca6",
-    "summary": "2장의 보장된 읽기 시점과 EQ의 정확한 기록 시점을 구분했다. 읽기·쓰기 집합의 역할과 계획·실제 발행·실제 기록 시각을 명시했다. 다중 cycle 읽기와 단일 대입 증명은 접고, 보장 조건과 실행 예제는 본문에 유지했다.",
+    "content_hash": "24ae3fa041970cd2e2270309ddbe553f21870cf077a512c0a284df223e6b08ef",
+    "summary": "구체적인 곱셈의 입력·목적지와 offset을 먼저 설명한 뒤 지연 기술자를 정의했다. 불완전한 명세 예제는 접힌 곁가지로 옮기고, RAW·WAR·WAW와 노출 파이프라인·interlock 정의를 항목별로 정리했다.",
     "feedback": []
   },
   "ch04-deps.html": {
