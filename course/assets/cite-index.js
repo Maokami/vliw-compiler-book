@@ -7,6 +7,42 @@
    "부록 A · 장 노트"
   ]
  ],
+ "llvm21-hexagon": [
+  [
+   "apB-hexagon.html",
+   "",
+   "부록 B"
+  ],
+  [
+   "apB-hexagon.html",
+   "hexagon-report",
+   "부록 B · B.5하한, 정상 상태, 짧은 반복의 비용"
+  ]
+ ],
+ "llvm23-mir": [
+  [
+   "apB-hexagon.html",
+   "hexagon-debug",
+   "부록 B · B.7정의 하나를 지워 검사기의 범위를 확인하기"
+  ],
+  [
+   "ch07-registers.html",
+   "maxlive",
+   "7장 · 7.2MaxLive와 구간 할당"
+  ]
+ ],
+ "llvm23-testing": [
+  [
+   "apB-hexagon.html",
+   "hexagon-debug",
+   "부록 B · B.7정의 하나를 지워 검사기의 범위를 확인하기"
+  ],
+  [
+   "ch14-trust.html",
+   "guarantees",
+   "14장 · 14.2검사마다 다른 보장"
+  ]
+ ],
  "aho2006": [
   [
    "ch01-ilp.html",
@@ -1581,18 +1617,6 @@
    "7장 · 7.3스케줄과 할당의 순서"
   ]
  ],
- "llvm23-mir": [
-  [
-   "ch07-registers.html",
-   "maxlive",
-   "7장 · 7.2MaxLive와 구간 할당"
-  ],
-  [
-   "ch15-sota.html",
-   "hexagon-lab",
-   "15장 · 15.6종합 실습: C에서 Hexagon packet까지"
-  ]
- ],
  "goodman1988": [
   [
    "ch07-registers.html",
@@ -1956,18 +1980,6 @@
    "15장 · 15.5두 주 읽기 계획"
   ]
  ],
- "llvm23-testing": [
-  [
-   "ch14-trust.html",
-   "guarantees",
-   "14장 · 14.2검사마다 다른 보장"
-  ],
-  [
-   "ch15-sota.html",
-   "hexagon-lab",
-   "15장 · 15.6종합 실습: C에서 Hexagon packet까지"
-  ]
- ],
  "pnueli1998": [
   [
    "ch14-trust.html",
@@ -2191,13 +2203,6 @@
    "ch15-sota.html",
    "research",
    "15장 · 15.3연구 지도"
-  ]
- ],
- "llvm21-hexagon": [
-  [
-   "ch15-sota.html",
-   "hexagon-lab",
-   "15장 · 15.6종합 실습: C에서 Hexagon packet까지"
   ]
  ],
  "ibm360-history": [

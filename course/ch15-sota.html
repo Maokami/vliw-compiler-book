@@ -127,10 +127,10 @@
       <tr><td>packet 구성·코드 방출</td><td>동시 발행 묶음, 전달 형식, 실제 비트열</td><td>slot 조합, packet 안의 의존, 즉시값·분기 거리</td></tr>
       </tbody></table></div>
       <p>여기서 <strong>의사 명령(pseudo-instruction)</strong>은 뒤 단계에서 실제 명령으로 낮추기 위해 남겨 둔 중간 표현이다. pseudo 하나가 여러 명령으로 바뀌면 그 뒤에는 새로운 자원 수요가 있다. 스케줄 앞에서 확장하거나, 확장될 자원을 모델링하거나, 확장 뒤에 다시 검사하는 등 target이 택한 경로를 확인해야 한다. 중간 MIR에서 합법이었던 순서가 최종 packet까지 자동으로 합법이라는 가정은 하지 않는다.</p>
-      <p>예를 들어 할당 중 만든 stack slot은 아직 구체적인 주소가 아니다. frame 배치 뒤에는 실제 offset을 사용하는 저장·복원 명령이 필요하다. 이 명령들이 늘어난 뒤에도 앞서 구한 시간표가 충분한지는 다시 확인해야 한다. 15.6절의 할당 제한 실험에서는 pipeliner가 보고한 II가 같아도 최종 본체의 packet 수가 늘어나는 모습을 볼 수 있다.</p>
+      <p>예를 들어 할당 중 만든 stack slot은 아직 구체적인 주소가 아니다. frame 배치 뒤에는 실제 offset을 사용하는 저장·복원 명령이 필요하다. 이 명령들이 늘어난 뒤에도 앞서 구한 시간표가 충분한지는 다시 확인해야 한다. <a href="apB-hexagon.html#hexagon-spill">B.4절</a>의 할당 제한 실험에서는 pipeliner가 보고한 II가 같아도 최종 본체의 packet 수가 늘어나는 모습을 볼 수 있다.</p>
       <details class="aside"><summary>소스 노트: LLVM 23.1.5의 Hexagon pass 순서</summary>
 <p>2026-11-17에 확인한 LLVM 최신 릴리스는 23.1.5이며, 여기서는 commit <code>392dfff97d29b59d77e5cac6d4b6ef2585fe7117</code>의 Hexagon 경로를 읽는다. <code>HexagonPassConfig::addPreRegAlloc</code>은 최적화 수준 등의 조건에 따라 hardware loop 변환과 <code>MachinePipeliner</code>를 넣는다. <code>addPreSched2</code>에는 copy 결합과 상수 명령 분해가 있고, <code>addPreEmitPass</code>에는 분기 거리 조정, hardware loop 보정, KCFI 검사 삽입, packetizer가 이어진다. packetizer 뒤에도 최적화가 켜지면 global scheduler와 loop alignment가 있다<cite data-ref="llvm23-hexagon"></cite>. 이것은 소스에서 확인한 pass 등록 순서다. 각 입력에서 실행되는 pass와 변환 여부는 옵션·subtarget 조건 및 실제 dump로 확인해야 한다.</p>
-      <p>15.6절의 실행 실습은 LLVM 21.1.8과 Hexagon v60에 고정한다. 새 릴리스가 나올 때마다 기존 수치를 덮어쓰지 않고, 새 판을 별도 실행해 차이를 설명하는 것이 재현 기준을 보존하는 방법이다. 위의 최신 소스 조사만으로 23.1.5에서도 실습과 같은 packet이 나온다고 주장하지 않는다.</p>
+      <p>부록 B의 실행 실습은 LLVM 21.1.8과 Hexagon v60에 고정한다. 새 릴리스가 나올 때마다 기존 수치를 덮어쓰지 않고, 새 판을 별도 실행해 차이를 설명하는 것이 재현 기준을 보존하는 방법이다. 위의 최신 소스 조사만으로 23.1.5에서도 실습과 같은 packet이 나온다고 주장하지 않는다.</p>
       </details>
 
       <h2 id="map"><span class="sec">15.2</span>층별 구현 지도</h2>
@@ -406,144 +406,8 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <p>Unison(TOPLAS 2019)에 대해 표 15.7의 양식에서 수준, 결정 변수, 보장, 평가 대상 네 칸을 채워라.</p>
       </div>
 
-      <h2 id="hexagon-lab"><span class="sec">15.6</span>종합 실습: C에서 Hexagon packet까지</h2>
-      <p>15.5절의 계획은 남이 쓴 코드와 논문을 읽는 일이다. 마지막으로 컴파일러를 직접 돌려, 15.1.3절에서 읽는 법을 본 진단과 최종 코드를 한 예제에서 나란히 놓는다. 5–7장에서는 주어진 연산의 시간표와 레지스터를 구했다. 이번에는 공개 toolchain LLVM 21.1.8로 C를 컴파일해, 명령어 선택·스케줄링·레지스터 할당·packet 구성이 같은 예제에서 어떻게 이어지는지 확인한다. target은 Hexagon v60이며, 앞 절의 최신 snapshot과 구별하기 위해 재현 버전을 고정한다. 여기서 MIR은 기계 IR(Machine IR)을 저장하는 텍스트 형식이다. 제시하는 MIR·assembly·remark는 실제 컴파일 출력이며, target assembler가 두 결과를 받아들이는 것까지 확인했다. 프로세서나 simulator에서 실행하지 않았으므로 실측 cycle이나 성능 향상률은 보고하지 않는다<cite data-ref="llvm21-hexagon"></cite>.</p>
-
-      <h3 id="hexagon-input"><span class="sec">15.6.1</span>C와 재현 조건</h3>
-      <p>계산은 <code>y[i] = a * x[i] + y[i]</code>다. 1–7장 예제의 상수 7 대신 y의 이전 값을 더하므로 반복마다 load가 두 번 필요하다. <code>unsigned</code>의 32-bit 연산을 써서 넘침은 2<sup>32</sup>로 나눈 나머지로 정한다. x와 y는 겹치지 않는 영역이어야 한다.</p>
-<pre><code>typedef unsigned u32;
-void axpy(u32 *restrict y, const u32 *restrict x, u32 a, unsigned n) {
-  for (unsigned i = 0; i &lt; n; ++i)
-    y[i] = a * x[i] + y[i];
-}</code></pre>
-      <p><a href="https://github.com/llvm/llvm-project/releases/tag/llvmorg-21.1.8">LLVM 21.1.8</a>의 <code>clang</code>·<code>llc</code>·<code>llvm-mc</code>가 필요하며 Hexagon backend가 포함되어 있어야 한다. 별도의 Hexagon SDK나 target 라이브러리는 쓰지 않는다. 아래 명령에서 <code>LLVM_BIN</code>은 그 설치의 bin 경로로 바꾼다. 전체 실행 스크립트와 관측 결과는 이 페이지 아래의 파일 링크에서 받을 수 있다.</p>
-<pre><code>export LLVM_BIN=/path/to/llvm-21.1.8/bin
-"$LLVM_BIN/clang" --target=hexagon -mcpu=hexagonv60 -O2 \
-  -ffreestanding -fno-vectorize -fno-slp-vectorize -fno-unroll-loops \
-  -S -emit-llvm axpy.c -o axpy.ll
-"$LLVM_BIN/llc" -O2 -mcpu=hexagonv60 \
-  -pass-remarks-filter='pipeliner|regalloc|prologepilog' \
-  -pass-remarks-output=normal.yaml axpy.ll -o normal.s
-# 같은 axpy.c와 run.py를 한 폴더에 저장한 뒤 전체 대조를 실행한다.
-python3 run.py ./observed</code></pre>
-
-      <h3 id="hexagon-dag"><span class="sec">15.6.2</span>선택된 연산과 DAG</h3>
-      <p><code>llc -stop-after=finalize-isel</code>로 멈춘 MIR에는 다음 연산이 있다. <code>%12</code> 같은 이름은 가상 레지스터이고, <code>intregs</code>는 허용되는 레지스터 종류다. 두 번째 load는 y의 이전 값을 읽고, <code>M2_maci</code>는 정수 곱셈과 누산을 함께 한다. 이 연산은 4장의 부동소수점 FMA와 달리 반올림 문제를 일으키지 않는다. 아래는 <code>killed</code> 표시와 메모리 주석을 생략한 발췌다.</p>
-<pre><code>%12:intregs, %5:intregs = L2_loadri_pi %0, 4
-%13:intregs = L2_loadri_io %1, 0
-%14:intregs = M2_maci %13, %12, %8
-%4:intregs = S2_storeri_pi %1, 4, %14</code></pre>
-      <p>여기서 x의 load와 y의 store는 주소도 4씩 갱신한다. 따라서 원래 C의 index 증가가 별도 ADD 하나로 남는다고 가정할 수 없다. <code>_pi</code> 연산의 두 결과 가운데 하나는 갱신된 주소다. loop counter와 분기는 뒤의 pass에서 hardware loop로 바뀐다.</p>
-<pre>load x[i] ─┐
-load y[i] ─┼→ MAC → store y[i]
-a ─────────┘
-
-x 주소 ── load·주소 갱신 ──→ 다음 반복의 x 주소
-y 주소 ── store·주소 갱신 ─→ 다음 반복의 y 주소</pre>
-      <p>이 그림은 선택된 MIR에서 계산과 주소 전달을 추린 교육용 DAG다. 실제 스케줄 그래프에는 PHI, loop 제어, 메모리 순서와 target 제약도 들어간다. 그림에서 뺀 edge 가운데 둘은 위 네 연산에서 바로 읽힌다. load y와 store y는 같은 칸을 읽고 쓰므로 load가 먼저여야 하고(메모리 반의존), 다음 반복의 load y는 store가 갱신한 y 주소를 읽는다(반복 거리 1). edge의 지연도 2장 예제 기계의 2·3·1을 그대로 가져오지 않고 이 target의 모델과 전달 규칙에서 구해야 한다.</p>
-
-      <h3 id="hexagon-packets"><span class="sec">15.6.3</span>스케줄과 물리 레지스터, 최종 packet</h3>
-      <p><code>normal.yaml</code>은 pipeliner가 <code>II: 2</code>를 보고한 실제 출력이다. <code>scheduled.mir</code>은 레지스터 할당 직전, <code>allocated.mir</code>은 가상 레지스터를 물리 레지스터로 바꾼 직후의 코드다. 최종 반복 본체는 다음 두 packet이다. 한 줄이 한 cycle인 것이 아니다. 중괄호 한 쌍 안의 연산이 함께 발행된다.</p>
-<pre><code>{
-  r3 += mpyi(r4,r2)
-  r4 = memw(r1++#4)
-  memw(r0++#4) = r3.new
-}
-{
-  nop
-  r3 = memw(r0+#0)
-} :endloop0</code></pre>
-      <p>첫 packet에 들어올 때 r4에는 x[i], r3에는 y[i], r2에는 a가 있다. MAC은 현재 반복의 결과를 만들고 store는 <code>r3.new</code>로 그 결과를 받아 쓴다. 같은 packet의 load는 다음 반복의 x[i+1]을 r4에 쓴다. 두 번째 packet은 갱신된 y 주소에서 y[i+1]을 읽는다. 이 스케줄에는 현재 값의 읽기와 다음 값으로의 덮어쓰기, packet 안의 새 결과 전달이 함께 들어 있다. <code>.new</code>는 Hexagon이 허용하는 별도 전달 규칙이므로, 예제 기계의 "같은 cycle에 레지스터 쓰기 뒤 읽기"만으로 이 packet을 설명해서는 안 된다.</p>
-      <p>이렇게 스케줄과 할당을 함께 읽으면 r4는 x의 연속한 반복 값이 이어 쓰고, r3는 y 입력과 MAC 결과가 이어 쓰는 레지스터임을 알 수 있다. a는 r2에 유지된다. r0·r1은 주소, r5는 준비 코드의 반복 수에 쓰인다. 이 설명은 값의 역할을 따라간 것이며, 선택 직후의 가상 레지스터 번호가 이후 pass에서도 그대로 남는다는 뜻은 아니다.</p>
-
-      <h3 id="hexagon-spill"><span class="sec">15.6.4</span>레지스터 압력을 높이면 바뀌는 것</h3>
-      <p>같은 IR에 <code>-stress-regalloc=4</code>를 추가하면 LLVM이 각 register class의 할당 후보를 제한한다. spill을 관찰하기 위한 컴파일러 실험 옵션이며 실제 하드웨어의 레지스터 수를 4개로 바꾸는 옵션은 아니다. 고정 레지스터와 register class의 겹침도 있으므로 최종 코드 전체가 r0–r3만 쓴다고 해석할 수 없다.</p>
-<pre><code>"$LLVM_BIN/llc" -O2 -mcpu=hexagonv60 -stress-regalloc=4 \
-  -pass-remarks-filter='pipeliner|regalloc|prologepilog' \
-  -pass-remarks-output=stress.yaml axpy.ll -o stress.s</code></pre>
-      <p>이 출력은 a를 <code>memw(r29+#12)</code>로 spill하고, 반복 본체와 마지막 반복 처리에서 다시 읽는다. stack frame은 16 byte다. 원래 레지스터에 계속 두던 계수를 다시 읽는 load와 값 보존용 복사가 추가되어, 최종 반복 본체가 네 packet으로 늘어난다. 네 packet은 다음과 같다.</p>
-<pre><code>{
-  r5:4 = combine(r3,r2)
-  r2 = memw(r29+#12)
-}
-{
-  r3 = r5
-}
-{
-  r0 += mpyi(r4,r2)
-  r2 = memw(r1++#4)
-  memw(r3++#4) = r0.new
-}
-{
-  nop
-  r0 = memw(r3+#0)
-} :endloop0</code></pre>
-      <p>이것은 실제 <code>stress.s</code>의 발췌다. pipeliner의 remark는 여전히 II = 2다. 뒤의 할당과 재스케줄·packet 구성에서 본체가 늘었으므로, 앞 단계의 II만 성능 보고에 적으면 이 비용을 놓친다. <a href="ch07-registers.html#schedule-first">7.3.1절</a>의 spill 뒤 재스케줄 문제가 실제 출력에 나타난 것이다.</p>
-
-      <h3 id="hexagon-report"><span class="sec">15.6.5</span>하한, 정상 상태, 짧은 반복의 비용</h3>
-      <p>Hexagon v60의 LLVM 모델은 일반 load·store를 slot 0·1에 배치한다<cite data-ref="llvm21-hexagon" data-loc="HexagonDepIICScalar.td · DepScalarItinV60(HexagonScheduleV60.td가 묶음)"></cite>. 반복마다 메모리 연산이 세 개이므로 이 자원만 본 하한은 ⌈3/2⌉ = 2다. 기본 출력의 II = 2는 이 하한과 같지만, 이 계산 하나가 target의 모든 제약이나 실행 성능을 증명하지는 않는다. stress 출력은 reload 때문에 반복의 메모리 연산이 네 개가 되어도 이 하한은 ⌈4/2⌉ = 2다. 그럼에도 본체는 네 packet이다. 자원 개수만 세는 하한은 복사와 레지스터 배치의 비용을 모두 설명하지 못한다.</p>
-      <p><a href="ch15-sota.html#diagnostics">15.1.3절</a>처럼 하한·선택한 II·최종 코드를 따로 기록해야 한다. <a href="ch06-modulo.html#tripcount">6.6.3절</a>의 짧은 반복 비용도 최종 제어 흐름에서 센다. 기본 출력은 N ≥ 1일 때 준비 packet 세 개, 본체 N − 1회, 마지막 처리 packet 하나를 실행한다. 실행 경로를 따라 발행되는 packet의 수를 동적 packet 수라 하자. 기본 출력의 동적 packet 수는 3 + 2(N − 1) + 1 = 2N + 2다. remark의 MaxStageCount 1은 0부터 센 마지막 stage 번호이고(예제 15.2), 반복 하나가 본체를 두 번 거치므로 SC = 2다. 2N + 2는 6.6절의 발행 구간 길이 (N + SC − 1)·II와 같다. 6장의 표준 형태는 같은 수를 prologue 2개, kernel 2(N − 1)개, epilogue 2개로 나누고, 출력은 준비 3개, 본체 2(N − 1)개, 마지막 처리 1개로 나눈다. stress 출력은 준비 네 개, 본체 N − 1회, 마지막 처리 세 개로 4N + 3이다. N = 0이면 조기 반환 경로를 따르므로 이 식을 쓰지 않는다.</p>
-      <div class="tbl-wrap"><table>
-        <caption>표 15.8 동일한 IR의 두 컴파일 결과. packet 수는 발행 묶음을 센 값이며 실측 cycle 수가 아니다.</caption>
-        <thead><tr><th>항목</th><th>기본 출력</th><th>할당 제한 실험</th></tr></thead>
-        <tbody>
-          <tr><td>pipeliner remark의 II</td><td>2</td><td>2</td></tr>
-          <tr><td>최종 본체의 packet 수</td><td>2</td><td>4</td></tr>
-          <tr><td>stack frame</td><td>0 byte</td><td>16 byte</td></tr>
-          <tr><td>N = 1의 동적 packet 수</td><td>4</td><td>7</td></tr>
-          <tr><td>N = 8의 동적 packet 수</td><td>18</td><td>35</td></tr>
-        </tbody>
-      </table></div>
-      <p>표 15.8의 동적 packet 수는 실행해서 잰 값이 아니라 assembly의 분기 경로를 따라 센 값이다. 실제 clock 수에는 메모리 대기와 분기·반환 비용 등이 더해질 수 있다. 본체를 매 cycle 한 packet씩 발행하고 별도 대기가 없다는 모델에서만 위 수를 발행 cycle 수로 읽을 수 있다. 측정 없이 18 cycle이나 35 cycle을 실측 실행 시간으로 보고해서는 안 된다.</p>
-      <details><summary>재현 파일과 다음 실험</summary>
-        <p>실행 입력: <a href="labs/hexagon21/axpy.c">axpy.c</a>, <a href="labs/hexagon21/run.py">run.py</a>. 관측 기록: <a href="labs/hexagon21/observed/report.json">버전·검사 결과·SHA-256</a>, <a href="labs/hexagon21/observed/axpy.ll">LLVM IR</a>, <a href="labs/hexagon21/observed/isel.mir">선택 직후 MIR</a>, <a href="labs/hexagon21/observed/scheduled.mir">할당 직전 MIR</a>, <a href="labs/hexagon21/observed/allocated.mir">할당 직후 MIR</a>, <a href="labs/hexagon21/observed/normal.s">기본 assembly</a>, <a href="labs/hexagon21/observed/stress.s">할당 제한 assembly</a>, <a href="labs/hexagon21/observed/normal.yaml">기본 remark</a>, <a href="labs/hexagon21/observed/stress.yaml">할당 제한 remark</a>.</p>
-        <p>입력·명령·버전을 함께 저장해야 다른 사람이 같은 출력을 다시 만들 수 있다. <code>run.py</code>는 두 assembly를 ELF object로 조립하고, 본체 packet 수·stack frame·pipeliner remark를 대조한다. object는 임시 파일로 지운다. target 실행에 대한 수치 검사는 하지 않는다. 후속 실험으로는 <code>restrict</code> 제거, vector화 허용, 할당 제한 값 변경을 각각 하나씩 적용하고, DAG·spill·최종 본체 중 어디부터 달라지는지 비교할 수 있다. 이 후속 실험의 결과는 여기서 실행·보고한 결과에 포함하지 않는다.</p>
-      </details>
-
-
-      <h3 id="hexagon-invariants"><span class="sec">15.6.6</span>MAC 결과가 store에 도착할 때까지</h3>
-      <p>한 반복의 계산 결과 <code>a * x + y</code>를 따라가 보자. 15.6.2절의 선택 직후 MIR에서는 MAC이 %14를 정의하고 store가 그 값을 읽는다. 다음은 각 파일에서 그 두 명령만 발췌한 것이다. 레지스터 class, 생존 표시, 주소 갱신의 결과는 생략했다.</p>
-<pre><code>; isel.mir: finalize-isel 뒤
-%14 = M2_maci %13, %12, %8
-S2_storeri_pi %1, 4, %14
-
-; scheduled.mir: greedy 앞, bb.4
-%40 = M2_maci %40, %39, %8
-S2_storeri_pi %38, 4, %40
-
-; allocated.mir: virtregrewriter 뒤, bb.4
-$r3 = M2_maci $r3, $r4, $r2
-S2_storeri_pi $r0, 4, $r3</code></pre>
-      <p>이 경로에서는 MAC 결과를 store까지 옮기는 별도 copy가 남지 않았다. 결과의 이름은 %14에서 %40, 물리 레지스터 $r3로 바뀌지만, MAC이 만든 값을 store가 소비한다는 관계는 같다. 할당 직전의 %40과 할당 직후의 $r3는 MAC의 입력 y와 출력에도 함께 쓰인다. 입력을 읽고 그 자리에 결과를 쓰는 7.2.2절의 제약이 나타난다.</p>
-      <p>최종 <code>normal.s</code>의 본체에서는 두 명령이 같은 packet에 들어간다.</p>
-<pre><code>{
-    r3 += mpyi(r4,r2)
-    r4 = memw(r1++#4)
-    memw(r0++#4) = r3.new
-}</code></pre>
-      <p>store의 <code>r3.new</code>는 이 packet의 MAC이 만든 새 값을 받는다. 기존 r3에 있던 y를 저장하는 것이 아니다. 따라서 덤프 사이에서는 레지스터 번호뿐 아니라 생산자, 소비자, packet 안의 전달 형식까지 따라가야 한다. 다음 packet의 load는 r3를 다음 반복의 y로 다시 채운다. 같은 r3라는 이름으로 서로 다른 반복의 값이 지나가는 것이다.</p>
-      <details class="aside"><summary>각 덤프의 저장 지점과 주소 갱신</summary>
-      <p><code>axpy.ll</code>은 Clang 최적화 뒤의 LLVM IR이고, <code>isel.mir</code>는 <code>finalize-isel</code> 뒤, <code>scheduled.mir</code>는 <code>greedy</code> 앞, <code>allocated.mir</code>는 <code>virtregrewriter</code> 뒤다. scheduled라는 파일 이름은 스케줄러 하나만의 출력이라는 뜻이 아니다. 최종 frame과 packet은 이후에도 바뀐다.</p>
-      <p>주소 갱신은 별도의 값 추적 예다. <code>isel.mir</code>의 <code>L2_loadri_pi</code>는 입력 주소 %0과 갱신 결과 %5를 별도 이름으로 쓴다. <code>scheduled.mir</code>에서는 둘 다 %37이고, <code>allocated.mir</code>에서는 둘 다 $r1이다. target 명령 정의의 피연산자 제약이 실제 이름 재사용으로 이어진다. 루프 입구에서 값을 고르는 PHI는 <a href="ch04-deps.html#loop-phi">4.6.1절</a>의 방법으로 읽는다.</p>
-      </details>
-      <details class="aside"><summary>추가 실습: 계수 a의 spill 찾기</summary><p><code>scheduled.mir</code>, <code>allocated.mir</code>, <a href="labs/hexagon21/observed/stress-allocated.mir">stress-allocated.mir</a>, <code>stress.s</code>를 비교해 계수 a를 저장하고 다시 읽는 명령을 찾아라. stack slot을 식별하는 중간 표현과 최종 <code>r29+#12</code>를 구분하라. 최종 stress 판에서는 계수가 stack에서 다시 읽히고 본체는 네 packet이다. pipeliner가 본 명령열과 할당 이후 명령열의 비용이 달라진 예다.</p></details>
-
-      <h3 id="hexagon-debug"><span class="sec">15.6.7</span>정의 하나를 지워 검사기의 범위를 확인하기</h3>
-      <p>먼저 정상 <code>isel.mir</code>를 pass 변환 없이 다시 읽어 검사한다. <code>-run-pass=none</code>은 선택한 machine pass의 변환 없이 MIR을 읽고 쓰는 데 쓰며, 여기서는 <code>-verify-machineinstrs</code>를 함께 켠다. 명령과 옵션은 이 실습의 LLVM 21.1.8에서 실행해 확인했다.</p>
-<pre><code>"$LLVM_BIN/llc" -mtriple=hexagon -mcpu=hexagonv60 \
-  -run-pass=none -verify-machineinstrs observed/isel.mir -o /dev/null
-python3 verify_mir.py observed ./verification</code></pre>
-      <p><a href="labs/hexagon21/verify_mir.py">verify_mir.py</a>는 원본을 보존한 채 복사본에서 <code>M2_maci</code> 정의 한 줄을 제거한다. store가 그 결과를 여전히 읽으므로 잘못된 def-use가 생긴다. 정상 입력의 검사는 성공하고 변조 입력은 다음 진단과 함께 실패해야 한다.</p>
-<pre>Bad machine code: Reading virtual register without a def</pre>
-      <p>이것은 정의 14.3의 <strong>손상 실험</strong>을 실제 MIR에 적용한 것이다. 의도적으로 정의를 지웠으므로, 기존 컴파일러에서 발견한 버그를 재현한 것은 아니다. 예를 들어 메모리 순서를 잘못 옮겼지만 모든 정의가 남은 코드는 이 시험과 다른 검사가 필요하다. 시간표만 바꾼 target별 지연 위반까지 이 verifier가 모두 잡는다고 주장할 수도 없다. 14.2절의 검사별 보장과 함께 읽어야 한다.</p>
-      <p>실제 버그를 고칠 때는 위와 같은 실패 조건을 유지하며 어느 pass부터 깨지는지 찾는다. MIR 파일과 개별 pass 실행 옵션을 이용하면 다음 순서로 좁힐 수 있다<cite data-ref="llvm23-mir llvm23-testing"></cite>.</p>
-      <ol>
-        <li><code>-stop-before=&lt;pass&gt;</code>와 <code>-stop-after=&lt;pass&gt;</code>로 의심하는 pass의 입력·출력을 보존한다. pass 이름과 실행 가능한 경계는 버전마다 확인한다.</li>
-        <li>그 입력에 <code>-run-pass=&lt;pass&gt;</code>를 적용해 같은 실패가 재현되는지 확인한다. 관련 없는 함수·블록·명령을 줄이되, 필요한 live-in·target 제약은 남긴다. 다른 오류로 바뀌면 원래 실패를 줄인 것이 아니다.</li>
-        <li>수정 전에는 실패하고 수정 후에는 통과하는 회귀 테스트를 남긴다. 인접한 합법 사례도 확인해 필요한 최적화까지 막지 않았는지 본다. 검사 선택은 14.2.1절의 실패 조건을 따른다.</li>
-      </ol>
-      <details class="aside"><summary>실습 결과를 보고하는 형식</summary><p>버전·target·옵션, 입력 파일 hash, 마지막 정상 경계와 첫 실패 경계, 기대한 성질, 실제 진단을 기록한다. 이 실습의 <a href="labs/hexagon21/observed/mir-verification.json">검사 기록</a>은 정상 MIR 검증과 의도적으로 손상한 MIR의 거부를 담는다. 기존 <code>report.json</code>의 정상·stress 결과는 컴파일과 assembly 검사 기록이며, 어느 파일도 프로세서 실행 증거를 대신하지 않는다.</p></details>
-
+      <span id="hexagon-lab" data-moved-to="apB-hexagon.html#hexagon-lab" aria-hidden="true"></span><span id="hexagon-input" data-moved-to="apB-hexagon.html#hexagon-input" aria-hidden="true"></span><span id="hexagon-dag" data-moved-to="apB-hexagon.html#hexagon-dag" aria-hidden="true"></span><span id="hexagon-packets" data-moved-to="apB-hexagon.html#hexagon-packets" aria-hidden="true"></span><span id="hexagon-spill" data-moved-to="apB-hexagon.html#hexagon-spill" aria-hidden="true"></span><span id="hexagon-report" data-moved-to="apB-hexagon.html#hexagon-report" aria-hidden="true"></span><span id="hexagon-invariants" data-moved-to="apB-hexagon.html#hexagon-invariants" aria-hidden="true"></span><span id="hexagon-debug" data-moved-to="apB-hexagon.html#hexagon-debug" aria-hidden="true"></span>
+      <p>이 계획은 남이 쓴 코드와 논문을 읽는 일이다. 컴파일러를 직접 돌리는 종합 실습은 <a href="apB-hexagon.html">부록 B</a>에 있다. 공개 LLVM toolchain으로 C를 컴파일해 명령어 선택부터 Hexagon packet까지 따라가며, 15.1.3절의 진단과 최종 코드를 한 예제에서 나란히 놓는다.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
@@ -562,9 +426,8 @@ python3 verify_mir.py observed ./verification</code></pre>
         <li>보장은 모델 최적, 구성상 보존, 검사된 변환, 정적 검사, 검증된 검사기, 기계 검증된 컴파일러, 시험으로 나누며 모두 모델에 상대적이다(정의 15.6). 인터록 의미론의 검사기는 노출 파이프라인 EQ 기계에서 건전하지 않다(성질 15.2).</li>
         <li>완화 모델의 해 없음은 원 문제의 해 없음을, 제한 모델의 해는 원 문제의 해를 함의한다. 그 반대는 성립하지 않는다(성질 15.3). 정확 탐색을 잣대로 쓸 때는 모델과 결과 상태를 함께 적는다.</li>
         <li>열린 문제는 스케줄·버퍼·bank의 공동 최적화, 정적 블록과 flag의 IR 의미론, 노출 파이프라인 EQ 기계의 검증된 검사기, encoding을 목적함수로 둔 스케줄, ISA 제안의 잣대, shape 매개변수에 걸친 재생성이다.</li>
-        <li>pipeliner가 보고한 II와 최종 본체의 packet 수는 다를 수 있다. 하한, 선택한 II, 최종 코드를 따로 적는다(15.6절, 표 15.8).</li>
       </ul>
-      <p>본문은 여기서 끝난다. 이 장의 지도와 실습은 공개 코드와 논문, 컴파일러 출력을 읽는 데 쓰였다. 같은 질문을 자신의 설계에 적용하려면 15.4절에서 문제 하나를 고르고, 15.5절의 노트 양식에 모델·보장·남는 가정을 적는다.</p>
+      <p>본문은 여기서 끝난다. 이 장의 지도와 실습은 공개 코드와 논문을 읽는 데 쓰였고, 컴파일러 출력을 직접 읽는 종합 실습은 부록 B에 있다. 같은 질문을 자신의 설계에 적용하려면 15.4절에서 문제 하나를 고르고, 15.5절의 노트 양식에 모델·보장·남는 가정을 적는다.</p>
 
       <h2 id="notes">장 노트</h2>
       <div class="notes">
@@ -637,17 +500,6 @@ python3 verify_mir.py observed ./verification</code></pre>
           <li>성질 15.3은 <code>prop11_3</code>이다. 임의의 해 집합 둘과 목적 함수에 대해 증명했고, 해가 없는 경우의 ∞는 값이 없는 것으로 적었다.</li>
           <li>이 성질을 앞 장의 정의와 이었다. <code>lowerBound_of_relax</code>는 완화의 모든 해에 대한 하한이 원 문제에서도 14장의 뜻으로 하한임을, <code>upper_of_restrict</code>는 제한의 해의 완료 시간이 원 문제의 최소 완료 시간 이상임을 보인다.</li>
           <li>15.4.5절의 solver 모델은 완화와 제한이 섞인 경우다. <code>mixed_unsat</code>는 일부 자원만 적은 기계에서 II와 stage 수를 고정한 문제에 해가 없으면, 원래 기계에서도 같은 II와 같은 stage 수에 해가 없음을 보인다.</li>
-        </ul>
-      </div>
-        <div class="aside"><span class="head">종합 실습</span>
-        <p>이 절은 <code>Vliw/Ch11/Lab.lean</code>에 있다. 컴파일러의 출력은 본문에 실린 대로 옮긴 자료이고, 다시 유도한 것이 아니다.</p>
-        <ul>
-          <li>본문은 지연과 edge 지연을 주지 않으므로 둘을 매개변수로 두었다. 실습 기계 <code>labMachine</code>은 본문이 이름을 든 자원인 메모리 slot 둘만 적으므로 실제 target의 완화다.</li>
-          <li>packet에서 읽은 본체는 load x를 0, load y를 1, MAC과 store를 2에 두는 II = 2의 스케줄 <code>labKernel</code>이다. 본문은 이 시작 cycle을 따로 적지 않는다.</li>
-          <li><code>labKernel_modLegal_iff</code>는 이 본체가 합법인 것이 edge 지연에 대한 부등식 일곱 개와 같음을 보인다. 자원 조건은 지연과 상관없이 성립한다. 그 하나가 MAC에서 store로 가는 지연이 0 이하라는 것이고, 같은 packet 안의 전달 규칙이다. 2장의 약속만으로는 이 본체가 합법이 아니라는 것이 <code>labKernel_not_ch2</code>다.</li>
-          <li><code>lab_minII</code>는 이 기계에서 II = 2가 가장 작은 II임을 보인다. 2N + 2와 4N + 3은 <code>default_dynPackets</code>와 <code>stress_dynPackets</code>이고 모든 N ≥ 1에서 성립한다.</li>
-          <li><code>default_dynPackets_eq_issue_span</code>은 기본 출력의 packet 수가 6장의 표준 형태와 같음을 보인다. 나누는 방식만 다르다. 출력은 3 + 2(N − 1) + 1이고 표준 형태는 2 + 2(N − 1) + 2다.</li>
-          <li>그림의 DAG에는 없지만 선택된 연산에서 따라 나오는 edge 둘을 더했다. load y에서 store y로 가는 메모리 반의존과, store가 갱신한 주소를 다음 반복의 load y가 읽는 거리 1의 의존이다.</li>
         </ul>
       </div>
       </details>

@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { applyLocalMigrations } from '../tools/local_migrations.mjs';
 import { items } from '../course/tools/chapters.mjs';
-// Appendix renumbering check: the previous edition showed B/C, the current one A/B.
-// The C-plan transition renames these pages; this table is the one place to change,
-// and each row must agree with the sidebar list in course/assets/course.js.
+// Appendix label check after the C-plan transition: 부록 A is apA-walkthrough.html (an earlier
+// edition showed it as 부록 B), 부록 B is apB-hexagon.html (the former 종합 실습 section of the
+// last chapter, so it has no earlier appendix label). This table is the one place to change,
+// and each row must agree with the sidebar list in course/assets/course.js. The last row is the
+// one whose archived edition is opened.
 const APPENDICES = [
-  { file: 'apB-walkthrough.html', label: 'A', archivedLabel: 'B', section: 'isel', sectionNo: 'A.2' },
-  { file: 'apC-regions.html', label: 'B', archivedLabel: 'C', section: 'speculation', sectionNo: 'B.5' }];
+  { file: 'apB-hexagon.html', label: 'B', archivedLabel: 'B', section: 'hexagon-spill', sectionNo: 'B.4' },
+  { file: 'apA-walkthrough.html', label: 'A', archivedLabel: 'B', section: 'isel', sectionNo: 'A.2' }];
 const labels = Object.fromEntries(items().map(([file, label]) => [file, label]));
 for (const a of APPENDICES) assert.equal(labels[a.file], a.label, 'Update APPENDICES in tests/history-ui.mjs to match course/assets/course.js.');
 const mf = new Miniflare({ modules: true, scriptPath: 'dist/server/index.js', compatibilityDate: '2026-07-01', d1Databases: ['DB'], r2Buckets: ['BUCKET'], bindings: { BOOK_PUBLISH_TOKEN: 'local-test-only' } });
@@ -84,6 +86,11 @@ try {
       await page.locator('h2#' + a.section).filter({ hasText: a.sectionNo }).waitFor();
     }
     await page.screenshot({ path: 'build/qa/' + surface + '-appendix-renumber.png' });
+    // The 종합 실습 section moved from the last chapter to 부록 B: an old-name link with its
+    // fragment is moved by the page alias, then sent on by the anchor left behind.
+    await page.goto(origin + '/course/ch11-sota.html#hexagon-spill');
+    await page.waitForURL('**/course/apB-hexagon.html#hexagon-spill');
+    await page.locator('h2#hexagon-spill').filter({ hasText: 'B.4' }).waitFor();
     const archived = APPENDICES.at(-1);
     await page.goto(origin + '/editions/' + oldCommit + '/course/' + archived.file);
     await page.getByRole('heading', { name: new RegExp('^부록 ' + archived.archivedLabel + '\\.') }).waitFor();

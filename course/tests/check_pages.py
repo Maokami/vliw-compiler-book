@@ -2,7 +2,8 @@
 
 Run from the project root:  python3 course/tests/check_pages.py
 Checks: tag balance, required chrome (sidebar, scripts), h2 ids, local links
-and anchors, widget names against the registry, external script/CSS bans.
+and anchors (including data-moved-to forwards of moved sections), widget names
+against the registry, external script/CSS bans.
 Exit code 1 on any failure. This is a structure check, not a visual review.
 """
 import os
@@ -39,6 +40,8 @@ class Page(HTMLParser):
             self.ids.add(a["id"])
         if tag == "a" and a.get("href"):
             self.links.append((a["href"], self.getpos()[0]))
+        if a.get("data-moved-to"):  # an old anchor that course.js forwards: its target must exist
+            self.links.append((a["data-moved-to"], self.getpos()[0]))
         if tag == "script" and a.get("src"):
             self.scripts.append(a["src"])
         if tag == "link" and a.get("rel") == "stylesheet":

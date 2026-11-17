@@ -37,7 +37,7 @@ FMA:        a, x, b ──────────→ FMA → y</pre>
       <p>설명을 위해 입력은 cycle 0부터 준비되어 있고, MUL·ADD·FMA의 지연을 각각 3·1·3으로 가정한다. 앞의 구현은 MUL을 0에, ADD를 3에 발행하여 y를 4부터 읽는다. 뒤의 구현은 FMA를 0에 발행하여 y를 3부터 읽는다. 앞에서는 MUL·ADD 자원을 따로 예약하고 p를 담을 중간 레지스터가 필요하다. 뒤에서는 FMA 자원을 예약하고 p가 사라진다. 이 숫자는 명령어 선택이 지연·예약표·레지스터 요구량을 함께 바꾼다는 것을 보이는 예제 가정이다. FMA가 있는 모든 기계에서 이만큼 빨라진다는 뜻은 아니다.</p>
       <details class="aside"><summary>보충: FMA의 반올림과 연산 결합</summary><p>부동소수점에서는 두 구현의 결과도 따져야 한다. 분리된 연산은 곱셈 결과와 덧셈 결과를 각각 반올림하지만 FMA는 곱과 합을 구한 뒤 한 번 반올림한다. binary32와 최근접·동률 짝수 반올림(round to nearest, ties to even)을 가정하면, a = 1 + 2<sup>−23</sup>, x = 1 − 2<sup>−23</sup>, b = −1에서 분리된 계산은 0, FMA는 −2<sup>−46</sup>이다. 컴파일러는 언어와 옵션이 연산 결합(contraction)을 허용할 때만 이 변환을 한다. Clang의 <code>-ffp-contract=off</code>는 결합을 막고, <code>on</code>은 허용되는 식 안에서 결합을 허용한다. 소스에서 FMA의 한 번 반올림을 요구하는 것과, 원래 식을 결합해도 된다고 허용하는 것은 다르다<cite data-ref="clang-fp-contract"></cite>.</p></details>
       <p>지원하지 않는 타입이나 연산을 지원되는 조합으로 바꾸는 것이 <strong>합법화(legalization)</strong>다. 주소 계산과 상수 준비가 추가되거나, 주소 갱신 기능이 있는 load를 골라 별도 덧셈이 사라질 수 있다. 스케줄러가 다룰 node는 이런 변환의 결과로 정해진다<cite data-ref="llvm-codegen" data-loc="Code generator structure · SelectionDAG instruction selection process"></cite>.</p>
-      <p>흐름을 요약하면 <code>소스/IR → 타깃 연산 선택·합법화 → 스케줄링 → 레지스터 할당</code>이다. 다만 실제 패스 순서는 타깃과 명령어 선택 방식에 따라 다르고, 선택 중의 스케줄링이나 할당 뒤의 재스케줄링도 있다. 이 장에서는 주어진 연산들 사이에 필요한 edge를 만드는 문제에 집중한다. 실제 C 코드에서 최종 packet까지 이어 보는 예는 <a href="ch15-sota.html#hexagon-lab">종합 실습</a>에 있다.</p>
+      <p>흐름을 요약하면 <code>소스/IR → 타깃 연산 선택·합법화 → 스케줄링 → 레지스터 할당</code>이다. 다만 실제 패스 순서는 타깃과 명령어 선택 방식에 따라 다르고, 선택 중의 스케줄링이나 할당 뒤의 재스케줄링도 있다. 이 장에서는 주어진 연산들 사이에 필요한 edge를 만드는 문제에 집중한다. 실제 C 코드에서 최종 packet까지 이어 보는 예는 <a href="apB-hexagon.html">부록 B</a>의 종합 실습에 있다.</p>
 
 
 

@@ -29,7 +29,8 @@
       ["ch14-trust.html", "14", "검증과 최적성"],
       ["ch15-sota.html", "15", "공개 구현과 연구 지도"]] },
     { part: "부록", items: [
-      ["apA-walkthrough.html", "A", "커널 하나를 끝까지"]] },
+      ["apA-walkthrough.html", "A", "커널 하나를 끝까지"],
+      ["apB-hexagon.html", "B", "종합 실습: C에서 Hexagon packet까지"]] },
     { part: "참고", items: [
       ["cheatsheet.html", "", "한 장 요약"],
       ["glossary.html", "", "용어집"],
@@ -348,7 +349,22 @@
     update();
   }
 
+  /* ---------- sections moved to another page ----------
+   * A section moved to another page leaves its old ids behind as empty spans with
+   * data-moved-to="page.html#id" (ch15-sota.html#hexagon-lab -> apB-hexagon.html#hexagon-lab).
+   * The #fragment never reaches the server, so the page aliases cannot carry it; a reader
+   * arriving by an old link is sent on here. Without script the reader lands on the pointer. */
+  function followMovedAnchor() {
+    var id;
+    try { id = decodeURIComponent(location.hash.slice(1)); } catch (e) { return; }
+    var el = id && document.getElementById(id);
+    var to = el && el.getAttribute("data-moved-to");
+    if (to) location.replace(to);
+  }
+
   document.addEventListener("DOMContentLoaded", function () {
+    followMovedAnchor();
+    window.addEventListener("hashchange", followMovedAnchor);  /* same function: added once */
     slugifyHeadings();
     renderCitations();
     prepareDiagrams();
