@@ -106,14 +106,14 @@
       <div class="tbl-wrap"><table class="glossary">
         <thead><tr><th>용어</th><th>뜻</th><th>처음 나오는 곳</th></tr></thead>
         <tbody>
-          <tr><td><strong>관찰 결과 (observation)</strong></td><td>실행이 끝난 뒤의 메모리, 출력의 열, 알린 예외의 열. 영역 하나를 볼 때는 출구에서 살아 있는 레지스터의 값을 더한다. 변환의 옳음은 이것이 같은 것이다.</td><td><a href="ch08-regions.html#blocks">정의 8.1</a></td></tr>
+          <tr><td><strong>관찰 결과 (observation)</strong></td><td>실행이 끝난 뒤의 메모리, 출력의 열, 알린 프로그램 오류 예외의 열. 영역 하나를 볼 때는 그 영역을 떠난 뒤의 코드가 읽는 레지스터의 집합 Out의 값을 더한다. 변환의 옳음은 이것이 같은 것이다.</td><td><a href="ch08-regions.html#blocks">정의 8.1</a></td></tr>
           <tr><td><strong>제어 흐름 그래프, 완전한 경로, 프로파일</strong></td><td>블록과 제어 edge의 그래프 Γ = (Blk, Arc, b₀), 입구에서 exit까지의 경로, 그리고 edge를 지난 횟수 f와 그로부터 계산한 분기 확률·기대 cycle T̄.</td><td><a href="ch08-regions.html#blocks">정의 8.2, 8.3</a></td></tr>
           <tr><td><strong>지배, 후지배, 제어 의존</strong></td><td>입구에서 b로 가는 모든 경로가 a를 지나면 a dom b, b에서 출구로 가는 모든 경로가 c를 지나면 c pdom b. 제어 의존은 블록의 실행 여부를 정하는 분기를 이 관계로 적은 것이다.</td><td><a href="ch08-regions.html#motion">정의 8.4, 8.5</a></td></tr>
           <tr><td><strong>edge에서 살아 있음</strong></td><td>그 edge 뒤의 어떤 경로에서 레지스터를 쓰기 전에 읽는 연산이 있다는 것. 프로그램 순서 위의 말로, 7장의 cycle 위의 수명과 다르다.</td><td><a href="ch08-regions.html#motion">정의 8.6</a></td></tr>
           <tr><td><strong>영역, trace, 측면 출구·입구, 보정 코드</strong></td><td>한 번에 스케줄하는 블록 집합, 서로 다른 블록의 경로를 이루는 영역, 그 중간에서 나가거나 들어오는 edge, 그리고 trace를 한 블록처럼 스케줄한 뒤 trace 밖 실행의 관찰 결과를 되돌리려 그 edge 위에 넣는 연산.</td><td><a href="ch08-regions.html#trace">정의 8.7, 8.8, 8.9</a></td></tr>
-          <tr><td><strong>superblock, tail duplication</strong></td><td>측면 입구가 없는 trace와, 첫 측면 입구부터 trace 끝까지를 복사해 측면 입구를 사본으로 돌리는 변환.</td><td><a href="ch08-regions.html#superblock">정의 8.10, 8.11</a></td></tr>
-          <tr><td><strong>술어 연산, 무효화 범위, if-conversion, hyperblock</strong></td><td>술어가 거짓이면 무효화 범위(목적지 쓰기, 메모리 접근, 예외, 자원 점유 가운데 명세가 정한 것)의 효과를 내지 않는 연산, 분기를 술어로 바꾸어 블록들을 합치는 변환, 그리고 그렇게 합친, 입구가 한 블록뿐인 술어 블록.</td><td><a href="ch08-regions.html#predication">정의 8.12, 8.13, 8.14</a></td></tr>
-          <tr><td><strong>제어 투기, 데이터 투기</strong></td><td>원래 실행될지 정해지기 전에 연산을 실행하는 것과, may-alias인 store보다 load를 먼저 실행한 뒤 주소 겹침을 검사해 겹쳤으면 다시 실행하는 것.</td><td><a href="ch08-regions.html#speculation">정의 8.15, 8.16</a></td></tr>
+          <tr><td><strong>superblock, tail duplication</strong></td><td>측면 입구가 없는 trace와, 첫 측면 입구부터 trace 끝까지(꼬리 부분)를 복사해 측면 입구를 사본으로 돌리는 변환. trace는 양쪽 블록에서 가장 굵은 흐름인 edge만 잇는 mutual most likely 규칙(Lowney 외)으로 고른다.</td><td><a href="ch08-regions.html#superblock">정의 8.10, 8.11</a></td></tr>
+          <tr><td><strong>술어 연산, 무효화 범위, if-conversion, hyperblock</strong></td><td>술어가 거짓이면 무효화 범위(목적지 쓰기, 메모리 접근, 예외, 자원 점유 가운데 명세가 정한 것)의 효과를 내지 않는 연산, 분기를 술어 생성 연산으로 바꾸어 블록들을 합치는 변환(술어 생성 연산은 자기 술어가 거짓이면 목적지에 거짓을 쓴다), 그리고 그렇게 합친, 입구가 한 블록뿐인 술어 블록.</td><td><a href="ch08-regions.html#predication">정의 8.12, 8.13, 8.14</a></td></tr>
+          <tr><td><strong>제어 투기, 데이터 투기</strong></td><td>원래 실행될지 정해지기 전에 연산을 실행하는 것과, may-alias인 store보다 load를 먼저 실행한 뒤 주소 겹침을 검사해 겹쳤으면 load와 그 값에 기대어 먼저 실행한 연산을 다시 실행하는 것.</td><td><a href="ch08-regions.html#speculation">정의 8.15, 8.16</a></td></tr>
         </tbody>
       </table></div>
       <h2 id="g-accel">가속기와 비동기 실행</h2>

@@ -1805,6 +1805,11 @@
    "ch08-regions.html",
    "trace",
    "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "chang1988": [

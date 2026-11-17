@@ -124,19 +124,22 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 | B | 버퍼 수 |
 | T_B, δ(v) | 정적 블록의 시작 cycle, 블록 안 연산의 offset |
 | ℕ₀ | {0, 1, 2, …}. 새로 쓰는 장은 cycle·횟수·발행 시각의 공역을 ℕ₀로 적는다 |
-| Γ = (Blk, Arc, b₀), ops(b), exit | 8장: 제어 흐름 그래프(블록 집합, 제어 edge, 입구), 블록의 연산 집합, 그래프를 떠나는 가상의 블록 |
-| f(a, b), f(b), Pr(b, c) | 8장: edge 프로파일(지난 횟수, ℕ₀), 블록 빈도, 분기 확률 f(b, c)/f(b) |
+| Γ = (Blk, Arc, b₀), ops(b), exit, entry | 8장: 제어 흐름 그래프(블록 집합, 제어 edge, 입구), 블록의 연산열(프로그램 순서), 그래프를 떠나는 가상의 블록과 그래프로 들어오는 가상의 블록 |
+| Out | 8장: 부분 프로그램을 떠난 뒤의 코드가 읽는 레지스터의 집합(정의 8.1) |
+| f(a, b), f(b), Pr(b, c) | 8장: edge 프로파일(지난 횟수, ℕ₀. 프로파일을 나누는 변환 뒤에는 음이 아닌 유리수), 블록 빈도, 분기 확률 f(b, c)/f(b) |
 | π, P(π), T(π), T̄ | 8장: 완전한 경로, 경로 확률, 경로의 cycle 수, 기대 cycle Σ P(π)·T(π). T(π)는 정의 2.9의 T를 경로 하나로 좁힌 것 |
 | a dom b, c pdom b | 8장: 지배, 후지배(자기 자신 포함) |
 | Rg | 8장: 영역(한 번에 스케줄하는 블록 집합) |
-| succ*(b), pred*(c), θ | 8장: 가장 잦은 후속·선행, trace를 늘리는 문턱 확률 |
+| succ*(b), pred*(c), θ | 8장: 가장 잦은 후속(exit 포함)·선행, trace를 늘리는 문턱 확률 |
+| τ, κ, h | 8장: trace, 그 trace에서 측면 입구가 있는 첫 블록의 번호(정의 8.11), tail duplication의 사본을 원본으로 보내는 대응(성질 8.3) |
 | Δ, Δmax | 8장: tail duplication이 늘린 연산 수와 그 예산 |
-| (p) v, nul(v), o_p | 8장: 술어 연산, 무효화 범위, 술어를 읽는 offset. 레지스터 이름 p와 확률 Pr·P는 다른 기호 |
+| (p) v, nul(v), o_p, p_e | 8장: 술어 연산, 무효화 범위, 술어를 읽는 offset, edge e의 술어 레지스터(정의 8.13). 레지스터 이름 p와 확률 Pr·P는 다른 기호 |
+| BSV(b), char(b), K | 8장 선택 읽기: Mahlke 외의 블록 선택값, 블록의 연산 성질 값(≤ 1), issue width를 나타내는 기계 상수. 원문의 표기를 따른 것이고 K는 이 식에서만 쓴다 |
 
 ## 7. 실행 예제
 
 1–7장: `y[i] = 3·x[i] + 7`, 기계는 본문의 예제 기계 (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 본문에 정의한 greedy-trap 그래프도 쓴다.
-8장: 조건 루프 `v = x[i]; k = i + 1; if (v > 0) w = v·a; else w = v + b; y[i] = w;`(profile 90 : 10). 기계는 위 예제 기계에 BR slot 하나(발행 폭 5), 비교는 ADD slot·지연 1, 분기는 다음 cycle부터 목적지(delay slot 없음), 7장의 세 계약 가운데 EQ. 루프 제어는 세지 않는다.
+8장: 조건 루프 `val = x[i]; k = i + 1; if (val > 0) res = val·a; else res = val + b; y[i] = res;`(프로파일 90 : 10). 레지스터 이름은 일반 기호 v, u, w와 겹치지 않게 여러 글자로 쓰고, 이름 바꾸기와 predicate promotion의 새 레지스터는 prod, sum이다. 기계는 위 예제 기계에 BR slot 하나(issue width 5), 비교는 ADD slot·지연 1, 분기는 다음 cycle부터 목적지(delay slot 없음), 기록은 3장의 EQ 모델. 루프 제어는 세지 않는다.
 12–14장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개.
 숫자는 `CONTRACT.md` §4의 예제 조건과 각 장의 계산·시간표에 있는 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: 발행 계약(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(완료부터) 3.
 
