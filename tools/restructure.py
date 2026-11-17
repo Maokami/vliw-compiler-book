@@ -7,6 +7,7 @@ Run from the project root:
   python3 tools/restructure.py --dry-run --report OUT.md  # the same report as a file
   python3 tools/restructure.py                            # git mv + rewrite, after the checks pass
   python3 tools/restructure.py --root SCRATCH --no-git    # try it on a copy of the project
+  python3 tools/restructure.py --update-suspects          # rewrite docs/renumber-suspects.json after a review
 
 Every number is located once by tools/refgraph.py (labels and mentions) and every
 replacement is computed from the original text, so the substitution is simultaneous:
@@ -17,8 +18,17 @@ each target keeps its kind, local number and id; each internal mention points at
 same target (chapter slug, kind, local number) as before; each external number
 ("Aho 외의 10.4절", "이전 판 8장") keeps its text. Any difference stops the run.
 
-Numbers of other books, part names (제N부), bridge sentences, CHAPTERS in course.js
-and the table of contents are not rewritten; the report lists them as manual work.
+The sidebar list (CHAPTERS in course/assets/course.js) gets the new file names and
+number labels of the current edition; its part names, order and the entries of new
+chapters are manual work.
+
+Mentions that look like citations of another book ("suspects") are compared with the
+reviewed list in docs/renumber-suspects.json. A new suspect whose number the
+conversion would change stops the run (dry-run included): it may be another book's
+number that the context rules do not know.
+
+Numbers of other books, part names (제N부), bridge sentences and the table of
+contents are not rewritten; the report lists them as manual work.
 Standard library only.
 """
 import argparse
@@ -29,11 +39,17 @@ import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
+from dataclasses import dataclass
+from typing import Any, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import refgraph as rg  # noqa: E402
 
-SYM = re.compile(r"^\{\{(n|ch):(" + rg.SLUG + r")\}\}$")
+SUSPECTS = os.path.join("docs", "renumber-suspects.json")
+COURSE_JS = os.path.join("course", "assets", "course.js")
+# files that name the old pages on purpose: the alias table and its tests, records of past work
+KEEP_OLD_NAMES = {"docs/page-aliases.json", "tests/page-aliases.test.mjs", "tests/alias-ui.mjs",
+                  "tests/test_chapters.py", "docs/handoff-remove-python.md", "docs/report-remove-python.md"}
 # particles whose form depends on whether the word before ends in a consonant
 TO_CONSONANT = [("는", "은"), ("가", "이"), ("를", "을"), ("와", "과"), ("로", "으로")]
 TO_VOWEL = [("은", "는"), ("을", "를"), ("과", "와"), ("으로", "로")]
@@ -63,13 +79,26 @@ class Plan:
 
     def __init__(self, renumber):
         self.map = renumber
-        entries = renumber["chapters"]
+        entries = renumber.get("chapters", [])
         self.entries = entries
+        self.problems = []
+        for i, e in enumerate(entries):
+            lacks = [k for k in ("slug", "to", "new") if not e.get(k)] + (["old"] if e.get("from") and not e.get("old") else [])
+            if lacks:
+                self.problems.append(f"chapters[{i}] has no {', '.join(lacks)}")
+        if self.problems or not entries:
+            self.problems = self.problems or ["no chapters in the map"]
+            self.numbers, self.renames, self.slug_new = {}, {}, {}
+            return
         self.numbers = {e["old"]: e["new"] for e in entries if e.get("from")}
         self.renames = {e["from"]: e["to"] for e in entries if e.get("from") and e["from"] != e["to"]}
         self.slug_new = {e["slug"]: e["new"] for e in entries}
-        self.slug_file = {e["slug"]: e["to"] for e in entries}
-        self.problems = []
+        slugs = [e["slug"] for e in entries]
+        if len(set(slugs)) != len(slugs):
+            self.problems.append("two chapters share a slug")
+        froms = [e["from"] for e in entries if e.get("from")]
+        if len(set(froms)) != len(froms):
+            self.problems.append("two chapters share an old file name")
         news = [e["new"] for e in entries]
         if len(set(news)) != len(news):
             self.problems.append("two chapters share a new number")
@@ -84,13 +113,7 @@ class Plan:
                 self.problems.append(f"labels {k} → {v} disagrees with chapters")
 
     def label(self, value, ns):
-        """New text for a chapter part in a page of namespace ns ('old' or 'new')."""
-        m = SYM.match(value)
-        if m:
-            new = self.slug_new.get(m.group(2))
-            if new is None:
-                return None
-            return chapter_text(new) if m.group(1) == "ch" else new
+        """New chapter part for a chapter part read in numbering ns ('old' or 'new')."""
         return self.numbers.get(value, value) if ns == "old" else value
 
     def new_page(self, name):
@@ -149,14 +172,10 @@ def particle_edit(src, end, consonant):
 def plan_edits(graph, plan):
     ed = Edits()
     for t in graph.targets:
-        ns = graph.ns_of[t.page]
-        new = plan.label(t.chap, ns)
-        if new is None:
-            ed.manual["unknown"].append(f"{t.page}:{t.line}: {t.kind} {t.label}: 기호 이름을 명세에서 찾지 못함")
-            continue
+        new = plan.label(t.chap, graph.ns_of[t.page])
         if t.kind == "chapter":
             old_text = graph.sources[t.page][t.span[0]:t.span[1]]
-            want = new if SYM.match(t.chap) and t.chap.startswith("{{ch:") else chapter_text(new)
+            want = chapter_text(new)
             if old_text != want:
                 ed.add(t.page, t.span[0], t.span[1], want, "label", f"{t.kind} {old_text} → {want}")
         elif new != t.chap:
@@ -173,15 +192,6 @@ def plan_edits(graph, plan):
 
 def link_edit(ed, graph, plan, m):
     value = m.atoms[0].value
-    if m.form == "chref":
-        slug, _, frag = value.partition("#")
-        page = plan.slug_file.get(slug)
-        if page is None:
-            ed.manual["unknown"].append(f"{m.page}:{m.line}: data-chref {value!r}: 기호 이름을 명세에서 찾지 못함")
-            return
-        href = page + ("#" + frag if frag else "")
-        ed.add(m.page, m.span[0], m.span[1], f'href="{href}"', "link", f"data-chref {value} → href {href}")
-        return
     target, sep, frag = value.partition("#")
     if target in plan.renames:
         new = plan.renames[target] + sep + frag
@@ -194,19 +204,8 @@ def mention_edit(ed, graph, plan, m):
     ns = graph.ns_of[m.page]
     src = graph.sources[m.page]
     news = [plan.label(c, ns) for c, _, _ in m.items]
-    if None in news:
-        ed.manual["unknown"].append(f"{m.page}:{m.line}: {m.text}: 기호 이름을 명세에서 찾지 못함")
-        return
     olds = [c for c, _, _ in m.items]
     if news == olds:
-        return
-    if m.kind == "chapter" and m.form == "sym":
-        ed.add(m.page, m.atoms[0].start, m.atoms[0].end, news[0], "mention", f"{m.text} → {news[0]}")
-        fix, warn = particle_edit(src, m.atoms[0].end, ends_in_consonant(news[0]))
-        if fix:
-            ed.add(m.page, *fix, "particle", f"{m.text}{src[fix[0]:fix[1]]} → {news[0]}{fix[2]}")
-        if warn:
-            ed.manual["particles"].append(f"{m.page}:{m.line}: {news[0]} — {warn}")
         return
     if m.kind == "chapter" and m.form != "col":
         kinds_old = {is_letter(c) for c in olds}
@@ -256,7 +255,6 @@ def compare(before, after, plan):
             continue
         for x, y in zip(xs, ys):
             want = plan.label(x.chap, before.ns_of[x.page])
-            want = re.sub(r"(장|^부록 )", "", want) if want and x.chap.startswith("{{ch:") else want
             if (x.kind, x.local, x.suffix, x.anchor, x.slug) != (y.kind, y.local, y.suffix, y.anchor, y.slug) \
                     or y.chap != want:
                 probs.append(f"{page}:{y.line}: target {x.kind} {x.label} became {y.kind} {y.label}")
@@ -395,7 +393,7 @@ def manual_items(before, after, plan, edits, root):
         if x.kind == "link" or not x.keys:
             continue
         src_b, src_a = chapter_order(before, plan, x.page, "before"), chapter_order(before, plan, x.page, "after")
-        if src_b is None:
+        if src_b is None or src_a is None:
             continue
         for slug, *_ in x.keys:
             e = slug_entry.get(slug)
@@ -427,10 +425,20 @@ def manual_items(before, after, plan, edits, root):
                 man[step].append(f"언급 {x.page}:{x.line} '{x.text}'")
     # other files that name the renamed pages
     skip_dirs = {".git", "node_modules", "build", "dist", ".wrangler", "artifact-reviews"}
-    own = {"docs/renumber-map.json", "docs/renumber-exclusions.json", "docs/restructure.md",
-           "tools/refgraph.py", "tools/restructure.py", "tests/test_refgraph.py"}
+    own = {"docs/renumber-map.json", "docs/renumber-exclusions.json", "docs/renumber-suspects.json",
+           "docs/restructure.md", "tools/refgraph.py", "tools/restructure.py", "tests/test_refgraph.py"}
+    own |= KEEP_OLD_NAMES
     names = sorted(plan.renames)
     pat = re.compile("|".join(re.escape(n) for n in names))
+    chapters_lines = range(0)   # lines of the CHAPTERS literal, which this script rewrites
+    js_path = os.path.join(root, COURSE_JS)
+    if os.path.exists(js_path):
+        js = rg.read_text(js_path)
+        try:
+            a, b = chapters_literal(js)[1]
+            chapters_lines = range(js.count("\n", 0, a) + 1, js.count("\n", 0, b) + 2)
+        except ValueError:
+            pass
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = [d for d in dirnames if d not in skip_dirs]
         for fn in filenames:
@@ -446,21 +454,26 @@ def manual_items(before, after, plan, edits, root):
                 text = rg.read_text(path)
             except (UnicodeDecodeError, OSError):
                 continue
-            hits = [(i + 1, line.strip()) for i, line in enumerate(text.split("\n")) if pat.search(line)]
+            hits = [(i + 1, line.strip()) for i, line in enumerate(text.split("\n")) if pat.search(line)
+                    and not (rel == COURSE_JS and i + 1 in chapters_lines)]
             if len(hits) > 6:
                 man["files"].append(f"{rel}: {len(hits)}줄 (예: {hits[0][0]}행 {hits[0][1][:70]})")
             else:
                 man["files"] += [f"{rel}:{i}: {line[:110]}" for i, line in hits]
-    # numbers in widget code
+    # numbers in widget code, and in the bibliography notes that readers see (refs.js), where a
+    # chapter may be this book's or the cited book's; cite-index.js is regenerated
+    changed_parts = {c for c, n in plan.numbers.items() if c != n}
     assets = os.path.join(root, "course", "assets")
     if os.path.isdir(assets):
         for fn in sorted(os.listdir(assets)):
-            if not fn.endswith(".js") or fn in ("refs.js", "cite-index.js"):
+            if not fn.endswith(".js") or fn == "cite-index.js":
                 continue
+            key = "refs" if fn == "refs.js" else "assets"
             for i, line in enumerate(rg.read_text(os.path.join(assets, fn)).split("\n")):
                 for m in rg.MENTION.finditer(line):
-                    if any(a in plan.numbers and plan.numbers[a] != a for a in rg.ATOM.findall(m.group(0))):
-                        man["assets"].append(f"course/assets/{fn}:{i + 1}: '{m.group(0)}'")
+                    if set(rg.chapter_parts(m)) & changed_parts:
+                        ctx = " ".join(line[max(0, m.start() - 30):m.end() + 15].split())
+                        man[key].append(f"course/assets/{fn}:{i + 1}: '{m.group(0)}' …{ctx}…")
     # dotted numbers of renumbered chapters that are neither labels nor mentions
     changed = {c for c, n in plan.numbers.items() if c != n}
     for name, num, ctx, line in before.bare_numbers(changed):
@@ -477,26 +490,223 @@ def manual_items(before, after, plan, edits, root):
 
 
 # ---------------------------------------------------------------------------
+# course.js CHAPTERS: the sidebar list gets the new file names and number labels
+# ---------------------------------------------------------------------------
+JS_START = re.compile(r"\bvar CHAPTERS\s*=\s*")
+# the grammar of course/tools/chapters.py: double-quoted strings, bare keys, true/false
+JS_TOKEN = re.compile(r'\s+|"(?:[^"\\\n]|\\.)*"|[\[\]{},:]|true\b|false\b|[A-Za-z_$][\w$]*(?=\s*:)')
+
+
+@dataclass
+class JsString:
+    value: str
+    start: int      # offsets of the quoted token in course.js
+    end: int
+
+
+def chapters_literal(text):
+    """(groups, (start, end)) of the CHAPTERS literal; every string keeps its offsets in text.
+
+    groups: [{"part": JsString, "items": [[file, label, title]], "collapsed": bool}]"""
+    start = JS_START.search(text)
+    if not start or not text.startswith("[", start.end()):
+        raise ValueError("CHAPTERS array not found")
+    tokens, pos, depth = [], start.end(), 0
+    while True:
+        m = JS_TOKEN.match(text, pos)
+        if not m:
+            raise ValueError(f"unexpected text in CHAPTERS at offset {pos}")
+        pos = m.end()
+        if m.group().isspace():
+            continue
+        tokens.append(m)
+        depth += (m.group() in ("[", "{")) - (m.group() in ("]", "}"))
+        if depth == 0:
+            break
+
+    def value(i) -> Tuple[Any, int]:
+        tok = tokens[i].group()
+        if tok in ("[", "{"):
+            close = "]" if tok == "[" else "}"
+            items, keys = [], []
+            i += 1
+            while tokens[i].group() != close:
+                if tok == "{":
+                    key = tokens[i].group()
+                    if key in ("[", "{", "]", "}", ",", ":") or tokens[i + 1].group() != ":":
+                        raise ValueError(f"unexpected key {key!r} in CHAPTERS")
+                    keys.append(json.loads(key) if key.startswith('"') else key)
+                    i += 2
+                item, i = value(i)
+                items.append(item)
+                if tokens[i].group() == ",":
+                    i += 1
+                    if tokens[i].group() == close:
+                        raise ValueError("trailing comma in CHAPTERS")
+                elif tokens[i].group() != close:
+                    raise ValueError(f"unexpected {tokens[i].group()!r} in CHAPTERS")
+            return (dict(zip(keys, items)) if tok == "{" else items), i + 1
+        if tok.startswith('"'):
+            return JsString(json.loads(tok), tokens[i].start(), tokens[i].end()), i + 1
+        if tok in ("true", "false"):
+            return tok == "true", i + 1
+        raise ValueError(f"unexpected {tok!r} in CHAPTERS")
+
+    groups, _ = value(0)
+    for g in groups:
+        if not (isinstance(g, dict) and set(g) <= {"part", "items", "collapsed"} and isinstance(g.get("part"), JsString)
+                and isinstance(g.get("items"), list) and isinstance(g.get("collapsed", False), bool)
+                and all(isinstance(it, list) and len(it) == 3 and all(isinstance(x, JsString) for x in it)
+                        for it in g["items"])):
+            raise ValueError("malformed CHAPTERS group")
+    return groups, (start.end(), tokens[-1].end())
+
+
+def chapters_shape(groups, plan=None):
+    """(part, collapsed, [(file, label, title)]) per group; with plan, the current edition as converted."""
+    by_from = {e["from"]: e for e in plan.entries if e.get("from")} if plan else {}
+    out = []
+    for g in groups:
+        items = []
+        for f, label, title in g["items"]:
+            e = None if g.get("collapsed") else by_from.get(f.value)
+            items.append((e["to"], e["new"], title.value) if e else (f.value, label.value, title.value))
+        out.append((g["part"].value, g.get("collapsed", False), items))
+    return out
+
+
+class ChaptersJs:
+    """The CHAPTERS rewrite: new file names and labels for the current-edition items.
+
+    Part names, the order of the items and the entries of new chapters stay as they are."""
+
+    def __init__(self, root, plan):
+        self.path = os.path.join(root, COURSE_JS)
+        self.edits, self.problems, self.before, self.after, self.groups = [], [], None, None, []
+        if not os.path.exists(self.path):
+            return
+        self.before = rg.read_text(self.path)
+        try:
+            self.groups, _ = chapters_literal(self.before)
+        except ValueError as e:
+            self.problems.append(f"course.js: {e}")
+            return
+        by_from = {e["from"]: e for e in plan.entries if e.get("from")}
+        listed = set()
+        for g in self.groups:
+            if g.get("collapsed"):
+                continue  # the previous edition keeps its own file names and numbers
+            for f, label, _ in g["items"]:
+                e = by_from.get(f.value)
+                if not e:
+                    continue
+                listed.add(f.value)
+                if label.value != e["old"]:
+                    self.problems.append(f"course.js: CHAPTERS labels {f.value} {label.value!r}, the map says {e['old']!r}")
+                    continue
+                if e["to"] != f.value:
+                    self.edits.append((f.start, f.end, json.dumps(e["to"]), f"{f.value} → {e['to']}"))
+                if e["new"] != label.value:
+                    self.edits.append((label.start, label.end, json.dumps(e["new"]),
+                                       f"{e['to']} 라벨 {label.value} → {e['new']}"))
+        for name in sorted(set(plan.renames) - listed):
+            self.problems.append(f"course.js: renamed page {name} is not in the current-edition CHAPTERS")
+        text = self.before
+        for a, b, new, _ in sorted(self.edits, reverse=True):
+            text = text[:a] + new + text[b:]
+        self.after = text
+        self.problems += self.check(plan)
+
+    def check(self, plan):
+        """The rewritten list must be the original with the map's names and labels, and nothing else."""
+        before, text = self.before or "", self.after or ""
+        try:
+            after, (a2, b2) = chapters_literal(text)
+            (a1, b1) = chapters_literal(before)[1]
+        except ValueError as e:
+            return [f"course.js after the conversion: {e}"]
+        probs = []
+        if chapters_shape(self.groups, plan) != chapters_shape(after):
+            probs.append("course.js: CHAPTERS after the conversion is not the original with the map's names and labels")
+        if before[:a1] != text[:a2] or before[b1:] != text[b2:]:
+            probs.append("course.js: text outside CHAPTERS changed")
+        return probs
+
+    def manual(self, plan):
+        """Part names, order and new entries: what the conversion leaves to a person."""
+        if self.before is None:
+            return ["course/assets/course.js가 없어 CHAPTERS를 바꾸지 않았다"]
+        if self.after is None:
+            return []
+        groups = chapters_shape(chapters_literal(self.after)[0])
+        now = " / ".join(f"{part}({', '.join(label or file for file, label, _ in items)})"
+                         for part, collapsed, items in groups if not collapsed)
+        planned = " / ".join(f"{p['part']}({', '.join(p['chapters'])})" for p in plan.map.get("parts", {}).get("planned", []))
+        out = [f"변환 뒤 CHAPTERS의 무리(부 이름은 그대로): {now}", f"계획한 부: {planned}"]
+        for e in plan.entries:
+            if not e.get("from"):
+                out.append(f'새 장 항목 더하기: ["{e["to"]}", "{e["new"]}", "{e.get("title", "")}"]')
+        return out
+
+
+# ---------------------------------------------------------------------------
+# Suspects: internal mentions that look like citations, against the reviewed list
+# ---------------------------------------------------------------------------
+def load_suspects(path):
+    return json.loads(rg.read_text(path)).get("suspects", []) if os.path.exists(path) else []
+
+
+def write_suspects(path, graph):
+    head = ("restructure.py가 읽는 suspects 기준 목록이다. suspect는 바로 앞 40자 안에 영어 이름·판·책·논문·보고서·명세·"
+            "문서가 있어 다른 책의 인용처럼 보이지만 이 책의 대상으로 해석된 언급이다(refgraph.py --list suspects). "
+            "변환(--dry-run 포함)은 이 목록에 없는 새 suspect의 번호가 변환으로 바뀌면 멈춘다. 새 suspect가 이 책의 "
+            "번호인지 문맥으로 확인한 뒤에만 python3 tools/restructure.py --update-suspects로 다시 쓴다. "
+            "before는 언급 바로 앞 20자(공백 정리)이고, page·text·before가 같으면 같은 suspect다.")
+    rows = [json.dumps(rg.suspect_key(m), ensure_ascii=False) for m in graph.suspects()]
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('{\n  "description": ' + json.dumps(head, ensure_ascii=False) + ',\n  "suspects": [\n    '
+                + ",\n    ".join(rows) + "\n  ]\n}\n")
+    return len(rows)
+
+
+def suspect_rows(graph, plan, baseline):
+    """[(mention, new, changes)] for every suspect, and the new ones whose numbers the conversion changes."""
+    known = Counter((s["page"], s["text"], s["before"]) for s in baseline)
+    rows, risky = [], []
+    for m in graph.suspects():
+        k = rg.suspect_key(m)
+        k = (k["page"], k["text"], k["before"])
+        new = known[k] == 0
+        if not new:
+            known[k] -= 1
+        changes = any(plan.label(c, graph.ns_of[m.page]) != c for c, _, _ in m.items)
+        rows.append((m, new, changes))
+        if new and changes:
+            risky.append(m)
+    return rows, risky
+
+
+# ---------------------------------------------------------------------------
 # Report
 # ---------------------------------------------------------------------------
 MANUAL_TITLES = [
     ("kind", "부록 → 장으로 바뀐 언급(문장과 조사 확인)"),
-    ("particles", "기호 참조 뒤 조사 확인"),
-    ("parts", "부 이름표와 '제N부' 언급 (W2·전환 PR)"),
+    ("parts", "부 이름표와 '제N부' 언급"),
+    ("chapters", "course.js CHAPTERS: 부 이름·장 순서·새 장 항목(파일명과 숫자 라벨은 변환이 바꿈)"),
     ("relative", "상대 참조('다음 장', '이 부록' 등)"),
     ("ranges", "범위·읽기 경로·열린 범위(번호는 바뀌었으나 뜻 확인 필요)"),
     ("direction", "앞뒤가 바뀐 참조"),
     ("move-11.6", "수작업 단계 move-11.6: 15.6절(현 11.6절)을 부록 B로 옮길 때 다시 매길 대상과 언급"),
     ("move-A2-A3", "수작업 단계 move-A2-A3: 부록 A의 A.2–A.3절에서 11장으로 옮길 대상과 언급"),
     ("bare", "번호 바뀌는 장의 점 숫자 가운데 언급으로 읽지 않은 것(외부 번호·수치인지 확인)"),
-    ("files", "책 밖 파일의 옛 파일명 (W2·W3·도구)"),
+    ("files", "책 밖 파일의 옛 파일명"),
     ("assets", "위젯 코드 안의 번호"),
+    ("refs", "참고문헌 자료 refs.js의 장·절 언급(내부·외부 확인 필요: 이 책의 장이면 손으로 고친다)"),
     ("lean", "Lean 경로(결정 5: 바꾸지 않음)"),
-    ("unknown", "해석하지 못한 기호 참조"),
 ]
 
 
-def report(before, after, plan, edits, manual, probs, extra):
+def report(before, after, plan, edits, manual, probs, extra, js=None, suspects=()):
     lines = ["# 번호 변환 dry-run 보고서", ""]
     lines.append(f"- 명세: docs/renumber-map.json (state: {plan.map.get('state')})")
     s = before.stats()
@@ -523,9 +733,23 @@ def report(before, after, plan, edits, manual, probs, extra):
         c = per_page.get(page, Counter())
         lines.append(f"| {page} | {plan.new_page(page)} | {c['label']} | {c['mention']} | {c['link']} | "
                      f"{c['kind']} | {c['particle']} | {ext[page]} |")
+    lines += ["", "## course.js CHAPTERS", ""]
+    if js is None or js.before is None:
+        lines.append("- course/assets/course.js 없음")
+    else:
+        lines += [f"- {js.before.count(chr(10), 0, a) + 1} `{js.before[a:b]}` → `{new}` — {info}"
+                  for a, b, new, info in sorted(js.edits)] or ["- 바뀌는 곳 없음"]
     lines += ["", "## 외부 번호(바꾸지 않음)", ""]
     for m in before.external():
         lines.append(f"- {m.page}:{m.line} [{m.external}] …{m.before[-28:]}⟨{m.text}⟩{m.after[:10]}…")
+    lines += ["", "## 인용처럼 보이는 내부 언급(suspects)", "",
+              "[새것]은 docs/renumber-suspects.json에 없는 것, [번호 바뀜]은 변환이 번호를 바꾸는 것이다. "
+              "[새것][번호 바뀜]이 하나라도 있으면 변환이 멈춘다. 이 책의 번호인지 다른 책의 번호인지 확인하라.", ""]
+    for m, new, changes in suspects:
+        flags = ("[새것]" if new else "") + ("[번호 바뀜]" if changes else "")
+        lines.append(f"- {flags + ' ' if flags else ''}{m.page}:{m.line} …{m.before[-28:]}⟨{m.text}⟩{m.after[:10]}…")
+    if not suspects:
+        lines.append("- 없음")
     lines += ["", "## 수작업 목록", ""]
     for key, title in MANUAL_TITLES:
         items = manual.get(key, [])
@@ -563,22 +787,30 @@ def convert(sources, renumber, exclusions):
     return plan, before, edits, after_sources, after_excl, after, compare(before, after, plan)
 
 
+SUSPECT_HOW = ("HOW 새 suspect: 다른 책의 번호라면 저자·판을 바로 앞에 쓰거나('Aho 외의 10.4절') "
+               "docs/renumber-exclusions.json에 조각을 더한다. 이 책의 번호라면 확인한 뒤 "
+               "python3 tools/restructure.py --update-suspects로 기준 목록을 다시 쓴다.")
+
+
 def git_mv(root, a, b):
     subprocess.run(["git", "-C", root, "mv", os.path.join("course", a), os.path.join("course", b)], check=True)
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--root", default=rg.ROOT, help="project root holding course/ and docs/")
     ap.add_argument("--map", help="renumber map (default ROOT/docs/renumber-map.json)")
     ap.add_argument("--dry-run", action="store_true", help="report the changes and write nothing")
     ap.add_argument("--report", help="also write the report to this file")
     ap.add_argument("--no-git", action="store_true", help="rename with os.rename instead of git mv")
+    ap.add_argument("--update-suspects", action="store_true",
+                    help="after reviewing the suspects, write them to docs/renumber-suspects.json and stop")
     args = ap.parse_args(argv)
     root = os.path.abspath(args.root)
     course = os.path.join(root, "course")
     map_path = args.map or os.path.join(root, "docs", "renumber-map.json")
     excl_path = os.path.join(root, "docs", "renumber-exclusions.json")
+    suspects_path = os.path.join(root, SUSPECTS)
     renumber = rg.load_map(map_path)
     if renumber is None:
         print(f"no renumber map at {map_path}")
@@ -600,14 +832,28 @@ def main(argv=None):
     first = rg.Graph(sources, renumber, exclusions)
     if first.problems():
         print("\n".join("FAIL " + p for p in first.problems()))
+        print("\n".join("HOW " + h for h in rg.advice(first.problems())))
         print("fix the references before converting")
         return 1
+    if args.update_suspects:
+        n = write_suspects(suspects_path, first)
+        print(f"wrote {n} suspects to {suspects_path}")
+        return 0
     plan, before, edits, after_sources, after_excl, after, probs = convert(sources, renumber, exclusions)
+    js = ChaptersJs(root, plan)
+    probs = probs + js.problems
+    rows, risky = suspect_rows(before, plan, load_suspects(suspects_path))
     manual = manual_items(before, after, plan, edits, root)
+    manual["chapters"] = js.manual(plan)
     changed = Counter(e[3] for es in edits.by_page.values() for e in es)
     extra = [f"- 바뀐 번호: 라벨 {changed['label']}, 언급 {changed['mention'] + changed['kind']}, "
-             f"링크 {changed['link']}, 조사 {changed['particle']}"]
-    text = report(before, after, plan, edits, manual, probs, extra)
+             f"링크 {changed['link']}, 조사 {changed['particle']}",
+             f"- course.js CHAPTERS: {len(js.edits)}곳(파일명·숫자 라벨)",
+             f"- suspects: {len(rows)} (기준에 없는 새것 {sum(new for _, new, _ in rows)}, "
+             f"그 가운데 번호가 바뀌는 것 {len(risky)}{' → 변환 멈춤' if risky else ''})"]
+    stop = [f"{m.page}:{m.line}: new suspect '{m.text}' (…{' '.join(m.before[-30:].split())}) "
+            f"would be renumbered; check whether it is this book's number" for m in risky]
+    text = report(before, after, plan, edits, manual, probs, extra, js, rows)
     if args.report:
         os.makedirs(os.path.dirname(os.path.abspath(args.report)), exist_ok=True)
         with open(args.report, "w", encoding="utf-8") as f:
@@ -617,11 +863,16 @@ def main(argv=None):
             sys.stdout.write(text)
         else:
             print(f"report: {args.report}")
-            print(extra[0][2:])
+            print("\n".join(x[2:] for x in extra))
             print(f"correspondence: {'ok' if not probs else f'{len(probs)} problems'}")
-        return 1 if probs else 0
-    if probs:
-        print("\n".join("FAIL " + p for p in probs))
+        if stop:
+            print("\n".join("FAIL " + x for x in stop))
+            print(SUSPECT_HOW)
+        return 1 if probs or stop else 0
+    if probs or stop:
+        print("\n".join("FAIL " + p for p in probs + stop))
+        if stop:
+            print(SUSPECT_HOW)
         print("nothing was written")
         return 1
     for a, b in sorted(plan.renames.items()):
@@ -634,6 +885,9 @@ def main(argv=None):
         if rg.read_text(path) != src:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(src)
+    if js.after is not None and js.after != js.before:
+        with open(js.path, "w", encoding="utf-8") as f:
+            f.write(js.after)
     if os.path.exists(excl_path):
         data = json.loads(rg.read_text(excl_path))
         data["exclusions"] = after_excl
@@ -648,8 +902,8 @@ def main(argv=None):
         text = json.dumps(renumber, ensure_ascii=False, indent=2) + "\n"
     with open(map_path, "w", encoding="utf-8") as f:
         f.write(text)
-    print(extra[0][2:])
-    print(f"renamed {len(plan.renames)} pages; rewrote {len(edits.by_page)} pages; correspondence ok")
+    print("\n".join(x[2:] for x in extra))
+    print(f"renamed {len(plan.renames)} pages; rewrote {len(edits.by_page)} pages and course.js; correspondence ok")
     print("next: python3 course/tools/build_index.py, then the manual list in the report")
     return 0
 

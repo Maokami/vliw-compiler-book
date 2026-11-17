@@ -10,9 +10,13 @@ Run from the project root:
 
 Targets are chapters (h1), sections (<span class="sec">), boxes
 (<span class="head">정의 N.i …), table and figure captions. Mentions are the
-plain-text references to them ("9장", "8.3절", "정의 2.2, 2.3", "부록 B", "B.1절"),
-links into book pages, and symbolic chapter references ({{ch:slug}}, {{n:slug}},
-<a data-chref="slug#id">) used while chapters are being renumbered.
+plain-text references to them ("9장", "8.3절", "정의 2.2, 2.3", "부록 B", "B.1절")
+and links into book pages.
+
+A tree is in one numbering at a time: before the renumbering in
+docs/renumber-map.json every page uses the old numbers, after it every page uses
+the new ones. New chapters (entries without "from") are written only after the
+transition commit, so their files must not exist while the old pages do.
 
 Numbers that belong to other books or to the previous edition ("Aho 외의 10.4절",
 "이전 판 8장") are external. Context rules catch most of them; the rest are listed
@@ -43,11 +47,8 @@ CHAPTER_PAGE = re.compile(r"^(?:ch(\d\d)|ap([A-Z]))-([\w-]+)\.html$")
 # Grammar
 # ---------------------------------------------------------------------------
 KINDS = ["연습 문제", "알고리즘", "정의", "성질", "정리", "예제", "실습", "표", "그림"]
-SLUG = r"[a-z0-9][a-z0-9-]*"
-SYM_N = r"\{\{n:" + SLUG + r"\}\}"
-SYM_CH = r"\{\{ch:" + SLUG + r"\}\}"
-CH = r"(?:\d{1,2}|[A-Z]|" + SYM_N + r")"            # chapter part of a dotted label
-CHN = r"(?:\d{1,2}|" + SYM_N + r")"                 # chapter number in "N장"
+CH = r"(?:\d{1,2}|[A-Z])"                           # chapter part of a dotted label
+CHN = r"\d{1,2}"                                    # chapter number in "N장"
 SP = "[ \u00a0]"                                    # space or no-break space
 SEP = SP + r"*(?:[–\-~·,→]|와|과|및|또는)" + SP + r"*"
 NOT_BEFORE = r"(?<![0-9A-Za-z.\-_/])"
@@ -61,14 +62,13 @@ MENTION = re.compile(
     + r"|(?P<sec>" + NOT_BEFORE + r"(?P<seclist>" + LBL + r"(?:" + SEP + LBL + r")*)" + SP + r"?절)"
     + r"|(?P<chap>" + NOT_BEFORE + r"(?P<chaplist>" + CHN + r"(?:" + SEP + CHN + r")*)" + SP + r"?장)"
     + r"|(?P<app>부록" + SP + r"?(?P<applist>[A-Z](?:" + SEP + r"[A-Z])*)(?![A-Za-z]))"
-    + r"|(?P<symch>" + SYM_CH + r")"
 )
-ATOM = re.compile(SYM_N + r"|" + SYM_CH + r"|\d{1,2}|[A-Z]")
 LIST_ITEM_CHAP = re.compile(r"(" + CHN + r")")
+LIST_ITEM_APP = re.compile(r"([A-Z])")
 LIST_ITEM_LBL = re.compile(r"(" + CH + r")\.(\d{1,2}(?:\.\d{1,2})*)(" + SUFFIX + r")")
 RANGE_SEP = re.compile(SP + r"*[–\-~]" + SP + r"*$")
 
-LABEL_CHAPTER = re.compile(r"^\s*(?P<whole>(?P<num>" + CHN + r")장|부록" + SP + r"?(?P<app>[A-Z])|(?P<sym>" + SYM_CH + r"))")
+LABEL_CHAPTER = re.compile(r"^\s*(?P<whole>(?P<num>" + CHN + r")장|부록" + SP + r"?(?P<app>[A-Z]))")
 LABEL_SEC = re.compile(r"^\s*(?P<chap>" + CH + r")\.(?P<local>\d{1,2}(?:\.\d{1,2})*)\s*$")
 LABEL_BOX = re.compile(r"^\s*(?P<kind>" + "|".join(KINDS) + r")" + SP + r"?(?P<chap>" + CH + r")\.(?P<local>\d{1,2})(?P<suffix>" + SUFFIX + r")")
 
@@ -102,14 +102,14 @@ class Atom:
     """One chapter-part token in the page source that a renumbering rewrites."""
     start: int          # raw offset in the page source
     end: int
-    value: str          # "9", "B", "{{n:tiles}}", "{{ch:tiles}}"
+    value: str          # "9", "B"; for a link, the href value
 
 
 @dataclass
 class Target:
     page: str
     kind: str           # chapter, section, 정의, 성질, …, 표, 그림
-    chap: str           # "9", "B", or a symbolic atom
+    chap: str           # "9", "B"
     local: str          # "4", "2.1", "" for a chapter
     suffix: str
     anchor: str
@@ -134,7 +134,7 @@ class Mention:
     items: list         # [(chap, local, suffix)] expanded from lists; ranges keep endpoints
     atoms: list         # Atom per item, in the same order
     ranges: list        # [(i, j)] index pairs of items joined by a range dash
-    form: str = ""      # chapter mentions: "장" | "부록" | "sym"; links: "href" | "chref"
+    form: str = ""      # chapter mentions: "장" | "부록" | "col"; links: "href"
     span: tuple = (0, 0)  # raw span of the whole mention (when contiguous)
     flat: tuple = (0, 0)
     segment: str = "body"
@@ -312,13 +312,12 @@ def find_targets(page):
             m = LABEL_CHAPTER.match(text)
             if not m:
                 continue
-            g = "num" if m.group("num") else ("app" if m.group("app") else "sym")
+            g = "num" if m.group("num") else "app"
             value = m.group(g)
             atom = _atom(page, seg, a + m.start(g), a + m.end(g), value)
             span = page.raw_span(seg, a + m.start("whole"), a + m.end("whole"))
             t = Target(page.name, "chapter", value, "", "", page.anchor(idx), page.line(atom.start), atom,
-                       form="부록" if g == "app" else ("sym" if g == "sym" else "장"),
-                       span=span or (atom.start, atom.end))
+                       form="부록" if g == "app" else "장", span=span or (atom.start, atom.end))
         elif el.tag == "span" and "sec" in cls:
             m = LABEL_SEC.match(text)
             if not m:
@@ -367,6 +366,17 @@ def _items(page, seg, m, group, pattern, kind):
     return items, atoms, ranges
 
 
+def chapter_parts(m):
+    """Chapter parts named by a MENTION match: "정의 9.1, 10.2" gives ["9", "10"], "부록 A·B" ["A", "B"]."""
+    if m.group("box"):
+        return [x.group(1) for x in LIST_ITEM_LBL.finditer(m.group("boxlist"))]
+    if m.group("sec"):
+        return [x.group(1) for x in LIST_ITEM_LBL.finditer(m.group("seclist"))]
+    if m.group("chap"):
+        return LIST_ITEM_CHAP.findall(m.group("chaplist"))
+    return LIST_ITEM_APP.findall(m.group("applist"))
+
+
 def find_mentions(page, labels):
     """labels: set of raw offsets of target label atoms (skipped as mentions)."""
     out = []
@@ -384,16 +394,10 @@ def find_mentions(page, labels):
                 kind = "chapter"
                 items, atoms, ranges = _items(page, seg, m, "chaplist", LIST_ITEM_CHAP, kind)
                 form = "장"
-            elif m.group("app"):
-                kind = "chapter"
-                items, atoms, ranges = _items(page, seg, m, "applist", re.compile(r"([A-Z])"), kind)
-                form = "부록"
             else:
                 kind = "chapter"
-                value = m.group("symch")
-                items = [(value, "", "")]
-                atoms = [_atom(page, seg, m.start(), m.end(), value)]
-                ranges, form = [], "sym"
+                items, atoms, ranges = _items(page, seg, m, "applist", LIST_ITEM_APP, kind)
+                form = "부록"
             if atoms and atoms[0].start in labels:
                 continue
             span = page.raw_span(seg, m.start(), m.end())
@@ -472,26 +476,20 @@ def find_column_mentions(page, mentions):
 
 
 def find_links(page):
-    """Links into book pages, and symbolic <a data-chref> links."""
+    """Links into book pages."""
     out = []
     for el in page.elements:
-        if el.tag != "a":
+        if el.tag != "a" or "href" not in el.attrs:
             continue
-        for attr, form in (("href", "href"), ("data-chref", "chref")):
-            if attr not in el.attrs:
-                continue
-            value = html.unescape(el.attrs[attr])
-            target, _, frag = value.partition("#")
-            if form == "href":
-                if re.match(r"^[a-z]+:", target) or (target and not BOOK_PAGE.match(target)):
-                    continue
-                target = target or page.name
-            a, b = el.attr_spans[attr]
-            text = page.body.text[el.flat[0]:el.flat[1]].strip()
-            out.append(Mention(page.name, page.line(el.raw[0]), "link", text, [(target, frag, "")],
-                               [Atom(a, b, value)], [], form, el.attr_spans["_" + attr], el.flat))
-            if form == "chref" and "href" in el.attrs:
-                out[-1].unresolved.append("data-chref and href on the same link")
+        value = html.unescape(el.attrs["href"])
+        target, _, frag = value.partition("#")
+        if re.match(r"^[a-z]+:", target) or (target and not BOOK_PAGE.match(target)):
+            continue
+        target = target or page.name
+        a, b = el.attr_spans["href"]
+        text = page.body.text[el.flat[0]:el.flat[1]].strip()
+        out.append(Mention(page.name, page.line(el.raw[0]), "link", text, [(target, frag, "")],
+                           [Atom(a, b, value)], [], "href", el.attr_spans["_href"], el.flat))
     return out
 
 
@@ -511,8 +509,10 @@ def load_exclusions(path=EXCLUSIONS_PATH):
 
 
 def classify_external(page, mentions, exclusions):
-    """Mark mentions whose numbers belong to another book. Returns unused exclusion entries."""
-    used = set()
+    """Mark mentions whose numbers belong to another book.
+
+    Returns {index: why} for the exclusion entries of this page that cover no mention."""
+    used, found = set(), set()
     body = page.body.text
     spans = []
     for i, ex in enumerate(exclusions):
@@ -524,6 +524,7 @@ def classify_external(page, mentions, exclusions):
             if k < 0:
                 break
             spans.append((k, k + len(ex["text"]), i))
+            found.add(i)
             start = k + 1
     prev = None
     for mt in mentions:
@@ -544,7 +545,8 @@ def classify_external(page, mentions, exclusions):
                 and LIST_GAP.match(body[prev.flat[1]:mt.flat[0]] if mt.segment == "body" else "")):
             mt.external = "list:" + prev.external
         prev = mt
-    return {i for i, ex in enumerate(exclusions) if ex["page"] == page.name} - used
+    return {i: ("covers no number" if i in found else "is not in the page text")
+            for i, ex in enumerate(exclusions) if ex["page"] == page.name and i not in used}
 
 
 # ---------------------------------------------------------------------------
@@ -589,8 +591,8 @@ class Graph:
                 self.errors.append(str(e))
                 mentions = []
             stale = classify_external(page, mentions, self.exclusions)
-            for i in sorted(stale):
-                self.errors.append(f"{name}: exclusion {self.exclusions[i]['text']!r} matches no mention")
+            for i, why in sorted(stale.items()):
+                self.errors.append(f"{name}: exclusion {self.exclusions[i]['text']!r} matches no mention ({why})")
             links = find_links(page)
             merged = sorted(mentions + links, key=lambda x: (x.atoms[0].start if x.atoms else 0))
             self.mentions += merged
@@ -601,23 +603,24 @@ class Graph:
 
     # -- numbering namespaces ------------------------------------------------
     def _namespaces(self):
-        """Old numbering for pages that a pending renumbering will convert, new for the rest."""
+        """The whole tree is in the old numbering until the renumbering is applied, then in the new one."""
         self.state = "plain"
         self.ns_of = {n: "old" for n in self.pages}
+        self.froms = set()
         entries = (self.map or {}).get("chapters", [])
         if not entries:
             return
-        froms = {e["from"] for e in entries if e.get("from")}
+        self.froms = {e["from"] for e in entries if e.get("from")}
         renamed = {e["from"] for e in entries if e.get("from") and e.get("from") != e.get("to")}
         new_files = {e["to"] for e in entries if not e.get("from")}
         if renamed & set(self.pages):
             self.state = "pre"
-            for n in self.pages:
-                self.ns_of[n] = "new" if n in new_files else "old"
+            for n in sorted(new_files & set(self.pages)):
+                self.errors.append(f"{n}: new chapter file exists before the renumbering; new chapters are "
+                                   f"written in the new numbering on top of the transition commit")
         else:
             self.state = "post"
             self.ns_of = {n: "new" for n in self.pages}
-        self.froms = froms
 
     def _index(self):
         self.by_key = {}
@@ -628,20 +631,19 @@ class Graph:
         self.planned = planned
         numbers = {"old": {}, "new": {}}
         for t in self.targets:
-            if t.kind == "chapter" and not t.chap.startswith("{{"):
+            if t.kind == "chapter":
                 ns = self.ns_of[t.page]
                 if t.chap in numbers[ns] and numbers[ns][t.chap] != t.slug:
                     self.errors.append(f"{t.page}:{t.line}: chapter {t.chap} is also {numbers[ns][t.chap]}")
                 numbers[ns][t.chap] = t.slug
         chapters = {t.page for t in self.targets if t.kind == "chapter"}
         for t in self.targets:
-            if t.page not in chapters and not t.chap.startswith("{{"):
+            if t.page not in chapters:
                 ns = self.ns_of[t.page]
                 if numbers[ns].setdefault(t.chap, t.slug) != t.slug:
                     self.errors.append(f"{t.page}:{t.line}: label prefix {t.chap} is also {numbers[ns][t.chap]}")
         for e in planned.values():
-            # pages still in the old numbering, and new chapters not written yet,
-            # keep their place in the new numbering
+            # after the transition, new chapters not written yet keep their place in the new numbering
             if e.get("new") and (e.get("from") in self.pages or e.get("to") not in self.pages):
                 numbers["new"].setdefault(e["new"], e["slug"])
         self.numbers = numbers
@@ -661,9 +663,6 @@ class Graph:
 
     def chapter_slug(self, chap, page):
         """Slug of the chapter that a chapter part means on this page, or None."""
-        m = re.match(r"^\{\{(?:n|ch):(" + SLUG + r")\}\}$", chap)
-        if m:
-            return m.group(1) if (m.group(1) in self.page_by_slug or m.group(1) in self.planned) else None
         return self.numbers[self.ns_of.get(page, "old")].get(chap)
 
     def _resolve(self):
@@ -672,19 +671,8 @@ class Graph:
                 continue
             if mt.kind == "link":
                 target, frag, _ = mt.items[0]
-                if mt.form == "chref":
-                    slug, _, frag = mt.atoms[0].value.partition("#")
-                    if slug in self.page_by_slug:
-                        target = self.page_by_slug[slug]
-                    elif slug in self.planned:
-                        mt.keys.append((slug, "link", frag))
-                        self.warnings.append(f"{mt.page}:{mt.line}: data-chref {slug!r} is planned but not written yet")
-                        continue
-                    else:
-                        mt.unresolved.append(f"unknown chapter slug {slug!r}")
-                        continue
                 if target not in self.pages:
-                    if self.map and target in getattr(self, "froms", set()) and self.state == "post":
+                    if self.map and target in self.froms and self.state == "post":
                         mt.unresolved.append(f"link to renamed page {target}")
                     continue  # non-book links are check_pages.py's job
                 if frag and frag not in self.anchors[target]:
@@ -806,6 +794,30 @@ class Graph:
                 "pages": len(self.pages), "state": self.state}
 
 
+def suspect_key(m):
+    """Identity of a suspect that survives edits elsewhere on the page: page, text and the words just before."""
+    return {"page": m.page, "text": m.text, "before": " ".join(m.before[-20:].split())}
+
+
+# How to fix each kind of problem; printed after the failures and used as test messages.
+ADVICE = [
+    ("matches no mention", "제외 조각: 이 문장은 docs/renumber-exclusions.json의 조각이다. 본문을 고쳤다면 조각을 함께 "
+                           "고쳐라. 조각은 태그를 지운 본문 글자와 정확히 같고 번호를 덮어야 한다."),
+    ("no chapter", "없는 번호: 다른 책·이전 판의 번호라면 'Aho 외의 10.4절', '이전 판 8장'처럼 저자·판을 바로 앞에 쓰거나 "
+                   "docs/renumber-exclusions.json에 (페이지, 조각)을 더하라. 이 책의 번호라면 대상 번호를 고쳐라."),
+    (": no ", "없는 대상: 이 책의 정의·표 등을 가리키면 번호를 고치고, 다른 책의 번호라면 위와 같이 외부 번호로 표시하라."),
+    ("skips missing", "범위: 범위 사이의 번호가 모두 있어야 한다. 범위를 목록으로 바꾸거나 번호를 고쳐라."),
+    ("the link goes to", "링크: 링크 글자가 가리키는 대상과 href가 다르다. 둘 중 하나를 고쳐라."),
+    ("new chapter file", "새 장: 새 장은 전환 커밋 위의 통합 브랜치에서 새 번호로 쓴다(docs/restructure.md)."),
+    ("missing anchor", "앵커: href의 #id가 대상 페이지에 없다."),
+]
+
+
+def advice(problems):
+    """Fix-it lines for the kinds of problems present."""
+    return [hint for key, hint in ADVICE if any(key in p for p in problems)]
+
+
 def mention_dict(m):
     d = asdict(m)
     d.pop("atoms")
@@ -814,7 +826,7 @@ def mention_dict(m):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap = argparse.ArgumentParser(description=(__doc__ or "").split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="exit 1 on unresolved internal mentions")
     ap.add_argument("--stats", action="store_true")
     ap.add_argument("--list", choices=["targets", "mentions", "external", "suspects"])
@@ -848,6 +860,8 @@ def main(argv=None):
             print("WARN", w)
         for p in probs:
             print("FAIL", p)
+        for hint in advice(probs):
+            print("HOW", hint)
         s = g.stats()
         print(f"references: {s['targets_total']} targets, {s['internal_total']} internal mentions, "
               f"{s['external_total']} external numbers, {len(probs)} problems")

@@ -128,5 +128,6 @@ Artifact 내보내기, Continuous AI의 편집 허용 범위, UI 시험은 `cour
 ## 장 번호 참조 검사
 
 "정의 6.2", "8.3절", "부록 B" 같은 번호 언급은 `python3 course/tests/check_refs.py`가 실제 대상과 대조한다
-(`npm test`와 CI에서도 실행). 다른 책·이전 판의 번호와 장 재구성 때 쓰는 번호 변환은
-[참조 무결성 검사와 장 번호 변환](restructure.md)에 있다.
+(`npm test`와 CI에서도 실행). 실패하면 고치는 법이 함께 나온다. 특히 다른 책의 번호를 가리는 제외 조각
+(`docs/renumber-exclusions.json`) 안의 낱말을 고치면 조각도 함께 고친다. 다른 책·이전 판의 번호와 장 재구성 때
+쓰는 번호 변환(`npm run restructure:check`, 전환 때만)은 [참조 무결성 검사와 장 번호 변환](restructure.md)에 있다.
