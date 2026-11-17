@@ -79,7 +79,7 @@ DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 �
 | 시작 간격 (initiation interval, II), ResMII, RecMII | |
 | 반복 거리 (iteration distance) | |
 | 수명 (lifetime), MaxLive | |
-| 노출 파이프라인 (exposed pipeline), interlock, stall | |
+| 노출 파이프라인 (exposed pipeline), 인터록 (interlock), stall | |
 | EQ 모델, LEQ 모델 | HPL-PD 용어 |
 | 완료 flag (completion flag), 정적 블록 (static block) | |
 | 투기 (speculation), 술어 실행 (predication) | |
