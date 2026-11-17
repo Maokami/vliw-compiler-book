@@ -15,8 +15,8 @@
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "30579182752c3d114b4a4a208a7b23573c8ba2fe951df8ece434d4580caf9731",
-    "summary": "합법화·명령어 선택과 의존 그래프의 관계, SSA·PHI의 값 전달, 메모리 순서·부작용을 보완했다. LLVM의 IR 상태 세부는 접힌 설명으로 배치했다.",
+    "content_hash": "5982d9e8a5e57dc027c8c251745e7a61d2e6b439fb64b7e0425eaf2aa47789ed",
+    "summary": "직선 코드의 이름 재사용과 루프의 PHI를 분리했다. PHI는 반복 거리 설명 뒤에서 같은 합 루프의 값 전달로 설명하고, 메모리 순서·부작용과 IR 상태를 보완했다.",
     "feedback": []
   },
   "ch05-list.html": {
@@ -30,8 +30,8 @@
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "ab40aaf51ecec254d3818208e17cdeed9f2e1b282046714ef079722d44689b84",
-    "summary": "묶인 피연산자와 조기 덮어쓰기, 호출 규약, 복사 병합·수명 분할·재계산이 스케줄에 더하는 제약과 비용을 예제로 설명했다.",
+    "content_hash": "f5cc785d99c23fc83d0c821d0efe6e941e7da4403d3d09565826e18c38dcf14b",
+    "summary": "피연산자 제약을 변환 전후 코드로 설명했다. 복사 병합은 앞 예제에서 마지막 사용을 바꾸어 연결하고, 수명 분할·재계산은 상수 하나를 보관하는 비용으로 비교했다.",
     "feedback": []
   },
   "ch08-tiles.html": {
@@ -45,22 +45,22 @@
     "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "6eb81312da32bd63fd018fa9c2953e500296192b6b038c766f5d5c7c54081d1a",
-    "summary": "잘못된 출력을 패스 경계와 최소 MIR 회귀 테스트로 좁히는 절차를 추가하고 검사별 보장 범위를 구분했다.",
+    "content_hash": "c70c3c15e9fa13f7bd86be18aa2af02a4380ef14cbdf7fce42741de74325af3f",
+    "summary": "실패 조건별 검사 선택을 설명하고, 명령 실행과 MIR 축소 절차는 11장 실습으로 모아 의미 보존 논의와의 연결을 유지했다.",
     "feedback": []
   },
   "ch11-sota.html": {
-    "content_hash": "5bd54bb0dcb2cc3f90224193cc019940ca252f9bc034f24a3aaf77b330cd178c",
-    "summary": "LLVM 23.1.5 고정 소스로 패스 경계를 설명했다. LLVM 21.1.8 실습에는 값 추적과 정의 누락을 검출하는 재현 가능한 MIR 검사를 추가했다.",
+    "content_hash": "4c366acf40929484a6dc8fe3f5a9d4e75558ebf8b60645b1ce10e48616ac1bae",
+    "summary": "MAC 결과가 가상 레지스터에서 물리 레지스터와 최종 store까지 전달되는 과정을 연결했다. 손상 실험과 패스 회귀 테스트 절차를 모으고, LLVM 23.1.5 상세 소스 목록은 접힌 노트로 옮겼다.",
     "feedback": []
   },
   "index.html": {
-    "content_hash": "70538d15b73f9ce894fe8888ed8da5162feaf3f724b7b4fdad7c40d9d111a276",
+    "content_hash": "a54a91b57d5ec4ae5422ab59a2efbbdfb3b91374cce74aca453ace7d18652e61",
     "summary": "컴파일러 개발자가 IR 계약에서 할당·회귀 테스트·Hexagon 실습으로 이어 읽는 경로를 연결했다.",
     "feedback": []
   },
   "apB-walkthrough.html": {
-    "content_hash": "7692778dd9921afe843c455310dbc59babefec0489a9f0a0c021a44734fa5bd7",
+    "content_hash": "63e07c5786fe57f30f2b6b7505d47038127207a5bbf6ea5f8d1d429ad59dd5fe",
     "summary": "수작업 스케줄 예제와 실제 백엔드의 PHI·호출 규약·후처리 비용을 구분하고 관련 절을 연결했다.",
     "feedback": []
   },

@@ -328,10 +328,20 @@ EQ:   발행 간격 2 + 1 − 2 = 1,  3 + 1 − 3 = 1,  1 + 1 − 1 = 1</div>
 
 
       <h3 id="allocation-repairs"><span class="sec">7.3.4</span>복사 제거, 수명 분할, 재계산의 비용</h3>
-      <p>앞 절의 <code>t = copy a</code>에서 a의 마지막 사용이 그 copy라면, 같은 물리 이름을 배정하여 copy를 없앨 여지가 있다. 이를 <strong>복사 병합(copy coalescing)</strong>이라 한다. 다만 두 값의 수명을 합치면 다른 값과의 간섭이 늘 수 있고, 두 값의 register class가 허용하는 물리 이름도 함께 만족해야 한다. copy 수만 줄이는 것이 할당 전체를 개선한다는 보장은 없다.</p>
-      <p><strong>수명 분할(live-range splitting)</strong>은 한 값의 수명을 여러 조각으로 나누어 구간마다 다른 위치에 보관하는 방법이다. 조각을 잇는 copy나 spill·reload가 새로 필요할 수 있다. 값이 저렴한 상수나 안전하게 반복할 수 있는 계산의 결과라면 저장 대신 <strong>재계산(rematerialization)</strong>을 선택할 수도 있다. 메모리가 바뀔 수 있는 load나 외부 부작용 연산을 같은 이유로 다시 실행해서는 안 된다<cite data-ref="llvm23-codegen" data-loc="Register Allocation"></cite>.</p>
-      <p>이 선택은 2장의 자원 모델로 돌아온다. copy는 실행 slot을 쓰고, reload는 메모리 자원과 새 지연을 더하며, 재계산은 연산 수를 늘린다. 예제의 레지스터 부족을 해결했더라도 수정된 명령열의 의존·자원을 다시 확인해야 한다. 11.6절에서는 실제 LLVM 출력의 할당 전후 MIR을 비교해, 어느 지점에서 이러한 비용이 나타나는지 찾는다.</p>
-
+      <p>7.2.2절에서는 덧셈 뒤에도 a를 읽으므로 그 값을 copy로 보존했다. 이번에는 뒤의 <code>use a</code>를 지워 보자.</p>
+<pre><code>t = copy a       ; a의 마지막 사용
+t = add t, x
+use t</code></pre>
+      <p>a와 t에 같은 물리 레지스터를 배정할 수 있다면 copy를 없애고 그 레지스터에 바로 더하면 된다. 이를 <strong>복사 병합(copy coalescing)</strong>이라 한다. 두 값의 register class가 허용하는 물리 이름을 함께 만족해야 하며, 합친 수명이 다른 값과 간섭하여 할당이 어려워질 수도 있다. copy 하나를 없앤 이득과 할당 전체의 비용을 함께 본다.</p>
+      <p>반대로 한 값을 계속 같은 레지스터에 두지 않는 방법도 있다. 상수 7을 만든 뒤 한 번 사용하고, 레지스터가 많이 필요한 구간을 지나 다시 사용한다고 하자.</p>
+<pre><code>; 두 번째 사용까지 레지스터에 유지
+k = 7
+use k
+...             ; 레지스터가 많이 필요함
+use k</code></pre>
+      <p><strong>수명 분할(live-range splitting)</strong>은 이 값의 수명을 여러 조각으로 나누어 구간마다 다른 위치에 보관한다. 첫 사용 뒤 stack에 저장하고 두 번째 사용 직전에 다시 읽으면, 가운데 구간에서는 레지스터를 비울 수 있다. 대신 store와 load, 그 지연이 추가된다.</p>
+      <p>상수 7은 두 번째 사용 직전에 다시 만들어도 된다. 이런 <strong>재계산(rematerialization)</strong>은 저장·다시 읽기 대신 계산 명령의 비용을 낸다. 바뀔 수 있는 메모리의 load나 외부 부작용 연산은 같은 방식으로 반복할 수 없다<cite data-ref="llvm23-codegen" data-loc="Register Allocation"></cite>. 실제 타깃에서 상수를 만드는 데 드는 명령 수와 자원도 확인해야 한다.</p>
+      <p>따라서 할당은 이름만 바꾸는 단계가 아니다. copy를 없애거나 새 명령을 넣으면 2장의 자원 수요와 4장의 의존도 달라진다. 바뀐 명령열을 기준으로 스케줄의 비용과 합법성을 다시 확인한다.</p>
 
       <h2 id="modulo"><span class="sec">7.4</span>Modulo 스케줄의 레지스터</h2>
       <p>II = 1인 AXPY에서 발행 계약의 곱셈 값은 M<sub>0</sub> [2, 6), M<sub>1</sub> [3, 7), M<sub>2</sub> [4, 8), M<sub>3</sub> [5, 9)로 이어진다. cycle 5에는 이 네 값이 모두 필요하다. 반복 하나의 수명은 4 cycle인데 반복은 매 cycle 시작하므로, 같은 종류의 값도 여러 반복에 걸쳐 겹친다.</p>
