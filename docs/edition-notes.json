@@ -15,7 +15,7 @@
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "38122866ca9bf3a6665903db023f61d133116c1fed8a5349ea35b0d2ae45dae4",
+    "content_hash": "3b691a83199e8fd3f0eac8a38d5423000183ae3f82541907dc6d9671b3c2fb09",
     "summary": "RecMII를 모든 양의 거리 순환 하한의 최댓값으로 명확히 했다. FMA 반올림은 접힌 보충 설명에, 반복 의존의 변화는 반복 거리 설명 뒤에 배치했다.",
     "feedback": []
   },
