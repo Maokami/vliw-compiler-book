@@ -1,12 +1,15 @@
 """The sidebar list in course/assets/course.js is the one chapter list the tools read."""
 import importlib.util
+import json
 import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -100,7 +103,7 @@ class ToolsReadTheList(unittest.TestCase):
                 (Path(temp) / name).parent.mkdir(parents=True, exist_ok=True)
                 (Path(temp) / name).write_text('<article class="content book"><p>문장</p></article>')
             found = set()
-            with patch.object(ai, 'ROOT', Path(temp)), patch.object(ai, 'BOOK_PAGES', book_pages):
+            with patch.object(ai, 'ROOT', Path(temp)), patch.object(ai, 'book_pages', return_value=book_pages):
                 for name in names:
                     with patch.dict(os.environ, dict(env, CHAPTER=name), clear=True):
                         try:
@@ -115,8 +118,8 @@ class ToolsReadTheList(unittest.TestCase):
         names = sorted({'course/' + name for name in chapters.pages() + chapters.pages(archived=True)}
                        | {'course/ch01-unlisted.html', 'course/ch99-unlisted.html', 'course/assets/course.js',
                           'course/_template.html'})
-        self.assertEqual(self.accepted('edit', ai.BOOK_PAGES, names), listed)
-        self.assertEqual(self.accepted('feedback', ai.BOOK_PAGES, names), listed | {'course/index.html'})
+        self.assertEqual(self.accepted('edit', ai.book_pages(), names), listed)
+        self.assertEqual(self.accepted('feedback', ai.book_pages(), names), listed | {'course/index.html'})
 
     def test_continuous_ai_follows_the_list_after_the_c_plan_transition(self):
         source = course_js(self, C_PLAN_JS)
@@ -142,6 +145,84 @@ class ToolsReadTheList(unittest.TestCase):
         for tool in ('build_index', 'check_links'):
             scanned = {name for name in os.listdir(ROOT / 'course') if patterns[tool].match(name)}
             self.assertTrue(set(book) <= scanned <= set(chapters.pages()), tool)
+
+
+class UnreadableList(unittest.TestCase):
+    """A CHAPTERS literal the reader rejects stops only the paths that choose a page to edit."""
+    BASE = 'a' * 40
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        for path in ('tools/continuous_ai.py', 'course/tools/chapters.py', '.github/continuous-ai/schema.json'):
+            (self.root / path).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / path, self.root / path)
+        source = self.root / 'course/assets/course.js'
+        source.parent.mkdir(parents=True)
+        # A comment inside the literal: valid JavaScript, but not the data the reader accepts.
+        source.write_text(re.sub(r'(var CHAPTERS\s*=\s*\[)', r'\1 // note', (ROOT / 'course/assets/course.js').read_text(), count=1))
+        with self.assertRaises(ValueError):
+            chapters.groups(str(source))
+        for name in ('index.html', chapters.chapters()[0]):
+            (self.root / 'course' / name).write_text('<article class="content book"><p>문장</p></article>')
+        self.ai = load('continuous_ai_unreadable_list', self.root / 'tools/continuous_ai.py')  # import succeeds
+
+    def api(self, path, data=None):
+        if path == '/git/ref/heads/main': return {'object': {'sha': self.BASE}}
+        if path.startswith('/pulls?'): return []
+        raise AssertionError('Unexpected API path: ' + path)
+
+    def run_command(self, command, env):
+        git = MagicMock(**{'check_output.return_value': self.BASE + '\n'})
+        with patch.dict(os.environ, env, clear=True), patch.object(sys, 'argv', ['continuous_ai.py', command]), \
+                patch.object(self.ai, 'github', side_effect=self.api), patch.object(self.ai, 'subprocess', git), \
+                patch.object(self.ai, 'outputs') as outputs:
+            self.ai.main()
+        return outputs
+
+    def test_research_and_organize_import_and_run_without_the_list(self):
+        for mode in ('research', 'organize'):
+            with self.subTest(mode=mode):
+                env = {'MODE': mode, 'BASE_SHA': self.BASE, 'TASK': 'Survey recent sources', 'CHECKED_DATE': '2026-11-17'}
+                self.run_command('select-feedback', env).assert_called_once_with(feedback_ready='true')
+                prepared = self.run_command('prepare', env).call_args.kwargs
+                self.assertEqual((prepared['base_sha'], prepared['chapter']), (self.BASE, ''))
+                result = {'schema_version': 1, 'mode': mode, 'base_sha': self.BASE, 'title': '조사',
+                          'summary': '보고서만 만든다.', 'sources': [], 'edits': []}
+                self.run_command('capture', dict(env, AI_RESULT=json.dumps(result)))
+                out = self.root / 'build/continuous-ai'
+                self.assertEqual(json.loads((out / 'request.json').read_text())['mode'], mode)
+                self.assertEqual(json.loads((out / 'proposal.json').read_text()), result)
+                self.assertTrue((out / 'report.md').is_file())
+                self.assertEqual((out / 'pr-snapshot.json').is_file(), mode == 'organize')
+
+    def test_edit_and_feedback_page_choices_stop(self):
+        page = 'course/' + chapters.chapters()[0]
+        base = {'BASE_SHA': self.BASE, 'FEEDBACK_ISSUE': '7', 'FEEDBACK_SHA': 'f' * 64, 'FEEDBACK_EDITABLE': 'true'}
+        for env in [dict(base, MODE='edit', CHAPTER=page, TASK='Clarify prose'),
+                    dict(base, MODE='feedback', CHAPTER=page, TASK=self.ai.FEEDBACK_TASK),
+                    dict(base, MODE='feedback', CHAPTER='course/index.html', TASK=self.ai.FEEDBACK_TASK)]:
+            with self.subTest(mode=env['MODE'], chapter=env['CHAPTER']):
+                with patch.dict(os.environ, env, clear=True), self.assertRaisesRegex(ValueError, 'CHAPTERS'):
+                    self.ai.request_from_env()
+                # The command line stops before any GitHub call or git check, with its usual message.
+                run = subprocess.run([sys.executable, str(self.root / 'tools/continuous_ai.py'), 'prepare'],
+                                     env=dict(env, PATH=os.environ.get('PATH', '')), capture_output=True, text=True)
+                self.assertEqual(run.returncode, 1)
+                self.assertRegex(run.stderr, r'^Continuous AI stopped: .*CHAPTERS')
+                self.assertFalse((self.root / 'build').exists())
+
+    def test_feedback_queue_stops_before_choosing_a_page(self):
+        issue = {'number': 7, 'labels': []}
+        snapshot = {'id': 'x', 'page': chapters.chapters()[0], 'status': 'open', 'body': '설명이 필요합니다.', 'kind': 'comment'}
+        with patch.dict(os.environ, {'MODE': 'feedback', 'BASE_SHA': self.BASE, 'FEEDBACK_ISSUE': '7'}, clear=True), \
+                patch.object(self.ai, 'github', side_effect=self.api), \
+                patch.object(self.ai, 'feedback_issue', return_value=(issue, snapshot, 'f' * 64)), \
+                patch.object(self.ai, 'feedback_reviewed', return_value=False), \
+                patch.object(self.ai, 'outputs') as outputs, self.assertRaisesRegex(ValueError, 'CHAPTERS'):
+            self.ai.select_feedback()
+        outputs.assert_not_called()
 
 
 if __name__ == '__main__':

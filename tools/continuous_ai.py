@@ -3,6 +3,7 @@
 import base64
 import datetime as dt
 import difflib
+import functools
 import hashlib
 import html
 import importlib.util
@@ -31,7 +32,16 @@ FEEDBACK_PAGE = r'(?:index|ch\d{2}-[a-z]+)\.html'
 _spec = importlib.util.spec_from_file_location('chapters', ROOT / 'course/tools/chapters.py')
 chapters = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(chapters)
-BOOK_PAGES = frozenset('course/' + name for name in chapters.pages())
+
+
+@functools.cache
+def book_pages():
+    """Current-edition pages listed in course.js, read on first use by the edit and feedback paths.
+
+    Research and organize never read the list, so a CHAPTERS literal the reader rejects
+    stops only the paths that choose a page to edit; those stop with the reader's ValueError.
+    """
+    return frozenset('course/' + name for name in chapters.pages())
 
 
 def require(condition, message):
@@ -85,7 +95,7 @@ def request_from_env():
     require(0 < len(task) <= 1000, 'Task must be 1..1000 characters')
     if mode in EDIT_MODES and (mode == 'edit' or chapter):
         pattern = 'course/' + (CHAPTER_PAGE if mode == 'edit' else FEEDBACK_PAGE)
-        require(re.fullmatch(pattern, chapter) and chapter in BOOK_PAGES, 'Choose one permitted textbook page')
+        require(re.fullmatch(pattern, chapter) and chapter in book_pages(), 'Choose one permitted textbook page')
         target = ROOT / chapter
         require(target.is_file() and not target.is_symlink(), 'Chapter must be a regular existing file')
     else:
@@ -203,7 +213,7 @@ def select_feedback():
         if feedback_reviewed(issue['number'], marker):
             continue
         page = snapshot.get('page', '')
-        chapter = 'course/' + page if re.fullmatch(FEEDBACK_PAGE, page) and ('course/' + page) in BOOK_PAGES else ''
+        chapter = 'course/' + page if re.fullmatch(FEEDBACK_PAGE, page) and ('course/' + page) in book_pages() else ''
         is_test = snapshot.get('body', '').strip().casefold() in {'test', '테스트'}
         noop = snapshot.get('kind') == 'proposal' and snapshot.get('replacement') == snapshot.get('anchor', {}).get('exact')
         editable = bool(chapter and not is_test and not noop and not snapshot.get('deleted_at')
