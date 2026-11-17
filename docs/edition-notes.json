@@ -10,8 +10,8 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "24ae3fa041970cd2e2270309ddbe553f21870cf077a512c0a284df223e6b08ef",
-    "summary": "구체적인 곱셈의 입력·목적지와 offset을 먼저 설명한 뒤 지연 기술자를 정의했다. 불완전한 명세 예제는 접힌 곁가지로 옮기고, RAW·WAR·WAW와 노출 파이프라인·interlock 정의를 항목별로 정리했다.",
+    "content_hash": "e0777db0ac9513ba4bf800baff856e83c8a0ddb73eeda53f19a7c533b7c46d66",
+    "summary": "실행 계약의 설명 순서를 정돈했다. 노출 파이프라인·인터록의 책임과 표 3.2를 명확히 하고, stall을 실행 예부터 설명했다. 성질 3.1의 증명과 구현 세부·인코딩 알고리즘을 접힌 심화로 두되 가정·결론·수치는 보존했다.",
     "feedback": []
   },
   "ch04-deps.html": {
@@ -65,8 +65,8 @@
     "feedback": []
   },
   "glossary.html": {
-    "content_hash": "4b8bfec728a5ca79d213362aed86e870ab379f0208361498a7bfd3c551276431",
-    "summary": "부록을 A(커널 전체 계산)·B(분기를 넘는 스케줄링)로 정리했다. 기존 URL과 절 앵커를 유지하고 목차·본문 참조를 맞췄다.",
+    "content_hash": "4e4f62620b54b0644c933bbd945859513d030386fd16849a15f31855f200cd35",
+    "summary": "노출 파이프라인·인터록의 한영 표기를 통일하고 컴파일러와 하드웨어의 책임을 구분했다.",
     "feedback": []
   },
   "apC-regions.html": {
