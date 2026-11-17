@@ -411,9 +411,9 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
       <p>이 결과는 이 장의 두 경계를 함께 보여 준다. 모델 안의 최적은 하드웨어에서의 최적이 아니다. bank 짝짓기처럼 모델에 없는 효과가 8% 차이의 큰 부분을 설명한다. 그리고 최적 탐색의 가장 큰 쓸모는 휴리스틱의 기준선이다. 저자들은 비교가 휴리스틱 pipeliner를 정량적으로 검증해 주었다고 적는다<cite data-ref="ruttenberg1996" data-loc="초록"></cite>. greedy-trap에서도 같은 일을 볼 수 있다. ADD 유닛을 2개로 늘린 기계에서 list는 7, 탐색도 7(H = 6 반박에 node 15개)이다. list 결과만 보면 ADD 하나를 더한 제안이 8에서 7로 12.5% 개선한 것처럼 보이지만, 탐색으로 보면 두 기계 모두 최적이 7이다. LB<sub>MUL</sub> = 7은 ADD 수와 무관하므로, 개선분은 전부 휴리스틱이 덫에서 빠져나온 효과다. 작은 hot kernel 집합에서 정확 탐색의 결과를 기준선으로 함께 보고하면 ISA 비교에서 이런 착시를 걸러 낼 수 있다.</p>
 
       <h2 id="toolkit">지금까지의 도구</h2>
-      <p>제3부는 명령어 대신 엔진의 작업을 스케줄했고, 이 장에서 그 결과를 믿는 근거까지 왔다. 표 14.6은 세 장의 문제를 한 줄씩 모은 것이다. 4장부터 7장까지의 도구는 7장 끝의 표 7.8에 있다.</p>
+      <p>제4부는 명령어 대신 엔진의 작업을 스케줄했고, 이 장은 스케줄이 맞다는 근거와 좋다는 근거를 다루었다. 표 14.6은 12–14장의 문제를 한 줄씩 모은 것이다. 12–13장을 건너뛴 독자에게는 마지막 두 줄이 이 장의 도구다. 4장부터 7장까지의 도구는 7장 끝의 표 7.8에 있다.</p>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.6 제3부의 도구</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.6 12–14장의 도구</caption>
         <thead><tr><th>문제</th><th>모델·정의</th><th>하한·알고리즘</th><th>장</th></tr></thead>
         <tbody>
           <tr><td>엔진 단위의 시간표</td><td>작업, 엔진 점유, 주기 타일 스케줄과 II<sub>tile</sub></td><td>엔진 하한, tensor 완료 시간 하한</td><td>12장</td></tr>
@@ -515,7 +515,7 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
         <div class="aside"><span class="head">검사마다 다른 보장</span>
         <p>이 절은 <code>Vliw/Ch10/Guarantee.lean</code>에 있다.</p>
         <ul>
-          <li>정의 14.2는 <code>Guarantees</code>다. 표 14.1의 줄은 2–13장의 검사기에 대한 정리로 적었다. 첫 줄이 <code>schedCheck_guarantee</code>이고, 그 줄의 신뢰 기반을 가정으로 적은 정리가 <code>schedCheck_semantic</code>이다. 의존 추출이 모든 의존을 계약의 지연 이상으로 담고 하드웨어가 계약이 허락하는 cycle에 기록하면, 검사기를 통과한 스케줄은 순차 실행과 같은 값을 낸다.</li>
+          <li>정의 14.2는 <code>Guarantees</code>다. 표 14.1의 줄은 2–7장과 12–13장의 검사기에 대한 정리로 적었다. 첫 줄이 <code>schedCheck_guarantee</code>이고, 그 줄의 신뢰 기반을 가정으로 적은 정리가 <code>schedCheck_semantic</code>이다. 의존 추출이 모든 의존을 계약의 지연 이상으로 담고 하드웨어가 계약이 허락하는 cycle에 기록하면, 검사기를 통과한 스케줄은 순차 실행과 같은 값을 낸다.</li>
           <li>정의 14.3은 <code>corruptionTest</code>다. 모든 스케줄을 통과시키는 검사기가 이 시험에서 걸린다는 것이 <code>acceptAll_fails</code>다.</li>
           <li>표 14.2의 손상 여섯 개는 <code>Examples.lean</code>에 있다. 손상 3과 4는 표에 적은 프로그램으로 확인했다. 손상 2에서는 LD와 함께 bank0도 넘친다.</li>
         </ul>

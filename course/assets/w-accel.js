@@ -112,7 +112,7 @@
 
     var out = h("div", { class: "w-out" });
     var f = {
-      sample: selectField("지연 표본", s, "sample", [["generated", "설정값·난수"], ["table9-1", "표 9.1 고정 표본"]], function () {
+      sample: selectField("지연 표본", s, "sample", [["generated", "설정값·난수"], ["table9-1", "표 13.1 고정 표본"]], function () {
         if (s.sample === "table9-1") s.tiles = Math.min(s.tiles, 6);
         syncInputs(); render();
       }),
@@ -193,7 +193,7 @@
         return;
       }
       if (s.sample === "table9-1" && !gap) out.appendChild(h("p", { class: "w-note" },
-        "표 9.1 고정 표본: L = 9,10,5,9,7,5; S = 5,3,4,3,3,9. T=6, V=2이며 seed와 작업 시간 설정을 사용하지 않습니다."));
+        "표 13.1 고정 표본: L = 9,10,5,9,7,5; S = 5,3,4,3,3,9. T=6, V=2이며 seed와 작업 시간 설정을 사용하지 않습니다."));
       var lb = r.lowerBound;
       out.appendChild(h("div", { class: "w-stats" },
         h("span", null, "완료 시간 ", h("b", null, r.makespan), " cycle"),

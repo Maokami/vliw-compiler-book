@@ -15,10 +15,10 @@
   <main>
     <article class="content book">
       <div class="chapter-no">머리말</div>
-      <h1>VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지</h1>
+      <h1>VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지</h1>
 
-      <p>이 책은 VLIW 코어를 가진 가속기의 컴파일러를 처음 공부하는 컴파일러 개발자를 위해 썼다. 독자가 IR, basic block, 컴파일러 pass를 안다고 가정하고, 명령 스케줄링과 VLIW는 처음부터 설명한다.</p>
-      <p>이론의 뼈대는 이 분야의 검증된 교과서와 개관 논문에서 가져왔다. 각 장은 그 이론을 정의와 성질, 예제로 세운 뒤, 마지막 절에서 현재의 공개 구현이 그 이론을 실제로 어떻게 구현하는지 보인다. 1장부터 7장까지는 루프 하나를, 12장부터는 DMA·텐서·벡터 엔진이 있는 타일 파이프라인을 실행 예제로 끝까지 쓴다.</p>
+      <p>이 책은 VLIW 기계의 컴파일러를 처음 공부하는 컴파일러 개발자를 위해 썼다. 대상 기계는 DSP와 임베디드 VLIW, EPIC, 그리고 DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어다. 독자가 IR, basic block, 컴파일러 pass를 안다고 가정하고, 명령 스케줄링과 VLIW는 처음부터 설명한다.</p>
+      <p>이론의 뼈대는 이 분야의 검증된 교과서와 개관 논문에서 가져왔다. 각 장은 그 이론을 정의와 성질, 예제로 세운 뒤, 마지막 절에서 현재의 공개 구현이 그 이론을 실제로 어떻게 구현하는지 보인다. 1장부터 7장까지는 루프 하나를 실행 예제로 끝까지 쓰고, 8–11장은 이 루프에 조건문, 메모리 의존, 나뉜 레지스터 파일, ISA의 제약을 더한다. 12–14장은 DMA·텐서·벡터 엔진이 있는 타일 파이프라인을 실행 예제로 쓴다.</p>
 
       <h2 id="architecture-history">프로세서 설계의 흐름</h2>
       <p>프로세서 설계는 코드 밀도와 실행 속도, 전력과 병렬성을 함께 다뤄 왔다. 그림 0.1은 시대별로 어떤 선택을 했고 어떤 과제가 남았는지를 비교한다. 한 행이 다음 행으로 교체되었다는 뜻은 아니다. 예를 들어 오늘날의 x86 CPU는 복잡한 명령어 집합, 비순차 superscalar 실행, 멀티코어를 함께 쓴다.</p>
@@ -246,7 +246,7 @@
           </ol>
         </div>
         <div class="stage">
-          <h3>제2부 · 스케줄링</h3>
+          <h3>제2부 · 블록과 루프</h3>
           <ol start="4">
             <li><a href="ch04-deps.html">의존성 그래프</a> <span>— 명령어 선택, 의존의 종류와 edge 지연, alias, 경로 하한, 반복 사이의 의존</span></li>
             <li><a href="ch05-list.html">List scheduling</a> <span>— basic block 스케줄링 문제, list scheduling과 우선순위, 자원 자동기계, 최적이 아닌 경우</span></li>
@@ -255,16 +255,25 @@
           </ol>
         </div>
         <div class="stage">
-          <h3>제3부 · 가속기</h3>
+          <h3>제3부 · 일반 VLIW 확장</h3>
           <ol start="8">
-            <li><a href="ch12-tiles.html">타일 파이프라인과 버퍼</a> <span>— 작업 단위의 modulo 스케줄, 두 종류의 edge, 버퍼 수, 최적성 증명</span></li>
-            <li><a href="ch13-async.html">가변 지연·완료 flag·정적 블록</a> <span>— 완료 신호, flag로 시작하는 정적 블록, 유한 큐와 진행성</span></li>
-            <li><a href="ch14-trust.html">검증과 최적성</a> <span>— 검사기의 분리, translation validation, 하한과 정확한 탐색</span></li>
+            <li><a href="ch08-regions.html">분기를 넘는 스케줄링</a> <span>— trace, superblock, hyperblock, 투기</span></li>
+            <li><a href="ch09-loops.html">루프 변환과 메모리 의존</a> <span>— 실행 중 겹침 검사와 loop versioning, 데이터 투기, unroll-and-jam, 반복 간 중복 load 제거</span></li>
+            <li><a href="ch10-clusters.html">클러스터 VLIW</a> <span>— 클러스터 배정, 클러스터 사이의 경로와 이동 연산, 배정과 스케줄의 결합</span></li>
+            <li><a href="ch11-isa.html">ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</a> <span>— 같은 kernel에서 비교하는 ISA 지원의 다섯 비용</span></li>
           </ol>
         </div>
         <div class="stage">
-          <h3>제4부 · 현재와 다음</h3>
-          <ol start="11">
+          <h3>제4부 · 가속기</h3>
+          <ol start="12">
+            <li><a href="ch12-tiles.html">타일 파이프라인과 버퍼</a> <span>— 작업 단위의 modulo 스케줄, 두 종류의 edge, 버퍼 수, 최적성 증명</span></li>
+            <li><a href="ch13-async.html">가변 지연·완료 flag·정적 블록</a> <span>— 완료 신호, flag로 시작하는 정적 블록, 유한 큐와 진행성</span></li>
+          </ol>
+        </div>
+        <div class="stage">
+          <h3>제5부 · 신뢰와 현재</h3>
+          <ol start="14">
+            <li><a href="ch14-trust.html">검증과 최적성</a> <span>— 검사기의 분리, translation validation, 하한과 정확한 탐색</span></li>
             <li><a href="ch15-sota.html">공개 구현과 연구 지도</a> <span>— 스케줄러 코드를 읽는 법, 구현 지도, 연구 지도, 열린 문제</span></li>
           </ol>
         </div>
@@ -272,7 +281,7 @@
           <h3>부록</h3>
           <ol type="A">
             <li value="1"><a href="apA-walkthrough.html">커널 하나를 끝까지</a> <span>— 예제 ISA의 선택·시간표·물리 이름·코드 크기 계산</span></li>
-            <li value="2"><a href="ch08-regions.html">분기를 넘는 스케줄링</a> <span>— trace, superblock, hyperblock, 투기</span></li>
+            <li value="2"><a href="apB-hexagon.html">종합 실습: C에서 Hexagon packet까지</a> <span>— 공개 LLVM toolchain의 실제 출력으로 선택·스케줄·할당·packet과 검사기 확인</span></li>
           </ol>
         </div>
       </div>
@@ -290,20 +299,27 @@
           <tr><td>5</td><td><em>Compilers</em> 10.3절; Cooper·Torczon; Muchnick 17장; Müller 1993, Proebsting·Fraser 1994, Bala·Rubin 1995</td><td>LLVM <code>MachineScheduler</code>·<code>DFAPacketizer</code>, Hexagon, GCC haifa, Peano</td></tr>
           <tr><td>6</td><td><em>Compilers</em> 10.5절; Allan 외 1995 개관; Lam 1988; Rau 1994; Llosa 외 1996</td><td>LLVM <code>MachinePipeliner</code>, GCC SMS, Peano post-RA pipeliner와 solver</td></tr>
           <tr><td>7</td><td>Rau 외 1992; HPL-PD; Goodman·Hsu 1988; Castañeda Lozano·Schulte 2019 개관</td><td>LLVM 레지스터 압력 추적, Unison</td></tr>
+          <tr><td>8</td><td>Fisher 1981; Hwu 외 1993; Mahlke 외 1992; <em>Compilers</em> 10.4절; Fisher·Faraboschi·Young 8장; Hennessy·Patterson 부록 H</td><td>GCC <code>tracer</code>·<code>sched-rgn</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>TailDuplication</code>, CompCert superblock 검사기</td></tr>
+          <tr><td>9</td><td>Allan 외 1995 개관; Rau·Fisher 1993; Hennessy·Patterson 부록 H</td><td>LLVM <code>LoopUnrollAndJam</code>·<code>LoopVersioning</code>·<code>LoopAccessAnalysis</code>·<code>MachinePipeliner</code>, GCC ia64 투기</td></tr>
+          <tr><td>10</td><td>Fisher·Faraboschi·Young 4장·8장·부록 A; Ellis 1986; Özer 외 1998; Nystrom·Eichenberger 1998</td><td>GCC c6x의 side 배정, TI C6000 cross path, VEX</td></tr>
+          <tr><td>11</td><td>Fisher·Faraboschi·Young 3장·4장·8장·9장; Rau 1993(DSVLIW); HPL-PD</td><td>Hexagon new-value jump·hardware loop·duplex, GCC c6x delayed branch·hardware loop, ia64 bundling</td></tr>
           <tr><td>12</td><td>Smith 1982(decoupled access/execute); Moreau 외 VTA</td><td>MLIR-AIR·MLIR-AIE, TPU DMA, Groq TSP</td></tr>
           <tr><td>13</td><td>VTA dependency queue; TPU sync flag; Piezo</td><td>MLIR-AIE lock, MLIR-AIR token</td></tr>
           <tr><td>14</td><td>Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux 2020</td><td>Unison, Peano solver, CompCert KVX</td></tr>
-          <tr><td>15</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획, LLVM·Hexagon 종합 실습</td></tr>
+          <tr><td>15</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획</td></tr>
+          <tr><td>부록 A</td><td>4·6·7장과 3.5절의 정의(예제 ISA의 계산)</td><td>없음(예제 ISA로 구성한 계산)</td></tr>
+          <tr><td>부록 B</td><td>15.1절의 읽는 법, 6·7·14장</td><td>LLVM 21.1.8 Hexagon v60의 실제 출력</td></tr>
         </tbody>
       </table></div>
-      <p>처음 한 권을 고른다면 VLIW 쪽은 Fisher·Faraboschi·Young의 <em>Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools</em>(2005)를, 스케줄링 쪽은 Aho·Lam·Sethi·Ullman의 <em>Compilers</em> 2판 10장 "Instruction-Level Parallelism"을 권한다. 앞의 것은 VLIW를 만든 사람들이 쓴 교과서이고, 뒤의 것은 이 책 2부의 흐름(기계 모델, basic block 스케줄링, 전역 스케줄링, software pipelining)을 정식으로 다룬다. 개관 논문으로는 Rau·Fisher(1993)와 Allan 외의 "Software Pipelining"(ACM Computing Surveys, 1995), 최적화 쪽은 Castañeda Lozano·Schulte의 개관(ACM Computing Surveys, 2019)이 좋다.</p>
+      <p>처음 한 권을 고른다면 VLIW 쪽은 Fisher·Faraboschi·Young의 <em>Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools</em>(2005)를, 스케줄링 쪽은 Aho·Lam·Sethi·Ullman의 <em>Compilers</em> 2판 10장 "Instruction-Level Parallelism"을 권한다. 앞의 것은 VLIW를 만든 사람들이 쓴 교과서이고, 뒤의 것은 이 책의 2·4·5장(기계 모델, basic block 스케줄링), 8장(전역 스케줄링), 6장(software pipelining)에 해당하는 흐름을 정식으로 다룬다. 개관 논문으로는 Rau·Fisher(1993)와 Allan 외의 "Software Pipelining"(ACM Computing Surveys, 1995), 최적화 쪽은 Castañeda Lozano·Schulte의 개관(ACM Computing Surveys, 2019)이 좋다.</p>
 
       <h2 id="how">읽는 법</h2>
       <ul>
         <li>1–2장은 모든 장의 기초다. 2장의 정의와 기호(σ, ℓ, ρ, 조건 (D)·(R))를 이후 모든 장이 그대로 쓴다.</li>
-        <li>아키텍처를 검토하는 목적이면 1 → 2 → 3 → 6 → 12 → 13 → 14장, 컴파일러를 구현하는 목적이면 1장부터 순서대로, 연구 동향이 목적이면 2 → 6 → 7 → 14 → 15장을 권한다.</li>
-        <li>일반적인 VLIW 컴파일러까지 공부하려면 <a href="ch08-regions.html">8장</a>을 필수로 읽는다. 4–7장을 읽은 뒤 분기 너머로 연산을 옮길 때 필요한 제어 의존·보정 코드·투기를 이어서 본다.</li>
-        <li><a href="apA-walkthrough.html">부록 A</a>는 예제 기계에서 한 커널의 결정을 끝까지 계산한다. <a href="glossary.html">용어집</a>은 English 용어와 본문의 정의 위치를 함께 찾는 데 쓴다.</li>
+        <li>일반 VLIW 컴파일러가 목적이면 1–11장을 순서대로 읽고 14장, 15장으로 간다. 14장의 예제 14.3과 14.6절은 12–13장의 타일 예제를 쓰므로 건너뛰어도 된다.</li>
+        <li>가속기 컴파일러가 목적이면 1–7장 뒤에 12–14장과 15장을 읽는다. 12–13장은 1–7장만 전제하며, 8–11장은 필요한 주제만 골라 읽는다.</li>
+        <li>아키텍처를 검토하는 목적이면 1 → 2 → 3 → 6 → 10 → 11 → 12 → 13 → 14장, 연구 동향이 목적이면 2 → 6 → 7 → 14 → 15장을 권한다.</li>
+        <li><a href="apA-walkthrough.html">부록 A</a>는 예제 기계에서 한 커널의 결정을 끝까지 계산하며 7장까지 읽은 뒤에 본다. <a href="apB-hexagon.html">부록 B</a>는 공개 LLVM toolchain의 실제 출력으로 같은 종류의 결정을 따라가며, 6·7장과 14.2절, 15.1절을 쓰므로 15.1절까지 읽은 뒤에 본다. <a href="glossary.html">용어집</a>은 English 용어와 본문의 정의 위치를 함께 찾는 데 쓴다.</li>
         <li>컴파일러 개발자는 4장의 <a href="ch04-deps.html#ir-contract">IR과 패스의 계약</a>, 7장의 <a href="ch07-registers.html#operand-constraints">피연산자 제약</a>, 14장의 <a href="ch14-trust.html#regression-workflow">실패 조건과 검사 선택</a>를 연결해 읽는다. <a href="apB-hexagon.html">부록 B의 종합 실습</a>에서 C부터 최종 packet까지 값을 추적하고, MIR을 의도적으로 손상해 검사기가 거부하는지 확인한다.</li>
         <li>각 장은 개요와 핵심 질문으로 시작해, 번호 붙은 정의·성질·예제·그림으로 진행한다. "곁가지"는 건너뛰어도 흐름이 끊기지 않는다.</li>
         <li>본문 중간의 연습 문제는 장 끝에 풀이가 있다. 장 끝 연습문제는 ★부터 ★★★까지 난이도를 표시했다.</li>

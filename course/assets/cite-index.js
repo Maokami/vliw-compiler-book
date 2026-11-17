@@ -169,7 +169,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "schlansker2000": [
@@ -201,7 +201,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "norrie2020": [
@@ -549,7 +549,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "fisher1981": [
@@ -583,7 +583,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "dehnert1989": [
@@ -605,7 +605,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "anu-register-file": [
@@ -863,7 +863,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "killian1991": [
@@ -2209,42 +2209,42 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "patterson1980": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "intel-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "amd-x2-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "nvidia-cuda-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "jouppi2017-tpu": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ]
 }; })(typeof window !== 'undefined' ? window : this);
