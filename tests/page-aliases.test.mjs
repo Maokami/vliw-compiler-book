@@ -55,6 +55,7 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
       '/course/apC%2Dregions.html': '/course/apC-regions.html' };
     const threadIds = async page => (await get('/api/threads?page=' + page)).threads.map(t => t.id);
     const historyOf = async page => (await get('/api/content/history?page=' + page)).versions.map(v => [v.source_commit, v.page]);
+    let response;
 
     // Edition 1 uses the old names; a reader note and reply are stored under the old name.
     await publish(1, before);
@@ -78,12 +79,16 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
     // A malformed %-escape names no page: 404, not a server error.
     for (const path of ['/course/ch08%2-tiles.html', '/course/%E0%A4%A.html', '/editions/' + commit(1) + '/course/ch08%-tiles.html'])
       assert.equal((await req(path)).status, 404, path);
+    // The path is decoded once: %252D becomes the literal name "ch08%2Dtiles.html", which no file has.
+    const twice = '/course/ch08%252Dtiles.html';
+    response = await req(twice);
+    assert.deepEqual([response.status, response.headers.get('Location')], [404, null], twice + ' is decoded once, before the switch');
 
     // Edition 2 renames the files. Old URLs move; archived URLs keep their names.
     // The redirect comes before the asset lookup, so an old file still embedded
     // in a Worker built before the switch is not served.
     await publish(2, after);
-    let response = await req('/course/ch08-tiles.html');
+    response = await req('/course/ch08-tiles.html');
     assert.equal(response.status, 301);
     assert.equal(response.headers.get('Location'), origin + '/course/ch12-tiles.html');
     assert.equal(response.headers.get('Cache-Control'), 'no-store', 'A revert must be able to undo the redirect.');
@@ -92,6 +97,11 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
     for (const [path, to] of [['/course/ch08%2Dtiles.html', 'ch12-tiles.html'], ['/course/ch08-tiles%2Ehtml', 'ch12-tiles.html'], ['/course/apC%2Dregions.html', 'ch08-regions.html']]) {
       response = await req(path);
       assert.deepEqual([response.status, response.headers.get('Location'), response.headers.get('Cache-Control')], [301, origin + '/course/' + to, 'no-store'], path);
+    }
+    // Decoding twice would read ch08-tiles.html and redirect; decoded once the name is ch08%2Dtiles, so no move and no file.
+    for (const path of [twice, '/editions/' + commit(1) + twice]) {
+      response = await req(path);
+      assert.deepEqual([response.status, response.headers.get('Location')], [404, null], path + ' is decoded once, after the switch');
     }
     response = await req('/course/ch11-sota.html', { method: 'HEAD' });
     assert.deepEqual([response.status, response.headers.get('Location')], [301, origin + '/course/ch15-sota.html']);
