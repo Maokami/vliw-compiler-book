@@ -170,10 +170,14 @@ export function makeHandler({ githubFetch = fetch, githubReport, aliases = PAGE_
       }
       if (!['GET', 'HEAD'].includes(request.method)) problem('허용되지 않은 요청입니다.', 405);
       if (path === '/' || path === '/course') return Response.redirect(url.origin + '/course/', 302);
+      // Decoded once: the rename check and the asset lookup must see the same
+      // name, or /course/ch08%2Dtiles.html would skip the redirect and serve an
+      // old file still embedded in the Worker. Malformed %-escapes find no page.
+      let decoded; try { decoded = decodeURIComponent(path); } catch { problem('페이지를 찾을 수 없습니다.', 404); }
       // Old chapter URLs follow a rename once the published edition has the new
       // file. Not cached, so a revert can send readers back. The browser keeps
       // the #fragment; archived /editions/ URLs keep their own file names.
-      const named = /^\/course\/([\w-]+)(?:\.html)?$/.exec(path);
+      const named = /^\/course\/([\w-]+)(?:\.html)?$/.exec(decoded);
       const moved = named && await movedPage(named[1] + '.html', book.pages, env.DB, aliases);
       if (moved) return new Response(null, { status: 301, headers: { Location: url.origin + '/course/' + moved + url.search, 'Cache-Control': 'no-store' } });
       const archived = /^\/editions\/([a-f0-9]{40})(\/course(?:\/.*)?)$/.exec(path);
@@ -183,7 +187,8 @@ export function makeHandler({ githubFetch = fetch, githubReport, aliases = PAGE_
         servedAssets = edition.assets; archiveTime = edition.published_at;
         if (archived[2] === '/course') return Response.redirect(url.origin + '/editions/' + archived[1] + '/course/', 302);
       }
-      let key = decodeURIComponent(archived ? archived[2] : path); if (key.endsWith('/')) key += 'index.html';
+      // The matched /editions/<sha> prefix has no %-escapes, so it is the same in `decoded`.
+      let key = archived ? decoded.slice(('/editions/' + archived[1]).length) : decoded; if (key.endsWith('/')) key += 'index.html';
       if (!(key in servedAssets) && !key.split('/').at(-1).includes('.')) key += '.html';
       if (!(key in servedAssets)) problem('페이지를 찾을 수 없습니다.', 404);
       const ext = key.split('.').at(-1), type = { html: 'text/html', js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', json: 'application/json', py: 'text/plain', md: 'text/plain' }[ext] || 'text/plain';

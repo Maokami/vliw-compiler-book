@@ -48,8 +48,11 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
       const response = await req('/api/content/publish', { method: 'POST', body: { source_commit: commit(n), sequence: n, revision: rev(n), pages: ['index.html', ...Object.keys(chapters)], assets } });
       assert.equal(response.status, 200, await response.text());
     };
-    const before = { 'ch01-ilp.html': '1장', 'ch08-tiles.html': '8장 타일', 'ch11-sota.html': '11장 현황' };
-    const after = { 'ch01-ilp.html': '1장', 'ch12-tiles.html': '12장 타일', 'ch15-sota.html': '15장 현황' };
+    const before = { 'ch01-ilp.html': '1장', 'ch08-tiles.html': '8장 타일', 'ch11-sota.html': '11장 현황', 'apC-regions.html': '부록 C 영역' };
+    const after = { 'ch01-ilp.html': '1장', 'ch12-tiles.html': '12장 타일', 'ch15-sota.html': '15장 현황', 'ch08-regions.html': '8장 영역' };
+    // Percent-encoded spellings of old names, and the plain URL each one means.
+    const encoded = { '/course/ch08%2Dtiles.html': '/course/ch08-tiles.html', '/course/ch08-tiles%2Ehtml': '/course/ch08-tiles.html',
+      '/course/apC%2Dregions.html': '/course/apC-regions.html' };
     const threadIds = async page => (await get('/api/threads?page=' + page)).threads.map(t => t.id);
     const historyOf = async page => (await get('/api/content/history?page=' + page)).versions.map(v => [v.source_commit, v.page]);
 
@@ -62,12 +65,19 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
     // Before the switch the alias table must not change any response.
     for (const path of ['/course/ch08-tiles.html', '/course/ch12-tiles.html', '/course/ch12-tiles', '/course/ch15-sota.html', '/api/threads?page=ch08-tiles.html', '/api/threads?page=ch12-tiles.html',
       '/api/content/history?page=ch08-tiles.html', '/api/content/history?page=ch12-tiles.html', '/api/content/original?page=ch08-tiles.html&revision=' + rev(1),
-      '/api/content/version?page=ch08-tiles.html&version=' + commit(1), '/api/content/version?page=ch12-tiles.html&version=' + commit(1)]) {
+      '/api/content/version?page=ch08-tiles.html&version=' + commit(1), '/api/content/version?page=ch12-tiles.html&version=' + commit(1), ...Object.keys(encoded)]) {
       const [a, b] = [await req(path), await req(path, { handler: plain })];
       assert.deepEqual([a.status, a.headers.get('Location'), await a.text()], [b.status, b.headers.get('Location'), await b.text()], path);
     }
     assert.equal((await req('/course/ch08-tiles.html')).status, 200);
     assert.equal((await req('/course/ch12-tiles.html')).headers.get('Location'), null);
+    for (const [path, plainPath] of Object.entries(encoded)) {
+      const [a, b] = [await req(path), await req(plainPath)];
+      assert.deepEqual([a.status, a.headers.get('Location'), await a.text()], [200, null, await b.text()], path + ' serves the page its plain URL serves.');
+    }
+    // A malformed %-escape names no page: 404, not a server error.
+    for (const path of ['/course/ch08%2-tiles.html', '/course/%E0%A4%A.html', '/editions/' + commit(1) + '/course/ch08%-tiles.html'])
+      assert.equal((await req(path)).status, 404, path);
 
     // Edition 2 renames the files. Old URLs move; archived URLs keep their names.
     // The redirect comes before the asset lookup, so an old file still embedded
@@ -78,6 +88,11 @@ test('renamed chapters keep notes, edition history and old URLs; nothing changes
     assert.equal(response.headers.get('Location'), origin + '/course/ch12-tiles.html');
     assert.equal(response.headers.get('Cache-Control'), 'no-store', 'A revert must be able to undo the redirect.');
     assert.equal((await req('/course/ch08-tiles?note=old-note')).headers.get('Location'), origin + '/course/ch12-tiles.html?note=old-note');
+    // Encoding the old name does not skip the redirect and reach its embedded file.
+    for (const [path, to] of [['/course/ch08%2Dtiles.html', 'ch12-tiles.html'], ['/course/ch08-tiles%2Ehtml', 'ch12-tiles.html'], ['/course/apC%2Dregions.html', 'ch08-regions.html']]) {
+      response = await req(path);
+      assert.deepEqual([response.status, response.headers.get('Location'), response.headers.get('Cache-Control')], [301, origin + '/course/' + to, 'no-store'], path);
+    }
     response = await req('/course/ch11-sota.html', { method: 'HEAD' });
     assert.deepEqual([response.status, response.headers.get('Location')], [301, origin + '/course/ch15-sota.html']);
     assert.match(await (await req('/course/ch12-tiles.html')).text(), /12장 타일/);
