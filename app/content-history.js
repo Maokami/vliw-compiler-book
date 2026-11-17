@@ -1,3 +1,4 @@
+import { PAGE_ALIASES, pageNames } from './page-aliases.js';
 const SHA = /^[a-f0-9]{40}$/;
 const REVISION = /^[a-f0-9]{64}$/;
 const PAGE = /^[A-Za-z0-9_-]+\.html$/;
@@ -62,10 +63,12 @@ export async function loadEdition(env, commit) {
   if (!object) fail('게시본을 불러올 수 없습니다.', 503);
   return { ...await object.json(), published_at: row.published_at };
 }
-export async function historyAPI(request, env, book) {
+export async function historyAPI(request, env, book, aliases = PAGE_ALIASES) {
   const path = new URL(request.url).pathname;
   if (request.method !== 'GET' || !['/api/content/history', '/api/content/version', '/api/content/original'].includes(path)) return null;
   if (!env.DB || !env.BUCKET) return Response.json({ versions: [], ready: false });
+  // A renamed chapter reads the rows and archived assets of its earlier names.
+  const names = page => pageNames(page, book.pages, env.DB, aliases), marks = list => list.map(() => '?').join(',');
   if (path === '/api/content/history') {
     const p = params(request, ['page', 'before', 'at', 'revision']);
     if (p.has('at') && !SHA.test(p.get('at'))) fail('판을 확인해 주세요.');
@@ -78,13 +81,16 @@ export async function historyAPI(request, env, book) {
     }
     // Keep every published snapshot, but omit CSS/server-only and other-chapter
     // releases from this chapter's list. A revert remains a new visible event.
+    // Each row keeps the file name of its edition; one row per edition is read.
+    const pages = await names(p.get('page'));
     const rows = (await env.DB.prepare(`${EDITIONS}, versions AS (
       SELECT v.page,v.content_hash,v.title,v.summary,v.feedback_json,r.source_commit,r.revision,r.sequence,r.published_at,r.edition_number,
       LAG(v.content_hash) OVER (ORDER BY r.sequence,r.source_commit) AS previous_hash
-      FROM content_page_versions v JOIN editions r USING(source_commit) WHERE v.page=?
+      FROM (SELECT *, ROW_NUMBER() OVER (PARTITION BY source_commit ORDER BY page<>?, page) AS pick FROM content_page_versions WHERE page IN (${marks(pages)})) v
+      JOIN editions r USING(source_commit) WHERE v.pick=1
     ) SELECT * FROM versions WHERE (previous_hash IS NULL OR previous_hash<>content_hash)
       AND (sequence<? OR (sequence=? AND source_commit<?)) ORDER BY sequence DESC,source_commit DESC LIMIT 21`)
-      .bind(p.get('page'), before[0], before[0], before[1]).all()).results;
+      .bind(p.get('page'), ...pages, before[0], before[0], before[1]).all()).results;
     const versions = rows.slice(0, 20).map(({ feedback_json, ...row }) => ({ ...row, feedback: JSON.parse(feedback_json) })), last = versions.at(-1);
     const viewedCommit = p.has('revision') ? (await env.DB.prepare('SELECT source_commit FROM content_releases WHERE revision=? ORDER BY sequence DESC,source_commit DESC LIMIT 1').bind(p.get('revision')).first())?.source_commit || '' : p.get('at') || book.source_commit || '';
     const numbers = (await env.DB.prepare(EDITIONS + ' SELECT source_commit,edition_number FROM editions WHERE source_commit IN (?,?)')
@@ -100,11 +106,14 @@ export async function historyAPI(request, env, book) {
     const p = params(request, ['page', 'revision']);
     if (!REVISION.test(p.get('revision') || '')) fail('판을 확인해 주세요.');
     const row = await env.DB.prepare('SELECT source_commit FROM content_releases WHERE revision=? ORDER BY sequence DESC LIMIT 1').bind(p.get('revision')).first();
-    return Response.json({ url: row ? '/editions/' + row.source_commit + '/course/' + p.get('page') : null });
+    // Archived URLs use the file name that edition published.
+    const pages = await names(p.get('page'));
+    const stored = row && pages.length > 1 ? await env.DB.prepare(`SELECT page FROM content_page_versions WHERE source_commit=? AND page IN (${marks(pages)}) ORDER BY page<>?, page LIMIT 1`).bind(row.source_commit, ...pages, p.get('page')).first() : null;
+    return Response.json({ url: row ? '/editions/' + row.source_commit + '/course/' + (stored?.page || p.get('page')) : null });
   }
   const p = params(request, ['page', 'version']);
   const edition = await loadEdition(env, p.get('version') || '');
-  const article = articleOf(edition.assets['/course/' + p.get('page')]);
+  const article = (await names(p.get('page'))).map(page => articleOf(edition.assets['/course/' + page])).find(Boolean);
   if (!article) fail('이 판에는 해당 장이 없습니다.', 404);
   return Response.json({ source_commit: edition.source_commit, revision: edition.revision, published_at: edition.published_at, article });
 }
