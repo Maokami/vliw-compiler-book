@@ -35,6 +35,7 @@
 }</code></pre>
       <p>몸체는 블록 넷이 된다. B0는 load, 다음 index 계산 k = i + 1, 비교 p = v &gt; 0, 분기 br !p를 갖는다. B1은 곱셈, B2는 덧셈, B3는 store 하나다. 기계는 예제 기계(표 1.1)에 다음을 더한다.</p>
       <ul>
+        <li>결과는 예제 기계의 규칙(3.4절)대로 발행 뒤 정확히 지연만큼 지나 기록된다(EQ 모델, 정의 3.6). 부록 A의 A.1절이 둔 LEQ 가정은 쓰지 않는다.</li>
         <li>분기 slot BR이 하나 있다. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 목적지 블록을 실행하며, delay slot은 없다.</li>
         <li>비교는 ADD slot을 쓰고 지연은 1이다.</li>
         <li>루프 종료 검사와 back-edge 분기는 BR slot의 비교·분기 연산 하나로 처리한다고 보고, 블록 사이의 무조건 분기와 함께 cycle과 slot과 연산 수를 셀 때 뺀다. 무조건 분기는 BR slot에 들어가므로 cycle 수를 바꾸지 않는다.</li>
@@ -60,7 +61,7 @@
       <p>칸이 비는 이유는 블록 안에 서로 독립인 연산이 거의 없기 때문이다. 곱셈은 cycle 2에 v가 준비되었는데도 분기가 끝나는 cycle 4까지 기다린다. 의존성 그래프만 보면 이 경로의 임계 경로는 load → 곱셈 → store의 2 + 3 + 1 = 6이므로, 2 cycle은 블록 경계가 만든 손실이다. Aho 외는 블록 사이로 연산을 옮기는 전역 스케줄링이 지켜야 할 조건을 둘로 적는다. 원래 프로그램의 모든 연산이 실행되어야 하고, 투기로 더 실행한 연산은 원하지 않는 부작용을 내지 않아야 한다<cite data-ref="aho2006" data-loc="10.4절"></cite>. 이 부록의 기법들은 이 두 조건을 서로 다른 방법으로 지킨다.</p>
 
       <h2 id="trace"><span class="sec">B.2</span>Trace scheduling과 보정 코드</h2>
-      <p>B.1절의 손실 2 cycle은 곱셈이 블록 경계를 넘어 위로 갈 수 없어서 생겼다. 가장 직접적인 해결은 경계를 무시하고 자주 실행되는 경로를 통째로 스케줄하는 것이다. Fisher의 trace scheduling은 profile에서 자주 실행되는 경로 하나를 골라 블록 하나처럼 스케줄한다<cite data-ref="fisher1981"></cite>.</p>
+      <p>B.1절의 손실 2 cycle은 곱셈이 블록 경계를 넘어 위로 갈 수 없어서 생겼다. 가장 직접적인 해결은 경계를 무시하고 자주 실행되는 경로를 통째로 스케줄하는 것이다. Fisher의 <strong>trace scheduling</strong>은 profile에서 자주 실행되는 경로 하나를 골라 블록 하나처럼 스케줄한다<cite data-ref="fisher1981"></cite>.</p>
       <div class="def"><span class="head">정의 B.1 (trace, split, join)</span>
         <p>trace는 제어 흐름 그래프에서 고른, 루프를 포함하지 않는 블록의 경로이며, trace의 마지막 블록이 아닌 블록에서 trace 밖으로 나가는 분기를 split(측면 출구, side exit), trace 밖의 경로가 trace의 첫 블록이 아닌 블록으로 들어오는 지점을 join(측면 입구, side entrance)이라 한다.</p>
       </div>
@@ -68,7 +69,7 @@
         <p>trace를 한 블록으로 스케줄하며 연산이 split이나 join을 넘어 움직였을 때, trace 밖 경로의 의미를 원래대로 되돌리기 위해 trace 밖에 넣는 연산을 보정 코드라 한다.</p>
       </div>
       <div class="example"><span class="head">예제 B.2 (trace B0→B1→B3)</span>
-        <p>trace를 한 블록으로 보면 곱셈은 v가 준비되는 cycle 2에 발행할 수 있다. 분기(cycle 3)보다 앞이므로, 곱셈은 이제 B2로 가는 반복에서도 실행된다. 분기 위로 연산을 올리는 이 이동이 투기(speculation)다. store는 곱셈의 결과가 기록되는 cycle 5에 둔다(표 B.2). trace 경로는 6 cycle로 임계 경로와 같아졌다. 대가로 두 군데를 고쳐야 한다.</p>
+        <p>trace를 한 블록으로 보면 곱셈은 v가 준비되는 cycle 2에 발행할 수 있다. 분기(cycle 3)보다 앞이므로, 곱셈은 이제 B2로 가는 반복에서도 실행된다. 분기 위로 연산을 올리는 이 이동이 <strong>투기(speculation)</strong>다. store는 곱셈의 결과가 기록되는 cycle 5에 둔다(표 B.2). trace 경로는 6 cycle로 임계 경로와 같아졌다. 대가로 두 군데를 고쳐야 한다.</p>
         <p>첫째, 곱셈의 목적지를 바꾼다. 결과가 발행 즉시 기록되는 기계라면 곱셈이 w에 써도 B2가 나중에 덮어쓰므로 문제가 없다. 노출 파이프라인에서는 투기한 곱셈의 쓰기가 cycle 5에 떨어지고, B2 쪽 덧셈도 cycle 5에 w에 쓰므로 두 쓰기가 부딪힌다. 그래서 곱셈은 새 레지스터 t에 쓴다. 고전적인 조건, 곧 분기가 trace를 떠날 때 목적지가 trace 밖 경로에서 쓰이기 전에 다시 정의된다는 조건<cite data-ref="hwu1993" data-loc="§3.4 Restriction 1"></cite>은 여기서도 성립한다. w는 B2에서 다시 정의되기 때문이다. 노출 파이프라인에서는 이것만으로 부족하고, trace 밖 코드의 같은 목적지에 대한 쓰기가 투기한 연산의 기록 cycle과 같거나 그보다 이른 cycle에 기록되지 않는다는 조건을 더해야 한다. 예제에서는 B2′의 덧셈이 cycle 5에 기록되어 둘째 조건이 깨진다.</p>
         <p>둘째, store를 B2 쪽에 복사한다. 원래 B2는 B3로 합류해 store를 함께 썼다. B2가 trace의 cycle 5로 다시 들어오려면 store가 읽는 t에 자기 결과를 넣어야 하는데, 투기한 곱셈이 cycle 5에 t에 쓰므로 또 부딪힌다. join을 포기하고 store를 B2′ 끝에 복사하는 것이 가장 간단하다. B2′ 경로도 cycle 4에 덧셈, 5에 store로 6 cycle이다.</p>
         <p>두 경로가 모두 6 cycle이므로 기대값은 6.0으로, 블록 단위의 7.8보다 1.8 cycle 짧다. 연산 수는 load, k, 비교, 분기, 곱셈, 덧셈, store의 7개에서 store 사본 하나가 늘어 8개다.</p>
@@ -86,13 +87,13 @@
         </tbody>
       </table></div>
       <p>두 수정은 모두 노출 파이프라인에서 생긴 것이다. 투기한 연산은 분기가 trace를 떠난 뒤에도 실행 중이고, 그 쓰기는 trace 밖 코드의 시간축 위에 떨어진다. 3장의 기록 대기 중인 쓰기가 블록 경계를 넘어온 것이다.</p>
-      <p>예제의 두 수정은 일반 규칙의 두 경우다. 연산이 split이나 join을 어느 방향으로 넘었는지에 따라 보정이 정해진다(표 B.3). 곱셈을 올린 것은 첫째 행이다. store의 사본은 join을 trace 끝, 곧 store 아래로 내린 결과다. join을 내리면 store가 join 위에 놓이므로 B2에서 들어오는 경로가 store를 거치지 않게 되고, 셋째 행에 따라 그 경로 끝에 사본을 넣은 것이다. 넷째 행의 처리와 같은 모양이다.</p>
+      <p>예제의 두 수정은 일반 규칙의 두 경우다. 연산이 split이나 join을 어느 방향으로 넘었는지에 따라 보정이 정해진다(표 B.3). 곱셈을 올린 것은 첫째 행이다. store의 사본은 join을 trace 끝, 곧 store 아래로 내린 결과다. join을 내리면 store가 join 위에 놓이므로 B2에서 들어오는 경로가 store를 거치지 않게 되고, 셋째 행에 따라 그 경로 끝에 사본을 넣은 것이다. join을 옮기고 그 사이를 복사하는 방식은 넷째 행에서도 쓴다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 B.3 연산의 이동과 보정</caption>
         <thead><tr><th>이동</th><th>trace 밖 경로에 생기는 일</th><th>보정</th></tr></thead>
         <tbody>
           <tr><td>split 아래에서 위로(투기)</td><td>원래 실행하지 않던 연산을 실행한다</td><td>사본은 없다. 목적지가 trace 밖 경로에서 죽어 있어야 하고, 노출 파이프라인에서는 trace 밖의 같은 목적지에 대한 쓰기가 투기한 연산의 기록 cycle 이전이나 그 cycle에 기록되지 않아야 한다(아니면 이름 바꾸기). 예외와 부작용이 없어야 한다</td></tr>
-          <tr><td>split 위에서 아래로</td><td>실행해야 할 연산이 빠진다</td><td>trace 밖으로 나가는 edge에 사본을 넣는다</td></tr>
+          <tr><td>split 위에서 아래로</td><td>실행해야 할 연산이 빠진다</td><td>목적지가 trace 밖 경로에서 살아 있거나 예외·부작용이 있을 수 있으면 trace 밖으로 나가는 edge에 사본을 넣는다</td></tr>
           <tr><td>join 아래에서 위로</td><td>join으로 들어오는 경로가 그 연산을 거치지 않는다</td><td>join으로 들어오는 경로의 끝에 사본을 넣는다</td></tr>
           <tr><td>join 위에서 아래로</td><td>join으로 들어온 경로도 그 연산을 실행한다</td><td>장부가 복잡해 피하는 경우가 많다. 허용하려면 join을 그 연산 아래로 옮기고 그 사이를 들어오는 경로에 복사한다<cite data-ref="hwu1993" data-loc="Fig. 1(a)"></cite></td></tr>
         </tbody>
@@ -149,7 +150,7 @@
       </figure>
 
       <h2 id="predication"><span class="sec">B.4</span>술어 실행과 hyperblock</h2>
-      <p>trace와 superblock은 분기를 남긴다. 분기가 남은 몸체는 6장의 modulo scheduling이 가정하는 "블록 하나인 몸체"가 아니므로, 루프에서는 반복을 겹치기 어렵다. 분기를 아예 없애는 방법도 있다. 비교 결과를 술어(predicate) 레지스터 p에 두고, 각 경로의 연산에 "p가 참일 때만 효과를 낸다"는 조건을 붙인다.</p>
+      <p>trace와 superblock은 분기를 남긴다. 분기가 남은 몸체는 6장의 modulo scheduling이 가정하는 "블록 하나인 몸체"가 아니므로, 루프에서는 반복을 겹치기 어렵다. 분기를 아예 없애는 방법도 있다. 비교 결과를 <strong>술어(predicate)</strong> 레지스터 p에 두고, 각 경로의 연산에 "p가 참일 때만 효과를 낸다"는 조건을 붙인다.</p>
       <div class="def"><span class="head">정의 B.4 (술어 실행, predication)</span>
         <p>술어 실행은 연산이 1-bit 술어를 입력으로 받아, 술어가 참이면 보통대로 실행하고 거짓이면 실행을 무효화(nullify)하는 방식이다.</p>
       </div>
@@ -160,7 +161,7 @@
       <p>Mahlke 외는 어느 블록을 합칠지를 실행 빈도, 크기, 그리고 호출이나 주소를 알 수 없는 메모리 접근 같은 위험한 명령이 있는지를 보고 고른다<cite data-ref="mahlke1992" data-loc="§3"></cite>.</p>
       <div class="example"><span class="head">예제 B.4 (if-conversion)</span>
         <p>술어를 다른 피연산자처럼 발행 cycle에 읽는다고 하자. 두 술어 연산은 p가 기록되는 cycle 3 이후에만 발행할 수 있다. 덧셈은 cycle 4에, 곱셈은 6에 w에 쓰고, store는 늦은 쪽인 곱셈을 기다려 cycle 6에 발행된다. 두 경로 모두 7 cycle이다(표 B.4). 블록 단위의 7.8보다 짧고 trace의 6.0보다 길다.</p>
-        <p>7은 "연산 둘에만 술어를 붙이고 store 하나를 함께 쓰는" 이 변환의 길이다. 곱셈 t = v · a(cycle 2)와 덧셈 u = v + b(cycle 3, cycle 2의 ADD는 비교가 쓴다)를 술어 없이 투기하고, store를 (!p) y[i] = u(cycle 4)와 (p) y[i] = t(cycle 5) 둘로 나누면, 술어를 발행 때 읽어도 6 cycle이다. 이렇게 술어를 떼어 내는 것을 predicate promotion이라 한다. 대신 반복당 ST 수요가 2로 는다.</p>
+        <p>7은 "연산 둘에만 술어를 붙이고 store 하나를 함께 쓰는" 이 변환의 길이다. 곱셈 t = v · a(cycle 2)와 덧셈 u = v + b(cycle 3, cycle 2의 ADD는 비교가 쓴다)를 술어 없이 투기하고, store를 (!p) y[i] = u(cycle 4)와 (p) y[i] = t(cycle 5) 둘로 나누면, 술어를 발행 때 읽어도 6 cycle이다. 이렇게 술어를 떼어 내는 것을 <strong>predicate promotion</strong>이라 한다. 대신 반복당 ST 수요가 2로 는다.</p>
       </div>
       <div class="tbl-wrap"><table class="sched">
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem;font-family:var(--font)">표 B.4 if-conversion한 몸체 (술어를 발행 때 읽음)</caption>
@@ -198,12 +199,12 @@
       <div class="def"><span class="head">정의 B.6 (제어 투기와 데이터 투기, control/data speculation)</span>
         <p>연산이 정상 흐름에서 실행될지 결정되기 전에 그 연산을 실행하는 것을 제어 투기(control speculation), 틀릴 수 있는 피연산자로 연산을 실행하는 것을 데이터 투기(data speculation)라 한다.</p>
       </div>
-      <p>두 경우 모두 핵심 문제는 예외다. HPL-PD는 예외의 발생(generation)과 알림(signaling)을 나눈다. 발생은 예외 조건을 감지하고 기록하는 것이고, 알림은 그 연산이 원래 프로그램에서도 실행되었을 것임이 확인된 뒤 처리기를 부르는 것이다. 투기한 연산은 예외를 발생시키되 알리지 않고, 목적지 레지스터의 투기 tag bit를 켠다. tag는 그 값을 쓰는 투기 연산을 따라 전파되고, 투기하지 않은 연산이 tag가 켜진 값을 읽으면 그때 예외를 알린다<cite data-ref="hplpd2000" data-loc="§3.4, 표 1"></cite>. Aho 외는 같은 장치를 poison bit라 부른다<cite data-ref="aho2006" data-loc="10.2.6절"></cite>.</p>
+      <p>두 경우 모두 핵심 문제는 예외다. HPL-PD는 예외의 <strong>발생(generation)</strong>과 <strong>알림(signaling)</strong>을 나눈다. 발생은 예외 조건을 감지하고 기록하는 것이고, 알림은 그 연산이 원래 프로그램에서도 실행되었을 것임이 확인된 뒤 처리기를 부르는 것이다. 투기한 연산은 예외를 발생시키되 알리지 않고, 목적지 레지스터의 투기 tag bit를 켠다. tag는 그 값을 쓰는 투기 연산을 따라 전파되고, 투기하지 않은 연산이 tag가 켜진 값을 읽으면 그때 예외를 알린다<cite data-ref="hplpd2000" data-loc="§3.4, 표 1"></cite>. Aho 외는 같은 장치를 <strong>poison bit</strong>라 부른다<cite data-ref="aho2006" data-loc="10.2.6절"></cite>.</p>
       <div class="example"><span class="head">예제 B.5 (null 검사 위로 올린 load)</span>
         <p><code>if (ptr != 0) x = *ptr;</code>에서 <code>*ptr</code>를 분기 앞으로 올리면, ptr가 null인 실행에서 원래 프로그램에 없던 fault가 생긴다<cite data-ref="aho2006" data-loc="예제 10.5"></cite>. 값이 결국 쓰이지 않더라도 fault는 이미 관찰 가능한 사건이다.</p>
-        <p>IA-64는 이 load를 연산 둘로 나눈다. 투기 load <code>ld.s</code>는 분기 위에서 실행되며, fault를 내야 할 상황이면 fault 대신 목적지 레지스터의 NaT(Not a Thing) bit를 켠다. NaT는 그 값을 쓰는 산술 연산을 따라 전파된다. 원래 load가 있던 자리에는 <code>chk.s</code>를 두어 NaT를 검사하고, 켜져 있으면 load를 투기 없이 다시 실행하는 recovery 코드로 분기한다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.4, pp.1:60–1:61"></cite><cite data-ref="chen2015" data-loc="part 7"></cite><cite data-ref="kaestner2003" data-loc="pp.16–17"></cite>. 분기가 다른 쪽으로 가면 NaT가 켜진 값은 그냥 버려진다.</p>
+        <p>IA-64는 이 load를 연산 둘로 나눈다. 투기 load <code>ld.s</code>는 분기 위에서 실행되며, fault를 내야 할 상황이면 fault 대신 목적지 레지스터의 <strong>NaT(Not a Thing)</strong> bit를 켠다. NaT는 그 값을 쓰는 산술 연산을 따라 전파된다. 원래 load가 있던 자리에는 <code>chk.s</code>를 두어 NaT를 검사하고, 켜져 있으면 load를 투기 없이 다시 실행하는 recovery 코드로 분기한다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.4, pp.1:60–1:61"></cite><cite data-ref="chen2015" data-loc="part 7"></cite><cite data-ref="kaestner2003" data-loc="pp.16–17"></cite>. 분기가 다른 쪽으로 가면 NaT가 켜진 값은 그냥 버려진다.</p>
       </div>
-      <p>데이터 투기는 4장의 메모리 의존을 실행 중에 검사하는 방법이다. <code>*q = 1; x = *ptr;</code>에서 ptr와 q가 같은 주소인지 모르면 load를 store 앞으로 옮길 수 없다. IA-64의 advanced load <code>ld.a</code>는 실행될 때 ALAT(Advanced Load Address Table)라는 하드웨어 표에 항목을 만들고, 이후 겹치는 주소에 쓰는 store가 실행되면 하드웨어가 그 항목을 지운다. 원래 자리의 <code>chk.a</code>는 항목이 남아 있으면 그대로 지나가고, 없으면 recovery 코드로 분기한다. load만 앞당기고 그 값을 쓰는 연산은 앞당기지 않았다면, recovery 없이 <code>ld.c</code>로 그 자리에서 필요할 때만 다시 읽을 수 있다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.5, pp.1:63–1:65"></cite><cite data-ref="chen2015" data-loc="part 8"></cite>. ALAT의 용량은 유한하고 교체 정책은 구현이 정하므로, 항목이 없다는 것이 곧 alias였다는 증거는 아니다<cite data-ref="itanium-sdm" data-loc="Vol. 1 Part 2 §3.5.1, p.1:157"></cite>. 투기하지 않는 것과 NaT로 예외를 미루는 것 사이에는, fault를 아예 내지 않는 load를 쓰는 선택도 있다. Hwu 외의 general percolation 모델이 이 방식이며, 대신 원래 프로그램에서 났어야 할 예외도 잃는다<cite data-ref="hwu1993" data-loc="§3.4"></cite>. NaT와 ALAT를 쓰는 두 경우 모두 하드웨어가 표시를 제공하고, 컴파일러가 검사 연산과 recovery 코드를 만든다. recovery 코드는 드물게 실행되지만 코드 크기에는 그대로 더해진다. EPIC의 투기 지원 전반은 Schlansker·Rau가 정리했다<cite data-ref="schlansker2000"></cite>.</p>
+      <p>데이터 투기는 4장의 메모리 의존을 실행 중에 검사하는 방법이다. <code>*q = 1; x = *ptr;</code>에서 ptr와 q가 같은 주소인지 모르면 load를 store 앞으로 옮길 수 없다. IA-64의 advanced load <code>ld.a</code>는 실행될 때 <strong>ALAT(Advanced Load Address Table)</strong>라는 하드웨어 표에 항목을 만들고, 이후 겹치는 주소에 쓰는 store가 실행되면 하드웨어가 그 항목을 지운다. 원래 자리의 <code>chk.a</code>는 항목이 남아 있으면 그대로 지나가고, 없으면 recovery 코드로 분기한다. load만 앞당기고 그 값을 쓰는 연산은 앞당기지 않았다면, recovery 없이 <code>ld.c</code>로 그 자리에서 필요할 때만 다시 읽을 수 있다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.5, pp.1:63–1:65"></cite><cite data-ref="chen2015" data-loc="part 8"></cite>. ALAT의 용량은 유한하고 교체 정책은 구현이 정하므로, 항목이 없다는 것이 곧 alias였다는 증거는 아니다<cite data-ref="itanium-sdm" data-loc="Vol. 1 Part 2 §3.5.1, p.1:157"></cite>. 투기하지 않는 것과 NaT로 예외를 미루는 것 사이에는, fault를 아예 내지 않는 load를 쓰는 선택도 있다. Hwu 외의 <strong>general percolation</strong> 모델이 이 방식이며, 대신 원래 프로그램에서 났어야 할 예외도 잃는다<cite data-ref="hwu1993" data-loc="§3.4"></cite>. NaT와 ALAT를 쓰는 두 경우 모두 하드웨어가 표시를 제공하고, 컴파일러가 검사 연산과 recovery 코드를 만든다. recovery 코드는 드물게 실행되지만 코드 크기에는 그대로 더해진다. EPIC의 투기 지원 전반은 Schlansker·Rau가 정리했다<cite data-ref="schlansker2000"></cite>.</p>
       <p>가속기에서는 분기 아래에 DMA 요청이 놓이는 경우가 많다. 조건부 DMA load를 분기 위로 올리면, 값이 결국 쓰이지 않더라도 표 B.6의 자원이 이미 잡힌다. DMA store는 메모리를 바꾸므로 투기할 수 없고 술어로만 다룰 수 있다. HPL-PD도 메모리 store와 분기에는 투기 판을 두지 않는다<cite data-ref="hplpd2000" data-loc="§3.4"></cite>.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 B.6 조건부 DMA를 투기할 때 잡히는 것</caption>
@@ -220,11 +221,11 @@
 
       <h2 id="code-size"><span class="sec">B.6</span>코드 크기와 hardware loop</h2>
       <p>B.2절부터 B.5절까지는 cycle 수만 셌다. 그러나 이 부록의 기법은 대부분 코드를 늘린다. 보정 코드와 tail duplication은 연산을 복사하고, IA-64식 투기는 recovery 코드를 더한다. 기본 if-conversion은 연산을 복사하지 않는 대신 두 경로를 모두 발행해 slot을 쓴다. 6장의 prologue·epilogue와 7장의 modulo variable expansion도 같은 방향이다. 범용 CPU는 큰 명령 cache로 이를 흡수하지만, 가속기의 IMEM은 작고 고정되어 있다(3.5절). IMEM에 들어가지 않는 코드는 실행할 수 없으므로 코드 크기가 스케줄의 제약이 된다.</p>
-      <p>규칙적인 코드에서 가속기들이 흔히 택하는 답은 분기를 줄이는 하드웨어다. hardware loop(zero-overhead loop)는 반복 횟수 레지스터와 루프의 시작·끝 주소를 두어, 반복마다 분기 연산과 카운터 갱신 연산을 실행하지 않게 한다. Hexagon에는 <code>loop0</code>과 <code>loop1</code> 두 개의 hardware loop가 있고, packet의 parse bit 10이 loop의 끝을 표시한다(3.5절). LLVM의 <code>HexagonHardwareLoops.cpp</code>는 횟수를 셀 수 있고 호출이 없는 루프를 찾아, 루프 앞에 <code>J2_loop0r</code> 같은 설정 연산을 넣고 끝의 비교·분기를 <code>ENDLOOP0</code>으로 바꾸며, 머리 주석은 이것이 "zero-cycle overhead"로 분기를 처리한다고 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/lib/Target/Hexagon/HexagonHardwareLoops.cpp"></cite>.</p>
+      <p>규칙적인 코드에서 가속기들이 흔히 택하는 답은 분기를 줄이는 하드웨어다. <strong>hardware loop(zero-overhead loop)</strong>는 반복 횟수 레지스터와 루프의 시작·끝 주소를 두어, 반복마다 분기 연산과 카운터 갱신 연산을 실행하지 않게 한다. Hexagon에는 <code>loop0</code>과 <code>loop1</code> 두 개의 hardware loop가 있고, packet의 parse bit 10이 loop의 끝을 표시한다(3.5절). LLVM의 <code>HexagonHardwareLoops.cpp</code>는 횟수를 셀 수 있고 호출이 없는 루프를 찾아, 루프 앞에 <code>J2_loop0r</code> 같은 설정 연산을 넣고 끝의 비교·분기를 <code>ENDLOOP0</code>으로 바꾸며, 머리 주석은 이것이 "zero-cycle overhead"로 분기를 처리한다고 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/lib/Target/Hexagon/HexagonHardwareLoops.cpp"></cite>.</p>
       <div class="example"><span class="head">예제 B.6 (hardware loop와 ResMII)</span>
         <p>예제의 k = i + 1이 루프 제어에만 쓰이고 주소는 post-increment 주소 지정이 갱신한다고 하자. hardware loop가 k를 없애면 if-conversion한 몸체의 ADD 수요는 비교와 덧셈의 2가 되고, ResMII는 3에서 2로 내려간다. 6장의 kernel-only 스케줄과 loop buffer는 같은 생각을 prologue와 epilogue까지 넓힌 것이다.</p>
       </div>
-      <p>반복 횟수가 타일 폭의 배수가 아닐 때 남는 부분(remainder)도 같은 선택을 요구한다. 나머지를 처리하는 작은 루프를 따로 두면 코드가 는다. 마지막 타일을 mask로 처리하면 코드는 늘지 않지만, mask는 lane 단위의 술어이므로 표 B.5의 질문이 그대로 돌아온다. mask된 lane이 메모리를 읽는지, 범위 밖 주소에서 fault를 내는지를 명세가 정해야 한다.</p>
+      <p>반복 횟수가 타일 폭의 배수가 아닐 때 <strong>남는 부분(remainder)</strong>도 같은 선택을 요구한다. 나머지를 처리하는 작은 루프를 따로 두면 코드가 는다. 마지막 타일을 mask로 처리하면 코드는 늘지 않지만, mask는 lane 단위의 술어이므로 표 B.5의 질문이 그대로 돌아온다. mask된 lane이 메모리를 읽는지, 범위 밖 주소에서 fault를 내는지를 명세가 정해야 한다.</p>
 
       <h2 id="verification"><span class="sec">B.7</span>분기를 넘는 스케줄을 믿는 근거</h2>
       <p>경로가 생기면 "스케줄이 원래 프로그램과 같은 일을 하는가"를 경로마다 확인해야 한다. B.1절의 두 조건, 곧 원래 연산이 모두 실행되고 투기한 연산이 부작용을 내지 않는다는 것을 스케줄러 자신이 아니라 독립된 검사기로 확인할 수 있다.</p>
@@ -244,12 +245,12 @@
 
       <h2 id="summary">요약</h2>
       <ul>
-        <li>블록 단위 스케줄은 블록 경계 때문에 임계 경로보다 길어진다. 예제에서 자주 실행되는 경로는 8 cycle, 임계 경로는 6이고 기대값은 7.8이다.</li>
+        <li>블록 단위 스케줄은 블록 경계 때문에 임계 경로보다 길어질 수 있다. 예제에서 자주 실행되는 경로는 8 cycle, 임계 경로는 6이고 기대값은 7.8이다.</li>
         <li>trace scheduling은 자주 실행되는 경로를 한 블록처럼 스케줄하고, split과 join을 넘은 연산에 보정 코드를 붙인다. 예제에서 두 경로 모두 6 cycle이 되고 연산이 하나 는다.</li>
         <li>superblock은 tail duplication으로 join을 먼저 없애, 스케줄러가 split 쪽 규칙만 지키게 한다.</li>
         <li>술어 실행은 분기를 데이터 의존으로 바꾸어 몸체를 블록 하나로 만든다. 예제에서 7 cycle, 술어를 떼어 내면 6 cycle이고, 무효화된 연산도 slot을 차지해 ResMII는 3이다. 술어가 쓰기, 메모리 접근, 예외 가운데 무엇을 막는지는 명세가 정해야 한다.</li>
         <li>투기는 예외의 발생과 알림을 나누는 하드웨어(NaT, poison bit, ALAT)와 컴파일러의 검사·recovery 코드로 안전해진다. 가속기의 DMA 투기는 유한 자원의 반납 규칙까지 필요하다.</li>
-        <li>이 기법들은 코드를 늘리므로 IMEM이 상한이 되고, hardware loop는 루프 제어 연산을 없애 자원 하한을 낮춘다.</li>
+        <li>이 기법들은 대부분 코드를 늘리므로 IMEM이 상한이 되고, hardware loop는 루프 제어 연산을 없애 자원 하한을 낮춘다.</li>
       </ul>
 
       <h2 id="notes">장 노트</h2>
@@ -268,7 +269,7 @@
         <li><span class="stars">★</span>예제 B.2에서 곱셈의 목적지를 t로 바꾸지 않고 w에 그대로 썼다면, 어느 경로의 어느 cycle에서 무엇이 틀리는가?
           <details><summary>답</summary><p>B2′ 경로에서 cycle 4의 덧셈이 w에 cycle 5에 쓰고, cycle 2에 투기한 곱셈도 cycle 5에 w에 쓴다. 같은 cycle에 같은 레지스터로 다른 두 값이 기록되어 결과가 정의되지 않으며, y[i]에 v + b가 아닌 값이 저장될 수 있다.</p></details></li>
         <li><span class="stars">★★</span><code>if (i &lt; n) s += x[i];</code>를 if-conversion하려 한다. 이 변환이 안전하려면 술어 load에 대해 명세가 무엇을 보장해야 하는가? 명세를 바꾸지 않고 안전하게 만드는 방법은?
-          <details><summary>답</summary><p>술어가 거짓일 때 메모리 접근 자체를 하지 않거나, 적어도 예외를 막아야 한다. x[n]이 할당된 영역 밖이면 접근이 fault를 낼 수 있기 때문이다. 목적지 쓰기만 막는 명세로는 안전하지 않다. 명세 대신 x를 i가 가질 수 있는 최댓값까지 padding해 접근 자체가 안전하도록 데이터 쪽 계약을 바꿀 수 있다. 셋째 방법은 주소를 고정하는 것이다. x[min(i, n − 1)]을 읽고 덧셈에만 술어를 붙이면 명세도 데이터 배치도 바꾸지 않는다.</p></details></li>
+          <details><summary>답</summary><p>술어가 거짓일 때 메모리 접근 자체를 하지 않거나, 적어도 예외를 막아야 한다. x[n]이 할당된 영역 밖이면 접근이 fault를 낼 수 있기 때문이다. 목적지 쓰기만 막는 명세로는 안전하지 않다. 명세 대신 x를 i가 가질 수 있는 최댓값까지 padding해 접근 자체가 안전하도록 데이터 쪽 계약을 바꿀 수 있다. 셋째 방법은 주소를 고정하는 것이다. n ≥ 1이 보장될 때는 x[min(i, n − 1)]을 읽고 덧셈에만 술어를 붙여, 명세도 데이터 배치도 바꾸지 않을 수 있다.</p></details></li>
         <li><span class="stars">★★</span>superblock의 tail duplication과 trace scheduling의 join 보정이 같은 코드를 만드는 예를 들고, 두 방법의 차이를 한 문장으로 말하라.</li>
         <li><span class="stars">★★</span>예제 B.4의 promotion 판(store 둘)을 modulo scheduling하면 ResMII는 얼마인가? hardware loop로 k를 없애면?
           <details><summary>답</summary><p>ADD를 k, 비교, 덧셈이 쓰고 ST를 store 둘이 쓰므로 ADD 3, ST 2, ResMII = 3이다. k를 없애면 ADD 2, ST 2로 ResMII = 2다.</p></details></li>

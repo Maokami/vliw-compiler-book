@@ -41,7 +41,7 @@
         <p>예제 기계에서 ℓ(L) = 2, ℓ(M) = 3, ℓ(A) = 1, ℓ(S) = 1이다. σ(L<sub>0</sub>) = 0이면 L<sub>0</sub>는 cycle 2에 완료되고, 정의 2.3에 따라 M<sub>0</sub>는 cycle 2에 발행할 수 있다. 같은 식으로 σ(A<sub>0</sub>) ≥ 2 + 3 = 5, σ(S<sub>0</sub>) ≥ 5 + 1 = 6이다.</p>
       </div>
       <details class="impl" id="read-first"><summary>곁가지: 읽기가 먼저인 기계에서는</summary>
-      <p>같은 cycle에서 읽기가 먼저 일어나면, cycle t에 완료된 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다.</p>
+      <p>같은 cycle에서 읽기가 먼저 일어나면, cycle t에 기록되는 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다.</p>
       </details>
 
 
@@ -245,15 +245,15 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <p>N이 작으면 성질 1.1의 하한이, N이 크면 bank가 완료 시간을 정한다. 두 접근이 다른 주소를 가리킨다는 사실과 같은 cycle에 실행할 수 있다는 사실은 다르다. 앞의 것은 의존(4장)의 문제이고 뒤의 것은 자원의 문제다. 가속기의 SRAM은 여러 bank로 나뉘어 있어서, 데이터를 어느 bank에 둘지가 스케줄 품질을 직접 바꾼다.</p>
       <div class="widget" data-widget="axpy" data-n="8" data-view="bars"></div>
       <div class="practice"><span class="head">실습 2.1</span>
-        <p>위 위젯은 막대 보기로 열려 있다. 굵은 막대는 발행부터 완료까지(지연), 그 아래 얇은 띠는 유닛 점유다. <strong>MUL latency</strong>를 5로 바꾸면 곱셈 막대만 길어지고 간격은 그대로임을, <strong>MUL 점유</strong>를 3으로 바꾸면 곱셈 사이가 벌어짐을 확인하라. <strong>x·y 같은 bank</strong>를 켜고 N을 2, 8, 12로 바꾸어 표 2.2를 재현하라.</p>
+        <p>위 위젯은 막대 보기로 열려 있다. 굵은 막대는 발행부터 완료까지(지연), 그 아래 얇은 띠는 유닛 점유다. <strong>MUL latency</strong>를 5로 바꾸면 곱셈 막대만 길어지고 간격은 그대로임을 확인하라. latency를 3으로 되돌린 뒤 <strong>MUL 점유</strong>를 3으로 바꾸면 곱셈 사이가 벌어짐을 확인하라. 점유도 1로 되돌리고 <strong>x·y 같은 bank</strong>를 켠 뒤 N을 2, 8, 12로 바꾸어 표 2.2를 재현하라.</p>
       </div>
 
 
       <h2 id="implementations"><span class="sec">2.6</span>실제 구현: 기계 모델을 적는 법</h2>
       <p>실제 컴파일러도 이 장의 정보, 곧 지연과 예약표를 대상 기계마다 적어 둔다. 적는 형식은 다르지만 담는 내용은 같다. LLVM과 GCC의 문서가 instruction이라고 부르는 것은 이 책의 연산이다. 아래에서 "명령"이라고 옮긴 말도 같은 뜻이다.</p>
       <h3 id="impl-llvm"><span class="sec">2.6.1</span>LLVM</h3>
-      <p>LLVM은 TableGen으로 두 가지 형식을 지원한다. 새 형식인 machine model은 <code>SchedMachineModel</code>에 issue width 등을 두고, 실행 자원을 <code>ProcResource</code>로 선언하며, 연산 종류마다 <code>WriteRes</code>(또는 <code>SchedWriteRes</code>)로 지연과 사용 자원을 적는다. 자원을 몇 cycle 붙잡는지는 <code>ReleaseAtCycles</code>로 적는데, <code>TargetSchedule.td</code>의 주석은 이를 "명령이 발행된 cycle을 기준으로 자원을 놓는 cycle"로 설명한다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetSchedule.td"></cite>. 이 장의 점유다. 피연산자마다 결과를 일찍 받을 수 있는 경로(bypass)는 <code>ReadAdvance</code>로 지연을 줄여 적는다. 예전 형식인 itinerary는 <code>FuncUnit</code>, <code>InstrStage</code>, <code>InstrItinData</code>, <code>Bypass</code>로 cycle별 단계를 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetItinerary.td"></cite>. 이는 정의 2.5의 예약표에 더 가깝다.</p>
-      <p>Hexagon backend는 <code>HexagonSchedule.td</code>에 slot과 기능 유닛을 선언하고, LLVM은 build 때 <code>DFAPacketizerEmitter</code>로 이 선언에서 자동기계 표를 만든다<cite data-ref="llvm-snapshot" data-loc="llvm/utils/TableGen/DFAPacketizerEmitter.cpp"></cite>. 이 표는 한 packet에 넣으려는 연산들이 slot과 유닛에 함께 들어가는지, 곧 한 cycle의 조건 (R)을 미리 계산해 둔 것이다.</p>
+      <p>LLVM은 TableGen으로 두 가지 형식을 지원한다. 새 형식인 machine model은 <code>SchedMachineModel</code>에 issue width 등을 두고, 실행 자원을 <code>ProcResource</code>로 선언하며, 연산 종류마다 <code>WriteRes</code>(또는 <code>SchedWriteRes</code>)로 지연과 사용 자원을 적는다. 자원을 놓는 cycle은 <code>ReleaseAtCycles</code>로 적는데, <code>TargetSchedule.td</code>의 주석은 이를 "명령이 발행된 cycle을 기준으로 자원을 놓는 cycle"로 설명한다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetSchedule.td"></cite>. 붙잡기 시작하는 cycle은 <code>AcquireAtCycles</code>로 따로 적을 수 있으며, 두 값 모두 발행 cycle을 기준으로 센다. <code>AcquireAtCycles</code>부터 <code>ReleaseAtCycles</code> 직전까지의 cycle이 이 장의 점유다. 피연산자마다 결과를 일찍 받을 수 있는 경로(bypass)는 <code>ReadAdvance</code>로 지연을 줄여 적는다. 예전 형식인 itinerary는 <code>FuncUnit</code>, <code>InstrStage</code>, <code>InstrItinData</code>, <code>Bypass</code>로 cycle별 단계를 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetItinerary.td"></cite>. 이는 정의 2.5의 예약표에 더 가깝다.</p>
+      <p>Hexagon backend는 <code>HexagonSchedule.td</code>에 slot과 기능 유닛을 선언하고, 연산 종류마다 쓸 수 있는 slot은 이 파일이 include하는 itinerary 파일(<code>HexagonDepIICScalar.td</code> 등)에 적는다. LLVM은 build 때 <code>DFAPacketizerEmitter</code>로 이 선언들에서 자동기계 표를 만든다<cite data-ref="llvm-snapshot" data-loc="llvm/utils/TableGen/DFAPacketizerEmitter.cpp"></cite>. 이 표는 한 packet에 넣으려는 연산들이 slot과 유닛에 함께 들어가는지, 곧 한 cycle의 조건 (R)을 미리 계산해 둔 것이다.</p>
       <h3 id="impl-gcc"><span class="sec">2.6.2</span>GCC</h3>
       <p>GCC는 기계 설명 파일(<code>.md</code>)에 <code>define_cpu_unit</code>으로 자원을, <code>define_insn_reservation</code>으로 연산 종류마다 지연과 cycle별 자원 사용을 정규식처럼 적는다. build 때 <code>genautomata</code>가 이 설명에서 자원 충돌을 판정하는 자동기계를 만든다<cite data-ref="gcc-pipeline-doc"></cite>.</p>
       <h3 id="impl-aie"><span class="sec">2.6.3</span>AMD Peano</h3>

@@ -1,17 +1,17 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "7c160071c516714fb9d7804496ea7652737549ad554858f3831653df931b9ee2",
-    "summary": "장·절의 예고를 덜어내고 주요 용어의 첫 정의를 굵게 표시했다. 같은 cycle의 읽기 규칙을 직접 서술하고, bank 조건을 겹친 실행 설명으로 옮겼다. 겹친 실행의 뜻과 N + 6 계산의 근거를 덧붙였다.",
+    "content_hash": "1e241a6609843bef14fe87ffca0cf94c1e1a84aed973110989caaaac000e88bb",
+    "summary": "예제 1.1의 결론을 이 예제의 조건(반복마다 네 유닛을 하나씩 쓰고 반복 사이 의존이 없는 경우)으로 한정했다. 1.3절의 분류 설명을 두 문단으로 나누었다.",
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "5480468c28bec73291c83ca8479f6ea33a3e51d46258cab766cc53a6a682ae3c",
-    "summary": "예제와 그림을 유지하며 예약표의 정의역·발행 전 사용량·총사용량 U를 명시했다. 점유·금지 거리 집합은 접힌 심화로, 읽기 우선 규칙과 TI 용어 차이는 곁가지로 배치했다. 완료 시간과 자원 하한의 수식을 정돈했다.",
+    "content_hash": "955561816461c54a5ad876abb976e4adea5eecb83e782419b57742a5f1797238",
+    "summary": "읽기 우선 곁가지의 '완료된 결과'를 '기록되는 결과'로 고쳐 정의 2.2와 맞추었다. 실습 2.1에 설정을 되돌리는 순서를 넣어 표 2.2가 그대로 재현되게 했다. LLVM의 AcquireAtCycles·ReleaseAtCycles가 점유 구간을 정하는 방식과 Hexagon slot 정보가 있는 파일을 보충했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "e0777db0ac9513ba4bf800baff856e83c8a0ddb73eeda53f19a7c533b7c46d66",
-    "summary": "실행 계약의 설명 순서를 정돈했다. 노출 파이프라인·인터록의 책임과 표 3.2를 명확히 하고, stall을 실행 예부터 설명했다. 성질 3.1의 증명과 구현 세부·인코딩 알고리즘을 접힌 심화로 두되 가정·결론·수치는 보존했다.",
+    "content_hash": "431b983c98cdf857bdfc50d4d4b6dba4e9daa5d52b6b14b954635bcc733eaa68",
+    "summary": "정밀한 예외를 안내하는 Hennessy·Patterson의 부록 번호를 C로 바로잡았다.",
     "feedback": []
   },
   "ch04-deps.html": {
@@ -50,8 +50,8 @@
     "feedback": []
   },
   "ch11-sota.html": {
-    "content_hash": "4c366acf40929484a6dc8fe3f5a9d4e75558ebf8b60645b1ce10e48616ac1bae",
-    "summary": "MAC 결과가 가상 레지스터에서 물리 레지스터와 최종 store까지 전달되는 과정을 연결했다. 손상 실험과 패스 회귀 테스트 절차를 모으고, LLVM 23.1.5 상세 소스 목록은 접힌 노트로 옮겼다.",
+    "content_hash": "e524d5dd6c40504577271aa48c3949a7d675ce900b7821a8210460c1bc323590",
+    "summary": "3·9·10장의 정의에 맞춰 인터록 기계의 지연 오차, 실행 계약 항목(EQ/LEQ는 시간 항목, stall 방식 추가), 성질 11.2의 대상(노출 파이프라인 EQ 기계), token·lock·완료 flag의 대응, 정적 블록의 조건, translation validation의 범위를 바로잡았다. Diospyros의 보장에 실수 의미와 선택적 검증을 밝혔다. 백엔드 단계 표를 표 11.2로 번호 매겨 이후 표 번호가 하나씩 밀렸다. 산문의 용어를 인터록·pass·target으로 통일했다.",
     "feedback": []
   },
   "index.html": {
@@ -60,18 +60,18 @@
     "feedback": []
   },
   "apB-walkthrough.html": {
-    "content_hash": "63e07c5786fe57f30f2b6b7505d47038127207a5bbf6ea5f8d1d429ad59dd5fe",
-    "summary": "수작업 스케줄 예제와 실제 백엔드의 PHI·호출 규약·후처리 비용을 구분하고 관련 절을 연결했다.",
+    "content_hash": "255d2015f350f700268e53ee1013733c5f02806098791afa83577291733a5664",
+    "summary": "연습문제 2의 답을 A.1절의 LEQ 가정에 맞춰 바로잡고, EQ 계약을 쓰려면 필요한 하드웨어 조건을 밝혔다. 4.1.1절 참조, 반복 계수의 반의존, II = 1의 레지스터 하한 근거, TI 보고서 필드 이름을 보완했다.",
     "feedback": []
   },
   "glossary.html": {
-    "content_hash": "4e4f62620b54b0644c933bbd945859513d030386fd16849a15f31855f200cd35",
-    "summary": "노출 파이프라인·인터록의 한영 표기를 통일하고 컴파일러와 하드웨어의 책임을 구분했다.",
+    "content_hash": "cd1577319e1c96151ba9805734c9272f09186c4e1137492ceadf105289a95da8",
+    "summary": "trace를 정의 B.1에 맞게 루프를 포함하지 않는 블록 경로로 고치고, hyperblock 항목에 영역 자체의 설명을 더했다.",
     "feedback": []
   },
   "apC-regions.html": {
-    "content_hash": "d022115c0f5a329188f088478b2f03019bd8c350f111a026b323110c14f3b219",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "29383f0f05712cbba0418e9b4de2745d9ba87669b81904838f3df2840654167e",
+    "summary": "기계 가정에 EQ 기록 모델을 밝히고, 요약의 일반화와 연습문제 3의 경계 조건(n ≥ 1)을 바로잡았다. 표 B.3의 사본 조건을 원전에 맞추고, 처음 설명하는 용어를 굵게 표시했다.",
     "feedback": []
   }
 }

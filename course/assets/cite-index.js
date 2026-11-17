@@ -213,7 +213,7 @@
   [
    "ch03-contract.html",
    "stall",
-   "3장 · 3.3stall의 두 의미"
+   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
   ],
   [
    "ch03-contract.html",
@@ -267,7 +267,7 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
@@ -321,7 +321,7 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
@@ -353,7 +353,7 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
@@ -665,8 +665,8 @@
   ],
   [
    "ch02-machine.html",
-   "latency",
-   "2장 · 2.1지연: 결과를 언제 읽을 수 있는가"
+   "occupancy",
+   "2장 · 2.2점유: 자원을 언제 다시 쓸 수 있는가"
   ],
   [
    "ch02-machine.html",
@@ -681,12 +681,12 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
    "stall",
-   "3장 · 3.3stall의 두 의미"
+   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
   ],
   [
    "ch03-contract.html",
@@ -946,7 +946,7 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
@@ -958,7 +958,7 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch05-list.html",
@@ -980,14 +980,14 @@
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ]
  ],
  "mips-r4000": [
   [
    "ch03-contract.html",
    "exposed",
-   "3장 · 3.2노출 파이프라인과 interlock"
+   "3장 · 3.2노출 파이프라인과 인터록"
   ],
   [
    "ch03-contract.html",
@@ -1099,6 +1099,13 @@
    "11장 · 장 노트"
   ]
  ],
+ "llvm23-legalizer": [
+  [
+   "ch04-deps.html",
+   "kinds",
+   "4장 · 4.1의존의 종류"
+  ]
+ ],
  "allen2001": [
   [
    "ch04-deps.html",
@@ -1116,6 +1123,13 @@
    "4장 · 장 노트"
   ]
  ],
+ "llvm23-properties": [
+  [
+   "ch04-deps.html",
+   "kinds",
+   "4장 · 4.1의존의 종류"
+  ]
+ ],
  "c11-n1570": [
   [
    "ch04-deps.html",
@@ -1126,6 +1140,18 @@
    "ch04-deps.html",
    "notes",
    "4장 · 장 노트"
+  ]
+ ],
+ "llvm23-langref": [
+  [
+   "ch04-deps.html",
+   "memory",
+   "4장 · 4.3메모리 의존과 alias 분석"
+  ],
+  [
+   "ch04-deps.html",
+   "loops",
+   "4장 · 4.6반복을 건너는 의존"
   ]
  ],
  "gcc-snapshot": [
@@ -1628,6 +1654,30 @@
    "7장 · 장 노트"
   ]
  ],
+ "llvm23-codegen": [
+  [
+   "ch07-registers.html",
+   "maxlive",
+   "7장 · 7.2MaxLive와 구간 할당"
+  ],
+  [
+   "ch07-registers.html",
+   "phase",
+   "7장 · 7.3스케줄과 할당의 순서"
+  ]
+ ],
+ "llvm23-mir": [
+  [
+   "ch07-registers.html",
+   "maxlive",
+   "7장 · 7.2MaxLive와 구간 할당"
+  ],
+  [
+   "ch11-sota.html",
+   "hexagon-lab",
+   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
+  ]
+ ],
  "goodman1988": [
   [
    "ch07-registers.html",
@@ -1931,6 +1981,18 @@
    "11장 · 11.5두 주 읽기 계획"
   ]
  ],
+ "llvm23-testing": [
+  [
+   "ch10-trust.html",
+   "guarantees",
+   "10장 · 10.2검사마다 다른 보장"
+  ],
+  [
+   "ch11-sota.html",
+   "hexagon-lab",
+   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
+  ]
+ ],
  "pnueli1998": [
   [
    "ch10-trust.html",
@@ -2002,6 +2064,13 @@
   ]
  ],
  "gcc-devopts": [
+  [
+   "ch11-sota.html",
+   "reading",
+   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+  ]
+ ],
+ "llvm23-hexagon": [
   [
    "ch11-sota.html",
    "reading",

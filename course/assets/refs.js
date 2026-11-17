@@ -450,7 +450,7 @@
     "llvm21-hexagon": { type: "code", authors: "LLVM Project",
       title: "LLVM 21.1.8 Hexagon backend @ 2078da43e25a4623cab2d0d60decddf709aaea28", venue: "GitHub",
       url: "https://github.com/llvm/llvm-project/tree/2078da43e25a4623cab2d0d60decddf709aaea28/llvm/lib/Target/Hexagon",
-      note: "종합 실습의 재현 버전. HexagonTargetMachine.cpp의 패스 순서, HexagonScheduleV60.td의 slot 0·1 메모리 연산과 IssueWidth 4.",
+      note: "종합 실습의 재현 버전. HexagonTargetMachine.cpp의 패스 순서, HexagonDepIICScalar.td(DepScalarItinV60)의 slot 0·1 메모리 연산, HexagonScheduleV60.td의 IssueWidth 4.",
       checked: "2026-11-14 llvmorg-21.1.8 tag의 commit 확인, v60 컴파일·MIR·remarks·assembler 실행" },
     "llvm-snapshot": { type: "code", authors: "LLVM Project",
       title: "llvm-project @ 2d75ce3c5ba88efcebe2638628dc128117762c43", venue: "GitHub", year: 2026,
