@@ -261,7 +261,7 @@
             });
             head = "출구 블록 " + b + " (분기 다음 cycle부터)";
           } else if (st.variant === "blocks") head = "블록 " + b + " (길이 " + B.length + ", 블록 안의 cycle)";
-          else head = "if-conversion한 몸체";
+          else head = "if-conversion한 본체";
           f.out.appendChild(sub(head));
           f.out.appendChild(h("div", { class: "vl-scroll" }, codeTable(B, base)));
         });

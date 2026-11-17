@@ -375,16 +375,16 @@ function nestedRegion() {
               B3: { ops: [], next: "exit" } },
     profile: { "entry>B0": 100, "B0>B1": 50, "B0>B3": 50, "B1>B2": 25, "B1>B3": 25, "B2>B3": 25, "B3>exit": 100 }, liveOut: [] };
 }
-function nestedIfConverted(predDef) {
+function nestedIfConverted(predDef, predRead) {   // predRead: "issue" (default) or "write"
   var ops = [{ id: "ld", opcode: "load", dst: "val", src: [], array: "x", index: "i" },
              { id: "cp", opcode: "cmp", dst: "p", src: ["val", 0] },
              { id: "cq", opcode: "cmp", dst: "q", src: ["a", 0], pred: { reg: "p", neg: false }, predDef: predDef },
              { id: "st", opcode: "store", dst: null, src: ["b"], array: "y", index: "i", pred: { reg: "q", neg: false } }];
-  var s = C.regionList(ops, C.regionDeps(ops, RM), RM), len = 0;
+  var s = C.regionList(ops, C.regionDeps(ops, RM, { predRead: predRead }), RM), len = 0;
   ops.forEach(function (op) { len = Math.max(len, s[op.id] + 1); });
   var cycles = []; for (var c = 0; c < len; c++) cycles.push([]);
   ops.forEach(function (op) { cycles[s[op.id]].push(op); });
-  return { starts: s, code: { entry: "IC", blocks: { IC: { cycles: cycles, length: len, next: "exit" } } } };
+  return { starts: s, code: { entry: "IC", blocks: { IC: { cycles: cycles, length: len, next: "exit" } }, predRead: predRead || "issue" } };
 }
 function nestedInputs() {   // x, a, the value q holds on entry (undefined = never written)
   return [[5, 5, undefined], [5, -1, undefined], [-2, 5, undefined], [-2, 5, 1], [5, -1, 1]].map(function (x) {
@@ -399,6 +399,16 @@ test("ch8 property 8.5, nested region: a predicate-defining op that writes false
   var p = C.regionPaths(nestedRegion(), r.code, RM, nestedInputs());
   assert.deepStrictEqual(p.paths.map(function (x) { return [x.path.join(""), x.observed.mem.y[0], x.ok]; }),
     [["B0B1B2B3", 7, true], ["B0B1B3", 0, true], ["B0B3", 0, true], ["B0B3", 0, true], ["B0B1B3", 0, true]]);
+  assert.strictEqual(p.ok, true);
+});
+test("ch8 property 8.5, nested region, guard read at write time: (p) q and the store guarded by q commit in one cycle, and every path is equal", function () {
+  // The edge cq -> st has latency l(cq) - l(st) = 0, so both issue at 3 and commit at 4. The store must read the q
+  // that (p) q commits in the same cycle (definition 2.3: writes before reads), not the value q held before.
+  var r = nestedIfConverted(true, "write");
+  assert.deepStrictEqual(r.starts, { ld: 0, cp: 2, cq: 3, st: 3 });
+  var p = C.regionPaths(nestedRegion(), r.code, RM, nestedInputs(), { predRead: "write" });
+  assert.deepStrictEqual(p.paths.map(function (x) { return [x.path.join(""), x.observed.mem.y[0], x.ok, x.undefinedGuards.length]; }),
+    [["B0B1B2B3", 7, true, 0], ["B0B1B3", 0, true, 0], ["B0B3", 0, true, 0], ["B0B3", 0, true, 0], ["B0B1B3", 0, true, 0]]);
   assert.strictEqual(p.ok, true);
 });
 test("ch8 property 8.5 counterexample: a nullified predicate-defining op leaves the stale q, and the store runs", function () {
@@ -428,6 +438,16 @@ test("ch8 if-converted loop with a hardware loop: II 2 at L0 P2 M3 A3 S6; the su
   assert.strictEqual(C.mveFactor(lt, r.ii), 2);
   var base = C.ifConvertedLoop({}), r3 = C.moduloSchedule(base, RM);
   assert.strictEqual(C.mveFactor(C.moduloLifetimes(base, RM, r3.starts, r3.ii, "eq"), r3.ii), 1);
+});
+test("ch8 example 8.7, promotion version: p lives until both stores read it, [3, 7) at II 3 and [3, 6) at II 2, so MVE 2 either way (EQ)", function () {
+  [[{ promote: true }, 3, { K: 0, L: 0, P: 2, M: 2, A: 4, Sp: 5, Sn: 6 }, [3, 7, 4]],
+   [{ promote: true, hwloop: true }, 2, { L: 0, P: 2, M: 2, A: 3, Sp: 5, Sn: 4 }, [3, 6, 3]]].forEach(function (c) {
+    var L = C.ifConvertedLoop(c[0]), r = C.moduloSchedule(L, RM), lt = C.moduloLifetimes(L, RM, r.starts, r.ii, "eq");
+    assert.deepStrictEqual([r.ii, r.starts], [c[1], c[2]]);
+    assert.deepStrictEqual(lt.filter(function (l) { return l.length > r.ii; }).map(function (l) { return [l.value, l.start, l.end, l.length]; }),
+      [["P"].concat(c[3])]);
+    assert.strictEqual(C.mveFactor(lt, r.ii), 2);
+  });
 });
 test("ch8 hyperblock block selection (Mahlke et al. §3.1): main path (B0,B1,B3) runs 90 times with 6 ops; BSV(B2) = 10/1 · 6/90 = 2/3 per unit K", function () {
   var v = C.blockSelectionValue(RC, ["B0", "B1", "B3"], "B2");

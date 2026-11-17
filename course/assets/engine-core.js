@@ -1211,7 +1211,9 @@
   }
   /* Timed execution of scheduled code (EQ, write-before-read, same-cycle double write = undefined).
    * predRead "issue": a false guard nullifies the op at issue (it still holds its slot);
-   * "write": the guard is read when the result would be written, after that cycle's unguarded writes.
+   * "write": the guard is read when the result would be written, after that cycle's unguarded writes and
+   * after the same cycle's guarded writes to the guard register itself (a guarded predicate-defining op
+   * (p) q = ... and an op guarded by q may commit in one cycle; the op reads the new q, definition 2.3).
    * predDef marks a predicate-defining op (definition 8.13): a false guard does not nullify it, it writes
    * 0 (false) instead, like HPL-PD's unconditional compare (UN).
    * Diagnostics, each of which makes regionPaths report a mismatch: conflicts (two writes to one location
@@ -1234,23 +1236,31 @@
     function commit(t) {
       var now = pending.filter(function (w) { return w.due === t; });
       pending = pending.filter(function (w) { return w.due !== t; });
-      var plain = now.filter(function (w) { return !w.pred; }), eff = plain.slice(), seen = {};
-      plain.forEach(function (w) { var k = locKey(w); put(w, has(seen, k) ? null : w.value); seen[k] = true; });
-      now.filter(function (w) { return w.pred; }).forEach(function (w) {
-        var h = holds(w.pred, t, w.op);
-        if (h === false) { if (w.predDef) eff.push(withValue(w, 0)); return; }
-        eff.push(h === null ? withValue(w, null) : w);
-      });
       var byLoc = {}, keys = [];
-      eff.forEach(function (w) {
+      function apply(w) {                // one effective write; a second write to the location makes it undefined
         var k = locKey(w);
         if (!has(byLoc, k)) { byLoc[k] = []; keys.push(k); }
         byLoc[k].push(w);
-      });
+        put(w, byLoc[k].length === 1 ? w.value : null);
+      }
+      now.filter(function (w) { return !w.pred; }).forEach(apply);
+      // Guarded writes ("write" mode): read a guard only after this cycle's guarded writes to that register.
+      var todo = now.filter(function (w) { return w.pred; });
+      while (todo.length) {
+        var ready = todo.filter(function (w) {   // no other pending write of this cycle targets w's guard
+          return !todo.some(function (u) { return u !== w && u.kind === "reg" && u.reg === w.pred.reg; });
+        });
+        if (!ready.length) ready = todo;  // guards written by each other in one cycle: no order, read the old values
+        ready.map(function (w) { return [w, holds(w.pred, t, w.op)]; }).forEach(function (x) {
+          var w = x[0], h = x[1];
+          if (h === false) { if (w.predDef) apply(withValue(w, 0)); return; }
+          apply(h === null ? withValue(w, null) : w);
+        });
+        todo = todo.filter(function (w) { return ready.indexOf(w) < 0; });
+      }
       keys.forEach(function (k) {
         var ws = byLoc[k];
         if (ws.length > 1) conflicts.push({ cycle: t, location: k.slice(2), ops: ws.map(function (w) { return w.op; }) });
-        put(ws[0], ws.length === 1 ? ws[0].value : null);
       });
     }
     while (b !== "exit") {

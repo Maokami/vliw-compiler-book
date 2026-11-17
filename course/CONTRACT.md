@@ -48,7 +48,7 @@
 
 예제 기계: issue width 4, slot LD/MUL/ADD/ST 각 1, latency load 2, mul 3, add 1, store 1, copy 1(ADD 사용). bank x→bank0, y→bank1(shared면 둘 다 bank0, 각 1포트). cycle t에 **완료를 먼저 기록한 뒤 새 명령이 입력을 읽는다**(write-before-read). 같은 packet 안 forwarding 없음.
 
-8장 기계(`regionMachine`): 위 예제 기계에 BR slot 하나를 더하고 issue width 5. 비교(cmp)는 ADD slot, 지연 1. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 목적지 블록을 실행한다(delay slot 없음). 기록은 EQ. 루프 종료 검사와 back-edge 분기는 세지 않는다. 경로별 수치는 `regionPaths`가 입력 x[0] = 5(B1 쪽)와 −2(B2 쪽)로 참조 실행과 시간표 실행을 모두 돌려 관찰 결과를 비교한 값이다. 예제 레지스터는 load `val`, 곱셈·덧셈 `res`, 이름 바꾸기·promotion의 새 레지스터 `prod`(곱셈)·`sum`(덧셈)이고 Out = {k, a, b}다. 시간표 실행기는 같은 cycle·같은 위치의 두 쓰기(술어가 있든 없든)와, 쓴 적 없는 술어·분기 조건을 읽는 일을 진단으로 남기고 다름으로 판정한다.
+8장 기계(`regionMachine`): 위 예제 기계에 BR slot 하나를 더하고 issue width 5. 비교(cmp)는 ADD slot, 지연 1. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 목적지 블록을 실행한다(delay slot 없음). 기록은 EQ. 루프 종료 검사와 back-edge 분기는 세지 않는다. 경로별 수치는 `regionPaths`가 입력 x[0] = 5(B1 쪽)와 −2(B2 쪽)로 참조 실행과 시간표 실행을 모두 돌려 관찰 결과를 비교한 값이다. 예제 레지스터는 load `val`, 곱셈·덧셈 `res`, 이름 바꾸기·promotion의 새 레지스터 `prod`(곱셈)·`sum`(덧셈)이고 Out = {k, a, b}다. 시간표 실행기는 같은 cycle·같은 위치의 두 쓰기(술어가 있든 없든)와, 쓴 적 없는 술어·분기 조건을 읽는 일을 진단으로 남기고 다름으로 판정한다. 술어를 쓸 때 읽는 모드에서 술어는 그 cycle의 술어 없는 쓰기와, 같은 cycle에 그 술어 레지스터로 가는 술어 쓰기가 적용된 뒤에 읽는다(정의 2.3).
 
 다음은 본문에서 유지하는 예제 조건과 수치다. 계산·시간표·위젯 검사는 각 장과 `course/tests/`에 있다. 탐색 node 수와 이전 지연 표본은 특정 탐색 순서·입력에 대한 기록이며 일반 하한이나 성능 보장이 아니다. Python 교차 검증은 더 이상 실행하지 않는다. 제거 전 수치의 출처와 현재 검증 범위는 `docs/report-remove-python.md`에 기록한다.
 
@@ -89,8 +89,8 @@
 | 8장 if-conversion, 술어를 발행 때 읽음 | cmp 2, mul·add 3, st 6. 두 경로 7, 연산 6 |
 | 8장 if-conversion, 술어를 쓸 때 읽음 | 술어 edge cmp→mul 지연 −2. mul 2, add 3, st 5. 두 경로 6 |
 | 8장 predicate promotion | mul 2(→ prod), cmp 2, add 3(→ sum), (!p) st 4(sum), (p) st 5(prod). 두 경로 6, 연산 7 |
-| 8장 성질 8.5, 중첩 영역 | B0 {val = x[i]; p = val > 0; br !p → B3}, B1 {q = a > 0; br !q → B3}, B2 {y[i] = b}, B3 {}. if-conversion: ld 0, p 2, (p) q 3, (q) st 4. 술어 생성 연산 (p) q가 거짓일 때 거짓을 쓰면 다섯 입력(x, a, 처음 q) = (5, 5, 없음), (5, −1, 없음), (−2, 5, 없음), (−2, 5, 1), (5, −1, 1) 모두 참조와 같음. 무효화되면 (−2, 5, 1)에서 y[0] = 7(참조 0), (−2, 5, 없음)에서 cycle 4의 store가 쓴 적 없는 q를 읽음 |
-| 8장 if-conversion한 본체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2. hardware loop 판 II 2의 시간표 L 0, P 2, M 3, A 3, S 6에서 덧셈 결과의 EQ 수명 [4, 7) = 3 > II라 MVE 2. II 3 판은 MVE 1 |
+| 8장 성질 8.5, 중첩 영역 | B0 {val = x[i]; p = val > 0; br !p → B3}, B1 {q = a > 0; br !q → B3}, B2 {y[i] = b}, B3 {}. if-conversion: ld 0, p 2, (p) q 3, (q) st 4. 술어 생성 연산 (p) q가 거짓일 때 거짓을 쓰면 다섯 입력(x, a, 처음 q) = (5, 5, 없음), (5, −1, 없음), (−2, 5, 없음), (−2, 5, 1), (5, −1, 1) 모두 참조와 같음. 무효화되면 (−2, 5, 1)에서 y[0] = 7(참조 0), (−2, 5, 없음)에서 cycle 4의 store가 쓴 적 없는 q를 읽음. 술어를 쓸 때 읽으면 (p) q → (q) st 지연 0이라 ld 0, p 2, (p) q 3, (q) st 3이고, 둘이 cycle 4에 함께 기록되어도 store가 새 q를 읽어 다섯 입력 모두 같음 |
+| 8장 if-conversion한 본체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2. hardware loop 판 II 2의 시간표 L 0, P 2, M 3, A 3, S 6에서 덧셈 결과의 EQ 수명 [4, 7) = 3 > II라 MVE 2. II 3 판은 MVE 1. promotion 판은 술어 P의 EQ 수명이 II 3(K 0, L 0, P 2, M 2, A 4, Sp 5, Sn 6)에서 [3, 7) = 4, hardware loop 판 II 2(L 0, P 2, M 2, A 3, Sp 5, Sn 4)에서 [3, 6) = 3이라 둘 다 MVE 2 |
 | 8장 hyperblock 블록 선택(선택 읽기) | 주 경로 (B0, B1, B3): f 90, 연산 6. B2: f 10, 연산 1. BSV(B2) = K · (10/1) · (6/90) = 2K/3 |
 | 8장 장 끝 연습문제 8(선택 읽기) | 12장 작업 시간 L 4, T 6, V 2, S 3(`engine-accel.js`의 NOMINAL)에서 경로 T의 DMA 4 + 3 = 7, 경로 V의 DMA 4 + 4 + 3 = 11, TENSOR 6, VECTOR 2 |
 
