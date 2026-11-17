@@ -1,4 +1,4 @@
-/* VLIW course — core widgets: axpy, greedy, modulo, lifetimes, encoding.
+/* VLIW course — core widgets: axpy, greedy, modulo, lifetimes, encoding, regions.
  * Computation lives in engine-core.js (global VLCore); this file only builds DOM.
  * Colors go through CSS variables only (see course.css tokens).
  */
@@ -195,6 +195,90 @@
       return h("span", null, h("span", { class: "vl-sw " + (it[2] || ""), style: it[0] ? "background:" + it[0] : null }), it[1]);
     }));
   }
+
+  /* ============================================================ regions (ch. 8) */
+  var REGION_VARIANTS = [["blocks", "블록 단위"], ["superblock", "superblock, 이름 바꾸기"],
+    ["superblock-norename", "superblock, 이름 그대로"], ["ifconv", "if-conversion, 술어를 발행 때 읽음"],
+    ["ifconv-write", "if-conversion, 술어를 쓸 때 읽음"], ["promote", "predicate promotion"]];
+  var REGION_COLS = ["LD", "MUL", "ADD", "ST", "BR"];
+  var REGION_UNIT = { load: "LD", mul: "MUL", add: "ADD", cmp: "ADD", store: "ST", br: "BR" };
+  function regionOpText(op) {
+    var a = op.src.map(String), g = op.pred ? "(" + (op.pred.neg ? "!" : "") + op.pred.reg + ") " : "";
+    switch (op.opcode) {
+      case "load": return g + op.dst + " = " + op.array + "[" + op.index + "]";
+      case "store": return g + op.array + "[" + op.index + "] = " + a[0];
+      case "add": return g + op.dst + " = " + a[0] + " + " + a[1];
+      case "mul": return g + op.dst + " = " + a[0] + " · " + a[1];
+      case "cmp": return g + op.dst + " = " + a[0] + " > " + a[1];
+      case "br": return "br " + (op.neg ? "!" : "") + a[0] + " → " + op.target;
+      default: return g + op.id;
+    }
+  }
+  VL.register("regions", function (el, o) {
+    var C = core();
+    var variants = REGION_VARIANTS.map(function (v) { return v[0]; });
+    var st = { variant: variants.indexOf(o.variant) >= 0 ? o.variant : "blocks", hot: intOpt(o.hot, 90, 0, 100) };
+    st.run = intOpt(o.run, st.hot, 0, 100);
+    var f = frame(el, "조건 루프의 영역 스케줄", "v = x[i]; k = i + 1; if (v > 0) w = v·a; else w = v + b; y[i] = w · 예제 기계 + BR slot, EQ");
+    function set(k) { return function (v) { st[k] = v; render(); }; }
+    f.controls.appendChild(selectField("방식", REGION_VARIANTS, st.variant, set("variant")));
+    f.controls.appendChild(numField("컴파일 profile: B1 쪽 %", st.hot, 0, 100, set("hot")));
+    f.controls.appendChild(numField("실행 profile: B1 쪽 %", st.run, 0, 100, set("run")));
+    function codeTable(B, base) {
+      var rows = B.cycles.map(function (ops, c) {
+        var cells = REGION_COLS.map(function () { return []; });
+        ops.forEach(function (op) {
+          var i = REGION_COLS.indexOf(REGION_UNIT[op.opcode]);
+          if (i >= 0) cells[i].push(h("span", { class: "op " + (OPCLASS[op.opcode === "cmp" ? "add" : op.opcode] || "") }, regionOpText(op)));
+        });
+        return [String(base + c)].concat(cells.map(function (l) { return l.length ? { td: l } : ""; }));
+      });
+      return miniTable(["cycle"].concat(REGION_COLS), rows, "sched");
+    }
+    function render() {
+      clear(f.stats); clear(f.out); clear(f.note);
+      try {
+        var m = C.regionMachine(), cfg = C.condLoop({ hot: st.hot }), run = C.condLoop({ hot: st.run }), code, trace = null;
+        if (st.variant === "blocks") code = C.scheduleBlocks(cfg, m);
+        else if (st.variant === "superblock" || st.variant === "superblock-norename") {
+          trace = C.selectTraces(cfg).traces[0];
+          code = C.scheduleSuperblock(cfg, m, trace, { rename: st.variant === "superblock" });
+        } else if (st.variant === "ifconv") code = C.scheduleIfConverted(cfg, m, {});
+        else if (st.variant === "ifconv-write") code = C.scheduleIfConverted(cfg, m, { predRead: "write" });
+        else code = C.scheduleIfConverted(cfg, m, { promote: true });
+        var r = C.regionPaths(cfg, code, m, C.condLoopInputs(), { profileCfg: run });
+        r.paths.forEach(function (p) { f.stats.appendChild(stat(p.path.join("→"), p.cycles, "cycle")); });
+        f.stats.appendChild(stat("기대값 T̄", r.expected, "cycle"));
+        f.stats.appendChild(stat("연산 수", C.codeSize(code)));
+        if (trace) f.stats.appendChild(stat("trace", trace.join("→")));
+        var names = Object.keys(code.blocks), brStart = code.blocks.SB ? code.starts.SB : null;
+        names.forEach(function (b) {
+          var B = code.blocks[b], base = 0, head = b;
+          if (b === "SB") head = "superblock " + trace.join("·");
+          else if (brStart && b !== "SB") {
+            Object.keys(brStart).forEach(function (id) {
+              code.blocks.SB.cycles[brStart[id]].forEach(function (op) { if (op.opcode === "br" && op.target === b) base = brStart[id] + 1; });
+            });
+            head = "출구 블록 " + b + " (분기 다음 cycle부터)";
+          } else if (st.variant === "blocks") head = "블록 " + b + " (길이 " + B.length + ", 블록 안의 cycle)";
+          else head = "if-conversion한 몸체";
+          f.out.appendChild(sub(head));
+          f.out.appendChild(h("div", { class: "vl-scroll" }, codeTable(B, base)));
+        });
+        f.out.appendChild(sub("경로별 실행 결과 (참조 실행과 비교)"));
+        f.out.appendChild(miniTable(["경로", "실행한 코드", "cycle", "y[i] 참조", "y[i] 실행", "판정"], r.paths.map(function (p) {
+          var bad = p.conflicts.map(function (c) { return "cycle " + c.cycle + "에 " + c.location + "로 두 결과(" + c.ops.join(", ") + ")"; });
+          return [p.path.join("→"), p.scheduledPath.join(" → "), String(p.cycles), String(p.reference.mem.y[0]),
+            p.observed.mem.y[0] === null ? "정의되지 않음" : String(p.observed.mem.y[0]), p.ok ? "같음" : "다름: " + (bad.join("; ") || "관찰 결과가 다름")];
+        })));
+        if (st.variant === "superblock-norename")
+          f.note.textContent = "분기 위로 올린 연산이 원래 목적지에 쓰면, 그 쓰기는 출구 블록의 시간축 위에 떨어집니다. 성질 8.3의 (S2)를 확인해 보십시오.";
+        else if (st.run !== st.hot)
+          f.note.textContent = "코드는 컴파일 profile로 만들고, 기대값은 실행 profile의 분기 확률로 계산합니다.";
+      } catch (err) { f.out.appendChild(errorBox(err)); }
+    }
+    render();
+  });
 
   /* ============================================================ axpy */
   VL.register("axpy", function (el, o) {

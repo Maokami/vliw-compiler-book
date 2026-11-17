@@ -8,7 +8,8 @@
  *   registers.py  live_intervals, peak_pressure, allocate
  * Additions that the toy does not have (marked "course extension"): strict-LEQ and EQ lifetime contracts,
  * per-cycle trace of list scheduling, modulo MRT / unrolled grid / MaxLive / MVE factor,
- * the "dot" kernel, and the instruction-encoding cost model.
+ * the "dot" kernel, the instruction-encoding cost model, and the chapter 8 region module (CFG, profile,
+ * trace selection, tail duplication, block / superblock / if-converted schedules, timed path executor).
  *
  * Conventions: a schedule is a plain object {opId: issueCycle}. Intervals are half-open.
  * Errors that the toy raises as LabError are thrown as Error here; schedule checks
@@ -715,6 +716,579 @@
     return { ok: true, assignment: assignment, used: Object.keys(regs).length };
   }
 
+  /* ------------------------------------------------------------------ regions (course extension, ch. 8)
+   * Control-flow graph, edge profile, trace selection, tail duplication, three ways of scheduling a
+   * region (block by block, superblock, if-conversion) and a timed executor that runs every path of the
+   * scheduled code and compares its observation with the sequential reference.
+   *
+   * CFG: {entry, order:[block names, topological], blocks:{B:{ops, next}}, profile:{"A>B": count},
+   *       liveOut:[registers observed after the region]}. "entry>B" is the number of region entries and
+   *       "B>exit" leaves the region. An op is {id, opcode, dst, src:[register|number], array, index, pred,
+   *       neg, target}. A branch {opcode:"br", src:[p], neg, target} is the last op of its block: it goes to
+   *       target when p (or !p if neg) holds, else falls through to `next`. pred = {reg, neg} guards an op.
+   * Timed code: {entry, blocks:{B:{cycles:[[op...]...], length, next}}}. A taken branch issued at cycle c
+   *       of a block starts its target at c + 1 (no delay slot); results already in flight keep their
+   *       commit times (exposed pipeline, EQ: an op issued at t reads at t and writes at t + latency). */
+  function regionMachine(o) {
+    var m = tinyMachine(o);
+    m.issueWidth = 5;
+    m.specs.cmp = spec(1, [use("ADD")]);
+    m.specs.br = spec(1, [use("BR")]);
+    m.capacities.BR = 1;
+    return m;
+  }
+
+  function rop(id, opcode, dst, src, extra) {
+    var op = { id: id, opcode: opcode, dst: dst == null ? null : dst, src: src || [] };
+    if (extra) for (var k in extra) if (has(extra, k)) op[k] = extra[k];
+    return op;
+  }
+  /* The running example: v = x[i]; k = i + 1; if (v > 0) w = v*a; else w = v + b; y[i] = w.
+   * hot = number of entries (per `entries`) that take B0 -> B1. */
+  function condLoop(o) {
+    o = o || {};
+    var n = o.entries == null ? 100 : o.entries, hot = o.hot == null ? 90 : o.hot;
+    if (!isInt(n) || !isInt(hot) || n < 1 || hot < 0 || hot > n) fail("invalid profile counts");
+    return {
+      entry: "B0", order: ["B0", "B1", "B2", "B3"],
+      blocks: {
+        B0: { ops: [rop("ld", "load", "v", [], { array: "x", index: "i" }), rop("k", "add", "k", ["i", 1]),
+                    rop("cmp", "cmp", "p", ["v", 0]), rop("br", "br", null, ["p"], { neg: true, target: "B2" })],
+              next: "B1" },
+        B1: { ops: [rop("mul", "mul", "w", ["v", "a"])], next: "B3" },
+        B2: { ops: [rop("add", "add", "w", ["v", "b"])], next: "B3" },
+        B3: { ops: [rop("st", "store", null, ["w"], { array: "y", index: "i" })], next: "exit" }
+      },
+      profile: { "entry>B0": n, "B0>B1": hot, "B0>B2": n - hot, "B1>B3": hot, "B2>B3": n - hot, "B3>exit": n },
+      liveOut: ["k"]
+    };
+  }
+  /* Inputs that drive each path of condLoop: x[0] = 5 takes B1, x[0] = -2 takes B2. */
+  function condLoopInputs() {
+    return [{ regs: { i: 0, a: 3, b: 7 }, mem: { x: [5], y: [0] } },
+            { regs: { i: 0, a: 3, b: 7 }, mem: { x: [-2], y: [0] } }];
+  }
+
+  function cfgCopy(cfg) { return JSON.parse(JSON.stringify(cfg)); }
+  function lastBranch(block) {
+    var l = block.ops[block.ops.length - 1];
+    return l && l.opcode === "br" ? l : null;
+  }
+  /* Control edges [{src, dst, count}] in block order: taken edge before fall-through. */
+  function cfgEdges(cfg) {
+    var out = [];
+    cfg.order.forEach(function (b) {
+      var B = cfg.blocks[b], br = lastBranch(B), succ = [];
+      if (br) succ.push(br.target);
+      if (B.next && succ.indexOf(B.next) < 0) succ.push(B.next);
+      succ.forEach(function (c) { out.push({ src: b, dst: c, count: cfg.profile[b + ">" + c] || 0 }); });
+    });
+    return out;
+  }
+  function blockFreq(cfg) {
+    var f = {};
+    cfg.order.forEach(function (b) { f[b] = cfg.profile["entry>" + b] || 0; });
+    cfgEdges(cfg).forEach(function (e) { if (e.dst !== "exit") f[e.dst] += e.count; });
+    return f;
+  }
+
+  /* Mutual-most-likely trace selection. succ*(b) is the successor on b's most frequent out edge,
+   * pred*(c) the predecessor on c's most frequent in edge (ties: earlier block). The trace ending at b
+   * grows by c iff c = succ*(b), b = pred*(c), c is unvisited, (b, c) is a forward edge and
+   * f(b, c) / f(b) >= minProb; it grows backwards symmetrically. Seeds: the most frequent unvisited block.
+   * O(|Blk|^2 + |Blk|·|Arc|) as written (a heap and per-block edge lists give O(|Blk| log |Blk| + |Arc|)). */
+  function selectTraces(cfg, o) {
+    o = o || {};
+    var minProb = o.minProb == null ? 0 : o.minProb;
+    var f = blockFreq(cfg), edges = cfgEdges(cfg), pos = {};
+    cfg.order.forEach(function (b, i) { pos[b] = i; });
+    function best(list) {
+      var r = null;
+      list.forEach(function (e) { if (!r || e.count > r.count) r = e; });
+      return r;
+    }
+    function succStar(b) {
+      return best(edges.filter(function (e) { return e.src === b && e.dst !== "exit"; }));
+    }
+    function predStar(c) {
+      return best(edges.filter(function (e) { return e.dst === c; }));
+    }
+    function forward(e) { return pos[e.dst] > pos[e.src]; }
+    var visited = {}, traces = [];
+    while (true) {
+      var seed = null;
+      cfg.order.forEach(function (b) { if (!visited[b] && (seed === null || f[b] > f[seed])) seed = b; });
+      if (seed === null) break;
+      var tr = [seed];
+      visited[seed] = true;
+      for (var b = seed; ;) {
+        var e = succStar(b);
+        if (!e || visited[e.dst] || !forward(e) || predStar(e.dst) !== e) break;
+        if (f[b] > 0 && e.count / f[b] < minProb) break;
+        tr.push(e.dst); visited[e.dst] = true; b = e.dst;
+      }
+      for (var c = seed; ;) {
+        var d = predStar(c);
+        if (!d || visited[d.src] || !forward(d) || succStar(d.src) !== d) break;
+        if (f[d.src] > 0 && d.count / f[d.src] < minProb) break;
+        tr.unshift(d.src); visited[d.src] = true; c = d.src;
+      }
+      traces.push(tr);
+    }
+    return { traces: traces, freq: f };
+  }
+
+  /* Tail duplication: copy trace[k..] from the first side entrance k (k >= 1) and redirect every side
+   * entrance to the copies. Copies are named B′ and their ops id′. Counts of the copied tail are split
+   * in proportion to the redirected flow. maxGrowth (ops) cuts the trace before k instead of copying. */
+  function tailDuplicate(cfg, trace, o) {
+    o = o || {};
+    var g = cfgCopy(cfg), edges = cfgEdges(cfg), f = blockFreq(cfg);
+    var k = -1, entrances = [];
+    for (var j = 1; j < trace.length; j++) {
+      edges.forEach(function (e) {
+        if (e.dst === trace[j] && e.src !== trace[j - 1]) {
+          entrances.push({ src: e.src, dst: e.dst, count: e.count });
+          if (k < 0) k = j;
+        }
+      });
+    }
+    if (k < 0) return { cfg: g, trace: trace.slice(), growth: 0, copies: [], entrances: [], cut: false };
+    var growth = 0;
+    for (var t = k; t < trace.length; t++) growth += cfg.blocks[trace[t]].ops.length;
+    if (o.maxGrowth != null && growth > o.maxGrowth)
+      return { cfg: g, trace: trace.slice(0, k), growth: 0, copies: [], entrances: entrances, cut: true };
+    function prime(b) { return b + "′"; }
+    var copies = [];
+    for (t = k; t < trace.length; t++) {
+      var B = cfg.blocks[trace[t]], nb = cfgCopy(B), name = prime(trace[t]);
+      nb.ops.forEach(function (op) {
+        op.id = prime(op.id);
+        if (op.opcode === "br" && t + 1 < trace.length && op.target === trace[t + 1]) op.target = prime(op.target);
+      });
+      if (t + 1 < trace.length && B.next === trace[t + 1]) nb.next = prime(B.next);
+      g.blocks[name] = nb;
+      g.order.push(name);
+      copies.push(name);
+    }
+    // Redirect side entrances.
+    entrances.forEach(function (e) {
+      var S = g.blocks[e.src], br = lastBranch(S);
+      if (br && br.target === e.dst) br.target = prime(e.dst);
+      if (S.next === e.dst) S.next = prime(e.dst);
+      g.profile[e.src + ">" + prime(e.dst)] = (g.profile[e.src + ">" + prime(e.dst)] || 0) + e.count;
+      delete g.profile[e.src + ">" + e.dst];
+    });
+    // Split the tail's out-edge counts: copy share = redirected inflow / original inflow.
+    var share = {};
+    for (t = k; t < trace.length; t++) {
+      var name2 = trace[t], inCopy = 0;
+      Object.keys(g.profile).forEach(function (key) {
+        var p = key.split(">");
+        if (p[1] === prime(name2)) inCopy += g.profile[key];
+      });
+      share[name2] = f[name2] > 0 ? inCopy / f[name2] : 0;
+      cfgEdges(cfg).filter(function (e) { return e.src === name2; }).forEach(function (e) {
+        var c = e.count * share[name2];
+        var dst = (t + 1 < trace.length && e.dst === trace[t + 1]) ? prime(e.dst) : e.dst;
+        g.profile[prime(name2) + ">" + dst] = c;
+        g.profile[name2 + ">" + e.dst] = e.count - c;
+      });
+    }
+    return { cfg: g, trace: trace.slice(), growth: growth, copies: copies, entrances: entrances, cut: false };
+  }
+
+  /* -------- dependences among region ops (registers by name, EQ, predicates) */
+  function opReads(op) {
+    var r = [];
+    op.src.forEach(function (s) { if (typeof s === "string") r.push(s); });
+    if (op.index) r.push(op.index);
+    return r;
+  }
+  function disjoint(u, v) {
+    return !!(u.pred && v.pred && u.pred.reg === v.pred.reg && !!u.pred.neg !== !!v.pred.neg);
+  }
+  function sideEffect(op) { return op.opcode === "store" || op.opcode === "br"; }
+  /* predRead: "issue" (guard read with the operands) or "write" (guard read when the result is written). */
+  function regionDeps(ops, machine, o) {
+    o = o || {};
+    var predRead = o.predRead || "issue", lat = function (op) { return machine.specs[op.opcode].latency; };
+    var out = [], key = {};
+    function put(src, dst, l, reason) {
+      var k2 = src + "\u0000" + dst;
+      if (has(key, k2)) { key[k2].latency = Math.max(key[k2].latency, l); return; }
+      key[k2] = { src: src, dst: dst, latency: l, distance: 0, reason: reason };
+      out.push(key[k2]);
+    }
+    for (var j = 0; j < ops.length; j++) for (var i = 0; i < j; i++) {
+      var u = ops[i], v = ops[j];
+      if (disjoint(u, v)) continue;
+      if (u.dst) {
+        if (opReads(v).indexOf(u.dst) >= 0) put(u.id, v.id, lat(u), "RAW");
+        if (v.pred && v.pred.reg === u.dst)
+          put(u.id, v.id, predRead === "write" ? lat(u) - lat(v) : lat(u), "RAW(pred)");
+        if (v.dst === u.dst) put(u.id, v.id, Math.max(0, lat(u) - lat(v) + 1), "WAW");
+      }
+      if (v.dst && (opReads(u).indexOf(v.dst) >= 0 || (u.pred && u.pred.reg === v.dst)))
+        put(u.id, v.id, 0, "WAR");
+      if ((u.opcode === "load" || u.opcode === "store") && (v.opcode === "load" || v.opcode === "store") &&
+          u.array === v.array && (u.opcode === "store" || v.opcode === "store"))
+        put(u.id, v.id, u.opcode === "store" ? lat(u) : 0, "memory");
+      if (u.opcode === "br") {
+        if (sideEffect(v) || o.noSpeculation) put(u.id, v.id, 1, "control");
+      } else if (v.opcode === "br") put(u.id, v.id, 0, "control");
+    }
+    return out;
+  }
+
+  /* Cycle-driven list scheduling as in listSchedule (priority: height, then program order), extended so
+   * that an edge of latency <= 0 lets the successor issue in the same cycle (the ready set is rescanned
+   * within a cycle) and `release[id]` gives an earliest issue cycle. */
+  function regionList(ops, edges, machine, release) {
+    release = release || {};
+    var byId = indexBy(ops), order = ops.map(function (op) { return op.id; }), rank = {};
+    order.forEach(function (n, i) { rank[n] = i; });
+    var preds = {}, succs = {};
+    edges.forEach(function (e) {
+      if (!has(byId, e.src) || !has(byId, e.dst) || rank[e.src] >= rank[e.dst]) fail("region edges must follow program order");
+      (preds[e.dst] = preds[e.dst] || []).push(e); (succs[e.src] = succs[e.src] || []).push(e);
+    });
+    var h = {};
+    for (var i = order.length - 1; i >= 0; i--) {
+      var id = order[i], best = extent(machine.specs[byId[id].opcode]);
+      (succs[id] || []).forEach(function (e) { best = Math.max(best, e.latency + h[e.dst]); });
+      h[id] = best;
+    }
+    var pending = ops.slice(), starts = {}, used = {}, t = 0;
+    function readyAt(op) {
+      var r = release[op.id] || 0, ps = preds[op.id] || [];
+      for (var k = 0; k < ps.length; k++) {
+        if (!has(starts, ps[k].src)) return null;
+        r = Math.max(r, starts[ps[k].src] + ps[k].latency);
+      }
+      return r;
+    }
+    while (pending.length) {
+      if (t > 10000) fail("region schedule did not converge");
+      for (var placed = true; placed;) {
+        placed = false;
+        var ready = pending.filter(function (op) { var r = readyAt(op); return r !== null && r <= t; });
+        ready.sort(function (a, b) { return (h[b.id] - h[a.id]) || (rank[a.id] - rank[b.id]); });
+        ready.forEach(function (op) {
+          if (pending.indexOf(op) < 0 || conflict(op, t, used, machine)) return;
+          starts[op.id] = t; reserve(op, t, used, machine);
+          pending.splice(pending.indexOf(op), 1); placed = true;
+        });
+      }
+      t += 1;
+    }
+    var bad = validate(ops, edges, machine, starts);
+    if (bad.length) fail("internal: region schedule failed its own check: " + bad[0]);
+    return starts;
+  }
+  function toCycles(ops, starts, length) {
+    var cycles = [];
+    for (var c = 0; c < length; c++) cycles.push([]);
+    ops.forEach(function (op) { cycles[starts[op.id]].push(op); });
+    return cycles;
+  }
+
+  /* Block by block: every block is scheduled alone and its length makes every result committed by the
+   * cycle the next block starts: length = max(σ(v) + ℓ(v)). */
+  function scheduleBlocks(cfg, machine) {
+    var code = { entry: cfg.entry, blocks: {}, starts: {} };
+    cfg.order.forEach(function (b) {
+      var B = cfg.blocks[b], s = regionList(B.ops, regionDeps(B.ops, machine), machine), len = 0;
+      B.ops.forEach(function (op) { len = Math.max(len, s[op.id] + machine.specs[op.opcode].latency); });
+      code.blocks[b] = { cycles: toCycles(B.ops, s, len), length: len, next: B.next };
+      code.starts[b] = s;
+    });
+    return code;
+  }
+
+  /* Superblock scheduling of `trace`: tail duplication, one list schedule for the merged trace (ops below
+   * a side exit may move above it unless they are stores or branches), then one schedule for each exit
+   * chain. rename: an op moved above a side exit whose destination is read or written on that exit chain
+   * gets a fresh register t, t2, … (property 8.f, S1–S2), and later uses on the trace follow the rename. */
+  function scheduleSuperblock(cfg, machine, trace, o) {
+    o = o || {};
+    var td = tailDuplicate(cfg, trace, o), g = td.cfg, tr = td.trace;
+    var ops = [], exits = [];
+    tr.forEach(function (b, j) {
+      cfgCopy(g.blocks[b]).ops.forEach(function (op) {
+        if (op.opcode === "br") {
+          var nxt = tr[j + 1];
+          if (nxt != null && op.target === nxt) {          // trace follows the taken edge: invert
+            op.target = g.blocks[b].next; op.neg = !op.neg;
+          }
+          exits.push({ br: op.id, target: op.target });
+        }
+        ops.push(op);
+      });
+    });
+    var last = g.blocks[tr[tr.length - 1]];
+    if (last.next !== "exit" || lastBranch(last)) fail("the trace must end with the region exit");
+    var s = regionList(ops, regionDeps(ops, machine), machine);
+    var lat = function (op) { return machine.specs[op.opcode].latency; };
+    // Exit chains: the target and the following single-predecessor blocks (tail copies).
+    var preds = {};
+    cfgEdges(g).forEach(function (e) { (preds[e.dst] = preds[e.dst] || []).push(e.src); });
+    function chain(b) {
+      var list = [];
+      while (b !== "exit" && list.indexOf(b) < 0) {
+        list.push(b);
+        var B = g.blocks[b];
+        if (lastBranch(B)) break;
+        if (B.next === "exit" || (preds[B.next] || []).length !== 1) break;
+        b = B.next;
+      }
+      return list;
+    }
+    var speculated = [], renamed = {}, fresh = 0;
+    exits.forEach(function (x) {
+      var bi = ops.map(function (op) { return op.id; }).indexOf(x.br);
+      x.chain = chain(x.target);
+      var chainOps = [];
+      x.chain.forEach(function (b) { chainOps = chainOps.concat(g.blocks[b].ops); });
+      x.chainOps = chainOps;
+      ops.forEach(function (op, i) {
+        if (i <= bi || s[op.id] > s[x.br] || !op.dst) return;
+        speculated.push({ op: op.id, above: x.br });
+        var touched = chainOps.some(function (c) { return c.dst === op.dst || opReads(c).indexOf(op.dst) >= 0; });
+        if (o.rename && touched && !has(renamed, op.id)) {
+          var old = op.dst, nn = fresh === 0 ? "t" : "t" + (fresh + 1);
+          fresh += 1; renamed[op.id] = nn; op.dst = nn;
+          for (var q = i + 1; q < ops.length; q++) {
+            ops[q].src = ops[q].src.map(function (a) { return a === old ? nn : a; });
+            if (ops[q].pred && ops[q].pred.reg === old) ops[q].pred.reg = nn;
+            if (ops[q].dst === old) break;
+          }
+        }
+      });
+    });
+    var len = 0;
+    ops.forEach(function (op) { len = Math.max(len, s[op.id] + 1); });
+    var code = { entry: "SB", blocks: {}, starts: { SB: s }, trace: tr, tail: td, speculated: speculated, renamed: renamed };
+    code.blocks.SB = { cycles: toCycles(ops, s, len), length: len, next: last.next };
+    exits.forEach(function (x) {
+      var name = x.chain.join("+"), start = s[x.br] + 1, bi = ops.map(function (op) { return op.id; }).indexOf(x.br);
+      var commit = {};
+      ops.forEach(function (op, i) {           // writes on this path: program-order ops before the branch
+        if (i < bi && op.dst) commit[op.dst] = Math.max(commit[op.dst] || 0, s[op.id] + lat(op));
+      });
+      var rel = {};
+      x.chainOps.forEach(function (c) {
+        var r = 0;
+        opReads(c).concat(c.pred ? [c.pred.reg] : []).forEach(function (reg) {
+          if (has(commit, reg)) r = Math.max(r, commit[reg] - start);
+        });
+        if (c.dst && has(commit, c.dst)) r = Math.max(r, commit[c.dst] - lat(c) + 1 - start);
+        rel[c.id] = Math.max(0, r);
+      });
+      var cs = regionList(x.chainOps, regionDeps(x.chainOps, machine), machine, rel), clen = 0;
+      x.chainOps.forEach(function (c) { clen = Math.max(clen, cs[c.id] + extent(machine.specs[c.opcode])); });
+      var endB = g.blocks[x.chain[x.chain.length - 1]];
+      code.blocks[name] = { cycles: toCycles(x.chainOps, cs, clen), length: clen, next: endB.next };
+      code.starts[name] = cs;
+      code.blocks.SB.cycles[s[x.br]].forEach(function (op) { if (op.id === x.br) op.target = name; });
+    });
+    return code;
+  }
+
+  /* If-conversion of the diamond entry -> {then, else} -> join: one block, the arms guarded by the
+   * branch predicate. promote: arm ops without side effects lose their guard and write fresh registers
+   * (t for the fall-through arm, u for the taken arm); join ops reading the merged register are
+   * duplicated under each guard. */
+  function ifConvert(cfg, o) {
+    o = o || {};
+    var head = cfg.blocks[cfg.entry], br = lastBranch(head);
+    if (!br) fail("if-conversion needs a branch");
+    var fallArm = head.next, takenArm = br.target, join = cfg.blocks[fallArm].next;
+    if (cfg.blocks[takenArm].next !== join) fail("if-conversion expects a diamond");
+    var takenGuard = { reg: br.src[0], neg: !!br.neg }, fallGuard = { reg: br.src[0], neg: !br.neg };
+    var ops = head.ops.slice(0, -1).map(function (op) { return cfgCopy(op); });
+    var renameFall = {}, renameTaken = {};
+    function arm(name, guard, rename, fresh) {
+      cfg.blocks[name].ops.forEach(function (op0) {
+        var op = cfgCopy(op0);
+        if (o.promote && !sideEffect(op) && op.dst) { rename[op.dst] = fresh; op.dst = fresh; }
+        else op.pred = guard;
+        ops.push(op);
+      });
+    }
+    arm(fallArm, fallGuard, renameFall, "t");
+    arm(takenArm, takenGuard, renameTaken, "u");
+    cfg.blocks[join].ops.forEach(function (op0) {
+      var reads = opReads(op0), merged = reads.filter(function (r) { return has(renameFall, r) || has(renameTaken, r); });
+      if (!merged.length) { ops.push(cfgCopy(op0)); return; }
+      [[takenGuard, renameTaken, "!"], [fallGuard, renameFall, ""]].forEach(function (x) {
+        var op = cfgCopy(op0);
+        op.id = op0.id + (x[0].neg ? "!" : "") + x[0].reg;
+        op.src = op.src.map(function (a) { return has(x[1], a) ? x[1][a] : a; });
+        op.pred = x[0];
+        ops.push(op);
+      });
+    });
+    return { entry: "IC", order: ["IC"], blocks: { IC: { ops: ops, next: cfg.blocks[join].next } },
+             profile: { "entry>IC": cfg.profile["entry>" + cfg.entry] || 0 }, liveOut: cfg.liveOut };
+  }
+  function scheduleIfConverted(cfg, machine, o) {
+    o = o || {};
+    var ic = ifConvert(cfg, o), ops = ic.blocks.IC.ops;
+    var s = regionList(ops, regionDeps(ops, machine, { predRead: o.predRead }), machine), len = 0;
+    ops.forEach(function (op) { len = Math.max(len, s[op.id] + 1); });
+    return { entry: "IC", blocks: { IC: { cycles: toCycles(ops, s, len), length: len, next: ic.blocks.IC.next } },
+             starts: { IC: s }, predRead: o.predRead || "issue" };
+  }
+
+  /* -------- semantics */
+  function aluValue(op, val) {
+    var a = op.src.map(val);
+    if (a.some(function (x) { return x === null || x === undefined; })) return null;
+    switch (op.opcode) {
+      case "add": return a[0] + a[1];
+      case "mul": return a[0] * a[1];
+      case "cmp": return a[0] > a[1] ? 1 : 0;
+      case "copy": return a[0];
+      default: fail("unknown region opcode " + op.opcode);
+    }
+  }
+  function guardHolds(pred, regs) {
+    if (!pred) return true;
+    var v = regs[pred.reg];
+    if (v === null || v === undefined) return null;
+    return pred.neg ? !v : !!v;
+  }
+  /* Sequential reference: ops one at a time in block order. */
+  function regionReference(cfg, input) {
+    var regs = copy(input.regs), mem = JSON.parse(JSON.stringify(input.mem)), path = [], b = cfg.entry;
+    function val(x) { return typeof x === "string" ? regs[x] : x; }
+    while (b !== "exit") {
+      if (path.length > 1000) fail("reference did not leave the region");
+      path.push(b);
+      var B = cfg.blocks[b], nextB = B.next;
+      for (var i = 0; i < B.ops.length; i++) {
+        var op = B.ops[i], g = guardHolds(op.pred, regs);
+        if (g === false) continue;
+        if (op.opcode === "br") { if (guardHolds({ reg: op.src[0], neg: op.neg }, regs)) { nextB = op.target; } break; }
+        if (op.opcode === "load") regs[op.dst] = mem[op.array][regs[op.index]];
+        else if (op.opcode === "store") mem[op.array][regs[op.index]] = val(op.src[0]);
+        else regs[op.dst] = aluValue(op, val);
+      }
+      b = nextB;
+    }
+    var live = {};
+    (cfg.liveOut || []).forEach(function (r) { live[r] = has(regs, r) ? regs[r] : null; });
+    return { mem: mem, live: live, path: path };
+  }
+  /* Timed execution of scheduled code (EQ, write-before-read, same-cycle double write = undefined).
+   * predRead "issue": a false guard nullifies the op at issue (it still holds its slot);
+   * "write": the guard is read when the result would be written. */
+  function regionRun(code, machine, input, o) {
+    o = o || {};
+    var predRead = o.predRead || code.predRead || "issue";
+    var regs = copy(input.regs), mem = JSON.parse(JSON.stringify(input.mem));
+    var pending = [], conflicts = [], path = [], g = 0, end = 0, b = code.entry, issued = 0;
+    function val(x) { return typeof x === "string" ? (has(regs, x) ? regs[x] : null) : x; }
+    function commit(t) {
+      var now = pending.filter(function (w) { return w.due === t; });
+      pending = pending.filter(function (w) { return w.due !== t; });
+      var plain = now.filter(function (w) { return !w.pred; }), guarded = now.filter(function (w) { return w.pred; });
+      function apply(list) {
+        var byLoc = {}, keys = [];
+        list.forEach(function (w) {
+          var k = w.kind === "reg" ? "r:" + w.reg : "m:" + w.array + "[" + w.idx + "]";
+          if (!has(byLoc, k)) { byLoc[k] = []; keys.push(k); }
+          byLoc[k].push(w);
+        });
+        keys.forEach(function (k) {
+          var ws = byLoc[k], v = ws.length === 1 ? ws[0].value : null;
+          if (ws.length > 1) conflicts.push({ cycle: t, location: k.slice(2), ops: ws.map(function (w) { return w.op; }) });
+          if (ws[0].kind === "reg") regs[ws[0].reg] = v; else mem[ws[0].array][ws[0].idx] = v;
+        });
+      }
+      apply(plain);
+      apply(guarded.filter(function (w) { return guardHolds(w.pred, regs) !== false; }));
+    }
+    while (b !== "exit") {
+      if (path.length > 1000) fail("timed run did not leave the region");
+      path.push(b);
+      var B = code.blocks[b], start = g, nextB = B.next, stop = B.length;
+      for (var c = 0; c < B.length; c++) {
+        var t = start + c, taken = null;
+        commit(t);
+        (B.cycles[c] || []).forEach(function (op) {
+          issued += 1;
+          end = Math.max(end, t + extent(machine.specs[op.opcode]));
+          if (predRead === "issue" && guardHolds(op.pred, regs) === false) return;
+          var wp = predRead === "write" ? op.pred || null : null, l = machine.specs[op.opcode].latency;
+          if (op.opcode === "br") {
+            if (guardHolds({ reg: op.src[0], neg: op.neg }, regs)) taken = op.target;
+          } else if (op.opcode === "store") {
+            pending.push({ due: t + l, kind: "mem", array: op.array, idx: val(op.index), value: val(op.src[0]), pred: wp, op: op.id });
+          } else {
+            var v = op.opcode === "load" ? mem[op.array][val(op.index)] : aluValue(op, val);
+            pending.push({ due: t + l, kind: "reg", reg: op.dst, value: v === undefined ? null : v, pred: wp, op: op.id });
+          }
+        });
+        if (taken) { nextB = taken; stop = c + 1; break; }
+      }
+      g = start + stop;
+      b = nextB;
+    }
+    var last = g;
+    pending.forEach(function (w) { last = Math.max(last, w.due); });
+    for (var t2 = g; t2 <= last; t2++) commit(t2);
+    var live = {};
+    (o.liveOut || []).forEach(function (r) { live[r] = has(regs, r) ? regs[r] : null; });
+    return { mem: mem, live: live, path: path, cycles: Math.max(end, g), conflicts: conflicts, issued: issued };
+  }
+  function sameObservation(a, b) { return JSON.stringify([a.mem, a.live]) === JSON.stringify([b.mem, b.live]); }
+  /* Run every input on the reference and on the scheduled code. P(π) multiplies the branch probabilities
+   * f(b, c) / f(b) of `profileCfg` along the reference path; expected = Σ P(π)·T(π) over distinct paths. */
+  function regionPaths(cfg, code, machine, inputs, o) {
+    o = o || {};
+    var pcfg = o.profileCfg || cfg, f = blockFreq(pcfg), seen = {}, rows = [], expected = 0, mass = 0;
+    inputs.forEach(function (input) {
+      var ref = regionReference(cfg, input);
+      var run = regionRun(code, machine, input, { predRead: o.predRead, liveOut: cfg.liveOut });
+      var key = ref.path.join(">"), p = 1;
+      for (var i = 0; i < ref.path.length; i++) {
+        var src = i === 0 ? "entry" : ref.path[i - 1], dst = ref.path[i];
+        if (i > 0) p *= (pcfg.profile[src + ">" + dst] || 0) / f[src];
+      }
+      rows.push({ path: ref.path, scheduledPath: run.path, cycles: run.cycles, probability: p,
+                  ok: sameObservation(ref, run) && run.conflicts.length === 0, conflicts: run.conflicts,
+                  reference: { mem: ref.mem, live: ref.live }, observed: { mem: run.mem, live: run.live } });
+      if (!seen[key]) { seen[key] = true; expected += p * run.cycles; mass += p; }
+    });
+    return { paths: rows, expected: Math.round(expected * 1e9) / 1e9, mass: Math.round(mass * 1e9) / 1e9,
+             ok: rows.every(function (r) { return r.ok; }) };
+  }
+  function codeSize(code) {
+    var n = 0;
+    Object.keys(code.blocks).forEach(function (b) { code.blocks[b].cycles.forEach(function (c) { n += c.length; }); });
+    return n;
+  }
+  /* The if-converted body as a modulo loop (branch-free, guards ignored: a nullified op keeps its slot).
+   * K: k = i + 1 feeds the next iteration's address and the loop count; hwloop drops it. promote: the
+   * two guarded stores of the promoted form. */
+  function ifConvertedLoop(o) {
+    o = o || {};
+    var ops = [{ id: "L", opcode: "load", array: "x" }, { id: "P", opcode: "cmp" },
+               { id: "M", opcode: "mul" }, { id: "A", opcode: "add" }];
+    var e = [edge("L", "P", 2), edge("L", "M", 2), edge("L", "A", 2)];
+    if (o.promote) {
+      ops.push({ id: "Sp", opcode: "store", array: "y" }, { id: "Sn", opcode: "store", array: "y" });
+      e.push(edge("P", "Sp", 1), edge("P", "Sn", 1), edge("M", "Sp", 3), edge("A", "Sn", 1));
+    } else {
+      ops.push({ id: "S", opcode: "store", array: "y" });
+      e.push(edge("P", "M", 1), edge("P", "A", 1), edge("M", "S", 3), edge("A", "S", 1));
+    }
+    if (!o.hwloop) { ops.unshift({ id: "K", opcode: "add" }); e.push(edge("K", "K", 1, 1), edge("K", "L", 1, 1)); }
+    return { ops: ops, edges: e };
+  }
+
   /* ------------------------------------------------------------------ encoding (course extension) */
   var ENCODING_SLOTS = ["TENSOR", "VECTOR", "LDST", "SCALAR"];
   function encodingDemo() {
@@ -801,6 +1375,12 @@
     liveIntervals: liveIntervals, peakPressure: peakPressure, liveCounts: liveCounts, allocate: allocate,
     // encoding
     ENCODING_SLOTS: ENCODING_SLOTS, encodingDemo: encodingDemo,
-    encodingTemplatesDefault: encodingTemplatesDefault, encodingCost: encodingCost, isNop: isNop
+    encodingTemplatesDefault: encodingTemplatesDefault, encodingCost: encodingCost, isNop: isNop,
+    // regions (ch. 8)
+    regionMachine: regionMachine, condLoop: condLoop, condLoopInputs: condLoopInputs, cfgEdges: cfgEdges,
+    blockFreq: blockFreq, selectTraces: selectTraces, tailDuplicate: tailDuplicate, regionDeps: regionDeps,
+    regionList: regionList, scheduleBlocks: scheduleBlocks, scheduleSuperblock: scheduleSuperblock,
+    ifConvert: ifConvert, scheduleIfConverted: scheduleIfConverted, regionReference: regionReference,
+    regionRun: regionRun, regionPaths: regionPaths, codeSize: codeSize, ifConvertedLoop: ifConvertedLoop
   };
 });

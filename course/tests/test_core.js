@@ -216,5 +216,107 @@ test("encoding template without a superset is reported unencodable", function ()
   assert.deepStrictEqual(r.unencodable, [0]);
 });
 
+
+/* ---------------------------------------------------------------- chapter 8: regions */
+var RM = C.regionMachine(), RC = C.condLoop(), RI = C.condLoopInputs();
+function pathRows(r) { return r.paths.map(function (x) { return [x.path.join(""), x.cycles, x.ok]; }); }
+test("ch8 region machine: example machine + BR slot, cmp on ADD (latency 1), issue width 5", function () {
+  assert.deepStrictEqual([RM.issueWidth, RM.capacities.BR, RM.specs.cmp.latency, RM.specs.cmp.uses[0].resource,
+    RM.specs.br.latency, RM.specs.br.uses[0].resource], [5, 1, 1, "ADD", 1, "BR"]);
+  assert.deepStrictEqual(C.blockFreq(RC), { B0: 100, B1: 90, B2: 10, B3: 100 });
+});
+test("ch8 block-by-block: B0 {ld,k}@0 cmp@2 br@3 length 4; B1 3, B2 1, B3 1; paths 8 / 6, expected 7.8, 7 ops", function () {
+  var code = C.scheduleBlocks(RC, RM);
+  assert.deepStrictEqual(code.starts.B0, { ld: 0, k: 0, cmp: 2, br: 3 });
+  assert.deepStrictEqual(["B0", "B1", "B2", "B3"].map(function (b) { return code.blocks[b].length; }), [4, 3, 1, 1]);
+  var r = C.regionPaths(RC, code, RM, RI);
+  assert.deepStrictEqual(pathRows(r), [["B0B1B3", 8, true], ["B0B2B3", 6, true]]);
+  assert.deepStrictEqual([r.expected, r.mass, C.codeSize(code)], [7.8, 1, 7]);
+  // Same code, inverted runtime profile (exercise): 0.1·8 + 0.9·6 = 6.2.
+  assert.strictEqual(C.regionPaths(RC, code, RM, RI, { profileCfg: C.condLoop({ hot: 10 }) }).expected, 6.2);
+});
+test("ch8 trace selection (mutual most likely): [B0,B1,B3], [B2]; inverted profile [B0,B2,B3], [B1]", function () {
+  assert.deepStrictEqual(C.selectTraces(RC).traces, [["B0", "B1", "B3"], ["B2"]]);
+  assert.deepStrictEqual(C.selectTraces(C.condLoop({ hot: 10 })).traces, [["B0", "B2", "B3"], ["B1"]]);
+  // Not mutual: E's most frequent predecessor is X, so the trace through B stops at B.
+  var g = { entry: "A", order: ["X", "A", "B", "C", "E"],
+    blocks: { X: { ops: [], next: "E" }, A: { ops: [{ id: "br", opcode: "br", src: ["p"], target: "C" }], next: "B" },
+              B: { ops: [], next: "E" }, C: { ops: [], next: "E" }, E: { ops: [], next: "exit" } },
+    profile: { "entry>A": 100, "entry>X": 200, "A>B": 60, "A>C": 40, "B>E": 60, "C>E": 40, "X>E": 200, "E>exit": 300 } };
+  assert.deepStrictEqual(C.selectTraces(g).traces, [["X", "E"], ["A", "B"], ["C"]]);
+  // minProb 0.7 cuts A -> B (0.6).
+  assert.deepStrictEqual(C.selectTraces(g, { minProb: 0.7 }).traces, [["X", "E"], ["A"], ["B"], ["C"]]);
+});
+test("ch8 tail duplication of [B0,B1,B3]: copy B3 (1 op), B2 -> B3′ count 10, B3 keeps 90; budget 0 cuts the trace", function () {
+  var td = C.tailDuplicate(RC, ["B0", "B1", "B3"]);
+  assert.deepStrictEqual([td.growth, td.copies, td.cut], [1, ["B3′"], false]);
+  assert.deepStrictEqual(td.entrances, [{ src: "B2", dst: "B3", count: 10 }]);
+  assert.deepStrictEqual([td.cfg.blocks.B2.next, td.cfg.profile["B2>B3′"], td.cfg.profile["B3>exit"], td.cfg.profile["B3′>exit"]],
+    ["B3′", 10, 90, 10]);
+  assert.deepStrictEqual(C.blockFreq(td.cfg)["B3"], 90);
+  var cut = C.tailDuplicate(RC, ["B0", "B1", "B3"], { maxGrowth: 0 });
+  assert.deepStrictEqual([cut.cut, cut.trace, cut.growth], [true, ["B0", "B1"], 0]);
+});
+test("ch8 superblock without renaming: mul hoisted to 2 above br@3, w written twice at cycle 5 on the exit path", function () {
+  var code = C.scheduleSuperblock(RC, RM, ["B0", "B1", "B3"], { rename: false });
+  assert.deepStrictEqual(code.starts.SB, { ld: 0, k: 0, mul: 2, cmp: 2, br: 3, st: 5 });
+  assert.deepStrictEqual(code.speculated, [{ op: "mul", above: "br" }]);
+  var r = C.regionPaths(RC, code, RM, RI);
+  assert.deepStrictEqual(pathRows(r), [["B0B1B3", 6, true], ["B0B2B3", 6, false]]);
+  assert.deepStrictEqual(r.paths[1].conflicts, [{ cycle: 5, location: "w", ops: ["mul", "add"] }]);
+  assert.deepStrictEqual([r.paths[1].observed.mem.y, r.paths[1].reference.mem.y], [[null], [5]]);
+});
+test("ch8 superblock with renaming: mul -> t, exit block B2+B3′ add@4 st@5; both paths 6, expected 6.0, 8 ops", function () {
+  var code = C.scheduleSuperblock(RC, RM, ["B0", "B1", "B3"], { rename: true });
+  assert.deepStrictEqual(code.renamed, { mul: "t" });
+  assert.deepStrictEqual(code.starts["B2+B3′"], { add: 0, "st′": 1 });
+  var r = C.regionPaths(RC, code, RM, RI);
+  assert.deepStrictEqual(pathRows(r), [["B0B1B3", 6, true], ["B0B2B3", 6, true]]);
+  assert.deepStrictEqual(r.paths.map(function (x) { return x.scheduledPath.join(","); }), ["SB", "SB,B2+B3′"]);
+  assert.deepStrictEqual([r.expected, C.codeSize(code)], [6, 8]);
+  assert.strictEqual(C.regionPaths(RC, code, RM, RI, { profileCfg: C.condLoop({ hot: 10 }) }).expected, 6);
+});
+test("ch8 if-conversion: guard read at issue 7 (mul,add@3 st@6); at write 6 (mul@2 add@3 st@5); promotion 6 (st!p@4 stp@5)", function () {
+  var a = C.scheduleIfConverted(RC, RM, {});
+  assert.deepStrictEqual(a.starts.IC, { ld: 0, k: 0, cmp: 2, mul: 3, add: 3, st: 6 });
+  var ra = C.regionPaths(RC, a, RM, RI);
+  assert.deepStrictEqual([pathRows(ra), ra.expected, C.codeSize(a)], [[["B0B1B3", 7, true], ["B0B2B3", 7, true]], 7, 6]);
+  var b = C.scheduleIfConverted(RC, RM, { predRead: "write" });
+  assert.deepStrictEqual(b.starts.IC, { ld: 0, k: 0, cmp: 2, mul: 2, add: 3, st: 5 });
+  assert.deepStrictEqual(pathRows(C.regionPaths(RC, b, RM, RI)), [["B0B1B3", 6, true], ["B0B2B3", 6, true]]);
+  var c = C.scheduleIfConverted(RC, RM, { promote: true });
+  assert.deepStrictEqual(c.starts.IC, { ld: 0, k: 0, mul: 2, cmp: 2, add: 3, "st!p": 4, stp: 5 });
+  assert.deepStrictEqual([pathRows(C.regionPaths(RC, c, RM, RI)), C.codeSize(c)], [[["B0B1B3", 6, true], ["B0B2B3", 6, true]], 7]);
+  // Write-time guards turn the guard edge cmp -> mul into latency ℓ(cmp) − ℓ(mul) = −2 (exercise 8.5).
+  assert.ok(C.regionDeps(C.ifConvert(RC).blocks.IC.ops, RM, { predRead: "write" })
+    .some(function (e) { return e.src === "cmp" && e.dst === "mul" && e.latency === -2; }));
+});
+test("ch8 exercise 8.1: block-by-block expected 7.0 at p = 0.5", function () {
+  assert.strictEqual(C.regionPaths(RC, C.scheduleBlocks(RC, RM), RM, RI, { profileCfg: C.condLoop({ hot: 50 }) }).expected, 7);
+});
+test("ch8 exercise 8.4: MUL latency 2, no renaming: mul@2 commits w at 4 < add's 5; paths 5 / 6, both correct", function () {
+  var m2 = C.regionMachine({ mulLat: 2 });
+  var code = C.scheduleSuperblock(RC, m2, ["B0", "B1", "B3"], { rename: false });
+  assert.deepStrictEqual(code.starts.SB, { ld: 0, k: 0, cmp: 2, mul: 2, br: 3, st: 4 });
+  var r = C.regionPaths(RC, code, m2, RI);
+  assert.deepStrictEqual(pathRows(r), [["B0B1B3", 5, true], ["B0B2B3", 6, true]]);
+  assert.deepStrictEqual(r.paths[1].conflicts, []);
+});
+test("ch8 pitfall 4: trace chosen from the inverted profile is (B0,B2,B3): its code takes 8 on B0->B1->B3, 5 on B0->B2->B3", function () {
+  var inv = C.condLoop({ hot: 10 }), tr = C.selectTraces(inv).traces[0];
+  var code = C.scheduleSuperblock(inv, RM, tr, { rename: true });
+  assert.deepStrictEqual(tr, ["B0", "B2", "B3"]);
+  assert.deepStrictEqual(pathRows(C.regionPaths(inv, code, RM, RI)), [["B0B1B3", 8, true], ["B0B2B3", 5, true]]);
+});
+test("ch8 if-converted loop: ADD k,cmp,add -> ResMII 3, II 3; hardware loop drops k -> 2; promoted form 3 / 2", function () {
+  [[{}, 3, 3, 1], [{ hwloop: true }, 2, 2, 0], [{ promote: true }, 3, 3, 1], [{ promote: true, hwloop: true }, 2, 2, 0]]
+    .forEach(function (x) {
+      var r = C.moduloSchedule(C.ifConvertedLoop(x[0]), RM);
+      assert.deepStrictEqual([r.status, r.ii, r.resMII, r.recMII], ["found", x[1], x[2], x[3]], JSON.stringify(x[0]));
+    });
+  var d = C.resMII(C.ifConvertedLoop({ promote: true }), RM).filter(function (x) { return x.resource === "ST" || x.resource === "ADD"; });
+  assert.deepStrictEqual(d.map(function (x) { return [x.resource, x.demand]; }), [["ADD", 3], ["ST", 2]]);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);
