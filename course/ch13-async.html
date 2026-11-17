@@ -14,7 +14,7 @@
   <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
   <main>
     <article class="content book">
-      <div class="chapter-no">제3부 · 가속기</div>
+      <div class="chapter-no">제4부 · 가속기</div>
       <h1>13장. 가변 지연·완료 flag·정적 블록</h1>
 
       <p>12장의 45 cycle 계획은 DMA load가 언제나 4 cycle에 끝난다는 가정에서 나왔다. 코어 안의 scratchpad 접근은 bank·포트 충돌을 피하고 하드웨어가 지연을 보장하는 범위에서 고정 지연으로 계획할 수 있다. 외부 메모리에서 scratchpad까지 옮기는 DMA 전체의 시간과는 구분해야 한다. 그러나 DRAM이나 HBM을 오가는 DMA는 다른 master와 메모리를 다투므로 같은 전송도 실행마다 걸리는 시간이 다르다. Smith는 decoupled access/execute 구조의 장점으로, 예측할 수 없고 긴 메모리 지연을 고르게 펴고 숨길 수도 있다는 점을 들었다<cite data-ref="smith1984" data-loc="6절 (3)"></cite>. 큐로 이어진 두 흐름이 서로에 대해 미끄러질 수 있기 때문이다. 정해진 시간표를 그대로 실행하는 VLIW 코어는 그런 여유가 없다.</p>

@@ -12,20 +12,24 @@
       ["ch01-ilp.html", "1", "명령 수준 병렬성과 VLIW"],
       ["ch02-machine.html", "2", "기계 모델: 지연·점유·예약표"],
       ["ch03-contract.html", "3", "하드웨어와 컴파일러의 계약"]] },
-    { part: "제2부 · 스케줄링", items: [
+    { part: "제2부 · 블록과 루프", items: [
       ["ch04-deps.html", "4", "의존성 그래프"],
       ["ch05-list.html", "5", "List scheduling"],
       ["ch06-modulo.html", "6", "Modulo scheduling"],
       ["ch07-registers.html", "7", "레지스터와 값의 수명"]] },
-    { part: "제3부 · 가속기", items: [
+    { part: "제3부 · 일반 VLIW 확장", items: [
+      ["ch08-regions.html", "8", "분기를 넘는 스케줄링"],
+      ["ch09-loops.html", "9", "루프 변환과 메모리 의존"],
+      ["ch10-clusters.html", "10", "클러스터 VLIW"],
+      ["ch11-isa.html", "11", "ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환"]] },
+    { part: "제4부 · 가속기", items: [
       ["ch12-tiles.html", "12", "타일 파이프라인과 버퍼"],
-      ["ch13-async.html", "13", "가변 지연·완료 flag·정적 블록"],
-      ["ch14-trust.html", "14", "검증과 최적성"]] },
-    { part: "제4부 · 현재와 다음", items: [
+      ["ch13-async.html", "13", "가변 지연·완료 flag·정적 블록"]] },
+    { part: "제5부 · 신뢰와 현재", items: [
+      ["ch14-trust.html", "14", "검증과 최적성"],
       ["ch15-sota.html", "15", "공개 구현과 연구 지도"]] },
     { part: "부록", items: [
-      ["apA-walkthrough.html", "A", "커널 하나를 끝까지"],
-      ["ch08-regions.html", "8", "분기를 넘는 스케줄링"]] },
+      ["apA-walkthrough.html", "A", "커널 하나를 끝까지"]] },
     { part: "참고", items: [
       ["cheatsheet.html", "", "한 장 요약"],
       ["glossary.html", "", "용어집"],

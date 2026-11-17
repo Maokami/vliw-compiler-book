@@ -14,7 +14,7 @@
   <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
   <main>
     <article class="content book">
-      <div class="chapter-no">제3부 · 가속기</div>
+      <div class="chapter-no">제4부 · 가속기</div>
       <h1>12장. 타일 파이프라인과 버퍼</h1>
 
       <p>7장까지의 스케줄 단위는 연산이었다. 연산 하나는 유닛 하나에서 몇 cycle 안에 끝나고, 값은 레지스터에 남는다. 가속기 코어는 일의 대부분을 이보다 큰 단위로 맡긴다. DMA 엔진이 DRAM의 데이터 한 덩어리를 칩 안의 SRAM 버퍼로 옮기고, tensor 엔진이 그 버퍼의 행렬을 곱하고, vector 엔진이 결과를 다듬고, 다시 DMA가 결과를 내보낸다. 이 한 덩어리를 타일(tile)이라 하고, 타일 하나에 대해 엔진 하나가 하는 일을 작업이라 한다. 컴파일러가 정할 것은 여전히 각 작업의 시작 cycle이다. 달라진 것은 단위의 크기와, 값이 레지스터가 아니라 SRAM 버퍼에 산다는 점이다.</p>

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9장. 루프 변환과 메모리 의존 · VLIW 컴파일러</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content book">
+      <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
+      <h1>9장. 루프 변환과 메모리 의존</h1>
+
+      <p>6장의 modulo 스케줄은 루프 본체를 주어진 것으로 보고 II를 MII까지 내렸다. MII는 본체의 자원 수요와 순환의 지연·거리에서 나오므로, 처리량이 더 필요하면 본체 자체를 바꿔야 한다. 6.7절의 누산기 나누기와 펼치기가 그런 변환이었다. 4장의 예제 4.5는 메모리 의존이 반대로 처리량을 묶는 경우였다. alias를 배제하지 못한 store에서 다음 반복의 load로 가는 edge가 N = 8의 포인터 AXPY를 순차 실행과 같은 56 cycle로 묶었고, restrict 약속이 그 edge를 지워 14 cycle로 되돌렸다. 이 장은 이런 변환을 한데 모은다. 메모리 의존을 restrict 대신 실행 중 겹침 검사와 loop versioning, 데이터 투기로 지우는 방법과, unroll-and-jam과 반복 간 중복 load 제거처럼 반복의 경계를 옮기는 방법을 다룬다. 변환마다 MII의 어느 항이 바뀌는지와, 프로그램의 결과를 바꾸지 않는다는 합법 조건을 함께 적는다.</p>
+
+      <div class="crux"><span class="label">핵심 질문</span>
+        <p>modulo 스케줄이 MII에 닿은 루프에서 어떤 루프·메모리 변환이 MII 자체를 낮추며, 그 변환이 프로그램의 결과를 바꾸지 않는다는 근거는 무엇인가?</p>
+      </div>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>

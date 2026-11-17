@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>10장. 클러스터 VLIW · VLIW 컴파일러</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content book">
+      <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
+      <h1>10장. 클러스터 VLIW</h1>
+
+      <p>7.5절은 레지스터 파일을 나눈 기계를 클러스터로 정의하고(정의 7.10), 예제 7.6에서 클러스터를 무시한 하한 2와 실제 최적 3이 갈리는 경우를 보였다. 입력이 모두 한 클러스터에 있으면 다른 클러스터의 ALU가 비어 있어도 쓸 수 없고, 입력 하나의 위치만 바뀌어도 완료 시간이 2가 된다. 값의 위치는 그 값을 만든 연산의 배정이 정하므로, 배정은 연산 하나씩이 아니라 그래프 전체를 보고 정해야 한다. 이 장은 7.5절이 소개만 한 배정의 방법을 다룬다. 연산과 값을 어느 클러스터에 둘지 정하는 배정, 클러스터 사이의 경로와 이동 연산이 자원 하한과 순환 하한을 바꾸는 방식, 배정과 스케줄을 차례로 하는 방식과 함께 하는 방식을 예제 기계를 두 클러스터로 늘린 판에서 계산한다.</p>
+
+      <div class="crux"><span class="label">핵심 질문</span>
+        <p>레지스터 파일이 나뉜 기계에서 연산과 값을 어느 클러스터에 두어야 이동 비용을 넘어서는 병렬성을 얻는가?</p>
+      </div>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>

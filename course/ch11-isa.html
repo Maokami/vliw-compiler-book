@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>11장. ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환 · VLIW 컴파일러</title>
+<link rel="stylesheet" href="assets/course.css">
+<link rel="stylesheet" href="assets/w-core.css">
+<link rel="stylesheet" href="assets/w-accel.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar" aria-label="목차"></aside>
+  <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
+  <main>
+    <article class="content book">
+      <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
+      <h1>11장. ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</h1>
+
+      <p>VLIW 코드의 비용은 연산의 발행 시각만으로 정해지지 않는다. 루프의 분기와 반복 계수, 명령어 메모리의 크기, 지연이 다른 다음 구현에서의 실행도 비용이다. 부록 A의 두 ISA가 그 예다. 같은 AXPY에서 주소 갱신과 루프 제어를 명령으로 적는 기본형은 ResMII가 4이고, post-increment와 hardware loop가 있는 확장형은 1이다. 앞 장들은 이 비용을 따로 다루었다. 3.5절의 인코딩은 같은 시간표의 명령어 메모리 크기를 정하고, 6장의 prologue·epilogue와 7장의 modulo variable expansion은 코드를 늘리며, 성질 3.3은 기록 시각이 달라져도 결과가 바뀌지 않는 코드의 조건이다. 이 장은 이 비용들을 ISA 지원의 다섯 측면, 곧 분기, 루프 제어, 명령어 선택, 코드 크기, 세대 호환으로 나누고, 같은 kernel 하나의 cycle, slot 수요, 명령어 메모리 칸, 재컴파일 필요 여부를 한 표에서 비교한다.</p>
+
+      <div class="crux"><span class="label">핵심 질문</span>
+        <p>같은 kernel의 cycle, slot 수요, 명령어 메모리 크기, 재컴파일 필요 여부는 ISA의 분기·루프 제어·명령어 형식에 따라 어떻게 달라지며, 그 가운데 컴파일러가 맡는 몫은 무엇인가?</p>
+      </div>
+    </article>
+  </main>
+</div>
+<script src="assets/refs.js"></script>
+<script src="assets/cite-index.js"></script>
+<script src="assets/course.js"></script>
+<script src="assets/engine-core.js"></script>
+<script src="assets/engine-accel.js"></script>
+<script src="assets/w-core.js"></script>
+<script src="assets/w-accel.js"></script>
+</body>
+</html>
