@@ -286,6 +286,11 @@
  "ti-spru733": [
   [
    "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch01-ilp.html",
    "today",
    "1장 · 1.6실제 구현: 오늘의 VLIW"
   ],
@@ -338,6 +343,67 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ]
+ ],
+ "ti-spru732": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ]
+ ],
+ "hexagon-v73-prm": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch03-contract.html",
+   "exposed",
+   "3장 · 3.2노출 파이프라인과 인터록"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ]
+ ],
+ "ti-sprui04": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch03-contract.html",
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
   ]
  ],
  "llvm-snapshot": [
@@ -768,18 +834,6 @@
    "13장 · 13.2세 가지 대응"
   ]
  ],
- "hexagon-v73-prm": [
-  [
-   "ch03-contract.html",
-   "exposed",
-   "3장 · 3.2노출 파이프라인과 인터록"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ]
- ],
  "itanium-sdm": [
   [
    "ch03-contract.html",
@@ -909,28 +963,6 @@
    "ch03-contract.html",
    "eq-leq",
    "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
-  ]
- ],
- "ti-sprui04": [
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ],
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
   ]
  ],
  "compcert-kvx-doc": [
@@ -1492,18 +1524,6 @@
    "ch07-registers.html",
    "notes",
    "7장 · 장 노트"
-  ]
- ],
- "ti-spru732": [
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
   ]
  ],
  "ti-c7000-swp": [

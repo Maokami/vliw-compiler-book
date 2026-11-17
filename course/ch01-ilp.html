@@ -203,6 +203,8 @@
       <p>범용 CPU에서는 캐시 때문에 메모리 지연이 달라지고, 새 칩에서도 옛 바이너리를 실행해야 하며, 분기가 많은 코드에서 겹칠 연산을 찾기 어렵다. EPIC을 택한 Itanium도 널리 쓰이지 못했다. TPU 설계자들은 그 원인이 컴파일러 문제였을 것이라고 추정한다<cite data-ref="jouppi2021"></cite>.</p>
       </details>
       <p>가속기는 예측 가능한 지연과 반복적인 계산을 이용한다. 데이터가 칩 안의 SRAM(scratchpad)에 있으면 접근 지연을 예측하기 쉽다. TPU는 바이너리 호환 대신 컴파일러 호환을 택해 칩 세대가 바뀌면 다시 컴파일한다<cite data-ref="jouppi2021"></cite>. 행렬 곱이나 attention 같은 큰 루프는 전체를 분석해 최적화할 수 있다. 지연을 미리 알 수 없는 DRAM 접근은 비동기 DMA로 분리하고 완료 신호로 동기화한다(13장).</p>
+      <p>DSP의 VLIW는 두 전제를 다른 방식으로 지킨다. TI C6000은 레지스터 지연을 노출한다. 컴파일러는 load의 delay slot 4, 16-bit 곱셈의 1, 분기의 5를 지켜 연산을 배치한다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. 메모리 지연은 고정하지 않는다. C67x는 메모리가 응답할 준비가 되지 않으면 파이프라인의 모든 단계를 함께 멈추고, 이때 실행 결과는 멈춤이 없을 때와 같다<cite data-ref="ti-spru733" data-loc="§4.4.3.1"></cite>. 컴파일러는 레지스터 지연만 지키고, 실행마다 다른 메모리 지연은 하드웨어가 흡수하는 분담이다(3장).</p>
+      <p>TI는 C62x와 C64x 세대의 코드가 호환된다고 적는다. 노출된 지연에 의존하는 코드의 호환은 공통 연산의 지연을 바꾸지 않아야 성립하며, C64x 문서의 load·16-bit 곱셈·분기 delay slot도 C67x와 같은 4·1·5다<cite data-ref="ti-spru732" data-loc="머리말, 표 3-3"></cite>. Qualcomm Hexagon은 파이프라인 hazard를 하드웨어가 처리하고<cite data-ref="hexagon-v73-prm" data-loc="§1.2.3"></cite>, 컴파일러는 그 보호를 전제로 slot과 의존 규칙에 맞는 packet을 만든다(3.6.3절). 루프를 겹치는 일은 ISA도 돕는다. TI C64x+ 계열의 SPLOOP는 software pipelined loop의 반복 하나만 program memory에 두고 CPU 안의 loop buffer에서 겹쳐 실행해 코드 크기를 줄이고, 컴파일러는 조건이 맞는 software pipelined loop에 이를 쓴다<cite data-ref="ti-sprui04" data-loc="SPLOOP"></cite>.</p>
 
       <h2 id="today"><span class="sec">1.6</span>실제 구현: 오늘의 VLIW</h2>
       <p>표 1.4는 현재 쓰이는 프로세서 가운데 컴파일러가 연산의 발행 시각을 미리 정하고, 공개 자료로 구조를 확인할 수 있는 것들이다. 앞의 넷은 VLIW 명령어를 쓴다. Groq TSP는 VLIW 명령어 형식 때문이 아니라, 모든 연산의 시각을 컴파일러가 정한다는 점 때문에 함께 적었다.</p>
@@ -235,6 +237,7 @@
         <li>VLIW 명령어는 같은 cycle에 발행되는 연산들의 묶음이며, slot마다 실을 수 있는 연산 종류가 정해져 있다.</li>
         <li>고정 시간표는 하드웨어가 보장하는 지연과 자원 사용 규칙에 맞춰 만든다. 넓은 범위의 분석은 겹칠 연산을 더 찾기 위한 방법이다. 대가는 코드 크기, 컴파일러의 부담, 가변 지연의 처리다.</li>
         <li>가속기는 scratchpad의 예측 가능한 지연과 컴파일러 호환 덕분에 두 전제를 만족하고, 소수의 큰 루프 덕분에 겹칠 연산이 많다.</li>
+        <li>DSP의 VLIW는 레지스터 지연을 노출하고 메모리 지연은 파이프라인 동결로 흡수하거나(TI C6000), 파이프라인 hazard를 하드웨어가 처리하는(Hexagon) 방식으로 두 전제를 지킨다.</li>
       </ul>
 
       <h2 id="notes">장 노트</h2>
