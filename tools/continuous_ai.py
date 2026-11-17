@@ -515,8 +515,9 @@ def received_status():
         return ''
 
 
-# A cancelled run posts nothing (the report jobs use !cancelled()), so a cancelled check job
-# that still reaches a report is one GitHub stopped, as at its timeout-minutes limit.
+# A cancelled run posts nothing (the report jobs use !cancelled()). A cancelled check job that
+# still reaches a report is assumed to be one GitHub stopped at its timeout-minutes limit; this
+# is not documented behaviour (see docs/continuous-ai.md) and only affects what is shown.
 NOTICE_REASONS = {'check-failed': 'a check failed',
                   'check-cancelled': 'the check job was stopped before it finished, usually by its time limit',
                   'status-missing': 'the check job left no status; see the run log',

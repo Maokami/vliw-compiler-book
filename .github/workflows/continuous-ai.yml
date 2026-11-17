@@ -321,7 +321,8 @@ jobs:
   # Reports read the status artifact only after a trusted checkout; they never build the candidate.
   candidate-summary:
     needs: [propose, candidate-check]
-    # !cancelled() still follows a failed or timed-out check, but writes nothing once a person cancels the run.
+    # !cancelled() follows a failed check and writes nothing once a person cancels the run.
+    # Whether it also follows a timed-out check is assumed, not documented (see docs/continuous-ai.md).
     if: ${{ !cancelled() && needs.propose.result == 'success' && needs.candidate-check.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
