@@ -125,11 +125,15 @@ WebFetch만 제공하고, shell/write/agent/MCP 도구와 hooks를 막는다. AI
    GitHub REST API로 한 파일의 tree·commit·별도 branch·draft PR을 만든다.
    HTML·제안 script·package script를 실행하지 않는다. main에 push하거나 merge하지 않는다.
 
-후보 검사가 실패하면 draft PR은 만들지 않지만 실패를 숨기지 않는다. `candidate-check`는 검사를 단계별로 실행하고, 빌드가 끝난 뒤에는 앞의 검사가 실패해도 나머지를 계속 돌린다. 마지막 `if: always()` 단계가 GitHub가 준 단계 결과만으로 `candidate-status.json`을 만들어 올린다. 이 파일에는 고정된 검사 이름(`npm test`, `check_pages` 등), 결과 코드(`passed`·`failed`·`cancelled`·`not-run`), 그리고 `npm test`가 실패했을 때 신뢰한 코드가 다시 돌려 찾은 시험 id만 담는다. 시험 id는 신뢰한 checkout에 그 모듈·클래스·메서드(Node는 시험 파일)가 있을 때만 남기고, 오류 메시지·subTest 인자·시험 출력·제안 문장은 옮기지 않는다. 쓰기 권한이 없는 `candidate-summary` job과 기존 의견 보고 job `feedback-report`가 `always()`로 후보 검사 뒤에 돈다. 둘 다 후보를 적용하지 않은 신뢰 checkout에서 이 파일을 4 KB 한도, 고정 키, 열거값, base와 제안 fingerprint로 검증한 뒤에만 쓴다. 수동 edit 실행은 실행 요약(`$GITHUB_STEP_SUMMARY`)에 남는다. 의견 실행은 같은 요약에 더해 그 의견의 AI 검토 댓글 끝에 `Candidate check did not pass` 절이 붙는다. 파일이 없거나 검증에 실패하면 내용은 보이지 않고 `status-missing`·`status-invalid` 코드만 남는다. 실패한 시험 모듈에 고정 안내가 있으면(예: `test_refgraph` → `docs/renumber-exclusions.json`) 그 경로가 신뢰한 checkout에 있을 때만 덧붙인다. 의견 댓글은 기존 (의견 id, fingerprint) 표식으로 한 번만 남으므로 실패 보고도 쌓이지 않는다. 실패 전용 댓글 job을 따로 두지 않은 것은 `issues: write`를 가진 job을 보고서 writer 하나로 유지하기 위해서다. 그 대가로 의견 검토 댓글은 후보 검사가 끝난 뒤에 게시된다.
+후보 검사가 실패하면 draft PR은 만들지 않지만 실패를 숨기지 않는다. `candidate-check`는 검사를 단계별로 실행하고, 빌드가 끝난 뒤에는 앞의 검사가 실패해도 나머지를 계속 돌린다. 마지막 `if: always()` 단계가 GitHub가 준 단계 결과만으로 `candidate-status.json`을 만들어 올린다. 이 파일에는 고정된 검사 이름(`npm test`, `check_pages` 등), 결과 코드(`passed`·`failed`·`cancelled`·`not-run`), 그리고 `npm test`가 실패했을 때 신뢰한 코드가 다시 돌려 찾은 시험 id만 담는다. 시험 id는 신뢰한 checkout에 그 모듈·클래스·메서드(Node는 시험 파일)가 있을 때만 남기고, 오류 메시지·subTest 인자·시험 출력·제안 문장은 옮기지 않는다. 쓰기 권한이 없는 `candidate-summary` job과 기존 의견 보고 job `feedback-report`가 `!cancelled()`로 후보 검사 뒤에 돈다. 후보 검사가 실패하거나 시간 한도에 걸려 멈춰도 두 job은 돌지만, 사람이 run을 취소하면 돌지 않는다. 취소한 run은 의견 댓글도 표식도 남기지 않으므로, 그 의견은 다음 실행에서 다시 선택될 수 있다. 둘 다 후보를 적용하지 않은 신뢰 checkout에서 이 파일을 4 KB 한도, 고정 키, 열거값, base와 제안 fingerprint로 검증한 뒤에만 쓴다. 수동 edit 실행은 실행 요약(`$GITHUB_STEP_SUMMARY`)에 남는다. 의견 실행은 같은 요약에 더해 그 의견의 AI 검토 댓글 끝에 `Candidate check did not pass` 절이 붙는다. 파일이 없거나 검증에 실패하면 내용은 보이지 않고 `status-missing`·`status-invalid` 코드만 남는다. `check-cancelled`는 run이 취소되지 않았는데 GitHub가 후보 검사 job을 멈춘 경우, 주로 15분 한도에 걸린 경우다. 실패한 시험 모듈에 고정 안내가 있으면(예: `test_refgraph` → `docs/renumber-exclusions.json`) 그 경로가 신뢰한 checkout에 있을 때만 덧붙인다. 의견 댓글은 기존 (의견 id, fingerprint) 표식으로 한 번만 남으므로 실패 보고도 쌓이지 않는다. 실패 전용 댓글 job을 따로 두지 않은 것은 `issues: write`를 가진 job을 보고서 writer 하나로 유지하기 위해서다. 그 대가로 의견 검토 댓글은 후보 검사가 끝난 뒤에 게시된다.
+
+후보 검사는 수 분이 걸리므로 그사이 main이 움직일 수 있다. 의견 보고 댓글은 이 경우에도 사라지지 않게 main 일치를 완화한다. 댓글을 쓰기 직전에 이 run의 base(댓글의 `Base:` SHA)가 현재 main의 조상인지 확인하고, 조상이면 게시한다. 보고 job의 checkout에는 base 커밋 하나만 있고 자격 증명도 남기지 않으므로 로컬 `git merge-base --is-ancestor`로는 main을 볼 수 없다. 그래서 같은 판정을 GitHub compare API로 한다. `base...main`의 `status`가 `ahead`이고 `behind_by`가 0이며 merge base가 base여야 한다. 강제 push 등으로 main이 base를 더는 포함하지 않으면 지금처럼 댓글 없이 멈춘다. 의견 fingerprint 대조는 그대로다. 의견 선택, `prepare`, draft는 여전히 현재 main과 정확히 같아야 한다.
+
+편집이 있는 제안을 검토한 댓글인데 main이 움직였다면 끝에 고정 절(`main-advanced`)을 붙인다. draft job은 main이 base와 같을 때만 PR을 만들므로, 이 run에서는 draft PR을 기대하지 말라는 안내다. `continuous-proposal` 산출물의 `proposal.patch`(14일 보관)를 현재 main으로 옮길지는 사람이 정한다. 이 절을 두는 이유는 댓글이 표식을 남기기 때문이다. 같은 fingerprint는 다시 선택되지 않으므로 다음 실행이 draft를 대신 만들지 않고, 절이 없으면 draft가 없다는 사실이 댓글에서 보이지 않는다. 절은 고정 문구뿐이고 제안·시험 텍스트를 넣지 않는다. 보고만 하는 의견에는 draft가 없고 `Base:` 줄이 검토한 커밋을 이미 밝히므로 절을 붙이지 않는다.
 
 동시 실행은 저장소당 1개, AI는 최대 12 turns/20분, 후보 검사는 15분, writer는 5분이다.
 구조화된 제안은 32 KB, artifact 보관은 14일이다. 재실행으로 같은 run ID의 branch나 PR을
-중복 생성하지 않는다. main이 진행되면 새 실행을 시작한다. API 실패로 branch만 남으면
+중복 생성하지 않는다. main이 진행되면 draft는 만들지 않으며 새 실행을 시작한다(의견 보고 댓글은 위의 조상 조건으로 게시한다). API 실패로 branch만 남으면
 해당 실행을 확인하고 사람이 처리한다. 자동 재시도·자동 branch 삭제는 하지 않는다.
 
 구독 인증은 사용자의 Claude 구독 사용량을 함께 소비하고 세션·주간 한도 등에 걸릴 수 있다.
@@ -177,7 +181,8 @@ node --check tools/continuous_render.mjs
 정책 테스트는 악성 경로·심볼릭 링크·중복/겹친 인용·코드 영역·HTML 주입·숫자 변경·출력 크기·
 스키마·출처 날짜·오래된 main·후보 fingerprint와 한 파일 draft API 호출을 네트워크 없이 검사한다.
 실제 OAuth 인증·Action runtime·GitHub 정책·원격 PR 생성·원격 candidate rendering은
-등록 후 첫 제한된 수동 실행으로 별도 검증해야 한다.
+등록 후 첫 제한된 수동 실행으로 별도 검증해야 한다. 취소한 run에서 보고 job이 돌지 않는지,
+후보 검사 중 main이 움직였을 때 compare API 판정으로 의견 댓글이 게시되는지도 첫 실행에서 확인한다.
 
 ## 2026-11-16: 모델과 의견 수명 관리
 

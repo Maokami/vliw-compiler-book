@@ -154,6 +154,24 @@ def require_current_main(base):
             'main advanced since this run began; start a new run')
 
 
+def main_state(base):
+    """'current' if main still equals base, 'advanced' if main has moved on from it; stop otherwise.
+
+    Only the feedback report accepts a moved main: its comment names the base it reviewed, and the
+    candidate check before it takes minutes. Selection, prepare and draft keep require_current_main.
+    """
+    head = github('/git/ref/heads/main')['object']['sha']
+    if head == base:
+        return 'current'
+    require(isinstance(head, str) and re.fullmatch('[0-9a-f]{40}', head), 'Invalid main SHA')
+    # GitHub compares base...head; 'ahead' with nothing behind means base is an ancestor of main.
+    compare = github(f'/compare/{base}...{head}?per_page=1')
+    require(type(compare) is dict and compare.get('status') == 'ahead' and compare.get('behind_by') == 0
+            and (compare.get('merge_base_commit') or {}).get('sha') == base,
+            "main no longer contains this run's base; start a new run")
+    return 'advanced'
+
+
 def feedback_issue(number):
     # This imports trusted main code, never a file from an issue or artifact.
     from sync_feedback import parse_issue, fingerprint as feedback_fingerprint
@@ -497,8 +515,10 @@ def received_status():
         return ''
 
 
+# A cancelled run posts nothing (the report jobs use !cancelled()), so a cancelled check job
+# that still reaches a report is one GitHub stopped, as at its timeout-minutes limit.
 NOTICE_REASONS = {'check-failed': 'a check failed',
-                  'check-cancelled': 'the check job was cancelled or timed out',
+                  'check-cancelled': 'the check job was stopped before it finished, usually by its time limit',
                   'status-missing': 'the check job left no status; see the run log',
                   'status-invalid': 'its status failed validation and is not shown; see the run log'}
 
@@ -542,6 +562,14 @@ def candidate_notice(job_result, raw, base, proposal_sha):
     notice = '\n'.join(lines) + '\n'
     require(len(notice) <= NOTICE_CHARS, 'Candidate notice exceeds limit')
     return notice
+
+
+# Fixed text for a review of an edit proposal posted after main moved past the run's base.
+MAIN_ADVANCED_NOTICE = ('## main moved during this run\n\n'
+                        'Reason: `main-advanced`. This review and its candidate check used the base commit above, '
+                        'which current main still contains. The draft job creates a PR only while main equals that '
+                        'base, so expect no draft PR from this run. A human decides whether to carry '
+                        '`proposal.patch` from the `continuous-proposal` artifact (kept 14 days) to current main.\n')
 
 
 def candidate_summary(job_result, raw, base, proposal_sha):
@@ -604,17 +632,23 @@ def draft(result, request, proposed):
     print('Created draft PR:', pr['html_url'])
 
 
-def review_feedback(result, request, notice=''):
+def review_feedback(result, request, notice='', edits=False):
     # One comment per feedback snapshot: the marker also keeps a candidate-check notice from repeating.
     require(request['mode'] == 'feedback', 'Only feedback reviews can be posted')
-    require_current_main(request['base_sha'])
+    # The report waits for the candidate check, so main may move first; the comment names its base,
+    # so that base only has to stay on main. The draft job still needs main to equal it.
+    moved = main_state(request['base_sha']) == 'advanced'
     issue, snapshot, digest = feedback_issue(request['feedback_issue'])
     require(digest == request['feedback_sha'], 'Feedback changed before posting; start a new run')
     marker = feedback_marker(snapshot, digest)
     if feedback_reviewed(issue['number'], marker):
         print('This feedback snapshot already has an AI review.')
         return
-    body = marker + '\n' + report(result, request) + ('\n' + notice if notice else '')
+    # Report-only feedback never has a draft, and its Base line already names the commit it read.
+    sections = [notice] if notice else []
+    if moved and edits:
+        sections.append(MAIN_ADVANCED_NOTICE)
+    body = marker + '\n' + report(result, request) + ''.join('\n' + section for section in sections)
     require(len(body.encode()) <= 50000, 'Feedback report exceeds limit')
     github(f"/issues/{issue['number']}/comments", {'body': body})
     print('Posted AI review to feedback issue:', issue['number'])
@@ -658,7 +692,7 @@ def main():
     elif command in ('review-feedback', 'candidate-summary'):
         checked = (os.environ.get('CANDIDATE_RESULT', ''), received_status(), request['base_sha'], fingerprint(result))
         if command == 'review-feedback':
-            review_feedback(result, request, candidate_notice(*checked))
+            review_feedback(result, request, candidate_notice(*checked), edits=proposed is not None)
         else:
             summary = candidate_summary(*checked)
             print(summary)

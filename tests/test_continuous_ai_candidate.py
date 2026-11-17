@@ -232,6 +232,9 @@ def jobs(workflow):
 
 
 def permissions(block):
+    # Read only the block form; a one-line `permissions: write-all` fails here instead of being skipped.
+    if '\n    permissions:\n' not in block:
+        raise AssertionError('job permissions must be a block of scopes')
     lines = block.split('\n    permissions:\n', 1)[1].splitlines()
     granted = {}
     for line in lines:
@@ -244,6 +247,10 @@ def permissions(block):
 
 def runs(block):
     return re.findall(r'^\s+run: (.*)$', block, re.M)
+
+
+def steps(block):
+    return re.split(r'^      - ', block.split('\n    steps:\n', 1)[1], flags=re.M)[1:]
 
 
 class CandidateWorkflow(unittest.TestCase):
@@ -267,12 +274,36 @@ class CandidateWorkflow(unittest.TestCase):
         self.assertIn("if: ${{ !cancelled() && steps.npm_test.outcome == 'failure' }}\n        continue-on-error: true\n"
                       '        run: python3 tools/continuous_ai.py failed-tests\n', block)
 
+    def test_no_check_step_or_the_job_continues_on_error(self):
+        # A failing check must fail candidate-check; continue-on-error on it would let draft run on a failed candidate.
+        block = self.jobs['candidate-check']
+        self.assertEqual(block.count('continue-on-error'), 1)
+        lenient = [step for step in steps(block) if 'continue-on-error' in step]
+        self.assertEqual(len(lenient), 1)
+        self.assertIn('run: python3 tools/continuous_ai.py failed-tests\n', lenient[0])
+        self.assertNotIn('id:', lenient[0])  # not one of CANDIDATE_CHECKS
+        for step, _ in ai.CANDIDATE_CHECKS:
+            with self.subTest(step=step):
+                checked = [item for item in steps(block) if f'id: {step}\n' in item]
+                self.assertEqual(len(checked), 1)
+                self.assertNotIn('continue-on-error', checked[0])
+
     def test_draft_still_needs_a_passing_candidate_check(self):
         block = self.jobs['draft']
         self.assertIn('needs: [propose, candidate-check]\n', block)
         self.assertIn("if: needs.candidate-check.outputs.has_edits == 'true'\n", block)
         self.assertNotIn('always()', block)
         self.assertNotIn('cancelled()', block)
+
+    def test_draft_reads_only_the_proposal_artifact(self):
+        # The candidate status left a job that ran candidate code; only the report jobs read it, after validation.
+        block = self.jobs['draft']
+        downloads = [step for step in steps(block) if 'download-artifact' in step]
+        self.assertEqual(len(downloads), 1)
+        self.assertIn('\n        with:\n          name: continuous-proposal\n          path: build/continuous-ai\n', downloads[0])
+        self.assertNotIn('pattern:', downloads[0])  # a download without one fixed name takes every artifact
+        self.assertNotIn('candidate-status', block)
+        self.assertEqual(runs(block), ['python3 tools/continuous_ai.py draft'])
 
     def test_report_jobs_run_after_failure_with_trusted_code_and_least_privilege(self):
         expected = {'candidate-summary': ({'contents': 'read'}, 'candidate-summary'),
@@ -281,7 +312,9 @@ class CandidateWorkflow(unittest.TestCase):
             with self.subTest(job=name):
                 block = self.jobs[name]
                 self.assertIn('needs: [propose, candidate-check]\n', block)
-                self.assertIn("if: always() && needs.propose.result == 'success'", block)
+                # A run a person cancels must not post: !cancelled(), never always().
+                self.assertIn("if: ${{ !cancelled() && needs.propose.result == 'success'", block)
+                self.assertNotIn('always()', block)
                 self.assertIn('CANDIDATE_RESULT: ${{ needs.candidate-check.result }}\n', block)
                 self.assertEqual(permissions(block), granted)
                 self.assertIn('ref: ${{ needs.propose.outputs.base_sha }}\n          persist-credentials: false\n', block)
@@ -294,7 +327,7 @@ class CandidateWorkflow(unittest.TestCase):
 
     def test_only_the_report_and_draft_writers_hold_write_scopes(self):
         writers = {name: {scope for scope, level in permissions(block).items() if level == 'write'}
-                   for name, block in self.jobs.items() if '\n    permissions:\n' in block}
+                   for name, block in self.jobs.items() if '\n    permissions:' in block}
         self.assertEqual({name: scopes for name, scopes in writers.items() if scopes},
                          {'draft': {'contents', 'pull-requests'}, 'feedback-report': {'issues'}})
 

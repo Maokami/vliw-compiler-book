@@ -13,6 +13,7 @@ import continuous_ai as ai
 import sync_feedback as sync
 
 BASE = 'a' * 40
+MOVED = 'b' * 40
 ID = '11111111-1111-4111-8111-111111111111'
 BOT = {'login': 'github-actions[bot]', 'type': 'Bot'}
 
@@ -196,6 +197,82 @@ class FeedbackAI(unittest.TestCase):
         run(valid)
         self.assertIn('- `check_pages`: `failed`', self.comments[-1]['body'])
         self.assertTrue(self.comments[-1]['body'].startswith(ai.feedback_marker(self.source, sync.fingerprint(self.source))))
+
+    def moved_main(self, compare):
+        """API where main moved to another commit, and GitHub compares the run's base with it as given."""
+        def api(path, data=None):
+            if path == '/git/ref/heads/main':
+                self.calls.append((path, data))
+                return {'object': {'sha': MOVED}}
+            if path.startswith('/compare/'):
+                self.calls.append((path, data))
+                return compare
+            return self.api(path, data)
+        return api
+
+    def run_report(self, result, api):
+        out = self.root / 'build/continuous-ai'
+        out.mkdir(parents=True, exist_ok=True)
+        (out / 'proposal.json').write_text(ai.json.dumps(result, ensure_ascii=False))
+        env = {**self.env, 'CANDIDATE_RESULT': 'success', 'GITHUB_REPOSITORY': 'owner/repo', 'GH_TOKEN': 'test'}
+        with patch.dict(os.environ, env, clear=True), patch.object(ai, 'OUT', out), \
+                patch.object(ai.sys, 'argv', ['continuous_ai.py', 'review-feedback']), \
+                patch.object(ai.subprocess, 'check_output', return_value=BASE + '\n'), \
+                patch.object(ai, 'github', side_effect=api):
+            ai.main()
+
+    def test_review_posts_once_main_moves_past_its_base_and_names_the_missing_draft(self):
+        ahead = {'status': 'ahead', 'ahead_by': 2, 'behind_by': 0, 'merge_base_commit': {'sha': BASE}}
+        self.run_report(self.result(), self.moved_main(ahead))  # report-only: no draft to miss
+        self.assertIn((f'/compare/{BASE}...{MOVED}?per_page=1', None), self.calls)
+        self.assertEqual(len(self.comments), 1)
+        self.assertIn(f'Base: `{BASE}`', self.comments[0]['body'])
+        self.assertNotIn('main-advanced', self.comments[0]['body'])
+        self.comments.clear()
+        edits = self.result([{'before': '기존 문장이다.', 'after': '설명을 명확히 한 문장이다.'}])
+        self.run_report(edits, self.moved_main(ahead))
+        body = self.comments[0]['body']
+        self.assertTrue(body.startswith(ai.feedback_marker(self.source, sync.fingerprint(self.source)) + '\n'))
+        self.assertTrue(body.endswith('\n' + ai.MAIN_ADVANCED_NOTICE))
+        self.assertIn('`main-advanced`', body)
+        self.assertNotIn('설명을 명확히', body)  # fixed text only, no proposal prose
+        self.comments.clear()
+        self.run_report(edits, self.api)  # main unchanged: no section
+        self.assertNotIn('main-advanced', self.comments[0]['body'])
+
+    def test_review_stops_before_writes_when_main_no_longer_contains_its_base(self):
+        with patch.dict(os.environ, self.env, clear=True): request = ai.request_from_env()
+        other = 'c' * 40
+        for compare in [{'status': 'diverged', 'ahead_by': 1, 'behind_by': 1, 'merge_base_commit': {'sha': other}},
+                        {'status': 'behind', 'ahead_by': 0, 'behind_by': 1, 'merge_base_commit': {'sha': MOVED}},
+                        {'status': 'ahead', 'ahead_by': 1, 'behind_by': 0, 'merge_base_commit': {'sha': other}},
+                        {'status': 'ahead', 'ahead_by': 1, 'behind_by': 1, 'merge_base_commit': {'sha': BASE}},
+                        {}, []]:
+            with self.subTest(compare=compare), patch.object(ai, 'github', side_effect=self.moved_main(compare)):
+                with self.assertRaisesRegex(ValueError, 'no longer contains'):
+                    ai.review_feedback(self.result(), request, edits=True)
+        def forged_main(path, data=None):
+            if path == '/git/ref/heads/main':
+                return {'object': {'sha': '../../issues/7/comments'}}
+            return self.api(path, data)
+        with patch.object(ai, 'github', side_effect=forged_main):
+            with self.assertRaisesRegex(ValueError, 'Invalid main SHA'):
+                ai.review_feedback(self.result(), request)
+        self.assertFalse(any(data is not None for _, data in self.calls))
+        self.assertFalse(any(path.startswith('/issues/7') for path, _ in self.calls))
+
+    def test_draft_still_needs_main_to_equal_its_base(self):
+        with patch.dict(os.environ, self.env, clear=True): request = ai.request_from_env()
+        result = self.result([{'before': '기존 문장이다.', 'after': '더 명확한 문장이다.'}])
+        ahead = {'status': 'ahead', 'ahead_by': 1, 'behind_by': 0, 'merge_base_commit': {'sha': BASE}}
+        with patch.object(ai, 'github', side_effect=self.moved_main(ahead)), \
+                patch.object(ai.subprocess, 'check_output', return_value=BASE + '\n'), \
+                patch.dict(os.environ, {'CHECKED_PROPOSAL_SHA': ai.fingerprint(result), 'GITHUB_RUN_ID': '123'}):
+            with self.assertRaisesRegex(ValueError, 'main advanced'):
+                ai.draft(result, request, ai.candidate(result, request))
+            with self.assertRaisesRegex(ValueError, 'main advanced'):
+                ai.prepare(request)  # the AI call also starts only on current main
+        self.assertEqual([path for path, _ in self.calls], ['/git/ref/heads/main'] * 2)
 
     def test_changed_feedback_stops_report_and_pr_before_writes(self):
         with patch.dict(os.environ, self.env, clear=True): request = ai.request_from_env()

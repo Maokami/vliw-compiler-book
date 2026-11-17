@@ -321,7 +321,8 @@ jobs:
   # Reports read the status artifact only after a trusted checkout; they never build the candidate.
   candidate-summary:
     needs: [propose, candidate-check]
-    if: always() && needs.propose.result == 'success' && needs.candidate-check.result != 'skipped'
+    # !cancelled() still follows a failed or timed-out check, but writes nothing once a person cancels the run.
+    if: ${{ !cancelled() && needs.propose.result == 'success' && needs.candidate-check.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -355,7 +356,8 @@ jobs:
 
   feedback-report:
     needs: [propose, candidate-check]
-    if: always() && needs.propose.result == 'success' && (inputs.mode == 'feedback' || github.event_name == 'workflow_run')
+    # As in candidate-summary: a cancelled run posts no review comment, so the feedback stays unreviewed.
+    if: ${{ !cancelled() && needs.propose.result == 'success' && (inputs.mode == 'feedback' || github.event_name == 'workflow_run') }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
