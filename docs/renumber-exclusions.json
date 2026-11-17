@@ -135,6 +135,16 @@
       "page": "index.html",
       "text": "Compilers 2판 10장",
       "note": "Aho 외 Compilers 2판 10장"
+    },
+    {
+      "page": "ch10-clusters.html",
+      "text": "8.2.6절, 부록 A(VEX)",
+      "note": "Fisher·Faraboschi·Young 책의 8.2.6절(Clustering)과 부록 A(The VEX System). 같은 문장의 4.2.1절도 그 책의 절이다."
+    },
+    {
+      "page": "ch10-clusters.html",
+      "text": "외의 부록 A.1.1, A.1.5",
+      "note": "Fisher·Faraboschi·Young 책의 부록 A.1.1(Clusters), A.1.5(Intercluster Communication)."
     }
   ]
 }

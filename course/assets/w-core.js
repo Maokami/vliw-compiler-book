@@ -579,6 +579,91 @@
   });
 
   /* ============================================================ lifetimes */
+  /* ------------------------------------------------------------------ clusters (ch. 10) */
+  var CLUSTER_KERNELS = {
+    "dot": { label: "내적 (펼치지 않음)", unroll: 1, make: function (C) { return C.dotLoop(); },
+             presets: [["one", "모두 0"], ["loads", "load 나누기"]] },
+    "dot2": { label: "내적 2회 펼침, 누산기 하나", unroll: 2, make: function (C) { return C.dotUnrolled2(false); },
+              presets: [["one", "모두 0"], ["iter", "반복 나누기"], ["loads", "load 나누기"]] },
+    "dot2split": { label: "내적 2회 펼침, 누산기 둘", unroll: 2, make: function (C) { return C.dotUnrolled2(true); },
+                   presets: [["one", "모두 0"], ["iter", "반복 나누기"]] },
+    "axpy2": { label: "AXPY 2회 펼침", unroll: 2, make: function (C) { return C.axpyUnrolled2(); },
+               presets: [["one", "모두 0"], ["iter", "반복 나누기"]] }
+  };
+  var CLUSTER_TRANSFER = [["copy", "이동 연산 (지연 1)"], ["path0", "경로로 읽기 (더하는 지연 0)"], ["path1", "경로로 읽기 (더하는 지연 1)"]];
+  function clusterPreset(loop, name) {
+    var k = {};
+    loop.ops.forEach(function (op) {
+      var primed = op.id.indexOf("'") >= 0;
+      k[op.id] = name === "iter" ? (primed ? 1 : 0) : name === "loads" ? (op.opcode === "load" && op.array === "y" ? 1 : 0) : 0;
+    });
+    return k;
+  }
+  VL.register("clusters", function (el, o) {
+    var C = core();
+    var st = { kernel: has(CLUSTER_KERNELS, o.kernel) ? o.kernel : "dot",
+               transfer: o.transfer === "path0" || o.transfer === "path1" ? o.transfer : "copy" };
+    st.kappa = clusterPreset(CLUSTER_KERNELS[st.kernel].make(C), o.assign || "one");
+    var f = frame(el, "클러스터 배정", "연산을 클러스터 0·1에 두고 II와 이동 수를 본다");
+    var opsBox = h("div", { class: "w-controls" }), presetBox = h("div", { class: "w-controls" });
+    function rebuildControls() {
+      clear(f.controls); clear(opsBox); clear(presetBox);
+      f.controls.appendChild(selectField("loop", Object.keys(CLUSTER_KERNELS).map(function (k) { return [k, CLUSTER_KERNELS[k].label]; }),
+        st.kernel, function (v) { st.kernel = v; st.kappa = clusterPreset(CLUSTER_KERNELS[v].make(C), "one"); rebuildControls(); render(); }));
+      f.controls.appendChild(selectField("전달 방식", CLUSTER_TRANSFER, st.transfer, function (v) { st.transfer = v; render(); }));
+      var loop = CLUSTER_KERNELS[st.kernel].make(C);
+      loop.ops.forEach(function (op) {
+        opsBox.appendChild(selectField(op.id, [["0", "0"], ["1", "1"]], String(st.kappa[op.id]), function (v) {
+          st.kappa[op.id] = parseInt(v, 10); render();
+        }));
+      });
+      presetBox.appendChild(h("span", { class: "vl-radio-label" }, "배정 예"));
+      CLUSTER_KERNELS[st.kernel].presets.forEach(function (p) {
+        presetBox.appendChild(button(p[1], function () { st.kappa = clusterPreset(loop, p[0]); rebuildControls(); render(); }));
+      });
+      f.controls.appendChild(opsBox);
+      f.controls.appendChild(presetBox);
+    }
+    function render() {
+      clear(f.stats); clear(f.out); clear(f.note);
+      try {
+        var K = CLUSTER_KERNELS[st.kernel], loop = K.make(C);
+        var mach = C.clusterMachine({ pathLat: st.transfer === "path1" ? 1 : 0 });
+        var a = C.assignLoop(loop, mach, st.kappa, { transfer: st.transfer === "copy" ? "copy" : "path" });
+        var r = C.clusterModulo(a);
+        f.stats.appendChild(stat("이동", a.copies ? a.copies + " (copy)" : a.paths ? a.paths + " (경로 읽기)" : "0"));
+        f.stats.appendChild(stat("ResMII", r.resMII));
+        f.stats.appendChild(stat("RecMII", r.recMII));
+        f.stats.appendChild(stat("II", r.ii == null ? "—" : r.ii));
+        f.stats.appendChild(stat("원소당 cycle", r.ii == null ? "—" : String(r.ii / K.unroll)));
+        if (r.status !== "found") f.stats.appendChild(h("span", { class: "msg-bad" }, r.status));
+        f.out.appendChild(sub("배정된 그래프의 edge ⟨지연, 거리⟩"));
+        f.out.appendChild(h("p", { class: "vl-edges" }, a.loop.edges.map(function (e, i) {
+          return [i ? ", " : "", e.src + "→" + e.dst + " ⟨" + e.latency + ", " + (e.distance || 0) + "⟩" + (e.via ? " (" + (e.via === "copy" ? "copy" : "경로") + ")" : "")];
+        })));
+        f.out.appendChild(sub("자원 수요 (반복 하나): ResMII = 자원별 ⌈수요/용량⌉의 최댓값"));
+        var tie = r.demand.every(function (d) { return d.bound === r.resMII; });
+        f.out.appendChild(miniTable(["자원", "수요", "용량", "⌈수요/용량⌉"], r.demand.map(function (d) {
+          return { cls: d.bound === r.resMII && !tie ? "vl-hot" : null,
+                   cells: [d.resource, String(d.demand), String(d.capacity), String(d.bound)] };
+        })));
+        if (r.starts) {
+          f.out.appendChild(sub("modulo 스케줄 s(v)"));
+          f.out.appendChild(miniTable(["연산", "클러스터", "s(v)", "행 s(v) mod II"], a.loop.ops.map(function (op) {
+            return [chip(op.id, op.base), op.base === "copy" ? op.from + " → " + op.cluster : String(op.cluster),
+                    String(r.starts[op.id]), String(r.starts[op.id] % r.ii)];
+          })));
+          var bad = C.clusterLegal(a, r.starts, r.ii);
+          f.out.appendChild(h("p", { class: bad.length ? "msg-bad" : "msg-ok" },
+            bad.length ? "합법성 위반: " + bad.join("; ") : "검사: (D_II), (R_II), 피연산자 위치 모두 통과"));
+        }
+        f.note.textContent = "공유 자원은 issue(8)와 bank0·bank1(포트 1)입니다. 유닛은 클러스터마다 LD·MUL·ADD·ST 하나씩이고, 경로 X0>1·X1>0은 cycle당 하나를 옮깁니다. 경로 읽기는 연산 하나가 피연산자 하나만 받습니다.";
+      } catch (err) { f.out.appendChild(errorBox(err)); }
+    }
+    rebuildControls();
+    render();
+  });
+
   VL.register("lifetimes", function (el, o) {
     var C = core();
     var st = { n: intOpt(o.n, 8, 1, 24), contract: contractOpt(o.contract), regs: intOpt(o.regs, 9, 0, 64) };

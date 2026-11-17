@@ -62,13 +62,22 @@
     };
   }
 
+  /* Does op access memory (and so take the bank of op.array at issue)? A spec may say so with
+   * `memory: true|false` (course extension, ch. 10: clustered opcodes such as "load.1"). A spec that says
+   * nothing keeps the toy's rule: the opcode is load or store. */
+  function accessesMemory(op, machine) {
+    var s = machine.specs[op.opcode];
+    if (s && s.memory != null) return s.memory === true;
+    return op.opcode === "load" || op.opcode === "store";
+  }
+
   /* Every occupied [resource, relative cycle, amount], including the issue slot. */
   function reservations(op, machine) {
     var out = [["issue", 0, 1]];
     machine.specs[op.opcode].uses.forEach(function (u) {
       for (var off = u.offset; off < u.offset + u.duration; off++) out.push([u.resource, off, u.amount]);
     });
-    if ((op.opcode === "load" || op.opcode === "store") && op.array != null && has(machine.banks, op.array))
+    if (accessesMemory(op, machine) && op.array != null && has(machine.banks, op.array))
       out.push([machine.banks[op.array], 0, 1]);
     return out;
   }
@@ -1734,6 +1743,214 @@
     };
   }
 
+  /* ------------------------------------------------------------------ clusters (ch. 10, course extension) */
+  /* Clustered example machine (definition 10.1). Cluster k in K = {0, ..., n-1} has its own register file and
+   * one each of the example machine's units, named LDk, MULk, ADDk, STk. Shared: bank0/bank1 (one port each)
+   * and the issue resource (width 4n). Every ordered pair a != b has a directed inter-cluster path "Xa>b" of
+   * capacity pathCap. Opcode "op.k" is the example machine's op on cluster k (same latency and table, unit
+   * renamed); load/store opcodes declare memory: true so reservations() attaches the bank of op.array.
+   * "copy.a>b" moves a value from cluster a to b: it takes Xa>b at issue, no unit, latency copyLat.
+   * A consumer on b may instead read an operand of a over Xa>b at its own issue (path read): the edge
+   * latency grows by pathLat and one op reads at most perOp operands over paths. */
+  var CLUSTER_BASE = ["load", "mul", "add", "store"];
+  function clusterMachine(o) {
+    o = o || {};
+    var n = o.clusters == null ? 2 : o.clusters;
+    var cfg = { copyLat: o.copyLat == null ? 1 : o.copyLat, pathLat: o.pathLat == null ? 0 : o.pathLat,
+                pathCap: o.pathCap == null ? 1 : o.pathCap, perOp: o.perOp == null ? 1 : o.perOp };
+    if (!isInt(n) || n < 1) fail("cluster count must be a positive integer");
+    if (!isInt(cfg.copyLat) || cfg.copyLat < 1) fail("copy latency must be a positive integer");
+    if (!isInt(cfg.pathLat) || cfg.pathLat < 0 || !isInt(cfg.pathCap) || cfg.pathCap < 0 ||
+        !isInt(cfg.perOp) || cfg.perOp < 0) fail("path latency, capacity and per-op limit must be nonnegative integers");
+    var base = tinyMachine({ shared: o.shared, mulInterval: o.mulInterval, ldLat: o.ldLat, mulLat: o.mulLat });
+    var m = { issueWidth: 4 * n, specs: {}, capacities: { bank0: 1, bank1: 1 }, banks: copy(base.banks),
+              clusters: n, copyLat: cfg.copyLat, pathLat: cfg.pathLat, pathCap: cfg.pathCap, perOp: cfg.perOp };
+    for (var k = 0; k < n; k++) {
+      CLUSTER_BASE.forEach(function (name) {
+        var b = base.specs[name];
+        m.specs[name + "." + k] = { latency: b.latency, cluster: k, base: name,
+          memory: name === "load" || name === "store",
+          uses: b.uses.map(function (u) { return use(u.resource + k, u.offset, u.duration, u.amount); }) };
+      });
+      ["LD", "MUL", "ADD", "ST"].forEach(function (r) { m.capacities[r + k] = base.capacities[r]; });
+      for (var j = 0; j < n; j++) if (j !== k) {
+        m.specs["copy." + k + ">" + j] = { latency: cfg.copyLat, cluster: j, from: k, base: "copy", memory: false,
+                                           uses: [use("X" + k + ">" + j)] };
+        m.capacities["X" + k + ">" + j] = cfg.pathCap;
+      }
+    }
+    return m;
+  }
+  /* The relaxation of property 10.2: one cluster whose unit capacities are the sums over clusters. */
+  function mergedMachine(o) {
+    o = o || {};
+    var n = o.clusters == null ? 2 : o.clusters;
+    var m = tinyMachine({ shared: o.shared, mulInterval: o.mulInterval, ldLat: o.ldLat, mulLat: o.mulLat });
+    m.issueWidth = 4 * n;
+    ["LD", "MUL", "ADD", "ST"].forEach(function (r) { m.capacities[r] *= n; });
+    return m;
+  }
+
+  /* Loops of chapter 10 on base opcodes. Unrolled copies carry a prime: L, L' ... (cluster names are 0, 1). */
+  function axpyUnrolled2() {
+    return {
+      ops: [{ id: "L", opcode: "load", array: "x" }, { id: "M", opcode: "mul" }, { id: "A", opcode: "add" },
+            { id: "S", opcode: "store", array: "y" },
+            { id: "L'", opcode: "load", array: "x" }, { id: "M'", opcode: "mul" }, { id: "A'", opcode: "add" },
+            { id: "S'", opcode: "store", array: "y" }],
+      edges: [edge("L", "M", 2), edge("M", "A", 3), edge("A", "S", 1),
+              edge("L'", "M'", 2), edge("M'", "A'", 3), edge("A'", "S'", 1)]
+    };
+  }
+  /* s += x[i]*y[i] unrolled twice. split: two accumulators (A -> A <1,1>, A' -> A' <1,1>, partial sums added
+   * after the loop); otherwise one accumulator in program order (A -> A' <1,0>, A' -> A <1,1>). */
+  function dotUnrolled2(split) {
+    var ops = [{ id: "Lx", opcode: "load", array: "x" }, { id: "Ly", opcode: "load", array: "y" },
+               { id: "M", opcode: "mul" }, { id: "A", opcode: "add" },
+               { id: "Lx'", opcode: "load", array: "x" }, { id: "Ly'", opcode: "load", array: "y" },
+               { id: "M'", opcode: "mul" }, { id: "A'", opcode: "add" }];
+    var e = [edge("Lx", "M", 2), edge("Ly", "M", 2), edge("M", "A", 3),
+             edge("Lx'", "M'", 2), edge("Ly'", "M'", 2), edge("M'", "A'", 3)];
+    if (split) e.push(edge("A", "A", 1, 1), edge("A'", "A'", 1, 1));
+    else e.push(edge("A", "A'", 1, 0), edge("A'", "A", 1, 1));
+    return { ops: ops, edges: e };
+  }
+
+  /* G^{kappa,tau} (definition 10.3). kappa: {opId: cluster}. Transfer of a cross edge u -> v:
+   * o.via["u>v"] if given, else o.transfer: "copy" (default), "path", or "none" (left as a bad cross read
+   * for clusterOperands to report). One copy per (value, destination cluster), shared by its consumers.
+   * Returns {loop, machine, kappa, copies, paths, cross}; machine is a copy with path-read opcode variants. */
+  function assignLoop(loop, machine, kappa, o) {
+    o = o || {};
+    var dflt = o.transfer == null ? "copy" : o.transfer, via = o.via || {};
+    var m = copy(machine); m.specs = copy(machine.specs); m.capacities = copy(machine.capacities);
+    var ops = [], byId = {}, extra = [], edges = [], copies = {}, nCopies = 0, nPaths = 0, cross = 0;
+    loop.ops.forEach(function (op) {
+      if (!has(kappa, op.id)) fail(op.id + ": no cluster");
+      var k = kappa[op.id];
+      if (!isInt(k) || k < 0 || k >= machine.clusters) fail(op.id + ": cluster out of range");
+      var opcode = op.opcode + "." + k;
+      if (!has(m.specs, opcode)) fail("unknown clustered opcode " + opcode);
+      var r = { id: op.id, opcode: opcode, base: op.opcode, cluster: k, path: [] };
+      if (op.array != null) r.array = op.array;
+      ops.push(r); byId[op.id] = r;
+    });
+    loop.edges.forEach(function (e) {
+      var u = byId[e.src], v = byId[e.dst];
+      if (!u || !v) fail("edge outside the loop");
+      if (u.cluster === v.cluster || e.reason === "memory") { edges.push(copy(e)); return; }
+      cross += 1;
+      var how = has(via, e.src + ">" + e.dst) ? via[e.src + ">" + e.dst] : dflt;
+      if (how === "none") { var bad = copy(e); bad.via = "none"; edges.push(bad); return; }
+      if (how === "path") {
+        v.path.push({ from: u.cluster, value: u.id });
+        var pe = copy(e); pe.latency = e.latency + machine.pathLat; pe.via = "path"; edges.push(pe);
+        nPaths += 1; return;
+      }
+      if (how !== "copy") fail("unknown transfer " + how);
+      var key = u.id + ">" + v.cluster;
+      if (!has(copies, key)) {
+        var cid = machine.clusters === 2 ? "cp(" + u.id + ")" : "cp(" + u.id + ">" + v.cluster + ")";
+        copies[key] = { id: cid, opcode: "copy." + u.cluster + ">" + v.cluster, base: "copy", cluster: v.cluster,
+                        from: u.cluster, src: u.id, path: [] };
+        extra.push(copies[key]); nCopies += 1;
+        edges.push({ src: u.id, dst: cid, latency: e.latency, distance: 0, reason: "data", via: "copy" });
+      }
+      edges.push({ src: copies[key].id, dst: v.id, latency: machine.copyLat, distance: e.distance || 0,
+                   reason: "data", via: "copy" });
+    });
+    ops.forEach(function (op) {
+      if (!op.path.length) return;
+      var name = op.opcode + "+" + op.path.map(function (p) { return "X" + p.from + ">" + op.cluster; }).join("+");
+      if (!has(m.specs, name)) {
+        var s = m.specs[op.opcode];
+        m.specs[name] = { latency: s.latency, cluster: s.cluster, base: s.base, memory: s.memory,
+          uses: s.uses.concat(op.path.map(function (p) { return use("X" + p.from + ">" + op.cluster); })) };
+      }
+      op.opcode = name;
+    });
+    return { loop: { ops: ops.concat(extra), edges: edges }, machine: m, kappa: copy(kappa),
+             copies: nCopies, paths: nPaths, cross: cross };
+  }
+
+  /* Operand-location legality (definition 10.4, the part beyond (D_II) and (R_II)): every value is read in
+   * the cluster where it lives, over a declared path read, or after a copy into the reader's cluster;
+   * path reads per op <= perOp; copies start from the producer's cluster. Returns violation strings. */
+  function clusterOperands(assigned) {
+    var out = [], m = assigned.machine, byId = indexBy(assigned.loop.ops);
+    assigned.loop.ops.forEach(function (op) {
+      var s = m.specs[op.opcode];
+      if (!s || s.cluster !== op.cluster) out.push(op.id + ": opcode " + op.opcode + " is not on cluster " + op.cluster);
+      if (op.path.length > m.perOp) out.push(op.id + ": " + op.path.length + " path operands > " + m.perOp);
+      op.path.forEach(function (p) {
+        if (p.from === op.cluster) out.push(op.id + ": path read from its own cluster");
+        if (!assigned.loop.edges.some(function (e) { return e.src === p.value && e.dst === op.id; }))
+          out.push(op.id + ": path read of " + p.value + " without a dependence");
+      });
+      if (op.base === "copy") {
+        if (!has(byId, op.src) || byId[op.src].cluster !== op.from) out.push(op.id + ": copy does not start at " + op.src + "'s cluster");
+        else if (op.from === op.cluster) out.push(op.id + ": copy to its own cluster");
+      }
+    });
+    assigned.loop.edges.forEach(function (e) {
+      if (e.reason === "memory") return;
+      var u = byId[e.src], v = byId[e.dst], at = v.base === "copy" ? v.from : v.cluster;
+      if (u.cluster === at) return;
+      var viaPath = v.path.some(function (p) { return p.value === u.id && p.from === u.cluster; });
+      if (!viaPath) out.push(v.id + " (cluster " + at + ") reads " + u.id + " of cluster " + u.cluster + " without a path or copy");
+    });
+    return out;
+  }
+  function clusterLegal(assigned, starts, ii) {
+    return validateModulo(assigned.loop, assigned.machine, starts, ii).concat(clusterOperands(assigned));
+  }
+  /* Property 10.1 on G^{kappa,tau}: ResMII (all resources: units, paths, banks, issue), RecMII, and the
+   * modulo schedule found by moduloSchedule. */
+  function clusterModulo(assigned, o) {
+    var r = moduloSchedule(assigned.loop, assigned.machine, o);
+    r.copies = assigned.copies; r.paths = assigned.paths; r.operands = clusterOperands(assigned);
+    return r;
+  }
+
+  /* MaxLive per register file (definition 7.7 counted by value location): a value lives in its op's cluster
+   * (a copy's value in its destination). Stores make no value. Returns {perCluster:[...], total}. */
+  function clusterMaxLive(assigned, starts, ii, contract) {
+    var L = { ops: assigned.loop.ops.filter(function (op) { return op.base !== "store"; }), edges: assigned.loop.edges };
+    var lt = moduloLifetimes(L, assigned.machine, starts, ii, contract), byId = indexBy(assigned.loop.ops), per = [];
+    for (var k = 0; k < assigned.machine.clusters; k++)
+      per.push(maxLive(lt.filter(function (l) { return byId[l.value].cluster === k; }), ii).max);
+    return { perCluster: per, total: maxLive(lt, ii).max };
+  }
+
+  /* Algorithm 10.1: greedy assignment in a given order. For each op and each cluster, assign tentatively,
+   * build G^{kappa,tau} of the ops assigned so far and take cost (bound, copies + paths, cluster), lexicographic.
+   * bound = max(ResMII, RecMII) (o.cost "bound", default) or ResMII alone (o.cost "resource").
+   * Returns {kappa, steps:[{op, tried:[{cluster, res, rec, bound, moves}], chosen}]}. */
+  function greedyAssign(loop, machine, o) {
+    o = o || {};
+    var order = o.order || loop.ops.map(function (op) { return op.id; });
+    var byId = indexBy(loop.ops), kappa = {}, done = {}, steps = [], mode = o.cost || "bound";
+    if (mode !== "bound" && mode !== "resource") fail("unknown cost " + mode);
+    order.forEach(function (id) {
+      if (!has(byId, id) || has(done, id)) fail("bad assignment order");
+      done[id] = true;
+      var sub = { ops: loop.ops.filter(function (op) { return has(done, op.id); }),
+                  edges: loop.edges.filter(function (e) { return has(done, e.src) && has(done, e.dst); }) };
+      var tried = [], best = null;
+      for (var k = 0; k < machine.clusters; k++) {
+        kappa[id] = k;
+        var a = assignLoop(sub, machine, kappa, o);
+        var res = resourceBound(a.loop.ops, a.machine), rec = mode === "bound" ? recurrenceBound(a.loop) : 0;
+        var t = { cluster: k, res: res, rec: rec, bound: Math.max(res, rec), moves: a.copies + a.paths };
+        tried.push(t);
+        if (!best || t.bound < best.bound || (t.bound === best.bound && t.moves < best.moves)) best = t;
+      }
+      kappa[id] = best.cluster;
+      steps.push({ op: id, tried: tried, chosen: best.cluster });
+    });
+    return { kappa: kappa, steps: steps };
+  }
+
   /* ------------------------------------------------------------------ exports */
   return {
     // model
@@ -1772,6 +1989,11 @@
     runNest: runNest, gcdTest: gcdTest, axpyReference: axpyReference, axpyTimed: axpyTimed, axpyMemory: axpyMemory,
     axpyWays: axpyWays, versionGuardCycles: versionGuardCycles,
     LOOP_KERNELS: Object.keys(LOOP_KERNELS), loopKernelLabels: Object.keys(LOOP_KERNELS).map(function (k) { return [k, LOOP_KERNELS[k].label]; }),
-    loopKernel: loopKernel
+    loopKernel: loopKernel,
+    // clusters (ch. 10)
+    accessesMemory: accessesMemory, clusterMachine: clusterMachine, mergedMachine: mergedMachine,
+    axpyUnrolled2: axpyUnrolled2, dotUnrolled2: dotUnrolled2, assignLoop: assignLoop,
+    clusterOperands: clusterOperands, clusterLegal: clusterLegal, clusterModulo: clusterModulo,
+    clusterMaxLive: clusterMaxLive, greedyAssign: greedyAssign
   };
 });
