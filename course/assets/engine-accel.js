@@ -159,6 +159,17 @@
     return m;
   }
 
+  // Published chapter 9 table 9.1: fixed per-tile durations, independent of PRNG.
+  function table91Durations(tasks) {
+    var loads = [9, 10, 5, 9, 7, 5], stores = [5, 3, 4, 3, 3, 9], actual = {};
+    tasks.forEach(function (t) {
+      var index = Number(t.id.slice(1));
+      actual[t.id] = t.kind === "L" ? loads[index] : t.kind === "S" ? stores[index] : t.duration;
+      if (!isPosInt(actual[t.id])) throw new Error("Table 9.1 supports at most six tiles");
+    });
+    return actual;
+  }
+
   /* ==================================================================
    * Timeline checks
    * (a) token     : every completion token arrives before its consumer starts
@@ -380,7 +391,8 @@
       tiles: def(o.tiles, 6), buffers: def(o.buffers, 2), shared: flag(o.shared, false), reuse: flag(o.reuse, true),
       mode: o.mode === "tokens" ? "tokens" : "static", jitter: flag(o.jitter, false), seed: def(o.seed, DEFAULT_SEED),
       durations: Object.assign({}, NOMINAL, o.durations || {}), policy: o.policy === "store-first" ? "store-first" : "source",
-      scenario: o.scenario === "gap" ? "gap" : null
+      scenario: o.scenario === "gap" ? "gap" : null,
+      sample: o.sample === "table9-1" ? "table9-1" : "generated"
     };
     var tasks, tl, plan = null, actual;
     if (opts.scenario === "gap") {
@@ -388,8 +400,12 @@
       tasks = g.tasks; tl = g.timeline;
       Object.assign(opts, g.options, { mode: "static", jitter: false, durations: Object.assign({}, NOMINAL) });
     } else {
+      if (opts.sample === "table9-1") {
+        if (opts.tiles > 6) throw new Error("Table 9.1 supports at most six tiles");
+        opts.durations = Object.assign({}, NOMINAL);
+      }
       tasks = tileTasks(opts);
-      actual = opts.jitter ? jitterDurations(tasks, opts.seed) : nominalDurations(tasks);
+      actual = opts.sample === "table9-1" ? table91Durations(tasks) : opts.jitter ? jitterDurations(tasks, opts.seed) : nominalDurations(tasks);
       if (opts.mode === "static") {
         plan = staticPlan(tasks, { policy: opts.policy });
         tl = timeline(plan.starts, actual);

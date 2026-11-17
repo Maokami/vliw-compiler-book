@@ -48,7 +48,11 @@
         <p>L<sub>0</sub>가 [0, 4), L<sub>1</sub>이 [4, 8)에 실행되면 T<sub>0</sub>는 cycle 4에 시작해 [4, 10) 동안 TENSOR를 점유한다. L<sub>1</sub>의 데이터는 cycle 8부터 준비되어 있지만 T<sub>1</sub>은 10에야 시작한다. 정의 2.6의 말로 하면 T 다음 T의 금지 거리는 {0, 1, 2, 3, 4, 5}다. 그림 8.1의 TENSOR 줄이 이 모양이다.</p>
       </div>
       <p>실제 tensor 엔진은 내부가 파이프라인이어서, 앞 타일이 끝나기 전에 다음 타일의 입력을 받기 시작할 수도 있다. 이 장은 그런 엔진도 컴파일러에 "작업 내내 점유"로 보인다고 가정한다. 이 장의 계약을 정리하면 이렇다. 자원은 작업 전체 동안 붙잡히고, 버퍼는 완료 때까지 보수적으로 빌리며, 작업이 완료되었다는 것은 그 쓰기가 모든 엔진에 보인다는 뜻이다. 버퍼를 언제 놓아주는가는 8.6절에서 다시 따진다.</p>
-      <p>이 구조는 Smith의 decoupled access/execute(DAE) 구조를 타일 크기로 키운 것이다. Smith의 기계는 메모리 접근을 맡는 A-processor와 계산을 맡는 X-processor가 각자의 명령 흐름을 실행하고, 두 흐름을 FIFO 큐로 잇는다. A-processor가 읽은 값은 X Load Queue(XLQ)로 X-processor에 가고, X-processor의 결과는 X Store Queue(XSQ)로 돌아와 Store Address Queue(SAQ)의 주소와 짝지어진다. 큐가 가득 차면 넣는 명령의 발행이 막히고, 비어 있으면 꺼내는 명령의 발행이 막힌다<cite data-ref="smith1984" data-loc="2절, 그림 1"></cite>. 큐가 있기 때문에 두 흐름은 서로에 대해 미끄러질(slip) 수 있고, 접근 쪽이 계산 쪽보다 앞서 나가며 메모리 지연을 숨긴다<cite data-ref="smith1984" data-loc="1.1절, 6절"></cite>. 이 장의 예제에서 L과 S가 접근, T와 V가 계산이고, SRAM 버퍼가 큐 칸이다. VTA 논문은 load·compute·store 모듈이 명령 큐와 SRAM으로 통신하고, SRAM 접근을 dependency queue로 동기화해 RAW와 WAR hazard를 막는다고 적는다. 같은 논문은 이렇게 얻는 task-level pipeline parallelism이 access-execute decoupling에 기반한다고 밝히며 Smith의 논문을 인용한다<cite data-ref="moreau2019" data-loc="Hardware architecture 절, 그림 3"></cite>.</p>
+      <p>이 예제에서 L과 S는 메모리 접근을, T와 V는 계산을 맡는다. SRAM 버퍼에 다음 입력을 미리 채우면 접근과 계산을 겹칠 수 있다. 이는 <strong>접근·실행 분리(decoupled access/execute, DAE)</strong>를 타일 작업에 적용한 구도다.</p>
+      <details class="aside"><summary>곁가지: 접근·실행 분리의 계보</summary>
+        <p>Smith의 기계는 메모리 접근을 맡는 A-processor와 계산을 맡는 X-processor가 각자의 명령 흐름을 실행하고, 두 흐름을 FIFO 큐로 잇는다. A-processor가 읽은 값은 X Load Queue(XLQ)로 X-processor에 가고, X-processor의 결과는 X Store Queue(XSQ)로 돌아와 Store Address Queue(SAQ)의 주소와 짝지어진다. 큐가 가득 차면 넣는 명령의 발행이 막히고, 비어 있으면 꺼내는 명령의 발행이 막힌다<cite data-ref="smith1984" data-loc="2절, 그림 1"></cite>. 큐가 있기 때문에 두 흐름은 서로에 대해 미끄러질(slip) 수 있고, 접근 쪽이 계산 쪽보다 앞서 나가며 메모리 지연을 숨긴다<cite data-ref="smith1984" data-loc="1.1절, 6절"></cite>.</p>
+        <p>VTA의 load·compute·store 모듈은 명령 큐와 SRAM으로 통신하고, SRAM 접근을 dependency queue로 동기화해 RAW와 WAR hazard를 막는다. VTA 논문은 이렇게 얻는 task-level pipeline parallelism이 access-execute decoupling에 기반한다고 밝히며 Smith의 논문을 인용한다<cite data-ref="moreau2019" data-loc="Hardware architecture 절, 그림 3"></cite>.</p>
+      </details>
       <div class="practice"><span class="head">연습 문제 8.1</span>
         <p>tensor 엔진이 내부 파이프라인이어서 작업 하나가 엔진 입구를 첫 2 cycle만 점유하고 결과는 여전히 6 cycle 뒤에 나온다고 하자. 정의 8.1의 예약표는 어떻게 바뀌는가? 예제 8.1에서 T<sub>1</sub>은 언제 시작할 수 있는가?</p>
       </div>
@@ -162,7 +166,7 @@
 
 
       <h2 id="buffers"><span class="sec">8.3</span>버퍼와 두 종류의 의존</h2>
-      <p>8.2절의 하한은 엔진만 보았다. 그런데 그림 8.1에서 T<sub>1</sub>이 x<sub>1</sub>을 읽는 동안 L<sub>2</sub>가 x<sub>0</sub>를 채운다. 타일을 겹치려면 버퍼가 두 개 이상 있어야 한다. 버퍼가 B개이면 타일 k는 x<sub>k mod B</sub>와 y<sub>k mod B</sub>를 쓰고, 타일 k와 타일 k + B가 같은 자리를 쓴다. B = 2인 경우를 흔히 double buffering 또는 ping-pong buffering이라 한다. 자리를 나누어 쓰면 작업 사이에 두 종류의 순서 제약이 생긴다.</p>
+      <p>8.2절의 하한은 엔진만 보았다. 그런데 그림 8.1에서 T<sub>1</sub>이 x<sub>1</sub>을 읽는 동안 L<sub>2</sub>가 x<sub>0</sub>를 채운다. 앞 타일의 T가 입력을 읽는 동안 다음 타일의 L이 입력을 채우려면 입력 버퍼가 두 개 이상 있어야 한다. 버퍼가 B개이면 타일 k는 x<sub>k mod B</sub>와 y<sub>k mod B</sub>를 쓰고, 타일 k와 타일 k + B가 같은 자리를 쓴다. B = 2인 경우를 흔히 double buffering 또는 ping-pong buffering이라 한다. 자리를 나누어 쓰면 작업 사이에 두 종류의 순서 제약이 생긴다.</p>
       <div class="def"><span class="head">정의 8.3 (데이터 준비 의존, data-ready edge)</span>
         <p>같은 타일 안의 edge L<sub>k</sub> → T<sub>k</sub>, T<sub>k</sub> → V<sub>k</sub>, V<sub>k</sub> → S<sub>k</sub>를 데이터 준비 의존이라 한다. edge 지연은 ℓ(u, v) = ℓ(u)이고 반복 거리는 d(u, v) = 0이다. 소비자는 생산자가 완료되어 값이 버퍼에 있을 때 시작한다.</p>
       </div>
