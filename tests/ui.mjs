@@ -70,6 +70,18 @@ try {
     await page.screenshot({ path: 'build/qa/' + name + '-glossary.png' });
     assert.equal(await page.getByRole('button', { name: /AI에 질문|질문 꾸러미/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
+    // The textbook table and widget must use the same concrete input.
+    await page.goto(origin + '/course/ch09-async.html');
+    const tiles = page.locator('[data-widget="tiles"]').nth(1);
+    await tiles.getByText('완료 시간', {exact:false}).first().waitFor();
+    assert.match(await tiles.locator('.w-stats').textContent(), /완료 시간 64 cycle/);
+    const sample = tiles.getByRole('combobox', {name:'지연 표본', exact:true});
+    await sample.selectOption('generated');
+    assert.match(await tiles.locator('.w-stats').textContent(), /완료 시간 58 cycle/);
+    await sample.selectOption('table9-1');
+    await tiles.getByRole('spinbutton', {name:'버퍼 수', exact:true}).fill('1');
+    await tiles.getByRole('spinbutton', {name:'버퍼 수', exact:true}).dispatchEvent('change');
+    assert.match(await tiles.locator('.w-stats').textContent(), /완료 시간 92 cycle/);
     assert.deepEqual(errors, []);
     evidence.push({ surface: name, viewport: mobile ? '390x844 touch emulation' : '1440x1000', add: true, edit: true, reply: true, reply_edit: true, reply_delete: true, hover: !mobile, appendix_navigation: true, glossary_navigation: true, no_horizontal_overflow: true, browser_errors: errors });
     await context.close();

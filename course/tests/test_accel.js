@@ -31,6 +31,18 @@ function allChecksOk(r) {
   return c.token.ok && c.engine.ok && c.interval.ok && c.lifetime.ok && c.toy.ok && r.numeric.ok;
 }
 
+test("table 9.1 reproduces the published input independently of seed and nominal controls", () => {
+  for (const [buffers, expected] of [[1, 92], [2, 64], [3, 63]]) {
+    const r = A.simulateTiles({ sample: "table9-1", mode: "tokens", buffers, seed: 999, durations: {L:20,T:20,V:20,S:20} });
+    assert.strictEqual(r.makespan, expected);
+    assert.ok(allChecksOk(r));
+    assert.deepStrictEqual(Array.from({length:6}, (_, i) => r.timeline.durations["L"+i]), [9,10,5,9,7,5]);
+  }
+  const bad = A.simulateTiles({ sample: "table9-1", mode: "static" });
+  assert.strictEqual(bad.checks.token.first, "completion token L0->T0: done=9, start=4");
+  assert.throws(() => A.simulateTiles({sample:"table9-1", tiles:7}), /at most six tiles/);
+});
+
 /* ================= tiles ================= */
 test("defaults: 45 cycles, tensor starts 4,10,16,22,28,34, default timeline fixture", () => {
   const r = A.simulateTiles({});

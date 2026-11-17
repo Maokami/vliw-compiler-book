@@ -15,13 +15,13 @@
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "5982d9e8a5e57dc027c8c251745e7a61d2e6b439fb64b7e0425eaf2aa47789ed",
-    "summary": "직선 코드의 이름 재사용과 루프의 PHI를 분리했다. PHI는 반복 거리 설명 뒤에서 같은 합 루프의 값 전달로 설명하고, 메모리 순서·부작용과 IR 상태를 보완했다.",
+    "content_hash": "3b691a83199e8fd3f0eac8a38d5423000183ae3f82541907dc6d9671b3c2fb09",
+    "summary": "RecMII를 모든 양의 거리 순환 하한의 최댓값으로 명확히 했다. FMA 반올림은 접힌 보충 설명에, 반복 의존의 변화는 반복 거리 설명 뒤에 배치했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "6b27e82229dfcdcc4683f4311f4ca599494017086c4a7ad06935fa0388863c8f",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "7b2086b07042f0fb3e946787bfb7fd2dad72ce95c5c3aaa9a2e82bc565289752",
+    "summary": "단위 작업 특수 경우의 edge 지연 1 조건을 명시했다. bottom-up은 store 선택 예부터 설명하고 시간·예약표 변환 수식은 접힌 보충 설명으로 분리했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
@@ -30,23 +30,23 @@
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "f5cc785d99c23fc83d0c821d0efe6e941e7da4403d3d09565826e18c38dcf14b",
-    "summary": "피연산자 제약을 변환 전후 코드로 설명했다. 복사 병합은 앞 예제에서 마지막 사용을 바꾸어 연결하고, 수명 분할·재계산은 상수 하나를 보관하는 비용으로 비교했다.",
+    "content_hash": "319d024eda46da9935fdb8a374e79f0b874200bcee7b87333bd09ec92c624935",
+    "summary": "MaxLive 할당의 충분조건과 strict SSA 예외를 일치시켰다. LLVM 압력 집합의 가중치를 설명하고 EQ의 상세 증명·drain 예제를 접어 기본 할당으로 이어지는 흐름을 정돈했다.",
     "feedback": []
   },
   "ch08-tiles.html": {
-    "content_hash": "fe5bf8d077ac02e554b87f2327e38f65eb31cb49a35db54bff509ccee75034dc",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "6ae02487aac70e1168b09280f2e0addf3f0d5b0b994a228a0f0b7b95e534bf0f",
+    "summary": "버퍼 두 개가 필요한 겹침을 tensor 입력 읽기와 다음 DMA 입력 쓰기로 한정했다. 접근·계산 분리의 역사 설명은 접힌 보충 읽기로 옮겼다.",
     "feedback": []
   },
   "ch09-async.html": {
-    "content_hash": "6573a594e8f8dfd5f47ee63203a6ba782eb3f8bfcfbb4a8a2733fdf26d218590",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "4d3dfcc045de258974809d243a28406c3ecb5a93bdedd89c3cc1734f2a4a198a",
+    "summary": "scratchpad 고정 지연의 조건과 동결 중 논리 시각을 명시했다. 위젯에 표 9.1 고정 표본을 연결하여 본문의 64 cycle 및 버퍼별 92·64·63을 재현하도록 했다.",
     "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "c70c3c15e9fa13f7bd86be18aa2af02a4380ef14cbdf7fce42741de74325af3f",
-    "summary": "실패 조건별 검사 선택을 설명하고, 명령 실행과 MIR 축소 절차는 11장 실습으로 모아 의미 보존 논의와의 연결을 유지했다.",
+    "content_hash": "d59efe80fbe1c2810a04003cab0c0e668f01b47d2c9071cf3db5f02f1db2aa99",
+    "summary": "공유 DMA의 49 cycle 하한에 비선점성이 필요하지 않음을 8장 증명과 일치시켰다.",
     "feedback": []
   },
   "ch11-sota.html": {

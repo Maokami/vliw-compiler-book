@@ -34,14 +34,11 @@
                          b ─┴→ ADD → y
 FMA:        a, x, b ──────────→ FMA → y</pre>
       <p>설명을 위해 입력은 cycle 0부터 준비되어 있고, MUL·ADD·FMA의 지연을 각각 3·1·3으로 가정한다. 앞의 구현은 MUL을 0에, ADD를 3에 발행하여 y를 4부터 읽는다. 뒤의 구현은 FMA를 0에 발행하여 y를 3부터 읽는다. 앞에서는 MUL·ADD 자원을 따로 예약하고 p를 담을 중간 레지스터가 필요하다. 뒤에서는 FMA 자원을 예약하고 p가 사라진다. 이 숫자는 명령어 선택이 지연·예약표·레지스터 요구량을 함께 바꾼다는 것을 보이는 예제 가정이다. FMA가 있는 모든 기계에서 이만큼 빨라진다는 뜻은 아니다.</p>
-      <p>부동소수점에서는 두 구현의 결과도 따져야 한다. 분리된 연산은 곱셈 결과와 덧셈 결과를 각각 반올림하지만 FMA는 곱과 합을 구한 뒤 한 번 반올림한다. binary32와 최근접·동률 짝수 반올림(round to nearest, ties to even)을 가정하면, a = 1 + 2<sup>−23</sup>, x = 1 − 2<sup>−23</sup>, b = −1에서 분리된 계산은 0, FMA는 −2<sup>−46</sup>이다. 컴파일러는 언어와 옵션이 연산 결합(contraction)을 허용할 때만 이 변환을 한다. Clang의 <code>-ffp-contract=off</code>는 결합을 막고, <code>on</code>은 허용되는 식 안에서 결합을 허용한다. 소스에서 FMA의 한 번 반올림을 요구하는 것과, 원래 식을 결합해도 된다고 허용하는 것은 다르다<cite data-ref="clang-fp-contract"></cite>.</p>
+      <details class="aside"><summary>보충: FMA의 반올림과 연산 결합</summary><p>부동소수점에서는 두 구현의 결과도 따져야 한다. 분리된 연산은 곱셈 결과와 덧셈 결과를 각각 반올림하지만 FMA는 곱과 합을 구한 뒤 한 번 반올림한다. binary32와 최근접·동률 짝수 반올림(round to nearest, ties to even)을 가정하면, a = 1 + 2<sup>−23</sup>, x = 1 − 2<sup>−23</sup>, b = −1에서 분리된 계산은 0, FMA는 −2<sup>−46</sup>이다. 컴파일러는 언어와 옵션이 연산 결합(contraction)을 허용할 때만 이 변환을 한다. Clang의 <code>-ffp-contract=off</code>는 결합을 막고, <code>on</code>은 허용되는 식 안에서 결합을 허용한다. 소스에서 FMA의 한 번 반올림을 요구하는 것과, 원래 식을 결합해도 된다고 허용하는 것은 다르다<cite data-ref="clang-fp-contract"></cite>.</p></details>
       <p>이처럼 소스·IR을 타깃이 제공하는 연산으로 바꾸는 것이 명령어 선택(instruction selection)이다. 지원하지 않는 타입이나 연산을 지원되는 조합으로 바꾸는 합법화(legalization)도 필요하다. 배열 식에는 주소 계산, 큰 상수를 레지스터에 준비하는 연산, 포인터 갱신이 추가될 수 있다. 반대로 주소 갱신 기능이 있는 load를 고르면 별도의 덧셈이 사라질 수 있다. 스케줄러가 다룰 node는 이 과정을 거쳐 정해진다<cite data-ref="llvm-codegen" data-loc="Code generator structure · SelectionDAG instruction selection process"></cite>.</p>
       <p>흐름을 요약하면 <code>소스/IR → 타깃 연산 선택·합법화 → 스케줄링 → 레지스터 할당</code>이다. 다만 실제 패스 순서는 타깃과 명령어 선택 방식에 따라 다르고, 선택 중의 스케줄링이나 할당 뒤의 재스케줄링도 있다. 이 장에서는 주어진 연산들 사이에 필요한 edge를 만드는 문제에 집중한다. 실제 C 코드에서 최종 packet까지 이어 보는 예는 <a href="ch11-sota.html#hexagon-lab">종합 실습</a>에 있다.</p>
 
-      <div class="aside"><span class="head">곁가지: FMA로 합치면 반복을 건너는 의존도 바뀐다</span>
-        <p>위의 식과 달리 내적 <code>s += x[i] * y[i]</code>는 앞 반복의 s를 다음 반복이 읽는다. 곱셈과 덧셈을 분리하면 반복을 건너는 순환에는 덧셈만 남지만, FMA로 합치면 FMA 전체가 순환에 들어간다. 앞의 가정대로 덧셈의 지연이 1, FMA의 지연이 3이면 이 순환에서 <a href="ch06-modulo.html#bounds">6.3절</a>의 의존 하한 RecMII는 각각 1과 3이다. 반복마다 load가 둘이고 LD가 하나라면 자원 하한은 2이므로, 두 선택의 MII는 각각 2와 3이다. 이 값은 하한이며, 실제 II는 나머지 의존·자원 제약까지 검사해 정한다. 연산 수를 줄이는 선택이 시작 간격의 하한을 늘릴 수도 있다.</p>
-        <p>주소 갱신과 루프 제어를 어떤 명령으로 고르느냐도 자원 수요를 바꾼다. <a href="apB-walkthrough.html#isel">A.2절</a>은 같은 C 루프를 연산 8개인 기본형과 연산 4개인 확장형으로 옮겨 ADD 자원 하한이 4와 1로 갈리는 과정을 보인다.</p>
-      </div>
+
 
       <details class="aside"><summary>확장 읽기: 지원하지 않는 연산을 그래프로 옮기기</summary>
         <p>32-bit 덧셈만 있는 가상의 타깃에서 64-bit 덧셈을 구현한다고 하자. 두 입력을 상·하위 32-bit로 나누고, 하위 합의 carry를 상위 합에 더해야 한다. 하위 덧셈과 carry 계산, 상위 덧셈 사이에 새 edge가 생긴다. 넓은 연산 하나의 지연만 적어 두고 이 과정을 생략하면 실제 명령들이 쓰는 자원과 임시값을 세지 못한다. 이 예는 분해의 원리를 설명한 것이며, 모든 타깃이 같은 명령열을 선택한다는 뜻은 아니다.</p>
@@ -375,7 +372,7 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
         <p>본체 그래프의 순환 C에서 거리의 합이 Σ<sub>C</sub> d = 0이고 지연의 합이 Σ<sub>C</sub> ℓ &gt; 0이면, 어떤 스케줄도 C의 edge를 모두 만족할 수 없다.</p>
         <p class="proof">거리가 모두 0이므로 C의 edge는 같은 반복 i 안의 연산들을 잇는다. 각 edge의 조건 σ(v, i) ≥ σ(u, i) + ℓ(u, v)를 C를 따라 더하면 좌변과 우변의 σ가 모두 지워져 0 ≥ Σ<sub>C</sub> ℓ을 얻는데, 이는 가정에 모순이다.</p>
       </div>
-      <p>올바른 프로그램에서 이런 순환은 생기지 않는다. 거리 0인 edge는 반복 안에서 프로그램 순서의 앞에서 뒤로만 가기 때문이다. 거리 합이 1 이상인 순환은 만족할 수 있지만 반복을 시작하는 간격을 제한한다. 반복 0에서 v를 발행하는 시각을 s(v)라 하고, 반복을 일정한 간격 II(시작 간격, initiation interval)마다 시작해 σ(v, i) = s(v) + i·II로 두자. edge 조건은 s(v) − s(u) ≥ ℓ(u, v) − d(u, v)·II가 되고, 순환 C를 따라 더하면 Σ<sub>C</sub> ℓ ≤ II·Σ<sub>C</sub> d다. Σ<sub>C</sub> d ≥ 1이면 II ≥ Σ<sub>C</sub> ℓ / Σ<sub>C</sub> d이고, II가 정수이므로 II ≥ ⌈Σ<sub>C</sub> ℓ / Σ<sub>C</sub> d⌉다. 이 하한을 <strong>RecMII(recurrence minimum initiation interval)</strong>라 한다.</p>
+      <p>올바른 프로그램에서 이런 순환은 생기지 않는다. 거리 0인 edge는 반복 안에서 프로그램 순서의 앞에서 뒤로만 가기 때문이다. 거리 합이 1 이상인 순환은 만족할 수 있지만 반복을 시작하는 간격을 제한한다. 반복 0에서 v를 발행하는 시각을 s(v)라 하고, 반복을 일정한 간격 II(시작 간격, initiation interval)마다 시작해 σ(v, i) = s(v) + i·II로 두자. edge 조건은 s(v) − s(u) ≥ ℓ(u, v) − d(u, v)·II가 되고, 순환 C를 따라 더하면 Σ<sub>C</sub> ℓ ≤ II·Σ<sub>C</sub> d다. Σ<sub>C</sub> d ≥ 1이면 II ≥ Σ<sub>C</sub> ℓ / Σ<sub>C</sub> d이고, II가 정수이므로 II ≥ ⌈Σ<sub>C</sub> ℓ / Σ<sub>C</sub> d⌉다. 거리 합이 양수인 모든 순환에서 얻은 하한 중 최댓값을 <strong>RecMII(recurrence minimum initiation interval)</strong>라 한다.</p>
       <div class="example"><span class="head">예제 4.9 (반복을 건너는 의존 두 가지)</span>
         <p>합 루프의 순환은 A→A 하나이고 Σℓ = 1, Σd = 1이므로 II ≥ 1이다. 매 cycle 반복을 시작해도 된다.</p>
         <p><code>y[i] = y[i-2] * 3</code>의 본체는 Ld(load y[i−2]), M(곱셈), St(store y[i])다. 반복 i의 store는 y[i]에 쓰고, 반복 i + 2의 load가 y[(i + 2) − 2] = y[i]를 읽는다. edge는 Ld→M ⟨2, 0⟩, M→St ⟨3, 0⟩, St→Ld ⟨1, 2⟩다. 순환 Ld→M→St→Ld의 Σℓ = 2 + 3 + 1 = 6, Σd = 2이므로 II ≥ ⌈6 / 2⌉ = 3이다. 반복 두 개가 6 cycle짜리 사슬 하나를 나누어 가지는 셈이다. 예제 루프의 본체에는 반복을 건너는 edge가 없으므로 이 하한이 걸리지 않는다.</p>
@@ -399,6 +396,11 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
         <p><code>y[i] = y[i-3] + x[i]</code>의 본체 그래프를 예제 기계의 지연으로 그리고, edge마다 ⟨ℓ, d⟩를 적어라. 반복을 시작하는 간격의 하한은 얼마인가?</p>
       </div>
 
+
+      <details class="aside"><summary>보충: FMA로 합치면 반복을 건너는 의존도 바뀐다</summary>
+        <p>4.1.1절의 <code>y = a * x + b</code>와 달리 내적 <code>s += x[i] * y[i]</code>는 앞 반복의 s를 다음 반복이 읽는다. 곱셈과 덧셈을 분리하면 반복을 건너는 순환에는 덧셈만 남지만, FMA로 합치면 FMA 전체가 순환에 들어간다. 4.1.1절처럼 덧셈의 지연이 1, FMA의 지연이 3이면 이 순환에서 <a href="ch06-modulo.html#bounds">6.3절</a>의 의존 하한 RecMII는 각각 1과 3이다. 반복마다 load가 둘이고 LD가 하나라면 자원 하한은 2이므로, 두 선택의 MII는 각각 2와 3이다. 이 값은 하한이며, 실제 II는 나머지 의존·자원 제약까지 검사해 정한다. 연산 수를 줄이는 선택이 시작 간격의 하한을 늘릴 수도 있다.</p>
+        <p>주소 갱신과 루프 제어를 어떤 명령으로 고르느냐도 자원 수요를 바꾼다. <a href="apB-walkthrough.html#isel">A.2절</a>은 같은 C 루프를 연산 8개인 기본형과 연산 4개인 확장형으로 옮겨 ADD 자원 하한이 4와 1로 갈리는 과정을 보인다.</p>
+      </details>
 
       <h3 id="loop-phi"><span class="sec">4.6.1</span>반복을 건너는 값을 IR에서 찾기</h3>
       <p>앞의 합 루프에서 다음 반복으로 넘어가는 값은 s다. SSA에서는 초기값과 앞 반복의 합을 서로 다른 이름으로 쓰고, 루프 입구에서 어느 값을 받을지 고른다. 다음은 n &gt; 0을 가정한 의사 코드다.</p>

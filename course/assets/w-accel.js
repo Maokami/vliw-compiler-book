@@ -104,14 +104,22 @@
       jitter: boolOpt(o.jitter, false), seed: intOpt(o.seed, A.DEFAULT_SEED, 0, 99999),
       dl: intOpt(o.dl, 4, 1, 20), dt: intOpt(o.dt, 6, 1, 20), dv: intOpt(o.dv, 2, 1, 20), ds: intOpt(o.ds, 3, 1, 20),
       policy: o.policy === "store-first" ? "store-first" : "source",
-      scenario: o.scenario === "gap" ? "gap" : null
+      scenario: o.scenario === "gap" ? "gap" : null,
+      sample: o.sample === "table9-1" ? "table9-1" : "generated"
     };
     var s = Object.assign({}, init);
     var saved = null;
 
     var out = h("div", { class: "w-out" });
     var f = {
-      tiles: numField("타일 수", s, "tiles", 1, 12, render),
+      sample: selectField("지연 표본", s, "sample", [["generated", "설정값·난수"], ["table9-1", "표 9.1 고정 표본"]], function () {
+        if (s.sample === "table9-1") s.tiles = Math.min(s.tiles, 6);
+        syncInputs(); render();
+      }),
+      tiles: numField("타일 수", s, "tiles", 1, 12, function () {
+        if (s.sample === "table9-1") s.tiles = Math.min(s.tiles, 6);
+        syncInputs(); render();
+      }),
       buffers: numField("버퍼 수", s, "buffers", 1, 4, render),
       shared: checkField("L/S가 DMA 공유", s, "shared", render),
       reuse: checkField("재사용 의존 포함", s, "reuse", render),
@@ -137,7 +145,7 @@
       render();
     } }, "원래 설정으로");
     var controls = h("div", { class: "w-controls" },
-      f.tiles.el, f.buffers.el, f.shared.el, f.reuse.el, f.mode.el,
+      f.sample.el, f.tiles.el, f.buffers.el, f.shared.el, f.reuse.el, f.mode.el,
       h("span", { class: "acc-group" }, f.jitter.el, f.seed.el),
       h("span", { class: "acc-group" }, h("span", { class: "acc-group-label" }, "작업 시간"), f.dl.el, f.dt.el, f.dv.el, f.ds.el),
       f.policy.el, gapBtn, backBtn);
@@ -149,14 +157,22 @@
     function syncInputs() {
       ["tiles", "buffers", "seed", "dl", "dt", "dv", "ds"].forEach(function (k) { f[k].input.value = s[k]; });
       ["shared", "reuse", "jitter"].forEach(function (k) { f[k].input.checked = !!s[k]; });
-      f.mode.input.value = s.mode; f.policy.input.value = s.policy;
+      f.mode.input.value = s.mode; f.policy.input.value = s.policy; f.sample.input.value = s.sample;
     }
 
     function render() {
       var gap = s.scenario === "gap";
       Object.keys(f).forEach(function (k) { f[k].input.disabled = gap; });
       if (!gap) {
-        f.seed.input.disabled = !s.jitter;
+        var fixed = s.sample === "table9-1";
+        f.tiles.input.max = fixed ? 6 : 12;
+        ["jitter", "seed", "dl", "dt", "dv", "ds"].forEach(function (k) { f[k].input.disabled = fixed; });
+        f.seed.input.disabled = fixed || !s.jitter;
+        if (fixed) {
+          f.dl.input.value = 4; f.dt.input.value = 6; f.dv.input.value = 2; f.ds.input.value = 3;
+        } else {
+          ["dl", "dt", "dv", "ds"].forEach(function (k) { f[k].input.value = s[k]; });
+        }
         f.policy.input.disabled = !s.shared;
       }
       gapBtn.disabled = gap;
@@ -171,11 +187,13 @@
       var r;
       try {
         r = A.simulateTiles({ tiles: s.tiles, buffers: s.buffers, shared: s.shared, reuse: s.reuse, mode: s.mode,
-          jitter: s.jitter, seed: s.seed, durations: { L: s.dl, T: s.dt, V: s.dv, S: s.ds }, policy: s.policy, scenario: s.scenario });
+          jitter: s.jitter, seed: s.seed, durations: { L: s.dl, T: s.dt, V: s.dv, S: s.ds }, policy: s.policy, scenario: s.scenario, sample: s.sample });
       } catch (err) {
         out.appendChild(h("p", { class: "msg-bad" }, "계산 실패: " + err.message));
         return;
       }
+      if (s.sample === "table9-1" && !gap) out.appendChild(h("p", { class: "w-note" },
+        "표 9.1 고정 표본: L = 9,10,5,9,7,5; S = 5,3,4,3,3,9. T=6, V=2이며 seed와 작업 시간 설정을 사용하지 않습니다."));
       var lb = r.lowerBound;
       out.appendChild(h("div", { class: "w-stats" },
         h("span", null, "완료 시간 ", h("b", null, r.makespan), " cycle"),
