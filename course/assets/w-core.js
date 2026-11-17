@@ -467,8 +467,12 @@
     var C = core();
     var KOPTS = [["axpy", "axpy"], ["axpy-shared", "axpy (x·y 같은 bank)"], ["axpy-mul3", "axpy (MUL 점유 3)"],
                  ["recurrence", "recurrence"], ["dot", "dot (s += x·y)"]];
+    // data-kernels="loops" switches to chapter 9's list (C.loopKernel); without it the list above is used.
+    var LOOPS = o.kernels === "loops";
+    if (LOOPS) KOPTS = C.loopKernelLabels;
     var st = {
-      kernel: C.KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy",
+      kernel: LOOPS ? (C.LOOP_KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy-alias")
+                    : (C.KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy"),
       maxStages: intOpt(o.maxstages, 8, 1, 16), maxII: intOpt(o.maxii, 12, 1, 24),
       budget: intOpt(o.budget, 200000, 0, 10000000), iters: intOpt(o.iters, 6, 1, 16),
       contract: contractOpt(o.contract)
@@ -485,7 +489,7 @@
     function render() {
       clear(f.stats); clear(f.out); clear(f.note);
       try {
-        var K = C.moduloKernel(st.kernel), loop = K.loop, mach = K.machine;
+        var K = LOOPS ? C.loopKernel(st.kernel) : C.moduloKernel(st.kernel), loop = K.loop, mach = K.machine;
         var byId = {};
         loop.ops.forEach(function (op) { byId[op.id] = op; });
         var c = function (id, extra) { return chip(id, byId[id].opcode, extra); };

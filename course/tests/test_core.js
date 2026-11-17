@@ -459,5 +459,102 @@ test("ch8 chapter exercise 8 (optional reading): per-tile engine demand from the
   assert.deepStrictEqual([d.L + d.S, d.L + d.L + d.S, d.T, d.V], [7, 11, 6, 2]);
 });
 
+/* ---------------------------------------------------------------- ch. 9 loop transformations and memory dependences */
+var T9 = C.tinyMachine(), LM9 = C.loopMachine();
+function len9(loop, m, s) { var L = 0; loop.ops.forEach(function (op) { L = Math.max(L, s[op.id] + C.extent(m.specs[op.opcode])); }); return L; }
+test("ch9 may-alias AXPY (example 4.5): S -> L <1,1> closes L-M-A-S with latency sum 7, so RecMII 7, II 7, T(8) = 7·7 + 7 = 56", function () {
+  var l = C.aliasAxpyLoop(1), r = C.moduloSchedule(l, T9);
+  assert.deepStrictEqual([r.resMII, r.recMII, r.ii, r.starts], [1, 7, 7, { L: 0, M: 2, A: 5, S: 6 }]);
+  assert.strictEqual(7 * r.ii + len9(l, T9, r.starts), 56);
+  var f = C.moduloSchedule(C.axpyLoop(), T9);
+  assert.strictEqual(7 * f.ii + len9(C.axpyLoop(), T9, f.starts), 14);
+});
+test("ch9 overlap distance k: II = ceil(7/k) for k = 1..8 (7, 4, 3, 2, 2, 2, 1, 1); T(8) 56, 35, 28, 21, 21, 21, 14, 14", function () {
+  var got = [];
+  for (var k = 1; k <= 8; k++) { var l = C.aliasAxpyLoop(k), r = C.moduloSchedule(l, T9); got.push([r.recMII, r.ii, 7 * r.ii + len9(l, T9, r.starts)]); }
+  assert.deepStrictEqual(got, [[7, 7, 56], [4, 4, 35], [3, 3, 28], [2, 2, 21], [2, 2, 21], [2, 2, 21], [1, 1, 14], [1, 1, 14]]);
+});
+test("ch9 speculative AXPY: the check Ck on the BR slot, S -> Ck <1,1> and Ck -> S <1,0> form a recurrence of 2, so II 2 at L0 M2 A5 Ck5 S6", function () {
+  var l = C.specAxpyLoop(), r = C.moduloSchedule(l, LM9);
+  assert.deepStrictEqual([r.resMII, r.recMII, r.ii, r.starts], [1, 2, 2, { L: 0, M: 2, A: 5, Ck: 5, S: 6 }]);
+  assert.strictEqual(len9(l, LM9, r.starts), 7);
+});
+test("ch9 versioning guard: d, e, p on ADD and the branch in a chain, so the loop's first bundle issues at cycle 4", function () {
+  assert.strictEqual(C.versionGuardCycles(LM9), 4);
+});
+test("ch9 pointer AXPY, N = 8, dst = src + k for k = -3..9: restrict loop is wrong exactly for 1 <= k <= 6; versioning (phi: k <= 0 or k >= 7) 18 or 60; speculation 21, or 57/52/47 after recovery for k = 1/2/3", function () {
+  var ks = [], seq = [], res = [], ver = [], spe = [], fails = [];
+  for (var k = -3; k <= 9; k++) {
+    ks.push(k);
+    var a = C.axpyWays("sequential", 8, k), b = C.axpyWays("restrict", 8, k), v = C.axpyWays("version", 8, k), p = C.axpyWays("speculate", 8, k);
+    assert.ok(a.ok && v.ok && p.ok, "k = " + k);
+    seq.push(a.cycles); res.push(b.ok ? b.cycles : "wrong"); ver.push(v.cycles); spe.push(p.cycles);
+    fails.push(p.failed ? [p.failed.iter, p.failed.cycle] : null);
+  }
+  assert.deepStrictEqual(seq, [56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56, 56]);
+  assert.deepStrictEqual(res, [14, 14, 14, 14, "wrong", "wrong", "wrong", "wrong", "wrong", "wrong", 14, 14, 14]);
+  assert.deepStrictEqual(ver, [18, 18, 18, 18, 60, 60, 60, 60, 60, 60, 18, 18, 18]);
+  assert.deepStrictEqual(spe, [21, 21, 21, 21, 57, 52, 47, 21, 21, 21, 21, 21, 21]);
+  assert.deepStrictEqual(fails.slice(4, 8), [[1, 7], [2, 9], [3, 11], null]);
+});
+test("ch9 executor sensitivity: a check placed before the previous store lands misses the alias and the result is wrong", function () {
+  // Ck at cycle 4 instead of 5 (II 2): S_{j-1} issued at 2j + 4 writes at 2j + 5, after Ck_j at 2j + 4 has passed.
+  var l = C.specAxpyLoop(), st = C.axpyMemory(8, 1), ref = C.axpyReference(8, 1);
+  var r = C.axpyTimed(LM9, { n: 8, loop: l, starts: { L: 0, M: 2, A: 5, Ck: 4, S: 6 }, ii: 2, alat: true }, st);
+  assert.strictEqual(r.failed, null);
+  assert.notDeepStrictEqual(r.mem, ref);
+});
+test("ch9 GEMV unroll-and-jam U = 1..4 with x[j] shared: II = U + 1, cycles per MAC 2, 1.5, 4/3, 1.25; MaxLive issue/LEQ/EQ 7/5/3, 10/7/5, 11/8/6, 13/10/7", function () {
+  var got = [];
+  for (var U = 1; U <= 4; U++) {
+    var g = C.gemvJamLoop(U), r = C.moduloSchedule(g, T9);
+    var ml = ["issue", "leq", "eq"].map(function (c) { return C.maxLive(C.moduloLifetimes(g, T9, r.starts, r.ii, c), r.ii).max; });
+    got.push([r.resMII, r.recMII, r.ii].concat(ml));
+  }
+  assert.deepStrictEqual(got, [[2, 1, 2, 7, 5, 3], [3, 1, 3, 10, 7, 5], [4, 1, 4, 11, 8, 6], [5, 1, 5, 13, 10, 7]]);
+  var noShare = [1, 2, 3, 4].map(function (U) { return C.moduloSchedule(C.gemvJamLoop(U, { share: false }), T9).ii; });
+  assert.deepStrictEqual(noShare, [2, 4, 6, 8]);
+});
+test("ch9 unroll-and-jam legality by brute force: distance (1,-1) legal only at U = 1; (2,-1) legal at U = 1, 2 and not 3, 4; (0,1) legal at every U", function () {
+  assert.deepStrictEqual([1, 2, 3].map(function (U) { return C.jamViolations(4, 4, U, [[1, -1]]).length; }), [0, 6, 6]);
+  assert.deepStrictEqual([1, 2, 3, 4].map(function (U) { return C.jamViolations(6, 4, U, [[2, -1]]).length; }), [0, 0, 6, 6]);
+  assert.deepStrictEqual([1, 2, 3, 4].map(function (U) { return C.jamViolations(6, 4, U, [[0, 1]]).length; }), [0, 0, 0, 0]);
+  assert.deepStrictEqual(C.jamViolations(4, 4, 2, [[1, -1]])[0], { from: [0, 1], to: [1, 0], dist: [1, -1] });
+  assert.deepStrictEqual(C.jamOrder(4, 4, 2).slice(0, 6), [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]]);
+});
+test("ch9 example 4.10 normalized (a[i+1][j] = a[i][j+1] + 1): the jammed order with U = 2 changes the array, U = 1 does not", function () {
+  var init = [];
+  for (var i = 0; i < 5; i++) { init.push([]); for (var j = 0; j < 4; j++) init[i].push(10 * i + j); }
+  function stmt(a, i, j) { if (j < 3) a[i + 1][j] = a[i][j + 1] + 1; }
+  assert.strictEqual(C.runNest(4, 4, 1, init, stmt).same, true);
+  var r = C.runNest(4, 4, 2, init, stmt);
+  assert.strictEqual(r.same, false);
+  assert.deepStrictEqual([r.original[1][1], r.original[2][0], r.jammed[2][0]], [3, 4, 12]);
+});
+test("ch9 scalar replacement on example 4.9: II 3 -> 2 (ResMII 2 -> 1 from bank1, RecMII 3 -> 2); MVE issue/LEQ/EQ 2/1/1 -> 3/2/1", function () {
+  var b = C.shiftLoop(), a = C.shiftLoop({ replaced: true });
+  var rb = C.moduloSchedule(b, T9), ra = C.moduloSchedule(a, T9);
+  assert.deepStrictEqual([rb.resMII, rb.recMII, rb.ii, rb.starts], [2, 3, 3, { Ld: 0, M: 2, St: 5 }]);
+  assert.deepStrictEqual([ra.resMII, ra.recMII, ra.ii, ra.starts], [1, 2, 2, { M: 0, St: 3 }]);
+  function mve(l, r) { return ["issue", "leq", "eq"].map(function (c) { return C.mveFactor(C.moduloLifetimes(l, T9, r.starts, r.ii, c), r.ii); }); }
+  assert.deepStrictEqual([mve(b, rb), mve(a, ra)], [[2, 1, 1], [3, 2, 1]]);
+});
+test("ch9 back-substitution of R -> R <3,1>: depth U = 1, 2, 3 gives II 3, 2, 1; MVE (issue) 2, 3, 4", function () {
+  var got = [1, 2, 3].map(function (U) {
+    var l = C.backSubstLoop(U), r = C.moduloSchedule(l, T9);
+    return [r.recMII, r.ii, C.mveFactor(C.moduloLifetimes(l, T9, r.starts, r.ii, "issue"), r.ii)];
+  });
+  assert.deepStrictEqual(got, [[3, 3, 2], [2, 2, 3], [1, 1, 4]]);
+});
+test("ch9 modulo widget list (data-kernels=loops): every kernel schedules; the default list is unchanged", function () {
+  assert.deepStrictEqual(C.KERNELS, ["axpy", "axpy-shared", "axpy-mul3", "recurrence", "dot"]);
+  assert.deepStrictEqual(C.LOOP_KERNELS.map(function (k) { var K = C.loopKernel(k); return [k, C.moduloSchedule(K.loop, K.machine).ii]; }),
+    [["axpy", 1], ["axpy-alias", 7], ["axpy-alias4", 2], ["axpy-spec", 2], ["gemv1", 2], ["gemv2", 3], ["gemv4", 5], ["gemv4-noshare", 8],
+     ["shift", 3], ["shift-replaced", 2], ["backsub2", 2], ["backsub3", 1]]);
+});
+test("ch9 GCD test: x[2i+3] and x[2i] never meet (gcd 2 does not divide -3); x[2i] and x[2i+4] may", function () {
+  assert.deepStrictEqual([C.gcdTest(2, 3, 2, 0), C.gcdTest(2, 0, 2, 4)], [false, true]);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);
