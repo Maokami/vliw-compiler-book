@@ -125,6 +125,8 @@ WebFetch만 제공하고, shell/write/agent/MCP 도구와 hooks를 막는다. AI
    GitHub REST API로 한 파일의 tree·commit·별도 branch·draft PR을 만든다.
    HTML·제안 script·package script를 실행하지 않는다. main에 push하거나 merge하지 않는다.
 
+후보 검사가 실패하면 draft PR은 만들지 않지만 실패를 숨기지 않는다. `candidate-check`는 검사를 단계별로 실행하고, 빌드가 끝난 뒤에는 앞의 검사가 실패해도 나머지를 계속 돌린다. 마지막 `if: always()` 단계가 GitHub가 준 단계 결과만으로 `candidate-status.json`을 만들어 올린다. 이 파일에는 고정된 검사 이름(`npm test`, `check_pages` 등), 결과 코드(`passed`·`failed`·`cancelled`·`not-run`), 그리고 `npm test`가 실패했을 때 신뢰한 코드가 다시 돌려 찾은 시험 id만 담는다. 시험 id는 신뢰한 checkout에 그 모듈·클래스·메서드(Node는 시험 파일)가 있을 때만 남기고, 오류 메시지·subTest 인자·시험 출력·제안 문장은 옮기지 않는다. 쓰기 권한이 없는 `candidate-summary` job과 기존 의견 보고 job `feedback-report`가 `always()`로 후보 검사 뒤에 돈다. 둘 다 후보를 적용하지 않은 신뢰 checkout에서 이 파일을 4 KB 한도, 고정 키, 열거값, base와 제안 fingerprint로 검증한 뒤에만 쓴다. 수동 edit 실행은 실행 요약(`$GITHUB_STEP_SUMMARY`)에 남는다. 의견 실행은 같은 요약에 더해 그 의견의 AI 검토 댓글 끝에 `Candidate check did not pass` 절이 붙는다. 파일이 없거나 검증에 실패하면 내용은 보이지 않고 `status-missing`·`status-invalid` 코드만 남는다. 실패한 시험 모듈에 고정 안내가 있으면(예: `test_refgraph` → `docs/renumber-exclusions.json`) 그 경로가 신뢰한 checkout에 있을 때만 덧붙인다. 의견 댓글은 기존 (의견 id, fingerprint) 표식으로 한 번만 남으므로 실패 보고도 쌓이지 않는다. 실패 전용 댓글 job을 따로 두지 않은 것은 `issues: write`를 가진 job을 보고서 writer 하나로 유지하기 위해서다. 그 대가로 의견 검토 댓글은 후보 검사가 끝난 뒤에 게시된다.
+
 동시 실행은 저장소당 1개, AI는 최대 12 turns/20분, 후보 검사는 15분, writer는 5분이다.
 구조화된 제안은 32 KB, artifact 보관은 14일이다. 재실행으로 같은 run ID의 branch나 PR을
 중복 생성하지 않는다. main이 진행되면 새 실행을 시작한다. API 실패로 branch만 남으면
@@ -166,7 +168,7 @@ watcher·게시·Sites 배포를 실행하지 않는다.
 ## 로컬 검증
 
 ```sh
-python3 -m unittest discover -s tests -p test_continuous_ai.py -v
+python3 -m unittest discover -s tests -p 'test_continuous_ai*.py' -v
 actionlint .github/workflows/continuous-ai.yml
 python3 -m py_compile tools/continuous_ai.py
 node --check tools/continuous_render.mjs

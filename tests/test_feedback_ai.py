@@ -165,6 +165,38 @@ class FeedbackAI(unittest.TestCase):
         self.assertNotIn('@someone', writes[0][1]['body'])
         self.assertTrue(writes[0][1]['body'].startswith(ai.feedback_marker(self.source, sync.fingerprint(self.source))))
 
+    def test_candidate_failure_joins_the_one_review_comment_without_untrusted_text(self):
+        result = self.result([{'before': '기존 문장이다.', 'after': '설명을 명확히 한 문장이다.'}])
+        out = self.root / 'build/continuous-ai'
+        out.mkdir(parents=True)
+        (out / 'proposal.json').write_text(ai.json.dumps(result, ensure_ascii=False))
+        status = self.root / 'build/candidate-status' / ai.STATUS_FILE
+        status.parent.mkdir(parents=True)
+        checks = {name: 'passed' for _, name in ai.CANDIDATE_CHECKS}
+        valid = {'schema_version': 1, 'base_sha': BASE, 'proposal_sha': ai.fingerprint(result), 'has_edits': True,
+                 'checks': {**checks, 'check_pages': 'failed'}, 'python_tests': [], 'node_tests': [], 'other_failures': 0}
+        forged = {**valid, 'checks': {**checks, 'check_pages': 'failed: @maintainer [x](https://attacker.test)'}}
+        env = {**self.env, 'CANDIDATE_RESULT': 'failure', 'GITHUB_REPOSITORY': 'owner/repo', 'GH_TOKEN': 'test'}
+
+        def run(value):
+            status.write_text(ai.json.dumps(value))
+            with patch.dict(os.environ, env, clear=True), patch.object(ai, 'OUT', out), \
+                    patch.object(ai.sys, 'argv', ['continuous_ai.py', 'review-feedback']), \
+                    patch.object(ai.subprocess, 'check_output', return_value=BASE + '\n'), \
+                    patch.object(ai, 'github', side_effect=self.api):
+                ai.main()
+        run(forged)
+        run(valid)  # the snapshot marker already exists, so no second notice accumulates
+        posted = [data['body'] for path, data in self.calls if data is not None]
+        self.assertEqual(len(posted), 1)
+        self.assertIn('`status-invalid`', posted[0])
+        self.assertNotIn('attacker', posted[0])
+        self.assertNotIn('@maintainer', posted[0])
+        self.comments.clear()
+        run(valid)
+        self.assertIn('- `check_pages`: `failed`', self.comments[-1]['body'])
+        self.assertTrue(self.comments[-1]['body'].startswith(ai.feedback_marker(self.source, sync.fingerprint(self.source))))
+
     def test_changed_feedback_stops_report_and_pr_before_writes(self):
         with patch.dict(os.environ, self.env, clear=True): request = ai.request_from_env()
         self.source['body'] = '이후에 수정한 독자 의견'

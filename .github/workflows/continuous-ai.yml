@@ -196,30 +196,59 @@ jobs:
         id: apply
         run: python3 tools/continuous_ai.py apply
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        id: setup_node
         if: steps.apply.outputs.has_edits == 'true'
         with:
           node-version: '22'
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        id: setup_python
         if: steps.apply.outputs.has_edits == 'true'
         with:
           python-version: '3.12'
       # This job has neither subscription credentials nor a write-capable token.
-      - name: Build and deterministic textbook checks
+      - name: Install locked packages
+        id: npm_ci
         if: steps.apply.outputs.has_edits == 'true'
-        run: |
-          npm ci
-          npm run build
-          npm test
-          python3 course/tests/check_pages.py
-          node course/tests/test_core.js
-          node course/tests/test_accel.js
-      - name: Desktop and mobile rendering
+        run: npm ci
+      - name: Build
+        id: build
         if: steps.apply.outputs.has_edits == 'true'
+        run: npm run build
+      # After a successful build every check runs, so the status names each failing check.
+      - name: Unit and policy tests
+        id: npm_test
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: npm test
+      - name: Name failing tests by trusted re-run, without copying their output
+        if: ${{ !cancelled() && steps.npm_test.outcome == 'failure' }}
+        continue-on-error: true
+        run: python3 tools/continuous_ai.py failed-tests
+      - name: HTML checks
+        id: check_pages
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: python3 course/tests/check_pages.py
+      - name: Core machine widget checks
+        id: test_core
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node course/tests/test_core.js
+      - name: Accelerator widget checks
+        id: test_accel
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: node course/tests/test_accel.js
+      - name: Install Chromium and CJK fonts
+        id: browsers
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           npx playwright install --with-deps chromium
           sudo apt-get install -y fonts-noto-cjk
-          npm run test:ui
-          node tools/continuous_render.mjs
+      - name: Desktop and mobile UI checks
+        id: test_ui
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: npm run test:ui
+      - name: Selected chapter desktop and mobile rendering
+        id: render
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: node tools/continuous_render.mjs
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && steps.apply.outputs.has_edits == 'true'
         with:
@@ -227,6 +256,32 @@ jobs:
           path: |
             build/qa/
             build/continuous-ai/rendering/
+          if-no-files-found: warn
+          retention-days: 14
+      # Step outcomes come from GitHub; the status keeps fixed check names and codes, no output.
+      - name: Record fixed-format check status
+        if: always()
+        env:
+          HAS_EDITS: ${{ steps.apply.outputs.has_edits }}
+          PROPOSAL_SHA: ${{ steps.apply.outputs.proposal_sha }}
+          OUTCOME_APPLY: ${{ steps.apply.outcome }}
+          OUTCOME_SETUP_NODE: ${{ steps.setup_node.outcome }}
+          OUTCOME_SETUP_PYTHON: ${{ steps.setup_python.outcome }}
+          OUTCOME_NPM_CI: ${{ steps.npm_ci.outcome }}
+          OUTCOME_BUILD: ${{ steps.build.outcome }}
+          OUTCOME_NPM_TEST: ${{ steps.npm_test.outcome }}
+          OUTCOME_CHECK_PAGES: ${{ steps.check_pages.outcome }}
+          OUTCOME_TEST_CORE: ${{ steps.test_core.outcome }}
+          OUTCOME_TEST_ACCEL: ${{ steps.test_accel.outcome }}
+          OUTCOME_BROWSERS: ${{ steps.browsers.outcome }}
+          OUTCOME_TEST_UI: ${{ steps.test_ui.outcome }}
+          OUTCOME_RENDER: ${{ steps.render.outcome }}
+        run: python3 tools/continuous_ai.py candidate-status
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: continuous-candidate-status
+          path: build/continuous-ai/candidate-status.json
           if-no-files-found: warn
           retention-days: 14
 
@@ -263,9 +318,44 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/continuous_ai.py draft
 
+  # Reports read the status artifact only after a trusted checkout; they never build the candidate.
+  candidate-summary:
+    needs: [propose, candidate-check]
+    if: always() && needs.propose.result == 'success' && needs.candidate-check.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    env:
+      MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode }}
+      TASK: ${{ (github.event_name == 'workflow_run' || inputs.mode == 'feedback') && '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.' || inputs.task }}
+      CHAPTER: ${{ needs.propose.outputs.chapter }}
+      BASE_SHA: ${{ needs.propose.outputs.base_sha }}
+      CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+      FEEDBACK_ISSUE: ${{ needs.propose.outputs.feedback_issue }}
+      FEEDBACK_SHA: ${{ needs.propose.outputs.feedback_sha }}
+      FEEDBACK_EDITABLE: ${{ needs.propose.outputs.feedback_editable }}
+      CANDIDATE_RESULT: ${{ needs.candidate-check.result }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.propose.outputs.base_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: continuous-proposal
+          path: build/continuous-ai
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        continue-on-error: true
+        with:
+          name: continuous-candidate-status
+          path: build/candidate-status
+      - name: Write the validated candidate check result to the run summary
+        run: python3 tools/continuous_ai.py candidate-summary
+
   feedback-report:
-    needs: propose
-    if: inputs.mode == 'feedback' || github.event_name == 'workflow_run'
+    needs: [propose, candidate-check]
+    if: always() && needs.propose.result == 'success' && (inputs.mode == 'feedback' || github.event_name == 'workflow_run')
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -280,6 +370,7 @@ jobs:
       FEEDBACK_ISSUE: ${{ needs.propose.outputs.feedback_issue }}
       FEEDBACK_SHA: ${{ needs.propose.outputs.feedback_sha }}
       FEEDBACK_EDITABLE: ${{ needs.propose.outputs.feedback_editable }}
+      CANDIDATE_RESULT: ${{ needs.candidate-check.result }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -289,7 +380,12 @@ jobs:
         with:
           name: continuous-proposal
           path: build/continuous-ai
-      - name: Post one bounded idempotent review to its unchanged source issue
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        continue-on-error: true
+        with:
+          name: continuous-candidate-status
+          path: build/candidate-status
+      - name: Post one bounded idempotent review, with any candidate check failure, to its unchanged source issue
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/continuous_ai.py review-feedback
