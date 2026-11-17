@@ -11,18 +11,14 @@ import sys
 from html.parser import HTMLParser
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import chapters  # noqa: E402  (reads the sidebar list in assets/course.js)
+
 VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
         "source", "track", "wbr", "path", "rect", "line", "circle", "polyline",
         "polygon", "use", "stop"}
-CHAPTER_FILES = ["index.html",
-                 "ch01-ilp.html", "ch02-machine.html", "ch03-contract.html", "ch04-deps.html",
-                 "ch05-list.html", "ch06-modulo.html", "ch07-registers.html", "ch08-tiles.html",
-                 "ch09-async.html", "ch10-trust.html", "ch11-sota.html",
-                 "apB-walkthrough.html", "apC-regions.html", "glossary.html", "references.html", "cheatsheet.html",
-                 "01-why-vliw.html", "02-contract.html", "03-dependences.html",
-                 "04-list-scheduling.html", "05-modulo.html", "06-registers.html", "07-regions.html",
-                 "08-tiles.html", "09-async.html", "10-search.html", "11-validation.html",
-                 "12-implementations.html", "13-research.html"]
+# Every sidebar page: the current edition, then the collapsed previous edition.
+CHAPTER_FILES = chapters.pages() + chapters.pages(archived=True)
 SCRIPTS = ["assets/refs.js", "assets/cite-index.js", "assets/course.js", "assets/engine-core.js", "assets/engine-accel.js",
            "assets/w-core.js", "assets/w-accel.js"]
 

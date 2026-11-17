@@ -2,6 +2,12 @@ import { chromium } from 'playwright';
 import { Miniflare } from 'miniflare';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { chapters, items } from '../course/tools/chapters.mjs';
+// Pages under test are looked up in the sidebar list (course/assets/course.js), not by file name.
+const walkthrough = items().find(([, label]) => label === 'A')[0];
+const sources = await Promise.all(chapters().map(name => readFile('course/' + name, 'utf8')));
+const tableChapters = chapters().filter((_, i) => sources[i].includes('data-sample="table9-1"'));
+assert.equal(tableChapters.length, 1, 'Exactly one chapter holds the fixed-sample tiles widget.');
 const mf = new Miniflare({ modules: true, scriptPath: 'dist/server/index.js', compatibilityDate: '2026-07-01', d1Databases: ['DB'] });
 const db = await mf.getD1Database('DB');
 const journal = JSON.parse(await readFile('drizzle/meta/_journal.json', 'utf8'));
@@ -57,7 +63,7 @@ try {
     }
     // New reference pages must be reachable through the actual book navigation.
     if (mobile) await page.getByRole('button', { name: '목차 열기', exact: true }).click();
-    await page.locator('.sidebar a[href="apB-walkthrough.html"]').click();
+    await page.locator(`.sidebar a[href="${walkthrough}"]`).click();
     await page.locator('#registers').scrollIntoViewIfNeeded();
     assert.match(await page.locator('h1').textContent(), /부록 A/);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
@@ -71,7 +77,7 @@ try {
     assert.equal(await page.getByRole('button', { name: /AI에 질문|질문 꾸러미/ }).count(), 0);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
     // The textbook table and widget must use the same concrete input.
-    await page.goto(origin + '/course/ch09-async.html');
+    await page.goto(origin + '/course/' + tableChapters[0]);
     const tiles = page.locator('[data-widget="tiles"]').nth(1);
     await tiles.getByText('완료 시간', {exact:false}).first().waitFor();
     assert.match(await tiles.locator('.w-stats').textContent(), /완료 시간 64 cycle/);

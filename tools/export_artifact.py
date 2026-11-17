@@ -10,7 +10,12 @@ SNAPSHOT=OUT/'snapshot'
 SNAPSHOT.mkdir(exist_ok=True)
 (SNAPSHOT/'assets').mkdir(exist_ok=True)
 PUBLIC='https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/'
-PAGES=['index.html']+['ch%02d-%s.html'%(i,name) for i,name in enumerate(['ilp','machine','contract','deps','list','modulo','registers','tiles','async','trust','sota'],1)]+['apB-walkthrough.html','apC-regions.html','glossary.html','references.html','cheatsheet.html']
+# Current-edition pages come from the sidebar list (course/tools/chapters.py). The reference
+# pages keep their earlier export order so that an unchanged book exports byte-identically.
+sp=importlib.util.spec_from_file_location('chapters',SOURCE/'tools/chapters.py');chapters=importlib.util.module_from_spec(sp);sp.loader.exec_module(chapters)
+REFERENCE=['glossary.html','references.html','cheatsheet.html']
+PAGES=[name for name in chapters.pages() if name not in REFERENCE]+REFERENCE
+assert sorted(PAGES)==sorted(chapters.pages()),PAGES
 VOID={'area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr','path','rect','line','circle','polyline','polygon','use','stop'}
 class PublicPage(HTMLParser):
  def __init__(self,text):
@@ -39,7 +44,7 @@ class PublicPage(HTMLParser):
    else:raise ValueError('Internal link without a removable block')
   s=self.text
   for a,b in sorted(set(cuts),reverse=True):s=s[:a]+s[b:]
-  return s.replace('/Users/jaeho/projects/vliw-lab','vliw-lab').replace('<li><a href="apC-regions.html">','<li value="3"><a href="apC-regions.html">')
+  return s.replace('/Users/jaeho/projects/vliw-lab','vliw-lab')
 inputs={};snapshots={}
 def original(path):
  raw=path.read_bytes();inputs[str(path.relative_to(ROOT))]=hashlib.sha256(raw).hexdigest();return raw.decode()
