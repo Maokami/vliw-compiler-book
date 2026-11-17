@@ -383,13 +383,16 @@ class Manuscript(unittest.TestCase):
         self.assertGreaterEqual(len([t for t in g.targets if t.kind not in ('chapter', 'section')]), 399)
 
     def test_a_shortened_exclusion_cannot_hide_a_new_sentence_on_its_page(self):
-        # '개관, 8장' (ch01) also matches this new sentence, whose 8장 is this book's chapter 8. Without the
-        # one-place rule the check passed and the renumbering left that 8장 as a wrong number.
-        pages = rg.read_pages()
-        head, tail = pages['ch01-ilp.html'].rsplit('</article>', 1)
-        pages['ch01-ilp.html'] = head + '<p>가속기 쪽은 타일 파이프라인의 개관, 8장에서 이어 간다.</p>\n</article>' + tail
-        probs = rg.Graph(pages, rg.load_map(), rg.load_exclusions()).problems()
-        self.assertEqual(probs, ["ch01-ilp.html: exclusion '개관, 8장' matches 2 places on the page; "
+        # A fragment such as '개관, 8장' (ch01) also matches a new sentence that repeats it, whose 8장 is this
+        # book's chapter 8. Without the one-place rule the check passed and the renumbering left that 8장 as a
+        # wrong number. The fragment is taken from the list, so editing its sentence together with the fragment
+        # (what the check asks for) keeps this test passing.
+        pages, exclusions = rg.read_pages(), rg.load_exclusions()
+        ex = exclusions[0]
+        head, tail = pages[ex['page']].rsplit('</article>', 1)
+        pages[ex['page']] = head + f'<p>새로 쓴 문장: {ex["text"]}</p>\n</article>' + tail
+        probs = rg.Graph(pages, rg.load_map(), exclusions).problems()
+        self.assertEqual(probs, [f"{ex['page']}: exclusion '{ex['text']}' matches 2 places on the page; "
                                  "lengthen it so it names one place"])
 
     @unittest.skipUnless(CONVERT, 'trial conversion runs with REFS_CONVERT=1 (npm run restructure:check)')
