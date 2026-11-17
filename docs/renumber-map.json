@@ -1,0 +1,58 @@
+{
+  "description": "C안 장 재구성의 번호 대응 명세. tools/restructure.py가 읽어 파일 개명, 번호 동시 치환, href 갱신을 한 번에 적용한다. chapters의 old/new는 장 번호(부록은 글자), from/to는 파일이다. from이 없는 항목은 아직 없는 새 파일이다. slug는 번호와 무관한 장 이름으로, 기호 참조({{ch:slug}}, {{n:slug}}, <a data-chref=\"slug#id\">)가 쓴다.",
+  "plan": "/Users/jaeho/projects/vliw-book-backend/build/intro-appendix-review/restructure-c-plan.md (최종 파일 대응)",
+  "base": "main 7cc7e17",
+  "state": "planned",
+  "chapters": [
+    {"slug": "ilp", "from": "ch01-ilp.html", "to": "ch01-ilp.html", "old": "1", "new": "1"},
+    {"slug": "machine", "from": "ch02-machine.html", "to": "ch02-machine.html", "old": "2", "new": "2"},
+    {"slug": "contract", "from": "ch03-contract.html", "to": "ch03-contract.html", "old": "3", "new": "3"},
+    {"slug": "deps", "from": "ch04-deps.html", "to": "ch04-deps.html", "old": "4", "new": "4"},
+    {"slug": "list", "from": "ch05-list.html", "to": "ch05-list.html", "old": "5", "new": "5"},
+    {"slug": "modulo", "from": "ch06-modulo.html", "to": "ch06-modulo.html", "old": "6", "new": "6"},
+    {"slug": "registers", "from": "ch07-registers.html", "to": "ch07-registers.html", "old": "7", "new": "7"},
+    {"slug": "regions", "from": "apC-regions.html", "to": "ch08-regions.html", "old": "B", "new": "8",
+     "note": "부록 B를 8장으로 승격한다. '부록 B'라는 언급은 'N장'으로 바뀌고 뒤 조사를 맞춘다."},
+    {"slug": "loops", "to": "ch09-loops.html", "new": "9", "status": "new", "title": "루프 변환과 메모리 의존"},
+    {"slug": "clusters", "to": "ch10-clusters.html", "new": "10", "status": "new", "title": "클러스터 VLIW"},
+    {"slug": "isa", "to": "ch11-isa.html", "new": "11", "status": "new",
+     "title": "ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환",
+     "note": "부록 A의 A.2–A.3절을 실행 예제로 옮긴다(수작업 단계 move-A2-A3)."},
+    {"slug": "tiles", "from": "ch08-tiles.html", "to": "ch12-tiles.html", "old": "8", "new": "12"},
+    {"slug": "async", "from": "ch09-async.html", "to": "ch13-async.html", "old": "9", "new": "13"},
+    {"slug": "trust", "from": "ch10-trust.html", "to": "ch14-trust.html", "old": "10", "new": "14"},
+    {"slug": "sota", "from": "ch11-sota.html", "to": "ch15-sota.html", "old": "11", "new": "15",
+     "note": "11.6절은 변환 뒤 수작업으로 새 부록 B로 옮긴다(수작업 단계 move-11.6)."},
+    {"slug": "walkthrough", "from": "apB-walkthrough.html", "to": "apA-walkthrough.html", "old": "A", "new": "A"},
+    {"slug": "hexagon", "to": "apB-hexagon.html", "new": "B", "status": "new",
+     "title": "종합 실습: C에서 Hexagon packet까지", "note": "현 11.6절에서 만든다(수작업 단계 move-11.6)."}
+  ],
+  "labels": {
+    "1.x": "1.x", "2.x": "2.x", "3.x": "3.x", "4.x": "4.x", "5.x": "5.x", "6.x": "6.x", "7.x": "7.x",
+    "B.x": "8.x", "8.x": "12.x", "9.x": "13.x", "10.x": "14.x", "11.x": "15.x", "A.x": "A.x"
+  },
+  "parts": {
+    "note": "부 이름표(각 장의 .chapter-no), course.js CHAPTERS, index.html 차례는 W2가 단일화한다. 변환 스크립트는 바꾸지 않고 수작업 목록으로만 낸다.",
+    "planned": [
+      {"part": "제1부 · 기계", "chapters": ["1", "2", "3"]},
+      {"part": "제2부 · 블록과 루프", "chapters": ["4", "5", "6", "7"]},
+      {"part": "제3부 · 일반 VLIW 확장", "chapters": ["8", "9", "10", "11"]},
+      {"part": "제4부 · 가속기", "chapters": ["12", "13"]},
+      {"part": "제5부 · 신뢰와 현재", "chapters": ["14", "15"]},
+      {"part": "부록", "chapters": ["A", "B"]}
+    ]
+  },
+  "manual": [
+    {"id": "move-11.6", "step": "ch15-sota.html(현 ch11-sota.html)의 15.6절(현 11.6절, 종합 실습)을 새 부록 B(apB-hexagon.html)로 옮기고 15.6.x를 B.x로 다시 매긴다.",
+     "when": "변환 뒤", "why": "절을 다른 파일로 옮기는 일은 번호 치환이 아니다. 변환은 11.6을 15.6으로만 바꾼다. 옮길 대상과 그 대상을 가리키는 언급은 restructure.py --dry-run이 출력한다.",
+     "moves": {"slug": "sota", "sections": ["hexagon-lab"]}},
+    {"id": "move-A2-A3", "step": "부록 A의 A.2–A.3절(기본형·확장형 ISA 비교)을 새 11장의 실행 예제로 옮기고 부록 A는 결과를 인용한다.",
+     "when": "11장 집필(P5)", "why": "새 장의 내용 작업이다.",
+     "moves": {"slug": "walkthrough", "sections": ["isel", "graph"]}},
+    {"id": "parts", "step": "부 이름표·course.js CHAPTERS·index.html 차례·읽기 경로를 parts.planned에 맞춘다.", "when": "W2와 전환 PR(P6)"},
+    {"id": "bridges", "step": "다리 문장, '제N부' 언급, 범위 언급(N–M장, N장부터 M장까지), 앞뒤가 바뀐 참조를 고친다.", "when": "전환 PR(P6)",
+     "why": "번호 치환으로는 뜻이 맞춰지지 않는다. 목록은 restructure.py --dry-run이 출력한다."},
+    {"id": "page-alias", "step": "판 이력·메모의 page 키를 별칭 표로 옮긴다(W3). 순서는 서버 배포 → D1 마이그레이션 → 본문 병합 → 확인.", "when": "전환 PR 전후"},
+    {"id": "lean", "step": "Lean 경로 Vliw/Ch08–Ch11은 옛 번호를 유지하고 대응표를 둔다. 본문의 Lean 경로는 변환하지 않는다.", "when": "P7"}
+  ]
+}

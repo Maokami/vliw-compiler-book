@@ -124,3 +124,9 @@ Artifact 내보내기, Continuous AI의 편집 허용 범위, UI 시험은 `cour
 같은 목록을 읽는다. 장을 더하거나 파일명을 바꿀 때는 이 목록을 고치고, 본문의 제목과 `index.html`의
 차례는 본문에서 따로 고친다. 부록 표시 번호의 브라우저 시험은 `tests/history-ui.mjs`의 `APPENDICES`
 표에 따로 둔다.
+
+## 장 번호 참조 검사
+
+"정의 6.2", "8.3절", "부록 B" 같은 번호 언급은 `python3 course/tests/check_refs.py`가 실제 대상과 대조한다
+(`npm test`와 CI에서도 실행). 다른 책·이전 판의 번호와 장 재구성 때 쓰는 번호 변환은
+[참조 무결성 검사와 장 번호 변환](restructure.md)에 있다.

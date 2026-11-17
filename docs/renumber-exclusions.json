@@ -1,0 +1,125 @@
+{
+  "description": "이 책의 장·절이 아닌 번호(다른 책·논문·명세·이전 판). 변환 스크립트는 이 조각 안의 번호를 바꾸지 않고, 검사는 이 번호를 이 책의 대상으로 해석하지 않는다. text는 태그를 지운 본문의 정확한 조각이다. 문맥 규칙(tools/refgraph.py의 EXTERNAL_BEFORE)이 잡지 못하는 것과, 규칙이 잡더라도 번호가 바뀌는 장(8–11, 부록 B)이나 변환 뒤 새 장 번호(12–15)와 겹치는 것을 고정한다.",
+  "exclusions": [
+    {
+      "page": "ch01-ilp.html",
+      "text": "2장이 VLIW와 ILP의 개관, 8장이 VLIW 컴파일이다",
+      "note": "Fisher·Faraboschi·Young 책의 2장·8장. 문맥 규칙이 잡지 못한다."
+    },
+    {
+      "page": "ch02-machine.html",
+      "text": "Aho 외의 10.1절(프로세서 구조)과 10.2절(스케줄링 제약)",
+      "note": "Aho 외 Compilers 2판 10.1·10.2절"
+    },
+    {
+      "page": "ch03-contract.html",
+      "text": "Fisher·Faraboschi·Young은 VLIW ISA 설계와 인코딩을 3–5장에서",
+      "note": "Fisher·Faraboschi·Young 책의 3–5장"
+    },
+    {
+      "page": "ch04-deps.html",
+      "text": "Aho 외의 10.2.1–10.2.2절, 지연이 붙은 데이터 의존 그래프는 10.3.1절",
+      "note": "Aho 외 Compilers 2판 10.2.1–10.2.2절과 10.3.1절"
+    },
+    {
+      "page": "ch07-registers.html",
+      "text": "HPL-PD 명세의 3.2절",
+      "note": "HPL-PD 명세(Kathail·Schlansker·Rau 2000)의 3.2절"
+    },
+    {
+      "page": "ch07-registers.html",
+      "text": "HPL-92-48의 3–5장과 7장",
+      "note": "HP Labs 보고서 HPL-92-48의 장"
+    },
+    {
+      "page": "apC-regions.html",
+      "text": "Aho 외의 10.4절",
+      "note": "Aho 외 Compilers 2판 10.4절"
+    },
+    {
+      "page": "apC-regions.html",
+      "text": "Cooper·Torczon의 12장",
+      "note": "Cooper·Torczon Engineering a Compiler 12장"
+    },
+    {
+      "page": "ch05-list.html",
+      "text": "Compilers 2판의 10.3절",
+      "note": "Aho 외 Compilers 2판 10.3절"
+    },
+    {
+      "page": "ch05-list.html",
+      "text": "Engineering a Compiler 2판 12.2–12.3절",
+      "note": "Cooper·Torczon 2판 12.2–12.3절"
+    },
+    {
+      "page": "ch06-modulo.html",
+      "text": "Aho 외의 10.5절",
+      "note": "Aho 외 Compilers 2판 10.5절"
+    },
+    {
+      "page": "ch06-modulo.html",
+      "text": "Compilers 2판의 10.5절",
+      "note": "Aho 외 Compilers 2판 10.5절"
+    },
+    {
+      "page": "ch06-modulo.html",
+      "text": "Cooper·Torczon 2판 12.5절",
+      "note": "Cooper·Torczon 2판 12.5절"
+    },
+    {
+      "page": "ch08-tiles.html",
+      "text": "이전 판 8장",
+      "note": "이전 판(08-tiles.html)의 장 번호"
+    },
+    {
+      "page": "ch09-async.html",
+      "text": "이전 판 9장",
+      "note": "이전 판(09-async.html)의 장 번호"
+    },
+    {
+      "page": "ch11-sota.html",
+      "text": "Cooper·Torczon 3판 12장",
+      "note": "Cooper·Torczon 3판 12장"
+    },
+    {
+      "page": "ch11-sota.html",
+      "text": "Aho 외의 10장, Cooper·Torczon의 12장",
+      "note": "Aho 외 10장, Cooper·Torczon 12장"
+    },
+    {
+      "page": "ch11-sota.html",
+      "text": "이전 판 12장",
+      "note": "이전 판(12-implementations.html)의 장 번호"
+    },
+    {
+      "page": "ch11-sota.html",
+      "text": "이전 판 13장",
+      "note": "이전 판(13-research.html)의 장 번호"
+    },
+    {
+      "page": "index.html",
+      "text": "Aho 외 Compilers 2판 10.1–10.2절",
+      "note": "표 0.1의 이론 기준(Aho 외 10.1–10.2절)"
+    },
+    {
+      "page": "index.html",
+      "text": "Compilers 10.2절",
+      "note": "표 0.1의 이론 기준(Aho 외 10.2절)"
+    },
+    {
+      "page": "index.html",
+      "text": "Compilers 10.3절",
+      "note": "표 0.1의 이론 기준(Aho 외 10.3절)"
+    },
+    {
+      "page": "index.html",
+      "text": "Compilers 10.5절",
+      "note": "표 0.1의 이론 기준(Aho 외 10.5절)"
+    },
+    {
+      "page": "index.html",
+      "text": "Compilers 2판 10장",
+      "note": "Aho 외 Compilers 2판 10장"
+    }
+  ]
+}
