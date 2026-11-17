@@ -102,6 +102,16 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       </div>
 
 
+      <h3 id="regression-workflow"><span class="sec">10.2.1</span>실패 조건에 맞는 검사를 고르기</h3>
+      <p>예제 10.2에서 상수가 3에서 4로 바뀐 오류는 스케줄 합법성 검사로 잡히지 않았다. 실제 백엔드의 회귀 테스트도 먼저 무엇이 잘못됐는지 정해야 한다. 두 assembly가 다르다는 사실만으로는 어느 쪽이 틀렸는지 알 수 없다.</p>
+      <div class="tbl-wrap"><table><caption>실패 조건과 그 조건을 관찰할 검사</caption><thead><tr><th>실패</th><th>검사할 것</th></tr></thead><tbody>
+        <tr><td>계산 결과가 틀림</td><td>원본 프로그램을 기준으로 한 값 비교 또는 의미 검증</td></tr>
+        <tr><td>값의 정의가 빠짐</td><td>기계 IR의 def-use 불변식 검사</td></tr>
+        <tr><td>불법 packet이 나옴</td><td>타깃의 packet·인코딩·자원 제약 검사</td></tr>
+        <tr><td>처리량이 떨어짐</td><td>입력 크기·타깃·옵션을 고정한 성능 지표 비교</td></tr>
+      </tbody></table></div>
+      <p>LLVM의 <code>FileCheck</code>는 출력 패턴을 검사하고 <code>lit</code>은 테스트 명령을 실행한다<cite data-ref="llvm23-testing"></cite>. 어떤 성질을 검사할지는 테스트 작성자가 정해야 한다. <code>-verify-machineinstrs</code>가 기계 IR을 받아들였더라도 모든 타깃 시간 계약이나 원본과의 의미 동치를 확인한 것은 아니다. <a href="ch11-sota.html#hexagon-debug">11.6.7절</a>에서는 정의를 지운 MIR을 거부하는 손상 실험과, 실제 버그를 패스 하나의 회귀 테스트로 좁히는 절차를 다룬다.</p>
+
       <h2 id="tv"><span class="sec">10.3</span>Translation validation</h2>
       <p>10.2절의 스케줄 검사는 스케줄을 의존 그래프에 대해 검사할 뿐, 원래 프로그램과 같은 의미인지는 보지 않는다. 차분 실행은 의미를 보지만 시험한 입력에서만 본다. 모든 입력에서 의미가 같다고 말하려면 의미를 먼저 정해야 한다.</p>
       <div class="def"><span class="head">정의 10.4 (의미 보존과 refinement)</span>

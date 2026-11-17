@@ -237,6 +237,23 @@ for v in I를 (a(v), 이름) 순으로 정렬:
       </div>
 
 
+      <h3 id="operand-constraints"><span class="sec">7.2.2</span>같은 레지스터를 요구하는 피연산자</h3>
+      <p>레지스터가 충분해도 명령 하나가 요구하는 배치를 만족하지 못할 수 있다. 어떤 타깃의 누산 명령이 <code>rD = rD + rX</code> 형태만 지원한다고 하자. SSA의 <code>z = a + x</code>에서 a가 뒤에서도 사용된다면, z의 목적지를 a와 같게 배정해 a를 덮어쓸 수 없다. a의 값을 새 목적지에 복사한 뒤 누산해야 한다.</p>
+<pre><code>; 변환 전: 두 입력과 별도 출력
+z = add a, x
+use a
+use z
+
+; 변환 후: 목적지와 첫 입력을 묶음
+t = copy a
+t = add t, x
+use a
+use t</code></pre>
+      <p>이처럼 출력과 입력이 같은 물리 이름을 써야 하는 제약을 <strong>묶인 피연산자(tied operand)</strong>라고 한다. 두 주소 명령(two-address instruction)을 낮추는 변환은 이 제약을 실제 copy와 이름 재사용으로 만든다. copy도 slot과 레지스터 수명을 사용하므로, 선택 직후 연산 수만으로 최종 스케줄의 비용을 계산할 수 없다<cite data-ref="llvm23-codegen" data-loc="Two-Address Instruction Pass"></cite>.</p>
+      <p><strong>조기 덮어쓰기(early clobber)</strong>는 출력이 일부 입력을 다 읽기 전에 기록될 수 있음을 뜻한다. 이 경우에는 보통의 입력·출력 이름 재사용보다 더 강한 겹침 금지가 필요하다. 부분 레지스터도 독립된 저장 공간이 아닐 수 있다. 넓은 레지스터를 쓰는 명령과 그 하위 부분을 읽는 명령은 이름 문자열이 달라도 간섭할 수 있다. 타깃이 정의한 register class, 겹침 관계, 피연산자 제약을 함께 읽어야 한다<cite data-ref="llvm23-mir" data-loc="Register Flags · Register Operands"></cite>.</p>
+      <details class="aside"><summary>확장 읽기: 호출 경계에서 값을 보존하기</summary><p>함수 호출 규약(calling convention)은 인자·반환값의 위치와 호출을 넘어 보존되는 레지스터를 정한다. 호출 뒤에도 필요한 값이 caller-saved 레지스터에 있으면 컴파일러는 그 값을 옮기거나 저장했다가 다시 읽어야 한다. LLVM의 register mask는 호출이 보존하는 물리 레지스터 집합을 표현할 수 있다. stack slot을 만드는 결정 뒤에는 frame 배치와 prologue·epilogue 삽입도 따라온다. 여기서 함수의 prologue·epilogue는 6장의 software-pipelined loop를 채우고 비우는 코드와 다른 개념이다<cite data-ref="llvm23-codegen" data-loc="Register Allocation · Prolog/Epilog Code Insertion"></cite>.</p></details>
+
+
       <h2 id="phase"><span class="sec">7.3</span>스케줄과 할당의 순서</h2>
       <p>생산자를 일찍 실행하면 지연을 숨길 수 있지만, 결과를 나중에 읽을 때까지 레지스터가 필요하다. 생산자를 소비자 가까이 옮기면 수명은 짧아지지만, 실행을 겹칠 기회도 함께 줄어들 수 있다. 따라서 레지스터가 모자라면 할당뿐 아니라 스케줄도 다시 볼 필요가 있다.</p>
       <p>반대로 레지스터부터 정하면 같은 레지스터를 재사용하는 순서를 스케줄이 지켜야 한다. 스케줄은 수명을 바꾸고, 할당은 순서 제약을 더한다. 어느 쪽을 먼저 하느냐가 나중 단계의 선택을 제한한다.</p>
@@ -309,6 +326,22 @@ EQ:   발행 간격 2 + 1 − 2 = 1,  3 + 1 − 3 = 1,  1 + 1 − 1 = 1</div>
         <p>예제 7.3의 LEQ 계약에서 발행 간격 3이 나오는 쌍은 어느 것인가? 그 쌍만 레지스터를 둘로 늘리면(MVE와 같은 효과) 반복 간격 하한은 얼마가 되는가?</p>
       </div>
 
+
+      <h3 id="allocation-repairs"><span class="sec">7.3.4</span>복사 제거, 수명 분할, 재계산의 비용</h3>
+      <p>7.2.2절에서는 덧셈 뒤에도 a를 읽으므로 그 값을 copy로 보존했다. 이번에는 뒤의 <code>use a</code>를 지워 보자.</p>
+<pre><code>t = copy a       ; a의 마지막 사용
+t = add t, x
+use t</code></pre>
+      <p>a와 t에 같은 물리 레지스터를 배정할 수 있다면 copy를 없애고 그 레지스터에 바로 더하면 된다. 이를 <strong>복사 병합(copy coalescing)</strong>이라 한다. 두 값의 register class가 허용하는 물리 이름을 함께 만족해야 하며, 합친 수명이 다른 값과 간섭하여 할당이 어려워질 수도 있다. copy 하나를 없앤 이득과 할당 전체의 비용을 함께 본다.</p>
+      <p>반대로 한 값을 계속 같은 레지스터에 두지 않는 방법도 있다. 상수 7을 만든 뒤 한 번 사용하고, 레지스터가 많이 필요한 구간을 지나 다시 사용한다고 하자.</p>
+<pre><code>; 두 번째 사용까지 레지스터에 유지
+k = 7
+use k
+...             ; 레지스터가 많이 필요함
+use k</code></pre>
+      <p><strong>수명 분할(live-range splitting)</strong>은 이 값의 수명을 여러 조각으로 나누어 구간마다 다른 위치에 보관한다. 첫 사용 뒤 stack에 저장하고 두 번째 사용 직전에 다시 읽으면, 가운데 구간에서는 레지스터를 비울 수 있다. 대신 store와 load, 그 지연이 추가된다.</p>
+      <p>상수 7은 두 번째 사용 직전에 다시 만들어도 된다. 이런 <strong>재계산(rematerialization)</strong>은 저장·다시 읽기 대신 계산 명령의 비용을 낸다. 바뀔 수 있는 메모리의 load나 외부 부작용 연산은 같은 방식으로 반복할 수 없다<cite data-ref="llvm23-codegen" data-loc="Register Allocation"></cite>. 실제 타깃에서 상수를 만드는 데 드는 명령 수와 자원도 확인해야 한다.</p>
+      <p>따라서 할당은 이름만 바꾸는 단계가 아니다. copy를 없애거나 새 명령을 넣으면 2장의 자원 수요와 4장의 의존도 달라진다. 바뀐 명령열을 기준으로 스케줄의 비용과 합법성을 다시 확인한다.</p>
 
       <h2 id="modulo"><span class="sec">7.4</span>Modulo 스케줄의 레지스터</h2>
       <p>II = 1인 AXPY에서 발행 계약의 곱셈 값은 M<sub>0</sub> [2, 6), M<sub>1</sub> [3, 7), M<sub>2</sub> [4, 8), M<sub>3</sub> [5, 9)로 이어진다. cycle 5에는 이 네 값이 모두 필요하다. 반복 하나의 수명은 4 cycle인데 반복은 매 cycle 시작하므로, 같은 종류의 값도 여러 반복에 걸쳐 겹친다.</p>
