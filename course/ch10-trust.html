@@ -102,6 +102,15 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       </div>
 
 
+      <h3 id="regression-workflow"><span class="sec">10.2.1</span>잘못된 출력을 패스 하나의 회귀 테스트로 줄이기</h3>
+      <p>최종 assembly의 계산 결과가 틀렸다는 사실만으로 스케줄러를 고칠 수는 없다. 명령어 선택이 연산을 빠뜨렸거나, 이동 뒤 생존 정보가 낡았거나, 할당 뒤 명령이 추가됐을 수 있다. 먼저 기대하는 성질을 정하고 그 성질을 처음 깨뜨린 패스 경계를 찾는다. 한쪽은 같은 입력의 정상 결과이고 다른 쪽은 실패 결과여야 한다. 단순히 두 assembly가 다르다는 것은 실패 조건이 아니다.</p>
+      <ol><li><strong>실패 종류를 고정한다.</strong> 잘못된 값, IR 불변식 위반, 불법 packet, 처리량 저하를 구분한다. 성능 문제라면 입력 크기·타깃·옵션과 비교 지표를 함께 고정한다.</li>
+      <li><strong>패스 전후를 보존한다.</strong> LLVM의 MIR은 기계 명령·블록·레지스터 정보를 저장하는 텍스트 형식이다. <code>-stop-before</code>·<code>-stop-after</code>로 경계를 남기고 <code>-run-pass</code>로 해당 machine pass만 실행할 수 있다<cite data-ref="llvm23-mir" data-loc="Testing Individual Code Generation Passes"></cite>.</li>
+      <li><strong>실패 조건을 유지하며 줄인다.</strong> 관련 없는 함수·블록·명령을 제거하되 타깃, live-in, 레지스터 제약과 메모리 효과는 실패 재현에 필요한 만큼 남긴다. 입력을 줄이다가 다른 오류가 생기면 원래 문제의 최소 재현이 아니다.</li>
+      <li><strong>검사와 수정의 관계를 확인한다.</strong> 수정 전에는 실패하고 수정 후에는 통과하는 검사를 남긴다. 인접한 합법 사례도 함께 확인하여 필요한 최적화까지 막지 않았는지 본다. 출력의 주소·레지스터 번호 전체를 고정하기보다 보존해야 할 구조와 금지된 변환을 검사한다.</li></ol>
+      <p>LLVM의 <code>FileCheck</code>는 출력 패턴을 검사하고 <code>lit</code>은 테스트 명령을 실행한다. 둘만으로 생성 코드의 의미 보존이 증명되지는 않는다<cite data-ref="llvm23-testing"></cite>. <code>-verify-machineinstrs</code>도 기계 IR의 불변식을 검사하는 도구이며 모든 타깃 시간 계약의 검증기가 아니다. 정확한 값 비교, assembler의 인코딩 검사, 스케줄 자원 검사는 각자 다른 실패를 잡는다. <a href="ch11-sota.html#hexagon-debug">11.6.7절</a>은 정의를 하나 지운 MIR이 실제로 거부되는 실험으로 이 구분을 확인한다.</p>
+
+
       <h2 id="tv"><span class="sec">10.3</span>Translation validation</h2>
       <p>10.2절의 스케줄 검사는 스케줄을 의존 그래프에 대해 검사할 뿐, 원래 프로그램과 같은 의미인지는 보지 않는다. 차분 실행은 의미를 보지만 시험한 입력에서만 본다. 모든 입력에서 의미가 같다고 말하려면 의미를 먼저 정해야 한다.</p>
       <div class="def"><span class="head">정의 10.4 (의미 보존과 refinement)</span>

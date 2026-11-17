@@ -114,6 +114,20 @@
       </div>
 
 
+      <h3 id="pass-boundaries"><span class="sec">11.1.4</span>패스의 입력·출력과 다시 확인할 성질</h3>
+      <p>4장의 DAG는 연산이 정해진 뒤의 입력이고, 7장의 MaxLive는 주어진 시간표의 결과다. 실제 백엔드에서는 그 사이에도 명령과 제약이 바뀐다. 패스를 읽을 때는 그 패스가 요구하는 IR 상태, 실제로 바꾸는 정보, 다음 단계에 보존해 주는 성질을 나란히 적으면 된다.</p>
+      <div class="tbl-wrap"><table><caption>백엔드의 단계 경계를 읽는 기준. 순서와 패스의 존재 여부는 타깃별로 확인한다</caption><thead><tr><th>단계</th><th>바뀌는 것</th><th>뒤에서 확인할 성질</th></tr></thead><tbody>
+      <tr><td>합법화·명령어 선택</td><td>타입, opcode, 주소 계산, 암묵적 피연산자</td><td>선택 가능한 연산인지, 원래 계산·메모리 효과를 보존하는지</td></tr>
+      <tr><td>할당 전 스케줄링·pipelining</td><td>명령 순서, 반복 배치, 경우에 따라 CFG와 값 전달</td><td>의존·자원, SSA·PHI와 생존 정보, 시작·마무리 코드</td></tr>
+      <tr><td>레지스터 할당</td><td>물리 이름, copy, spill·reload, 수명 조각</td><td>겹치는 레지스터와 tied operand, 호출 보존 규약</td></tr>
+      <tr><td>frame 배치·늦은 명령 변환</td><td>stack offset, 저장·복원, pseudo 확장, 분기 형식</td><td>새 명령의 자원·지연·인코딩 제약</td></tr>
+      <tr><td>packet 구성·코드 방출</td><td>동시 발행 묶음, 전달 형식, 실제 비트열</td><td>slot 조합, packet 안의 의존, 즉시값·분기 거리</td></tr>
+      </tbody></table></div>
+      <p>여기서 <strong>의사 명령(pseudo-instruction)</strong>은 뒤 단계에서 실제 명령으로 낮추기 위해 남겨 둔 중간 표현이다. pseudo 하나가 여러 명령으로 바뀌면 그 뒤에는 새로운 자원 수요가 있다. 스케줄 앞에서 확장하거나, 확장될 자원을 모델링하거나, 확장 뒤에 다시 검사하는 등 타깃이 택한 경로를 확인해야 한다. 중간 MIR에서 합법이었던 순서가 최종 packet까지 자동으로 합법이라는 가정은 하지 않는다.</p>
+      <p>2026-11-17에 확인한 LLVM 최신 릴리스는 23.1.5이며, 여기서는 commit <code>392dfff97d29b59d77e5cac6d4b6ef2585fe7117</code>의 Hexagon 경로를 읽는다. <code>HexagonPassConfig::addPreRegAlloc</code>은 최적화 수준 등의 조건에 따라 hardware loop 변환과 <code>MachinePipeliner</code>를 넣는다. <code>addPreSched2</code>에는 copy 결합과 상수 명령 분해가 있고, <code>addPreEmitPass</code>에는 분기 거리 조정, hardware loop 보정, KCFI 검사 삽입, packetizer가 이어진다. packetizer 뒤에도 최적화가 켜지면 global scheduler와 loop alignment가 있다<cite data-ref="llvm23-hexagon"></cite>. 이것은 소스에서 확인한 패스 등록 순서다. 각 입력에서 실행되는 패스와 변환 여부는 옵션·subtarget 조건 및 실제 dump로 확인해야 한다.</p>
+      <p>11.6절의 실행 실습은 LLVM 21.1.8과 Hexagon v60에 고정한다. 새 릴리스가 나올 때마다 기존 수치를 덮어쓰지 않고, 새 판을 별도 실행해 차이를 설명하는 것이 재현 기준을 보존하는 방법이다. 위의 최신 소스 조사만으로 23.1.5에서도 실습과 같은 packet이 나온다고 주장하지 않는다.</p>
+
+
       <h2 id="map"><span class="sec">11.2</span>층별 구현 지도</h2>
       <p>11.1절의 역할 분해는 한 코드베이스 안을 읽는 도구다. 어떤 코드베이스를 읽을지, 그리고 소스가 없는 구현에서 무엇을 주장할 수 있는지는 정해 주지 않는다. 앞 장의 실제 구현 절은 개념 하나를 기준으로 구현을 골랐고, 표 11.2는 그 절들의 색인이다. 이 절은 같은 구현들을 다른 두 축, 곧 무엇의 시각을 정하는가와 무엇이 공개되어 있는가로 다시 배치한다.</p>
       <div class="tbl-wrap"><table>
@@ -480,6 +494,30 @@ y 주소 ── store·주소 갱신 ─→ 다음 반복의 y 주소</pre>
         <p>실행 입력: <a href="labs/hexagon21/axpy.c">axpy.c</a>, <a href="labs/hexagon21/run.py">run.py</a>. 관측 기록: <a href="labs/hexagon21/observed/report.json">버전·검사 결과·SHA-256</a>, <a href="labs/hexagon21/observed/axpy.ll">LLVM IR</a>, <a href="labs/hexagon21/observed/isel.mir">선택 직후 MIR</a>, <a href="labs/hexagon21/observed/scheduled.mir">할당 직전 MIR</a>, <a href="labs/hexagon21/observed/allocated.mir">할당 직후 MIR</a>, <a href="labs/hexagon21/observed/normal.s">기본 assembly</a>, <a href="labs/hexagon21/observed/stress.s">할당 제한 assembly</a>, <a href="labs/hexagon21/observed/normal.yaml">기본 remark</a>, <a href="labs/hexagon21/observed/stress.yaml">할당 제한 remark</a>.</p>
         <p>입력·명령·버전을 함께 저장해야 다른 사람이 같은 출력을 다시 만들 수 있다. <code>run.py</code>는 두 assembly를 ELF object로 조립하고, 본체 packet 수·stack frame·pipeliner remark를 대조한다. object는 임시 파일로 지운다. target 실행에 대한 수치 검사는 하지 않는다. 후속 실험으로는 <code>restrict</code> 제거, vector화 허용, 할당 제한 값 변경을 각각 하나씩 적용하고, DAG·spill·최종 본체 중 어디부터 달라지는지 비교할 수 있다. 이 후속 실험의 결과는 여기서 실행·보고한 결과에 포함하지 않는다.</p>
       </details>
+
+
+      <h3 id="hexagon-invariants"><span class="sec">11.6.6</span>네 덤프에서 값 하나를 추적하기</h3>
+      <p>11.6.2절의 <code>%14</code>는 선택 직후 MAC의 결과다. 이후에도 같은 번호를 검색하는 것만으로 그 값을 추적할 수는 없다. copy를 거치거나 이름이 병합되고, pipelining으로 다른 반복의 값이 함께 나타날 수 있기 때문이다. 정의하는 연산, 사용하는 store, 블록 사이의 값 전달을 함께 따라간다.</p>
+      <div class="tbl-wrap"><table><caption>고정 실습의 저장 지점과 관찰할 정보</caption><thead><tr><th>파일</th><th>저장 지점</th><th>확인할 대상</th></tr></thead><tbody>
+      <tr><td><code>axpy.ll</code></td><td>Clang 최적화 뒤 LLVM IR</td><td>루프 phi, 두 load, 정수 mul·add, store와 noalias</td></tr>
+      <tr><td><code>isel.mir</code></td><td><code>finalize-isel</code> 뒤</td><td>가상 레지스터의 class, MAC, 주소 갱신, PHI와 메모리 operand</td></tr>
+      <tr><td><code>scheduled.mir</code></td><td><code>greedy</code> 앞</td><td>할당 직전의 명령열과 값 전달. 파일 이름은 실습의 이름이며 스케줄러 하나만의 출력이라는 뜻은 아니다</td></tr>
+      <tr><td><code>allocated.mir</code></td><td><code>virtregrewriter</code> 뒤</td><td>물리 레지스터와 암묵적 사용·정의. 최종 stack offset과 packet은 아직 달라질 수 있다</td></tr>
+      <tr><td><code>normal.s</code>·<code>stress.s</code></td><td>최종 assembly</td><td>함수 frame, 최종 묶음, <code>.new</code> 전달, loop 종료</td></tr>
+      </tbody></table></div>
+      <p><code>axpy.ll</code>의 루프 인덱스는 phi의 이전 반복 입력에서 온다. 선택 뒤에는 주소를 갱신하는 load·store와 블록 사이 PHI를 따라가야 한다. 4.1.3절의 IR 상태 구분이 필요한 자리다. 주소 갱신도 비교할 수 있다. <code>isel.mir</code>의 <code>L2_loadri_pi</code>는 입력 주소 %0과 갱신 결과 %5를 별도 이름으로 쓴다. <code>scheduled.mir</code>에서는 둘 다 %37이고, <code>allocated.mir</code>에서는 둘 다 $r1이다. 7.2.2절의 피연산자 제약이 실제 이름 재사용으로 이어지는 예다. MIR 텍스트에 <code>tied-def</code>가 인쇄되지 않더라도 타깃 명령 정의가 제약을 제공할 수 있다.</p>
+      <div class="practice"><span class="head">실습: spill이 나타난 첫 경계</span><p><code>scheduled.mir</code>, <code>allocated.mir</code>, <code>stress-allocated.mir</code>, <code>stress.s</code>를 비교해 계수 a를 저장하고 다시 읽는 명령을 찾아라. stack slot을 식별하는 중간 표현과 최종 <code>r29+#12</code>를 구분하고, 추가 load가 본체의 packet에 들어간 위치를 적어라.</p><details><summary>확인할 결과</summary><p>최종 stress 판에서는 계수가 stack에서 다시 읽히고 본체는 네 packet이다. 반면 pipeliner의 remark는 두 판 모두 II = 2다. 이 차이를 pipeliner의 잘못된 진단이라고 단정할 수 없다. 진단은 그 패스가 보았던 명령열에 대한 것이며, 할당과 뒤 단계가 더한 비용을 포함하지 않는다. 이 실험은 7.3.4절의 단계 간 비용을 보이는 것이고, 실제 processor cycle의 측정은 아니다.</p></details></div>
+
+      <h3 id="hexagon-debug"><span class="sec">11.6.7</span>정의 하나를 지워 검사기의 범위를 확인하기</h3>
+      <p>먼저 정상 <code>isel.mir</code>를 패스 변환 없이 다시 읽어 검사한다. <code>-run-pass=none</code>은 선택한 machine pass의 변환 없이 MIR을 읽고 쓰는 데 쓰며, 여기서는 <code>-verify-machineinstrs</code>를 함께 켠다. 명령과 옵션은 이 실습의 LLVM 21.1.8에서 실행해 확인했다.</p>
+<pre><code>"$LLVM_BIN/llc" -mtriple=hexagon -mcpu=hexagonv60 \
+  -run-pass=none -verify-machineinstrs observed/isel.mir -o /dev/null
+python3 verify_mir.py observed ./verification</code></pre>
+      <p><a href="labs/hexagon21/verify_mir.py">verify_mir.py</a>는 원본을 보존한 채 복사본에서 <code>M2_maci</code> 정의 한 줄을 제거한다. store가 그 결과를 여전히 읽으므로 잘못된 def-use가 생긴다. 정상 입력의 검사는 성공하고 변조 입력은 다음 진단과 함께 실패해야 한다.</p>
+<pre>Bad machine code: Reading virtual register without a def</pre>
+      <p>이 실험은 검사기가 이 종류의 손상을 감지한다는 음성 시험(negative test)이다. 실제 스케줄러 버그를 발견하거나 수정한 결과는 아니다. 예를 들어 메모리 순서를 잘못 옮겼지만 모든 정의가 남은 코드는 이 시험과 다른 검사가 필요하다. 시간표만 바꾼 타깃별 지연 위반까지 이 verifier가 모두 잡는다고 주장할 수도 없다. 10.2절의 검사별 보장과 함께 읽어야 한다.</p>
+      <p>실제 버그를 고칠 때는 <code>-stop-before=&lt;pass&gt;</code>로 얻은 입력에 <code>-run-pass=&lt;pass&gt;</code>를 적용해 같은 실패를 재현한 뒤, 실패 조건을 유지하며 MIR을 줄인다. pass 이름과 실행 가능한 경계는 버전마다 확인한다. 수정 전후에 같은 회귀 테스트를 실행하고, 출력 패턴 검사만으로 충분하지 않은 의미 오류에는 별도의 실행 비교나 검증기를 붙인다<cite data-ref="llvm23-mir llvm23-testing"></cite>.</p>
+      <details class="aside"><summary>실습 결과를 보고하는 형식</summary><p>버전·타깃·옵션, 입력 파일 hash, 마지막 정상 경계와 첫 실패 경계, 기대한 성질, 실제 진단을 기록한다. 이 실습의 <a href="labs/hexagon21/observed/mir-verification.json">검사 기록</a>은 정상 MIR 검증과 의도적으로 손상한 MIR의 거부를 담는다. 기존 <code>report.json</code>의 정상·stress 결과는 컴파일과 assembly 검사 기록이며, 어느 파일도 프로세서 실행 증거를 대신하지 않는다.</p></details>
 
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>

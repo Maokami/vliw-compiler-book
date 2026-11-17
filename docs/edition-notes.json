@@ -15,8 +15,8 @@
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "42c5ac3f38e4cbb5fdfa4dc6f45198456425c99fad83f8744f6eda13671675cb",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "30579182752c3d114b4a4a208a7b23573c8ba2fe951df8ece434d4580caf9731",
+    "summary": "합법화·명령어 선택과 의존 그래프의 관계, SSA·PHI의 값 전달, 메모리 순서·부작용을 보완했다. LLVM의 IR 상태 세부는 접힌 설명으로 배치했다.",
     "feedback": []
   },
   "ch05-list.html": {
@@ -30,8 +30,8 @@
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "ead242a2de173ac1db4d1717f3406fe46717ae0d131f633d63155626f44b9729",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "ab40aaf51ecec254d3818208e17cdeed9f2e1b282046714ef079722d44689b84",
+    "summary": "묶인 피연산자와 조기 덮어쓰기, 호출 규약, 복사 병합·수명 분할·재계산이 스케줄에 더하는 제약과 비용을 예제로 설명했다.",
     "feedback": []
   },
   "ch08-tiles.html": {
@@ -45,23 +45,23 @@
     "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "3e4b019cbcc9f22b518c7c61c8f83a13d314ab3aa39f08faf369603c9a92d7f9",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "6eb81312da32bd63fd018fa9c2953e500296192b6b038c766f5d5c7c54081d1a",
+    "summary": "잘못된 출력을 패스 경계와 최소 MIR 회귀 테스트로 좁히는 절차를 추가하고 검사별 보장 범위를 구분했다.",
     "feedback": []
   },
   "ch11-sota.html": {
-    "content_hash": "5359672624454795a22539e32a66f464b91c8331e3e8f38763e8ac7af1fd7c2d",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "5bd54bb0dcb2cc3f90224193cc019940ca252f9bc034f24a3aaf77b330cd178c",
+    "summary": "LLVM 23.1.5 고정 소스로 패스 경계를 설명했다. LLVM 21.1.8 실습에는 값 추적과 정의 누락을 검출하는 재현 가능한 MIR 검사를 추가했다.",
     "feedback": []
   },
   "index.html": {
-    "content_hash": "56487be1876268a20af81c3dbe11b46d89230da5970c76199d27baf044c64e4a",
-    "summary": "그림 0.1 뒤의 중복 분류 설명을 제거해 차례로 바로 이어지게 했다. 기존 링크 앵커는 유지했다.",
+    "content_hash": "70538d15b73f9ce894fe8888ed8da5162feaf3f724b7b4fdad7c40d9d111a276",
+    "summary": "컴파일러 개발자가 IR 계약에서 할당·회귀 테스트·Hexagon 실습으로 이어 읽는 경로를 연결했다.",
     "feedback": []
   },
   "apB-walkthrough.html": {
-    "content_hash": "fd8fba7d5d2ff30a51214f389609f08b7a5781adf0509b2e9fc86e93781bff91",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "7692778dd9921afe843c455310dbc59babefec0489a9f0a0c021a44734fa5bd7",
+    "summary": "수작업 스케줄 예제와 실제 백엔드의 PHI·호출 규약·후처리 비용을 구분하고 관련 절을 연결했다.",
     "feedback": []
   },
   "glossary.html": {
