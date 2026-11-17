@@ -78,7 +78,8 @@ export async function initHistory(article) {
       if (!cursor) latestHash = data.versions[0]?.content_hash;
       for (const version of data.versions) {
         const row = node('li'), stamp = node('strong', 'v' + version.edition_number + ' · ' + date(version.published_at)), links = node('div');
-        const read = node('a', '이 판 읽기'); read.href = '/editions/' + version.source_commit + '/course/' + page;
+        // An edition from before a chapter rename is archived under its old file name.
+        const read = node('a', '이 판 읽기'); read.href = '/editions/' + version.source_commit + '/course/' + (version.page || page);
         const compareButton = action('현재 판과 비교', () => compare(version)); compareButton.disabled = !current || version.content_hash === latestHash;
         links.append(read, compareButton);
         const source = node('small', version.source_commit.slice(0, 8)); source.title = '교재 소스 커밋';

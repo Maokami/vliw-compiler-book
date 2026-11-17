@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "aliases": [
+    { "from": "apC-regions.html", "to": "ch08-regions.html" },
+    { "from": "ch08-tiles.html", "to": "ch12-tiles.html" },
+    { "from": "ch09-async.html", "to": "ch13-async.html" },
+    { "from": "ch10-trust.html", "to": "ch14-trust.html" },
+    { "from": "ch11-sota.html", "to": "ch15-sota.html" },
+    { "from": "apB-walkthrough.html", "to": "apA-walkthrough.html" }
+  ]
+}

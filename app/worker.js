@@ -4,6 +4,7 @@ import assets from '../build/assets.json' with { type: 'json' };
 import corpus from '../build/corpus.json' with { type: 'json' };
 import { reader, createReader, cookie, owns, renameReader, revokeReader } from './session.js';
 import { githubReady, startGithub, finishGithub, cancelGithubAttempt } from './github-auth.js';
+import { PAGE_ALIASES, pageNames, movedPage } from './page-aliases.js';
 const json = (value, status = 200, headers = {}) => Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ...headers } });
 const pages = new Set(corpus.sections.map(s => s.page));
 const clean = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
@@ -66,7 +67,7 @@ export async function exportFeedback(request, db) {
   } else if (await nextThread(row.created_at, row.id)) result.next_cursor = feedbackCursor([version, cutoff, row.created_at, row.id, null, null, false]);
   return result;
 }
-export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
+export function makeHandler({ githubFetch = fetch, githubReport, aliases = PAGE_ALIASES } = {}) {
   return async function handle(request, env) {
     const url = new URL(request.url), path = url.pathname;
     try {
@@ -74,7 +75,7 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
       const book = await activeContent(env, { assets, revision: corpus.revision, pages: [...pages] });
       const revision = book.revision, validPages = new Set(book.pages);
       let servedAssets = book.assets;
-      const history = await historyAPI(request, env, book);
+      const history = await historyAPI(request, env, book, aliases);
       if (history) { history.headers.set('Cache-Control', 'no-store'); history.headers.set('X-Content-Type-Options', 'nosniff'); return history; }
       if (path === '/api/content/status' && request.method === 'GET') return json({ revision, source_commit: book.source_commit || null, published_at: book.published_at || null });
       if (path === '/api/config' && request.method === 'GET') return json({ revision, commentsReady: !!env.DB, githubReady: githubReady(env, request), mode: 'open' });
@@ -109,9 +110,12 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
         }
         if (path === '/api/me' && request.method === 'GET') return json(await reader(request, env.DB));
         if (path === '/api/threads' && request.method === 'GET') {
-          const page = url.searchParams.get('page'); if (!validPages.has(page)) problem('장을 확인해 주세요.');
-          const rows = (await env.DB.prepare('SELECT threads.*,github_accounts.login AS author_github_login FROM threads LEFT JOIN github_authors ON github_authors.author_id=threads.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE page=? AND (deleted_at IS NULL OR EXISTS (SELECT 1 FROM replies WHERE thread_id=threads.id AND deleted_at IS NULL)) ORDER BY created_at LIMIT 500').bind(page).all()).results;
-          const replies = (await env.DB.prepare('SELECT replies.*,github_accounts.login AS author_github_login FROM replies JOIN threads ON threads.id=replies.thread_id LEFT JOIN github_authors ON github_authors.author_id=replies.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE threads.page=? AND replies.deleted_at IS NULL ORDER BY replies.created_at LIMIT 2000').bind(page).all()).results;
+          let page = url.searchParams.get('page'); if (!validPages.has(page)) page = await movedPage(page, book.pages, env.DB, aliases);
+          if (!page) problem('장을 확인해 주세요.');
+          // Notes keep the page name they were written on; a renamed chapter lists both.
+          const names = await pageNames(page, book.pages, env.DB, aliases), marks = names.map(() => '?').join(',');
+          const rows = (await env.DB.prepare(`SELECT threads.*,github_accounts.login AS author_github_login FROM threads LEFT JOIN github_authors ON github_authors.author_id=threads.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE page IN (${marks}) AND (deleted_at IS NULL OR EXISTS (SELECT 1 FROM replies WHERE thread_id=threads.id AND deleted_at IS NULL)) ORDER BY created_at LIMIT 500`).bind(...names).all()).results;
+          const replies = (await env.DB.prepare(`SELECT replies.*,github_accounts.login AS author_github_login FROM replies JOIN threads ON threads.id=replies.thread_id LEFT JOIN github_authors ON github_authors.author_id=replies.author_id LEFT JOIN github_accounts ON github_accounts.github_id=github_authors.github_id WHERE threads.page IN (${marks}) AND replies.deleted_at IS NULL ORDER BY replies.created_at LIMIT 2000`).bind(...names).all()).results;
           return json({ threads: rows.map(t => ({ ...t, anchor: JSON.parse(t.anchor), replies: replies.filter(r => r.thread_id === t.id) })) });
         }
         if (path === '/api/proposals/export' && request.method === 'GET') {
@@ -166,6 +170,12 @@ export function makeHandler({ githubFetch = fetch, githubReport } = {}) {
       }
       if (!['GET', 'HEAD'].includes(request.method)) problem('허용되지 않은 요청입니다.', 405);
       if (path === '/' || path === '/course') return Response.redirect(url.origin + '/course/', 302);
+      // Old chapter URLs follow a rename once the published edition has the new
+      // file. Not cached, so a revert can send readers back. The browser keeps
+      // the #fragment; archived /editions/ URLs keep their own file names.
+      const named = /^\/course\/([\w-]+)(?:\.html)?$/.exec(path);
+      const moved = named && await movedPage(named[1] + '.html', book.pages, env.DB, aliases);
+      if (moved) return new Response(null, { status: 301, headers: { Location: url.origin + '/course/' + moved + url.search, 'Cache-Control': 'no-store' } });
       const archived = /^\/editions\/([a-f0-9]{40})(\/course(?:\/.*)?)$/.exec(path);
       let archiveTime;
       if (archived) {
