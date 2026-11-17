@@ -131,9 +131,9 @@
       <div class="tbl-wrap"><table class="glossary">
         <thead><tr><th>용어</th><th>뜻</th><th>처음 나오는 곳</th></tr></thead>
         <tbody>
-          <tr><td><strong>trace, 보정 코드</strong></td><td>자주 실행되는 블록 경로를 한 블록처럼 스케줄한 것과, 그때 경로 밖의 의미를 되돌리려 넣는 연산.</td><td><a href="apC-regions.html#trace">정의 B.1, B.2</a></td></tr>
+          <tr><td><strong>trace, 보정 코드</strong></td><td>자주 실행되는, 루프를 포함하지 않는 블록 경로와, 그 경로를 한 블록처럼 스케줄할 때(trace scheduling) 경로 밖의 의미를 되돌리려 넣는 연산.</td><td><a href="apC-regions.html#trace">정의 B.1, B.2</a></td></tr>
           <tr><td><strong>superblock, tail duplication</strong></td><td>입구가 하나뿐인 블록 경로와, 중간 입구를 없애려 뒤쪽을 복사하는 변환.</td><td><a href="apC-regions.html#superblock">정의 B.3</a></td></tr>
-          <tr><td><strong>술어 실행 (predication), if-conversion, hyperblock</strong></td><td>술어가 거짓이면 연산을 무효화하는 실행 방식과, 분기를 술어로 바꾸어 블록들을 합치는 변환.</td><td><a href="apC-regions.html#predication">정의 B.4, B.5</a></td></tr>
+          <tr><td><strong>술어 실행 (predication), if-conversion, hyperblock</strong></td><td>술어가 거짓이면 연산을 무효화하는 실행 방식, 분기를 술어로 바꾸어 블록들을 합치는 변환, 그리고 그렇게 합친, 위로만 들어오는 술어 블록의 집합.</td><td><a href="apC-regions.html#predication">정의 B.4, B.5</a></td></tr>
           <tr><td><strong>투기 (speculation)</strong></td><td>실행될지 정해지기 전에(제어 투기) 또는 틀릴 수 있는 피연산자로(데이터 투기) 연산을 미리 실행하는 것.</td><td><a href="apC-regions.html#speculation">정의 B.6</a></td></tr>
         </tbody>
       </table></div>
