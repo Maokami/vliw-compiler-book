@@ -257,7 +257,7 @@
         <div class="stage">
           <h3>제3부 · 일반 VLIW 확장</h3>
           <ol start="8">
-            <li><a href="ch08-regions.html">분기를 넘는 스케줄링</a> <span>— trace, superblock, hyperblock, 투기</span></li>
+            <li><a href="ch08-regions.html">분기를 넘는 스케줄링</a> <span>— 지배와 코드 이동, profile과 trace 선택, superblock, hyperblock, 투기와 예외</span></li>
             <li><a href="ch09-loops.html">루프 변환과 메모리 의존</a> <span>— 실행 중 겹침 검사와 loop versioning, 데이터 투기, unroll-and-jam, 반복 간 중복 load 제거</span></li>
             <li><a href="ch10-clusters.html">클러스터 VLIW</a> <span>— 클러스터 배정, 클러스터 사이의 경로와 이동 연산, 배정과 스케줄의 결합</span></li>
             <li><a href="ch11-isa.html">ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</a> <span>— 같은 kernel에서 비교하는 ISA 지원의 다섯 비용</span></li>
@@ -299,7 +299,7 @@
           <tr><td>5</td><td><em>Compilers</em> 10.3절; Cooper·Torczon; Muchnick 17장; Müller 1993, Proebsting·Fraser 1994, Bala·Rubin 1995</td><td>LLVM <code>MachineScheduler</code>·<code>DFAPacketizer</code>, Hexagon, GCC haifa, Peano</td></tr>
           <tr><td>6</td><td><em>Compilers</em> 10.5절; Allan 외 1995 개관; Lam 1988; Rau 1994; Llosa 외 1996</td><td>LLVM <code>MachinePipeliner</code>, GCC SMS, Peano post-RA pipeliner와 solver</td></tr>
           <tr><td>7</td><td>Rau 외 1992; HPL-PD; Goodman·Hsu 1988; Castañeda Lozano·Schulte 2019 개관</td><td>LLVM 레지스터 압력 추적, Unison</td></tr>
-          <tr><td>8</td><td>Fisher 1981; Hwu 외 1993; Mahlke 외 1992; <em>Compilers</em> 10.4절; Fisher·Faraboschi·Young 8장; Hennessy·Patterson 부록 H</td><td>GCC <code>tracer</code>·<code>sched-rgn</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>TailDuplication</code>, CompCert superblock 검사기</td></tr>
+          <tr><td>8</td><td>Fisher 1981; Chang·Hwu 1988; Hwu 외 1993; Mahlke 외 1992; Ferrante 외 1987; <em>Compilers</em> 10.4절·10.2절; Fisher·Faraboschi·Young 8장; Hennessy·Patterson 부록 H</td><td>GCC <code>tracer</code>·<code>sched-rgn</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>TailDuplication</code>·<code>MachineBlockPlacement</code>, CompCert superblock 검사기</td></tr>
           <tr><td>9</td><td>Allan 외 1995 개관; Rau·Fisher 1993; Hennessy·Patterson 부록 H</td><td>LLVM <code>LoopUnrollAndJam</code>·<code>LoopVersioning</code>·<code>LoopAccessAnalysis</code>·<code>MachinePipeliner</code>, GCC ia64 투기</td></tr>
           <tr><td>10</td><td>Fisher·Faraboschi·Young 4장·8장·부록 A; Ellis 1986; Özer 외 1998; Nystrom·Eichenberger 1998</td><td>GCC c6x의 side 배정, TI C6000 cross path, VEX</td></tr>
           <tr><td>11</td><td>Fisher·Faraboschi·Young 3장·4장·8장·9장; Rau 1993(DSVLIW); HPL-PD</td><td>Hexagon new-value jump·hardware loop·duplex, GCC c6x delayed branch·hardware loop, ia64 bundling</td></tr>

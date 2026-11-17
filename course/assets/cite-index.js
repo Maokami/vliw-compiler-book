@@ -126,8 +126,13 @@
   ],
   [
    "ch08-regions.html",
+   "motion",
+   "8장 · 8.2블록 사이의 이동과 지배"
+  ],
+  [
+   "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -196,7 +201,7 @@
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "index.html",
@@ -474,8 +479,8 @@
   ],
   [
    "ch08-regions.html",
-   "code-size",
-   "8장 · 8.6코드 크기와 hardware loop"
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ],
   [
    "ch15-sota.html",
@@ -584,6 +589,11 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "hennessy2017": [
@@ -609,6 +619,11 @@
   ],
   [
    "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
    "notes",
    "8장 · 장 노트"
   ],
@@ -627,7 +642,7 @@
   [
    "ch08-regions.html",
    "trace",
-   "8장 · 8.2Trace scheduling과 보정 코드"
+   "8장 · 8.3영역과 trace"
   ],
   [
    "ch08-regions.html",
@@ -644,7 +659,7 @@
   [
    "ch08-regions.html",
    "trace",
-   "8장 · 8.2Trace scheduling과 보정 코드"
+   "8장 · 8.3영역과 trace"
   ],
   [
    "index.html",
@@ -816,12 +831,12 @@
   [
    "ch08-regions.html",
    "predication",
-   "8장 · 8.4술어 실행과 hyperblock"
+   "8장 · 8.5술어 실행과 hyperblock"
   ],
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -863,7 +878,7 @@
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -890,7 +905,7 @@
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -995,8 +1010,8 @@
   ],
   [
    "ch08-regions.html",
-   "verification",
-   "8장 · 8.7분기를 넘는 스케줄을 믿는 근거"
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ],
   [
    "ch14-trust.html",
@@ -1028,7 +1043,7 @@
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -1165,6 +1180,11 @@
    "ch06-modulo.html",
    "implementations",
    "6장 · 6.8실제 구현: pipeliner를 읽는 법"
+  ],
+  [
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ],
   [
    "ch15-sota.html",
@@ -1702,7 +1722,7 @@
   [
    "ch08-regions.html",
    "trace",
-   "8장 · 8.2Trace scheduling과 보정 코드"
+   "8장 · 8.3영역과 trace"
   ]
  ],
  "ozer1998": [
@@ -1751,21 +1771,33 @@
    "15장 · 15.5두 주 읽기 계획"
   ]
  ],
+ "ferrante1987": [
+  [
+   "ch08-regions.html",
+   "motion",
+   "8장 · 8.2블록 사이의 이동과 지배"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
  "hwu1993": [
   [
    "ch08-regions.html",
    "trace",
-   "8장 · 8.2Trace scheduling과 보정 코드"
+   "8장 · 8.3영역과 trace"
   ],
   [
    "ch08-regions.html",
    "superblock",
-   "8장 · 8.3Superblock과 tail duplication"
+   "8장 · 8.4Superblock과 측면 출구 위의 투기"
   ],
   [
    "ch08-regions.html",
    "speculation",
-   "8장 · 8.5투기"
+   "8장 · 8.6투기와 예외"
   ],
   [
    "ch08-regions.html",
@@ -1777,14 +1809,26 @@
   [
    "ch08-regions.html",
    "trace",
-   "8장 · 8.2Trace scheduling과 보정 코드"
+   "8장 · 8.3영역과 trace"
+  ]
+ ],
+ "chang1988": [
+  [
+   "ch08-regions.html",
+   "trace",
+   "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "mahlke1992": [
   [
    "ch08-regions.html",
    "predication",
-   "8장 · 8.4술어 실행과 hyperblock"
+   "8장 · 8.5술어 실행과 hyperblock"
   ],
   [
    "ch08-regions.html",
@@ -1795,8 +1839,15 @@
  "compcert-cpp22-doc": [
   [
    "ch08-regions.html",
-   "verification",
-   "8장 · 8.7분기를 넘는 스케줄을 믿는 근거"
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ]
+ ],
+ "chamois-snapshot": [
+  [
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ]
  ],
  "smith1982": [
