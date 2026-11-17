@@ -1395,10 +1395,11 @@
   /* Data-speculative AXPY: the load runs above the earlier iterations' stores and a check C at the load's
    * original place (after the previous iteration's store) guards the store of its own iteration. The check is
    * named Ck so that C stays the book's symbol for a dependence cycle. */
-  function specAxpyLoop() {
-    var l = axpyLoop();
+  function specAxpyLoop(o) {
+    o = o || {};
+    var gate = o.gate == null ? 1 : o.gate, l = axpyLoop();   // gate = latency of Ck -> S
     l.ops.splice(3, 0, { id: "Ck", opcode: "chk" });
-    l.edges.push(edge("L", "Ck", 0), { src: "S", dst: "Ck", latency: 1, distance: 1, reason: "memory" }, edge("Ck", "S", 1));
+    l.edges.push(edge("L", "Ck", 0), { src: "S", dst: "Ck", latency: 1, distance: 1, reason: "memory" }, edge("Ck", "S", gate));
     return l;
   }
   /* GEMV y[i] = sum_j a[i][j]*x[j], inner loop over j after unroll-and-jam of the i loop by U.
@@ -1407,13 +1408,13 @@
   function gemvJamLoop(U, o) {
     o = o || {};
     if (!isInt(U) || U < 1) fail("unroll-and-jam factor must be a positive integer");
-    var ops = [], e = [], share = o.share !== false;
+    var ops = [], e = [], share = o.share !== false, addLat = o.addLat == null ? 1 : o.addLat;   // addLat: latency of the accumulation
     if (share) ops.push({ id: "Lx", opcode: "load", array: "x" });
     for (var u = 0; u < U; u++) {
       var x = share ? "Lx" : "Lx" + u;
       if (!share) ops.push({ id: x, opcode: "load", array: "x" });
       ops.push({ id: "La" + u, opcode: "load", array: "a" }, { id: "M" + u, opcode: "mul" }, { id: "A" + u, opcode: "add" });
-      e.push(edge(x, "M" + u, 2), edge("La" + u, "M" + u, 2), edge("M" + u, "A" + u, 3), edge("A" + u, "A" + u, 1, 1));
+      e.push(edge(x, "M" + u, 2), edge("La" + u, "M" + u, 2), edge("M" + u, "A" + u, 3), edge("A" + u, "A" + u, addLat, 1));
     }
     return { ops: ops, edges: e };
   }
@@ -1537,7 +1538,8 @@
   /* One way of running the pointer AXPY for n iterations with dst = src + k. way:
    *   "sequential"      the may-alias loop, modulo scheduled (II 7)
    *   "restrict"        the loop without the memory edge (II 1); wrong when 1 <= k <= 6 and n > k
-   *   "version"         guard phi = (k <= 0 or k >= m), m = 7 by default, then the fast or the safe loop
+   *   "version"         guard phi = (k <= 0 or k >= m), m = 7 by default, then the fast or the safe loop; the fast
+   *                     loop has no memory edge unless o.fastDistance gives it S -> L <1, fastDistance>
    *   "speculate"       the speculative loop (II 2) with checks; on a failed check of iteration j at cycle tf,
    *                     the safe loop runs iterations j..n-1 from cycle tf + 1
    * Returns {mem, cycles, ok (same memory as the sequential reference), ...}. */
@@ -1545,7 +1547,7 @@
     o = o || {};
     var M = loopMachine(), ref = axpyReference(n, k, o.base), st = axpyMemory(n, k, o.base);
     function sched(loop) { var r = moduloSchedule(loop, M); return { loop: loop, starts: r.starts, ii: r.ii }; }
-    var safe = sched(aliasAxpyLoop(1)), fast = sched(axpyLoop()), spec2 = sched(specAxpyLoop());
+    var safe = sched(aliasAxpyLoop(1)), fast = sched(o.fastDistance ? aliasAxpyLoop(o.fastDistance) : axpyLoop()), spec2 = sched(specAxpyLoop());
     var out;
     if (way === "sequential" || way === "restrict") {
       var c = way === "restrict" ? fast : safe;
@@ -1572,7 +1574,7 @@
     "axpy": { label: "axpy, restrict(alias edge 없음)", make: function () { return { loop: axpyLoop(), machine: tinyMachine() }; } },
     "axpy-alias": { label: "axpy, may-alias(S→L ⟨1, 1⟩)", make: function () { return { loop: aliasAxpyLoop(1), machine: tinyMachine() }; } },
     "axpy-alias4": { label: "axpy, 겹침 거리 4(S→L ⟨1, 4⟩)", make: function () { return { loop: aliasAxpyLoop(4), machine: tinyMachine() }; } },
-    "axpy-spec": { label: "axpy, 데이터 투기와 검사 C", make: function () { return { loop: specAxpyLoop(), machine: loopMachine() }; } },
+    "axpy-spec": { label: "axpy, 데이터 투기와 검사 Ck", make: function () { return { loop: specAxpyLoop(), machine: loopMachine() }; } },
     "gemv1": { label: "GEMV, U = 1", make: function () { return { loop: gemvJamLoop(1), machine: tinyMachine() }; } },
     "gemv2": { label: "GEMV, unroll-and-jam U = 2", make: function () { return { loop: gemvJamLoop(2), machine: tinyMachine() }; } },
     "gemv4": { label: "GEMV, unroll-and-jam U = 4", make: function () { return { loop: gemvJamLoop(4), machine: tinyMachine() }; } },

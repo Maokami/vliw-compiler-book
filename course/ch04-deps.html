@@ -231,7 +231,7 @@ z: store x[0] ← s   ; 1 + 7 = 8</code></pre>
       </div>
       <p>P에 기반한다는 말에는 P에서 복사하거나 P에 offset을 더해 얻은 포인터를 통한 접근도 포함된다. P가 <code>const T</code>를 가리킨다면 P로 읽는 객체는 그 실행 중 수정되지 않아야 한다. 단순히 포인터 값이 같다는 이유만으로 약속을 어기는 것은 아니다. 수정 없이 읽기만 하는 객체는 이 제한의 대상이 아니다.</p>
       <p><code>int *restrict dst, const int *restrict src</code>로 선언하면, src로 읽는 원소를 dst가 수정하는 경우를 이 약속이 배제한다. 컴파일러는 이 약속을 근거로 S<sub>i</sub>→L<sub>i+1</sub>을 지울 수 있고, 예제 루프는 다시 14 cycle이 된다. <code>restrict</code>는 3장의 하드웨어 계약과 같은 구조의 약속이다. 컴파일러는 약속을 믿고 코드를 만들며, 약속이 거짓이면 그 결과는 약속한 쪽의 책임이다.</p>
-      <p>이 책의 예제가 쓰는 alias 규칙은 포인터, 부분 겹침, volatile, atomic 접근, 그리고 비동기 DMA를 다루지 않는다.</p>
+      <p>이 책의 예제가 쓰는 alias 규칙은 포인터, 부분 겹침, volatile, atomic 접근, 그리고 비동기 DMA를 다루지 않는다. <code>restrict</code>를 받을 수 없을 때 이 edge를 실행 중의 검사로 지우는 방법은 <a href="ch09-loops.html#versioning">9장</a>에서 다룬다.</p>
       <div class="practice"><span class="head">연습 문제 4.3</span>
         <p><code>int f(int *p, int *q) { p[0] = 1; return q[0]; }</code>에서 alias 정보가 없을 때와 두 포인터에 <code>restrict</code>를 붙였을 때, store p[0]과 load q[0] 사이의 edge는 각각 어떻게 되는가? <code>f(a, a)</code>로 호출하면 어떻게 되는가?</p>
       </div>
@@ -405,7 +405,7 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
       </div>
       </details>
 
-      <p>거리를 첨자식에서 구하는 의존성 검사(dependence test)는 이 책의 범위 밖이다. 이 책의 예제는 첨자에서 거리를 바로 읽을 수 있는 경우만 다룬다.</p>
+      <p>이 책의 예제는 첨자에서 거리를 바로 읽을 수 있는 경우만 다룬다. 거리를 첨자식에서 구하는 의존성 검사(dependence test)의 가장 단순한 예인 GCD 검사와, 컴파일할 때 판정하지 못한 의존을 실행 중에 검사하는 방법은 <a href="ch09-loops.html#versioning">9.2절</a>에서, 2중 루프의 거리 벡터를 쓰는 변환은 <a href="ch09-loops.html#unroll-jam">9.4절</a>에서 다룬다.</p>
       <div class="practice"><span class="head">연습 문제 4.5</span>
         <p><code>y[i] = y[i-3] + x[i]</code>의 본체 그래프를 예제 기계의 지연으로 그리고, edge마다 ⟨ℓ, d⟩를 적어라. 반복을 시작하는 간격의 하한은 얼마인가?</p>
       </div>

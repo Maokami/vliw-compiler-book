@@ -481,7 +481,7 @@ loop:
         <p>본체를 U번 펼친 루프의 자원 하한을 원래 반복 하나로 나눈 값은 max<sub>r</sub> ⌈U·D(r)/c(r)⌉ / U이고, 이 값은 max<sub>r</sub> D(r)/c(r) 이상이며 U·D(r)/c(r)가 모두 정수이면 같아진다. 어떤 스케줄도 N번 반복을 N·max<sub>r</sub> D(r)/c(r) cycle보다 빨리 끝낼 수 없다.</p>
         <p class="proof">펼친 본체는 r을 U·D(r)만큼 쓰므로 정리 6.1에서 ResMII<sub>U</sub> = max<sub>r</sub> ⌈U·D(r)/c(r)⌉이다. ⌈x⌉ ≥ x이므로 U로 나눈 값은 max D(r)/c(r) 이상이고, 모든 x가 정수이면 등호다. 마지막 주장: N번 반복하는 어떤 스케줄이든 r을 N·D(r)만큼 쓰고 cycle마다 c(r) 이하만 쓰므로 T ≥ N·D(r)/c(r)이다(성질 2.2).</p>
       </div>
-      <p>대가는 코드 크기와 레지스터, 그리고 반복 수가 펼친 배수로 나누어떨어지지 않을 때의 나머지 처리다. IMEM 크기가 이 변환의 상한이 된다(3.5절).</p>
+      <p>대가는 코드 크기와 레지스터, 그리고 반복 수가 펼친 배수로 나누어떨어지지 않을 때의 나머지 처리다. IMEM 크기가 이 변환의 상한이 된다(3.5절). 메모리 의존을 지우는 변환, 바깥 루프를 펼쳐 안쪽 본체에 합치는 unroll-and-jam, 반복 사이의 중복 load 제거와 back-substitution은 <a href="ch09-loops.html">9장</a>이 이 두 변환과 함께 분류한다(표 9.4).</p>
       <div class="practice"><span class="head">연습 문제 6.6</span>
         <p>dot 루프에서 load 두 개가 LD 하나를 쓰고 부동소수점 덧셈의 지연이 4라면, II를 가장 작게 만드는 누산기 수와 그때의 II는 얼마인가? LD를 둘로 늘리면 어떻게 바뀌는가? x와 y는 서로 다른 bank에 있다고 하자.</p>
       </div>

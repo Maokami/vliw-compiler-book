@@ -162,6 +162,16 @@
    "3장 · 3.1계약이 정해야 할 것"
   ],
   [
+   "ch09-loops.html",
+   "scalar",
+   "9장 · 9.5반복 사이의 중복 load 제거와 back-substitution"
+  ],
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ],
+  [
    "ch15-sota.html",
    "plan",
    "15장 · 15.5두 주 읽기 계획"
@@ -478,6 +488,11 @@
    "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ],
   [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
    "ch15-sota.html",
    "reading",
    "15장 · 15.1스케줄러 코드베이스를 읽는 법"
@@ -623,6 +638,26 @@
    "8장 · 장 노트"
   ],
   [
+   "ch09-loops.html",
+   "versioning",
+   "9장 · 9.2실행 중 겹침 검사와 loop versioning"
+  ],
+  [
+   "ch09-loops.html",
+   "scalar",
+   "9장 · 9.5반복 사이의 중복 load 제거와 back-substitution"
+  ],
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ],
+  [
    "index.html",
    "architecture-history",
    "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
@@ -653,8 +688,8 @@
   ],
   [
    "ch08-regions.html",
-   "trace",
-   "8장 · 8.3영역과 trace"
+   "notes",
+   "8장 · 장 노트"
   ],
   [
    "index.html",
@@ -1182,6 +1217,11 @@
    "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
   ],
   [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
    "ch15-sota.html",
    "reading",
    "15장 · 15.1스케줄러 코드베이스를 읽는 법"
@@ -1386,6 +1426,16 @@
    "6장 · 장 노트"
   ],
   [
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
+  ],
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ],
+  [
    "ch15-sota.html",
    "plan",
    "15장 · 15.5두 주 읽기 계획"
@@ -1492,6 +1542,11 @@
    "ch07-registers.html",
    "notes",
    "7장 · 장 노트"
+  ],
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
   ],
   [
    "ch12-tiles.html",
@@ -1716,8 +1771,8 @@
   ],
   [
    "ch08-regions.html",
-   "trace",
-   "8장 · 8.3영역과 trace"
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "ozer1998": [
@@ -1848,6 +1903,55 @@
    "ch08-regions.html",
    "implementations",
    "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ]
+ ],
+ "tirumalai1990": [
+  [
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
+  ]
+ ],
+ "kerns1993": [
+  [
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
+  ]
+ ],
+ "ti-c7000-restrict": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "ti-spruig8k": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "ti-c7000-iterate": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "carr1994": [
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ]
+ ],
+ "callahan1990": [
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
   ]
  ],
  "smith1982": [

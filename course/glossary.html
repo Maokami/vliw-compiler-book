@@ -114,6 +114,12 @@
           <tr><td><strong>superblock, tail duplication</strong></td><td>측면 입구가 없는 trace와, 첫 측면 입구부터 trace 끝까지(꼬리 부분)를 복사해 측면 입구를 사본으로 돌리는 변환. trace는 양쪽 블록에서 가장 굵은 흐름인 edge만 잇는 mutual most likely 규칙(Lowney 외)으로 고른다.</td><td><a href="ch08-regions.html#superblock">정의 8.10, 8.11</a></td></tr>
           <tr><td><strong>술어 연산, 무효화 범위, if-conversion, hyperblock</strong></td><td>술어가 거짓이면 무효화 범위(목적지 쓰기, 메모리 접근, 예외, 자원 점유 가운데 명세가 정한 것)의 효과를 내지 않는 연산, 분기를 술어 생성 연산으로 바꾸어 블록들을 합치는 변환(술어 생성 연산은 자기 술어가 거짓이면 목적지에 거짓을 쓴다), 그리고 그렇게 합친, 입구가 한 블록뿐인 술어 블록.</td><td><a href="ch08-regions.html#predication">정의 8.12, 8.13, 8.14</a></td></tr>
           <tr><td><strong>제어 투기, 데이터 투기</strong></td><td>원래 실행될지 정해지기 전에 연산을 실행하는 것과, may-alias인 store보다 load를 먼저 실행한 뒤 주소 겹침을 검사해 겹쳤으면 load와 그 값에 기대어 먼저 실행한 연산을 다시 실행하는 것.</td><td><a href="ch08-regions.html#speculation">정의 8.15, 8.16</a></td></tr>
+          <tr><td><strong>인스턴스열 (instance sequence)</strong></td><td>루프의 반복 수를 고정하고 모든 반복의 연산 실행(인스턴스)을 원래 순서로 늘어놓은 직선 코드. 루프의 의존과 변환의 합법성을 이 위에서 정한다.</td><td><a href="ch09-loops.html#instances">정의 9.1, 9.3</a></td></tr>
+          <tr><td><strong>loop versioning, 버전 조건</strong></td><td>루프 앞에서 계산하는 조건 φ가 참이면 일부 의존 edge를 지우거나 거리를 늘린 그래프로 스케줄한 빠른 판을, 거짓이면 안전한 판을 실행하는 변환과 그 조건.</td><td><a href="ch09-loops.html#versioning">정의 9.5</a></td></tr>
+          <tr><td><strong>루프의 데이터 투기, 복구 모델</strong></td><td>load를 앞 반복의 store보다 먼저 실행하고 반복마다 검사하는 변환과, 검사가 처음 실패한 반복부터 진행 중인 반복을 버리고 안전한 판으로 다시 실행하는 규칙.</td><td><a href="ch09-loops.html#speculation">정의 9.6</a></td></tr>
+          <tr><td><strong>unroll-and-jam</strong></td><td>2중 루프의 바깥 반복 U개를 묶어 그 안쪽 루프들을 하나로 합치는 변환. 같은 묶음 안에 순서가 뒤집히는 의존 쌍이 없을 때만 합법이고, 그 조건은 U에 달려 있다.</td><td><a href="ch09-loops.html#unroll-jam">정의 9.7, 성질 9.5</a></td></tr>
+          <tr><td><strong>반복 사이의 중복 load 제거 (scalar replacement)</strong></td><td>d 반복 앞의 store가 쓰거나 load가 읽은 값을 다시 읽는 load를 지우고 그 값을 레지스터로 넘기는 변환.</td><td><a href="ch09-loops.html#scalar">정의 9.8</a></td></tr>
+          <tr><td><strong>back-substitution</strong></td><td>점화식 x<sub>i</sub> = x<sub>i−1</sub> ⊕ c를 x<sub>i</sub> = x<sub>i−U</sub> ⊕ c<sup>(U)</sup>로 바꾸어 순환의 거리 합을 U배로 늘리는 변환. ⊕의 결합법칙이 필요하다.</td><td><a href="ch09-loops.html#scalar">정의 9.9</a></td></tr>
         </tbody>
       </table></div>
       <h2 id="g-accel">가속기와 비동기 실행</h2>

@@ -93,6 +93,15 @@
 | 8장 if-conversion한 본체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2. hardware loop 판 II 2의 시간표 L 0, P 2, M 3, A 3, S 6에서 덧셈 결과의 EQ 수명 [4, 7) = 3 > II라 MVE 2. II 3 판은 MVE 1. promotion 판은 술어 P의 EQ 수명이 II 3(K 0, L 0, P 2, M 2, A 4, Sp 5, Sn 6)에서 [3, 7) = 4, hardware loop 판 II 2(L 0, P 2, M 2, A 3, Sp 5, Sn 4)에서 [3, 6) = 3이라 둘 다 MVE 2 |
 | 8장 hyperblock 블록 선택(선택 읽기) | 주 경로 (B0, B1, B3): f 90, 연산 6. B2: f 10, 연산 1. BSV(B2) = K · (10/1) · (6/90) = 2K/3 |
 | 8장 장 끝 연습문제 8(선택 읽기) | 12장 작업 시간 L 4, T 6, V 2, S 3(`engine-accel.js`의 NOMINAL)에서 경로 T의 DMA 4 + 3 = 7, 경로 V의 DMA 4 + 4 + 3 = 11, TENSOR 6, VECTOR 2 |
+| 9장 may-alias AXPY(예제 4.5·9.1) | S → L ⟨1, 1⟩: ResMII 1, RecMII 7, II 7, s = {L 0, M 2, A 5, S 6}, len 7, T(8) = 7·7 + 7 = 56. edge 없으면 II 1, T(8) 14. 곱셈 지연 4이면 RecMII 8, II 8, s = {L 0, M 2, A 6, S 7}, T(8) 64 |
+| 9장 겹침 거리 g = dst − src(표 9.1) | S → L ⟨1, g⟩, g = 1..8: II 7, 4, 3, 2, 2, 2, 1, 1. T(8) 56, 35, 28, 21, 21, 21, 14, 14. II 1 스케줄은 ⟨1, 7⟩을 지키고 ⟨1, 6⟩은 어긴다 |
+| 9장 versioning(예제 9.2, 8장 기계) | 검사 d, e(ADD), p(cmp), br: 루프 첫 명령어 cycle 4. φ₇ = (g ≤ 0 ∨ g ≥ 7). N = 8, g = −3..9: φ₇ 참 18, 거짓 60, 모두 순차와 같은 메모리. edge 없는 판만 쓰면 g = 1..6에서 틀림. φ₄에 ⟨1, 4⟩로 다시 스케줄한 빠른 판: II 2, g = 5에서 4 + 21 = 25. φ₄에 II 1 판을 쓰면 g = 4, 5, 6 틀림, 7 맞음 |
+| 9장 데이터 투기(예제 9.3, 8장 기계 + chk) | Ck: BR slot, 지연 1. L → Ck ⟨0, 0⟩, S → Ck ⟨1, 1⟩, Ck → S ⟨1, 0⟩: ResMII 1, RecMII 2, II 2, s = {L 0, M 2, A 5, Ck 5, S 6}, len 7, 통과 시 T(8) 21. ALAT식 실행: g ≤ 0, g ≥ 4는 21. g = 1: 반복 1의 검사 cycle 7 실패, 안전한 판(II 7)을 cycle 8부터 반복 1–7 → 57. g = 2: 반복 2·cycle 9 → 52. g = 3: 반복 3·cycle 11 → 47. Ck를 4에 두면 g = 1의 겹침을 놓치고 결과가 틀림. Ck → S 지연 0이면 II 1, s = {L 0, M 2, A 5, Ck 6, S 6}, T(8) 14 |
+| 9장 GEMV unroll-and-jam(표 9.3, 예제 기계) | x[j] load 합침: U = 1..4에서 ResMII = II 2, 3, 4, 5, RecMII 1, MAC당 2, 1.5, 4/3, 1.25. MaxLive 발행/LEQ/EQ 7/5/3, 10/7/5, 11/8/6, 13/10/7. U = 2의 s = {Lx 0, La0 1, M0 3, A0 6, La1 2, M1 4, A1 7}. 합치지 않으면 II 2, 4, 6, 8. U = 10이면 II 11. 덧셈 지연 4(A → A ⟨4, 1⟩)이면 U = 1..4에서 RecMII 4, II 4, 4, 4, 5 |
+| 9장 unroll-and-jam 합법성(예제 9.4, 전수 검사) | 뒤집히는 의존 쌍 수: 거리 (1, −1), N₁ = N₂ = 4에서 U = 1, 2, 3 → 0, 6, 6. (2, −1), N₁ = 6, N₂ = 4에서 U = 1..4 → 0, 0, 6, 6. (0, 1)은 모두 0. (3, −2), N₁ = 8, N₂ = 4에서 U = 2, 3은 0, U = 4는 있음. N₁ = 5, N₂ = 2, U = 2의 (1, −1): (0, 1) → (1, 0)과 (2, 1) → (3, 0) 둘. U = 2, N₁ = N₂ = 4의 순서 앞부분 (0,0), (1,0), (0,1), (1,1), (0,2), (1,2). a[i+1][j] = a[i][j+1] + 1, a[i][j] = 10i + j, N₁ = 4, N₂ = 3: 원래 a[1][1] = 3, a[2][0] = 4, U = 2의 순서는 a[2][0] = 12 |
+| 9장 중복 load 제거(예제 9.5, 연습 문제 9.5) | y[i] = y[i−2]·3: 제거 전 ResMII 2(bank1), RecMII 3, II 3, s = {Ld 0, M 2, St 5}. 제거 뒤 M → M ⟨3, 2⟩: ResMII 1, RecMII 2, II 2, s = {M 0, St 3}, 곱셈 값의 발행 계약 수명 [0, 5). MVE 발행/LEQ/EQ 2/1/1 → 3/2/1. 누적 합 y[i] = y[i−1] + x[i]: 제거 전 ResMII 2, RecMII 4, II 4. 제거 뒤 1, 1, 1 |
+| 9장 back-substitution(예제 9.6) | R → R ⟨3, U⟩, U = 1, 2, 3: II 3, 2, 1. 발행 계약 MVE 2, 3, 4 |
+| 9장 GCD 검사(선택 읽기) | X[2i + 3]과 X[2i]: GCD 2가 −3을 나누지 않아 의존 없음. X[2i]와 X[2i + 4]: 나누어떨어져 의존 가능 |
 
 검사 범위와 추가 예제:
 
@@ -146,6 +155,7 @@
 7. `blockflag` — 옵션 `data-blocks`(6), `data-buffers`(2), `data-dma`(5), `data-jitter`(4), `data-seed`(7), `data-blen`(6), `data-mode`(flag|static). 비동기 DMA가 블록 입력을 채우고 완료 flag를 올린다. flag 모드: T_B(k)=max(flag_k, 블록 k−1 끝); 내부 δ 불변. static 모드: 명목 DMA 시간으로 짠 계획을 실제 지연으로 실행 → flag보다 먼저 시작한 블록을 위반으로 표시. 출력: 타임라인(DMA/core/stall), T_B·stall 표, 총 시간, 위반 목록.
 8. `queues` — 옵션 `data-preset`(admission|pipeline), `data-depth`(1), `data-order`(as-is|producer-first). 단계 실행 UI(**한 단계 / 끝까지 / 처음으로**), producer 위치, 엔진별 FIFO 칸, running slot, trace, 상태(deadlock/completed). admission의 명령 순서는 A0 waits B0, A1, B0이다.
 9. `regions` — 옵션 `data-variant`(blocks|superblock|superblock-norename|ifconv|ifconv-write|promote), `data-hot`(90), `data-run`(기본은 hot과 같음). 컨트롤: **방식, 컴파일 프로파일: B1 쪽 %, 실행 프로파일: B1 쪽 %**. 출력: 경로별 cycle, 기대 cycle T̄, 연산 수, trace, 블록별 cycle×slot 표(LD/MUL/ADD/ST/BR), 경로별 실행 결과(참조 실행과 y[i] 비교, 같은 cycle 두 쓰기). 8장 실습 8.1.
+10. `modulo`의 9장 목록 — 옵션 `data-kernels="loops"`를 주면 kernel 목록이 9장의 것(`loopKernel`)으로 바뀐다: axpy(restrict), axpy-alias, axpy-alias4, axpy-spec, gemv1, gemv2, gemv4, gemv4-noshare, shift, shift-replaced, backsub2, backsub3. 기본값은 axpy-alias. 이 옵션이 없으면 3번의 목록 그대로다. 9장 실습 9.1(axpy-alias), 9.2(gemv2).
 
 ## 8. 출처 (확인된 것; 새 출처는 직접 확인 후 추가)
 
