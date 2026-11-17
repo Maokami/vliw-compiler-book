@@ -3,8 +3,10 @@ import { chromium } from 'playwright';
 import { Miniflare } from 'miniflare';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { chapters } from '../course/tools/chapters.mjs';
 const chapter = process.env.CHAPTER;
-assert.ok(/^course\/ch(?:0[1-9]|1[01])-[a-z]+\.html$/.test(chapter)
+// Same pages as tools/continuous_ai.py: a numbered chapter listed in course/assets/course.js.
+assert.ok(chapters().some(name => chapter === 'course/' + name)
   || (process.env.MODE === 'feedback' && chapter === 'course/index.html'));
 const mf = new Miniflare({ modules: true, scriptPath: 'dist/server/index.js', compatibilityDate: '2026-07-01', d1Databases: ['DB'] });
 const browser = await chromium.launch({ headless: true, ...(process.env.CI ? {} : { channel: 'chrome' }) });

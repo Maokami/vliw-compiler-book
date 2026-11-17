@@ -5,6 +5,7 @@ import datetime as dt
 import difflib
 import hashlib
 import html
+import importlib.util
 from html.parser import HTMLParser
 import ipaddress
 import json
@@ -23,6 +24,14 @@ SCHEMA = ROOT / '.github/continuous-ai/schema.json'
 MAX_BYTES = 32000
 EDIT_MODES = {'edit', 'feedback'}
 FEEDBACK_TASK = '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.'
+# Editable pages: a numbered chapter (edit) or also the first page (feedback), and only
+# if the current edition lists it in this trusted checkout's course/assets/course.js.
+CHAPTER_PAGE = r'ch\d{2}-[a-z]+\.html'
+FEEDBACK_PAGE = r'(?:index|ch\d{2}-[a-z]+)\.html'
+_spec = importlib.util.spec_from_file_location('chapters', ROOT / 'course/tools/chapters.py')
+chapters = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(chapters)
+BOOK_PAGES = frozenset('course/' + name for name in chapters.pages())
 
 
 def require(condition, message):
@@ -75,8 +84,8 @@ def request_from_env():
     require(re.fullmatch('[0-9a-f]{40}', base), 'Invalid base SHA')
     require(0 < len(task) <= 1000, 'Task must be 1..1000 characters')
     if mode in EDIT_MODES and (mode == 'edit' or chapter):
-        pattern = r'course/ch(?:0[1-9]|1[01])-[a-z]+\.html' if mode == 'edit' else r'course/(?:index|ch(?:0[1-9]|1[01])-[a-z]+)\.html'
-        require(re.fullmatch(pattern, chapter), 'Choose one permitted textbook page')
+        pattern = 'course/' + (CHAPTER_PAGE if mode == 'edit' else FEEDBACK_PAGE)
+        require(re.fullmatch(pattern, chapter) and chapter in BOOK_PAGES, 'Choose one permitted textbook page')
         target = ROOT / chapter
         require(target.is_file() and not target.is_symlink(), 'Chapter must be a regular existing file')
     else:
@@ -194,7 +203,7 @@ def select_feedback():
         if feedback_reviewed(issue['number'], marker):
             continue
         page = snapshot.get('page', '')
-        chapter = 'course/' + page if re.fullmatch(r'(?:index|ch(?:0[1-9]|1[01])-[a-z]+)\.html', page) else ''
+        chapter = 'course/' + page if re.fullmatch(FEEDBACK_PAGE, page) and ('course/' + page) in BOOK_PAGES else ''
         is_test = snapshot.get('body', '').strip().casefold() in {'test', '테스트'}
         noop = snapshot.get('kind') == 'proposal' and snapshot.get('replacement') == snapshot.get('anchor', {}).get('exact')
         editable = bool(chapter and not is_test and not noop and not snapshot.get('deleted_at')

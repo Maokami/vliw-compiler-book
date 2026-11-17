@@ -94,6 +94,19 @@ class FeedbackAI(unittest.TestCase):
             self.assertEqual(outputs.call_args.kwargs['feedback_editable'], editable)
             self.assertEqual(outputs.call_args.kwargs['feedback_chapter'], 'course/index.html')
 
+    def test_queue_edits_only_index_and_chapters_in_the_sidebar_list(self):
+        first = ai.chapters.chapters()[0]
+        appendix = next(name for name, label, _ in ai.chapters.items() if label.isalpha())
+        for page, chapter in [(first, 'course/' + first), ('index.html', 'course/index.html'), (appendix, ''),
+                              (ai.chapters.pages(archived=True)[0], ''), ('ch01-unlisted.html', '')]:
+            self.source['page'] = page
+            self.issue['body'] = sync.render(self.source)
+            with self.subTest(page=page), patch.dict(os.environ, self.env, clear=True), \
+                    patch.object(ai, 'github', side_effect=self.api), patch.object(ai, 'outputs') as outputs:
+                ai.select_feedback()
+            self.assertEqual(outputs.call_args.kwargs['feedback_chapter'], chapter)
+            self.assertEqual(outputs.call_args.kwargs['feedback_editable'], str(bool(chapter)).lower())
+
     def test_automatic_daily_limit_and_reviewed_fingerprint_skip_ai(self):
         self.runs[:] = [{'id': 10}, {'id': 11}]
         self.jobs.update({10: [{'name': 'propose', 'conclusion': 'failure'}],

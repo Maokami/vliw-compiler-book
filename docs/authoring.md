@@ -115,3 +115,12 @@ python3 tools/artifact_sync.py build/artifact/book.html --record-baseline
 (`apC-regions.html`)이다. 퇴역한 Python 실습·코드 부록의 빈 번호를 정리하면서 표시 번호만
 바꿨다. 기존 파일명과 절 id는 독자 링크·메모·역사 판을 위해 유지한다. 본문과 목차·표시 참조는
 현재 A/B 번호를 쓰고, 역사 판은 그 판의 B/C 번호와 자산으로 읽는다.
+
+## 장 목록
+
+장·부록 목록(파일명, 사이드바의 표시 번호와 제목)은 `course/assets/course.js`의 `CHAPTERS` 한 곳에
+적는다. 사이드바와 이전/다음 링크가 이 목록을 쓰고, 구조 검사(`course/tests/check_pages.py`),
+Artifact 내보내기, Continuous AI의 편집 허용 범위, UI 시험은 `course/tools/chapters.py`·`chapters.mjs`로
+같은 목록을 읽는다. 장을 더하거나 파일명을 바꿀 때는 이 목록을 고치고, 본문의 제목과 `index.html`의
+차례는 본문에서 따로 고친다. 부록 표시 번호의 브라우저 시험은 `tests/history-ui.mjs`의 `APPENDICES`
+표에 따로 둔다.

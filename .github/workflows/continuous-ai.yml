@@ -19,7 +19,7 @@ on:
         default: Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions
         required: true
       chapter:
-        description: Edit only; exact course/chNN-name.html path (chapters 01 through 11)
+        description: Edit only; exact course/chNN-name.html path of a numbered chapter in the course/assets/course.js sidebar
         type: string
         required: false
       feedback_issue:

@@ -42,7 +42,7 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 
 자동 검토는 한 실행에 한 건이며, UTC 실행 생성일 기준으로 하루 최대 두 번의 제안 job 시도를 허용한다. 보고서 게시가 실패해도 해당 시도는 예산에 포함한다. 같은 fingerprint의 성공한 재검토는 AI 호출을 건너뛴다. 대기열은 최대 200건의 열린 이슈를 살펴본다. 저장소 관리자는 수동 `feedback` 실행에서 `feedback_issue` 번호를 지정해 별도로 검토할 수 있다. 수동으로 번호를 지정한 실행에는 자동 일일 한도를 적용하지 않으므로 구독 사용량을 고려한다.
 
-`Test`·`테스트`, 원문과 같은 대체문, 삭제된 글과 편집 허용 범위 밖의 페이지는 보고서만 만든다. 나머지도 한 페이지의 짧은 본문 치환 최대 네 개만 허용하고 숫자·코드·마크업 변경은 거부한다. feedback 모드는 첫 화면 `course/index.html`과 1–11장만 수정 후보로 삼는다. 기존 수동 edit 모드의 범위는 1–11장이다.
+`Test`·`테스트`, 원문과 같은 대체문, 삭제된 글과 편집 허용 범위 밖의 페이지는 보고서만 만든다. 나머지도 한 페이지의 짧은 본문 치환 최대 네 개만 허용하고 숫자·코드·마크업 변경은 거부한다. feedback 모드는 첫 화면 `course/index.html`과 번호 붙은 장만 수정 후보로 삼고, 수동 edit 모드는 번호 붙은 장만 고친다. 번호 붙은 장은 `course/assets/course.js`의 장 목록(`CHAPTERS`)에서 현재 판에 있는 `chNN-이름.html`이다.
 
 수정 후보는 secret 없는 별도 job의 빌드·검사·데스크톱/모바일 렌더링을 통과한 뒤, 원문 의견 fingerprint와 현재 main을 다시 대조해 draft PR로 만든다. 검토 댓글 자체가 수정의 승인이나 테스트 결과를 뜻하지 않는다. 사람이 PR과 정확한 head의 CI를 검토해 병합하면 기존 main 검사·본문 게시가 이어진다. AI는 승인·병합·게시하거나 이슈를 자동으로 닫지 않는다.
 
@@ -50,7 +50,7 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 최대 50개 파일명과 본문 앞 2,000자만 읽고, 14일 이상 갱신되지 않은 항목을 점검한다.
 결과는 전체 PR 감사나 mergeability 판정이 아니다. 코드·패치·PR branch는 가져오지 않는다.
 
-편집 경로는 기존 `course/ch01-*.html`부터 `course/ch11-*.html`까지 한 파일이다.
+편집 경로는 `course/assets/course.js`의 장 목록에 있는 `course/chNN-이름.html` 한 파일이다.
 본문의 단일 HTML text node에 유일하게 존재하는 인용만 바꾼다. 새 문자열은 HTML escape한다.
 script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토큰 변경을 거절한다.
 교체 문자열은 각각 1,500자 이하, 합산 UTF-8 12 KB 이하, patch는 변경 80행 이하이다.

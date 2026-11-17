@@ -4,6 +4,15 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { applyLocalMigrations } from '../tools/local_migrations.mjs';
+import { items } from '../course/tools/chapters.mjs';
+// Appendix renumbering check: the previous edition showed B/C, the current one A/B.
+// The C-plan transition renames these pages; this table is the one place to change,
+// and each row must agree with the sidebar list in course/assets/course.js.
+const APPENDICES = [
+  { file: 'apB-walkthrough.html', label: 'A', archivedLabel: 'B', section: 'isel', sectionNo: 'A.2' },
+  { file: 'apC-regions.html', label: 'B', archivedLabel: 'C', section: 'speculation', sectionNo: 'B.5' }];
+const labels = Object.fromEntries(items().map(([file, label]) => [file, label]));
+for (const a of APPENDICES) assert.equal(labels[a.file], a.label, 'Update APPENDICES in tests/history-ui.mjs to match course/assets/course.js.');
 const mf = new Miniflare({ modules: true, scriptPath: 'dist/server/index.js', compatibilityDate: '2026-07-01', d1Databases: ['DB'], r2Buckets: ['BUCKET'], bindings: { BOOK_PUBLISH_TOKEN: 'local-test-only' } });
 const db = await mf.getD1Database('DB'); await applyLocalMigrations(db);
 const sourceAssets = JSON.parse(await readFile('build/assets.json', 'utf8')), corpus = JSON.parse(await readFile('build/corpus.json', 'utf8'));
@@ -17,8 +26,7 @@ try {
   for (const [sequence, commit, revision] of [[1, oldCommit, 'a'.repeat(64)], [2, newCommit, 'b'.repeat(64)]]) {
     const assets = Object.fromEntries(Object.entries(sourceAssets).filter(([p]) => p.startsWith('/course/')).map(([p, s]) => [p, s.replaceAll(corpus.revision, revision)]));
     if (sequence === 1) {
-      assets['/course/apC-regions.html'] = assets['/course/apC-regions.html'].replaceAll('부록 B.', '부록 C.');
-      assets['/course/apB-walkthrough.html'] = assets['/course/apB-walkthrough.html'].replaceAll('부록 A.', '부록 B.');
+      for (const a of APPENDICES) assets['/course/' + a.file] = assets['/course/' + a.file].replaceAll('부록 ' + a.label + '.', '부록 ' + a.archivedLabel + '.');
       assets['/course/ch01-ilp.html'] = assets['/course/ch01-ilp.html'].replace(/<p>프로그램의 연산 가운데[\s\S]*?<\/p>/, '<p>이전 판의 설명입니다.</p>');
       assets['/course/assets/course.js'] += '\nwindow.__editionAsset = "archived";';
     }
@@ -70,15 +78,15 @@ try {
     assert.equal(await page.getByText('그림의 분류는 서로 다른 기준을 포함한다.', { exact: false }).count(), 0);
     await page.locator('h2#toc').scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'build/qa/' + surface + '-architecture-classification.png' });
-    await page.goto(origin + '/course/apB-walkthrough.html#isel');
-    await page.getByRole('heading', { name: /^부록 A\./ }).waitFor();
-    await page.locator('h2#isel').filter({ hasText: 'A.2' }).waitFor();
-    await page.goto(origin + '/course/apC-regions.html#speculation');
-    await page.getByRole('heading', { name: /^부록 B\./ }).waitFor();
-    await page.locator('h2#speculation').filter({ hasText: 'B.5' }).waitFor();
+    for (const a of APPENDICES) {
+      await page.goto(origin + '/course/' + a.file + '#' + a.section);
+      await page.getByRole('heading', { name: new RegExp('^부록 ' + a.label + '\\.') }).waitFor();
+      await page.locator('h2#' + a.section).filter({ hasText: a.sectionNo }).waitFor();
+    }
     await page.screenshot({ path: 'build/qa/' + surface + '-appendix-renumber.png' });
-    await page.goto(origin + '/editions/' + oldCommit + '/course/apC-regions.html');
-    await page.getByRole('heading', { name: /^부록 C\./ }).waitFor();
+    const archived = APPENDICES.at(-1);
+    await page.goto(origin + '/editions/' + oldCommit + '/course/' + archived.file);
+    await page.getByRole('heading', { name: new RegExp('^부록 ' + archived.archivedLabel + '\\.') }).waitFor();
     await page.goto(origin + '/course/ch02-machine.html');
     await page.getByText(/기준판 기록 ·/).waitFor();
     await page.goto(origin + '/course/ch01-ilp.html');
