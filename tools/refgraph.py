@@ -511,8 +511,10 @@ def load_exclusions(path=EXCLUSIONS_PATH):
 def classify_external(page, mentions, exclusions):
     """Mark mentions whose numbers belong to another book.
 
-    Returns {index: why} for the exclusion entries of this page that cover no mention."""
-    used, found = set(), set()
+    Returns {index: problem} for the exclusion entries of this page that cover no mention or that
+    occur in more than one place. A fragment marks every place it occurs, so a short fragment that
+    also matches a sentence written later would mark that sentence's number external without a word."""
+    used, found = set(), {}
     body = page.body.text
     spans = []
     for i, ex in enumerate(exclusions):
@@ -524,7 +526,7 @@ def classify_external(page, mentions, exclusions):
             if k < 0:
                 break
             spans.append((k, k + len(ex["text"]), i))
-            found.add(i)
+            found[i] = found.get(i, 0) + 1
             start = k + 1
     prev = None
     for mt in mentions:
@@ -545,8 +547,12 @@ def classify_external(page, mentions, exclusions):
                 and LIST_GAP.match(body[prev.flat[1]:mt.flat[0]] if mt.segment == "body" else "")):
             mt.external = "list:" + prev.external
         prev = mt
-    return {i: ("covers no number" if i in found else "is not in the page text")
-            for i, ex in enumerate(exclusions) if ex["page"] == page.name and i not in used}
+    problems = {i: "matches no mention (" + ("covers no number" if i in found else "is not in the page text") + ")"
+                for i, ex in enumerate(exclusions) if ex["page"] == page.name and i not in used}
+    for i, count in found.items():
+        if i not in problems and count > 1:
+            problems[i] = f"matches {count} places on the page; lengthen it so it names one place"
+    return problems
 
 
 # ---------------------------------------------------------------------------
@@ -590,9 +596,8 @@ class Graph:
             except ValueError as e:
                 self.errors.append(str(e))
                 mentions = []
-            stale = classify_external(page, mentions, self.exclusions)
-            for i, why in sorted(stale.items()):
-                self.errors.append(f"{name}: exclusion {self.exclusions[i]['text']!r} matches no mention ({why})")
+            for i, problem in sorted(classify_external(page, mentions, self.exclusions).items()):
+                self.errors.append(f"{name}: exclusion {self.exclusions[i]['text']!r} {problem}")
             links = find_links(page)
             merged = sorted(mentions + links, key=lambda x: (x.atoms[0].start if x.atoms else 0))
             self.mentions += merged
@@ -803,6 +808,9 @@ def suspect_key(m):
 ADVICE = [
     ("matches no mention", "제외 조각: 이 문장은 docs/renumber-exclusions.json의 조각이다. 본문을 고쳤다면 조각을 함께 "
                            "고쳐라. 조각은 태그를 지운 본문 글자와 정확히 같고 번호를 덮어야 한다."),
+    ("so it names one place", "제외 조각이 여러 곳: 조각은 쪽 안에서 나오는 모든 곳의 번호를 외부로 만든다. 같은 쪽에 "
+                              "새로 쓴 이 책의 번호도 함께 덮일 수 있다. docs/renumber-exclusions.json의 조각을 앞뒤 "
+                              "낱말로 늘려 쪽 안에서 한 곳에만 나오게 하라."),
     ("no chapter", "없는 번호: 다른 책·이전 판의 번호라면 'Aho 외의 10.4절', '이전 판 8장'처럼 저자·판을 바로 앞에 쓰거나 "
                    "docs/renumber-exclusions.json에 (페이지, 조각)을 더하라. 이 책의 번호라면 대상 번호를 고쳐라."),
     (": no ", "없는 대상: 이 책의 정의·표 등을 가리키면 번호를 고치고, 다른 책의 번호라면 위와 같이 외부 번호로 표시하라."),

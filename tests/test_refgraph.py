@@ -133,6 +133,29 @@ class Extraction(unittest.TestCase):
         hints = '\n'.join(rg.advice(g.problems()))
         self.assertIn('docs/renumber-exclusions.json의 조각이다. 본문을 고쳤다면 조각을 함께 고쳐라', hints)
 
+    def test_exclusion_fragment_must_name_one_place(self):
+        # A fragment marks every place it occurs. Shortened to a few words, it can also match a sentence
+        # written later on the same page and turn that sentence's chapter number external without a word.
+        once = BOOK['ch01-intro.html'].replace('</article>', '<p>Fisher의 책은 개관, 8장이 길다.</p></article>')
+        twice = once.replace('</article>', '<p>타일 파이프라인의 개관, 8장에서 이어 간다.</p></article>')
+        short, long = [{'page': 'ch01-intro.html', 'text': '개관, 8장'}], [{'page': 'ch01-intro.html', 'text': '책은 개관, 8장'}]
+        g = self.graph(dict(BOOK, **{'ch01-intro.html': once}), MAP, short)
+        self.assertEqual(g.problems(), [])
+        self.assertEqual([m.external for m in g.mentions if 'Fisher의 책은 개관' in m.before], ['exclusion'])
+        probs = self.graph(dict(BOOK, **{'ch01-intro.html': twice}), MAP, short).problems()
+        self.assertEqual(probs, ["ch01-intro.html: exclusion '개관, 8장' matches 2 places on the page; "
+                                 "lengthen it so it names one place"])
+        self.assertIn('앞뒤 낱말로 늘려 쪽 안에서 한 곳에만 나오게 하라', '\n'.join(rg.advice(probs)))
+        self.assertEqual(rs.convert(dict(BOOK, **{'ch01-intro.html': twice}), MAP, short)[-1], probs)  # conversion stops too
+        # Lengthened to one place, the new sentence's 8장 is this book's chapter 8 again and is renumbered.
+        g = self.graph(dict(BOOK, **{'ch01-intro.html': twice}), MAP, long)
+        self.assertEqual(g.problems(), [])
+        self.assertEqual([m.external for m in g.mentions if '파이프라인의 개관' in m.before], [''])
+        _, _, _, out, _, _, converted = rs.convert(dict(BOOK, **{'ch01-intro.html': twice}), MAP, long)
+        self.assertEqual(converted, [])
+        self.assertIn('Fisher의 책은 개관, 8장이 길다.', out['ch01-intro.html'])
+        self.assertIn('타일 파이프라인의 개관, 12장에서 이어 간다.', out['ch01-intro.html'])
+
     def test_link_text_must_match_link_target(self):
         pages = dict(BOOK)
         pages['ch01-intro.html'] = pages['ch01-intro.html'].replace('#tasks">8.1절', '#tasks">9.1절')
@@ -342,6 +365,16 @@ class Manuscript(unittest.TestCase):
         self.assertEqual(probs, [], '\n'.join(['참조 검사 실패. python3 course/tests/check_refs.py로 다시 본다.']
                                               + rg.advice(probs)))
         self.assertGreaterEqual(len([t for t in g.targets if t.kind not in ('chapter', 'section')]), 399)
+
+    def test_a_shortened_exclusion_cannot_hide_a_new_sentence_on_its_page(self):
+        # '개관, 8장' (ch01) also matches this new sentence, whose 8장 is this book's chapter 8. Without the
+        # one-place rule the check passed and the renumbering left that 8장 as a wrong number.
+        pages = rg.read_pages()
+        head, tail = pages['ch01-ilp.html'].rsplit('</article>', 1)
+        pages['ch01-ilp.html'] = head + '<p>가속기 쪽은 타일 파이프라인의 개관, 8장에서 이어 간다.</p>\n</article>' + tail
+        probs = rg.Graph(pages, rg.load_map(), rg.load_exclusions()).problems()
+        self.assertEqual(probs, ["ch01-ilp.html: exclusion '개관, 8장' matches 2 places on the page; "
+                                 "lengthen it so it names one place"])
 
     @unittest.skipUnless(CONVERT, 'trial conversion runs with REFS_CONVERT=1 (npm run restructure:check)')
     def test_renumber_map_converts_the_current_book_cleanly(self):
