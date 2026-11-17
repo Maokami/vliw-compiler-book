@@ -232,16 +232,22 @@ def jobs(workflow):
 
 
 def permissions(block):
-    # Read only the block form; a one-line `permissions: write-all` fails here instead of being skipped.
-    if '\n    permissions:\n' not in block:
+    # Block form only, exactly one `scope: read|write|none` per line. Anything else under the key fails
+    # here instead of being skipped: a one-line form, a comment, quotes, extra spaces, a blank line.
+    match = re.search(r'^    permissions:\n((?:      .*\n|[ \t]*\n)*)', block, re.M)
+    if not match:
         raise AssertionError('job permissions must be a block of scopes')
-    lines = block.split('\n    permissions:\n', 1)[1].splitlines()
+    lines = match[1].splitlines()
+    while lines and not lines[-1].strip():
+        lines.pop()  # blank lines after the block end it; a blank line inside it still fails below
     granted = {}
     for line in lines:
-        if not line.startswith('      '):
-            break
-        scope, level = line.strip().split(': ')
-        granted[scope] = level
+        scope = re.fullmatch(r'      ([a-z-]+): (read|write|none)', line)
+        if not scope or scope[1] in granted:
+            raise AssertionError(f'unexpected permissions line: {line!r}')
+        granted[scope[1]] = scope[2]
+    if not granted:
+        raise AssertionError('job permissions must be a block of scopes')
     return granted
 
 
@@ -324,6 +330,20 @@ class CandidateWorkflow(unittest.TestCase):
                 self.assertNotIn('npm', block)
                 self.assertNotIn('node ', block)
                 self.assertNotIn('secrets.', block)
+
+    def test_permissions_parser_counts_or_rejects_every_spelling_of_write(self):
+        # YAML grants write for each of these; the parser must report the write or fail, never drop it.
+        block = 'propose:\n    permissions:\n      contents: read\n      issues: read\n\n    env:\n'
+        self.assertEqual(permissions(block), {'contents': 'read', 'issues': 'read'})
+        for old, new in [('issues: read\n', 'issues: write # sync labels\n'), ('contents: read\n', 'contents:  write\n'),
+                         ('contents: read\n', "contents: 'write'\n"), ('issues: read\n', 'issues: read\n\n      actions: write\n'),
+                         ('contents: read\n', 'contents: write\n')]:
+            with self.subTest(new=new):
+                try:
+                    granted = permissions(block.replace(old, new))
+                except AssertionError:
+                    continue
+                self.assertIn('write', granted.values())
 
     def test_only_the_report_and_draft_writers_hold_write_scopes(self):
         writers = {name: {scope for scope, level in permissions(block).items() if level == 'write'}
