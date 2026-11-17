@@ -743,8 +743,9 @@
     if (extra) for (var k in extra) if (has(extra, k)) op[k] = extra[k];
     return op;
   }
-  /* The running example: v = x[i]; k = i + 1; if (v > 0) w = v*a; else w = v + b; y[i] = w.
-   * hot = number of entries (per `entries`) that take B0 -> B1. */
+  /* The running example: val = x[i]; k = i + 1; if (val > 0) res = val*a; else res = val + b; y[i] = res.
+   * Register names avoid the book's general symbols v, u, w, t. Out = {k, a, b}: the next iteration reads
+   * k as i and reads a, b again. hot = number of entries (per `entries`) that take B0 -> B1. */
   function condLoop(o) {
     o = o || {};
     var n = o.entries == null ? 100 : o.entries, hot = o.hot == null ? 90 : o.hot;
@@ -752,15 +753,15 @@
     return {
       entry: "B0", order: ["B0", "B1", "B2", "B3"],
       blocks: {
-        B0: { ops: [rop("ld", "load", "v", [], { array: "x", index: "i" }), rop("k", "add", "k", ["i", 1]),
-                    rop("cmp", "cmp", "p", ["v", 0]), rop("br", "br", null, ["p"], { neg: true, target: "B2" })],
+        B0: { ops: [rop("ld", "load", "val", [], { array: "x", index: "i" }), rop("k", "add", "k", ["i", 1]),
+                    rop("cmp", "cmp", "p", ["val", 0]), rop("br", "br", null, ["p"], { neg: true, target: "B2" })],
               next: "B1" },
-        B1: { ops: [rop("mul", "mul", "w", ["v", "a"])], next: "B3" },
-        B2: { ops: [rop("add", "add", "w", ["v", "b"])], next: "B3" },
-        B3: { ops: [rop("st", "store", null, ["w"], { array: "y", index: "i" })], next: "exit" }
+        B1: { ops: [rop("mul", "mul", "res", ["val", "a"])], next: "B3" },
+        B2: { ops: [rop("add", "add", "res", ["val", "b"])], next: "B3" },
+        B3: { ops: [rop("st", "store", null, ["res"], { array: "y", index: "i" })], next: "exit" }
       },
       profile: { "entry>B0": n, "B0>B1": hot, "B0>B2": n - hot, "B1>B3": hot, "B2>B3": n - hot, "B3>exit": n },
-      liveOut: ["k"]
+      liveOut: ["k", "a", "b"]
     };
   }
   /* Inputs that drive each path of condLoop: x[0] = 5 takes B1, x[0] = -2 takes B2. */
@@ -792,17 +793,19 @@
     return f;
   }
 
-  /* Mutual-most-likely trace selection. succ*(b) is the successor on b's most frequent out edge,
-   * pred*(c) the predecessor on c's most frequent in edge (ties: earlier block). The trace ending at b
-   * grows by c iff c = succ*(b), b = pred*(c), c is unvisited, (b, c) is a forward edge and
+  /* Mutual most likely trace selection (Lowney et al. 1993 §9.1.2). succ*(b) is the head of b's most
+   * frequent out edge, exit included (a trace stops when succ*(b) = exit, as in Lowney et al. and GCC's
+   * find_best_successor); pred*(c) is the tail of c's most frequent in edge from a block. The trace ending
+   * at b grows by c iff c = succ*(b) is a block, b = pred*(c), c is unvisited, (b, c) is a forward edge and
    * Pr(b, c) = f(b, c) / f(b) >= minProb (Pr = 0 when f(b) = 0); it grows backwards symmetrically.
-   * Seeds: the most frequent unvisited block. Every tie goes to the block earlier in cfg.order.
+   * Seeds: the most frequent unvisited block. Every tie goes to the block earlier in cfg.order (exit last).
    * O(|Blk|^2 + |Blk|·|Arc|) as written (a heap and per-block edge lists give O(|Blk| log |Blk| + |Arc|)). */
   function selectTraces(cfg, o) {
     o = o || {};
     var minProb = o.minProb == null ? 0 : o.minProb;
     var f = blockFreq(cfg), edges = cfgEdges(cfg), pos = {};
     cfg.order.forEach(function (b, i) { pos[b] = i; });
+    pos.exit = cfg.order.length;
     function best(list, end) {           // largest count; ties go to the block earlier in cfg.order
       var r = null;
       list.forEach(function (e) {
@@ -811,7 +814,7 @@
       return r;
     }
     function succStar(b) {
-      return best(edges.filter(function (e) { return e.src === b && e.dst !== "exit"; }), "dst");
+      return best(edges.filter(function (e) { return e.src === b; }), "dst");
     }
     function predStar(c) {
       return best(edges.filter(function (e) { return e.dst === c; }), "src");
@@ -827,7 +830,7 @@
       visited[seed] = true;
       for (var b = seed; ;) {
         var e = succStar(b);
-        if (!e || visited[e.dst] || !forward(e) || predStar(e.dst) !== e || prob(e) < minProb) break;
+        if (!e || e.dst === "exit" || visited[e.dst] || !forward(e) || predStar(e.dst) !== e || prob(e) < minProb) break;
         tr.push(e.dst); visited[e.dst] = true; b = e.dst;
       }
       for (var c = seed; ;) {
@@ -842,7 +845,10 @@
 
   /* Tail duplication: copy trace[k..] from the first side entrance k (k >= 1) and redirect every side
    * entrance to the copies. Copies are named B′ and their ops id′. Counts of the copied tail are split
-   * in proportion to the redirected flow. maxGrowth (ops) cuts the trace before k instead of copying. */
+   * in proportion to the redirected flow, block by block from k on (algorithm 8.2): every out edge of
+   * b_j, including a side entrance from b_j that now leads to a copy, keeps the share f(b_j) / (f(b_j) +
+   * f(b′_j)) and the copy's edge gets the rest, so flow is conserved at every block. maxGrowth (ops) cuts
+   * the trace before k instead of copying. */
   function tailDuplicate(cfg, trace, o) {
     o = o || {};
     var g = cfgCopy(cfg), edges = cfgEdges(cfg), f = blockFreq(cfg);
@@ -874,13 +880,16 @@
       g.order.push(name);
       copies.push(name);
     }
-    // Redirect side entrances.
+    // Redirect side entrances. A side entrance whose tail is in the copied tail gets its count when that
+    // tail block is split below; the others carry their whole count to the copy.
+    var inTailK = function (x) { return trace.indexOf(x) >= k; };
     entrances.forEach(function (e) {
       var S = g.blocks[e.src], br = lastBranch(S);
       if (br && br.target === e.dst) br.target = prime(e.dst);
       if (S.next === e.dst) S.next = prime(e.dst);
-      g.profile[e.src + ">" + prime(e.dst)] = (g.profile[e.src + ">" + prime(e.dst)] || 0) + e.count;
       delete g.profile[e.src + ">" + e.dst];
+      if (!inTailK(e.src))
+        g.profile[e.src + ">" + prime(e.dst)] = (g.profile[e.src + ">" + prime(e.dst)] || 0) + e.count;
     });
     // Split the tail's out-edge counts: copy share = redirected inflow / original inflow.
     var share = {};
@@ -893,9 +902,10 @@
       share[name2] = f[name2] > 0 ? inCopy / f[name2] : 0;
       cfgEdges(cfg).filter(function (e) { return e.src === name2; }).forEach(function (e) {
         var c = e.count * share[name2];
-        var dst = trace.indexOf(e.dst) >= k ? prime(e.dst) : e.dst;
+        var dst = inTailK(e.dst) ? prime(e.dst) : e.dst;
+        var redirected = entrances.some(function (x) { return x.src === name2 && x.dst === e.dst; });
         g.profile[prime(name2) + ">" + dst] = c;
-        g.profile[name2 + ">" + e.dst] = e.count - c;
+        g.profile[name2 + ">" + (redirected ? prime(e.dst) : e.dst)] = e.count - c;
       });
     }
     return { cfg: g, trace: trace.slice(), growth: growth, copies: copies, entrances: entrances, cut: false };
@@ -1014,10 +1024,19 @@
     return code;
   }
 
+  /* Fresh register for a renamed or promoted result: prod for a product, sum for a sum, t otherwise;
+   * a number is appended when the name is taken. */
+  var FRESH = { mul: "prod", add: "sum" };
+  function freshReg(op, used) {
+    var base = FRESH[op.opcode] || "t", name = base, n = 1;
+    while (has(used, name)) { n += 1; name = base + n; }
+    used[name] = true;
+    return name;
+  }
   /* Superblock scheduling of `trace`: tail duplication, one list schedule for the merged trace (ops below
    * a side exit may move above it unless they are stores or branches), then one schedule for each exit
    * chain. rename: an op moved above a side exit whose destination is read or written on that exit chain
-   * gets a fresh register t, t2, … (property 8.f, S1–S2), and later uses on the trace follow the rename. */
+   * gets a fresh register (freshReg; property 8.4, S1–S2), and later uses on the trace follow the rename. */
   function scheduleSuperblock(cfg, machine, trace, o) {
     o = o || {};
     var td = tailDuplicate(cfg, trace, o), g = td.cfg, tr = td.trace;
@@ -1052,7 +1071,7 @@
       }
       return list;
     }
-    var speculated = [], renamed = {}, fresh = 0;
+    var speculated = [], renamed = {}, used = {};
     exits.forEach(function (x) {
       var bi = ops.map(function (op) { return op.id; }).indexOf(x.br);
       x.chain = chain(x.target);
@@ -1064,8 +1083,8 @@
         speculated.push({ op: op.id, above: x.br });
         var touched = chainOps.some(function (c) { return c.dst === op.dst || opReads(c).indexOf(op.dst) >= 0; });
         if (o.rename && touched && !has(renamed, op.id)) {
-          var old = op.dst, nn = fresh === 0 ? "t" : "t" + (fresh + 1);
-          fresh += 1; renamed[op.id] = nn; op.dst = nn;
+          var old = op.dst, nn = freshReg(op, used);
+          renamed[op.id] = nn; op.dst = nn;
           for (var q = i + 1; q < ops.length; q++) {
             ops[q].src = ops[q].src.map(function (a) { return a === old ? nn : a; });
             if (ops[q].pred && ops[q].pred.reg === old) ops[q].pred.reg = nn;
@@ -1104,9 +1123,10 @@
   }
 
   /* If-conversion of the diamond entry -> {then, else} -> join: one block, the arms guarded by the
-   * branch predicate. promote: arm ops without side effects lose their guard and write fresh registers
-   * (t for the fall-through arm, u for the taken arm); join ops reading the merged register are
-   * duplicated under each guard. */
+   * branch predicate (definition 8.13: the entry block has no guard, so the compare p is the predicate-
+   * defining op, the fall-through arm gets p and the taken arm !p). promote: arm ops without side effects
+   * lose their guard and write fresh registers (freshReg: prod, sum); join ops reading the merged register
+   * are duplicated under each guard. */
   function ifConvert(cfg, o) {
     o = o || {};
     var head = cfg.blocks[cfg.entry], br = lastBranch(head);
@@ -1115,17 +1135,17 @@
     if (cfg.blocks[takenArm].next !== join) fail("if-conversion expects a diamond");
     var takenGuard = { reg: br.src[0], neg: !!br.neg }, fallGuard = { reg: br.src[0], neg: !br.neg };
     var ops = head.ops.slice(0, -1).map(function (op) { return cfgCopy(op); });
-    var renameFall = {}, renameTaken = {};
-    function arm(name, guard, rename, fresh) {
+    var renameFall = {}, renameTaken = {}, used = {};
+    function arm(name, guard, rename) {
       cfg.blocks[name].ops.forEach(function (op0) {
         var op = cfgCopy(op0);
-        if (o.promote && !sideEffect(op) && op.dst) { rename[op.dst] = fresh; op.dst = fresh; }
+        if (o.promote && !sideEffect(op) && op.dst) { var nn = freshReg(op, used); rename[op.dst] = nn; op.dst = nn; }
         else op.pred = guard;
         ops.push(op);
       });
     }
-    arm(fallArm, fallGuard, renameFall, "t");
-    arm(takenArm, takenGuard, renameTaken, "u");
+    arm(fallArm, fallGuard, renameFall);
+    arm(takenArm, takenGuard, renameTaken);
     cfg.blocks[join].ops.forEach(function (op0) {
       var reads = opReads(op0), merged = reads.filter(function (r) { return has(renameFall, r) || has(renameTaken, r); });
       if (!merged.length) { ops.push(cfgCopy(op0)); return; }
@@ -1191,32 +1211,47 @@
   }
   /* Timed execution of scheduled code (EQ, write-before-read, same-cycle double write = undefined).
    * predRead "issue": a false guard nullifies the op at issue (it still holds its slot);
-   * "write": the guard is read when the result would be written. */
+   * "write": the guard is read when the result would be written, after that cycle's unguarded writes.
+   * predDef marks a predicate-defining op (definition 8.13): a false guard does not nullify it, it writes
+   * 0 (false) instead, like HPL-PD's unconditional compare (UN).
+   * Diagnostics, each of which makes regionPaths report a mismatch: conflicts (two writes to one location
+   * in one cycle, guarded or not) and undefinedGuards (a guard or branch condition read before anything
+   * wrote it; the op's results are then undefined and a branch is not taken). */
   function regionRun(code, machine, input, o) {
     o = o || {};
     var predRead = o.predRead || code.predRead || "issue";
     var regs = copy(input.regs), mem = JSON.parse(JSON.stringify(input.mem));
-    var pending = [], conflicts = [], path = [], g = 0, end = 0, b = code.entry, issued = 0;
+    var pending = [], conflicts = [], undefinedGuards = [], path = [], g = 0, end = 0, b = code.entry, issued = 0;
     function val(x) { return typeof x === "string" ? (has(regs, x) ? regs[x] : null) : x; }
+    function holds(pred, t, id) {
+      var h = guardHolds(pred, regs);
+      if (h === null) undefinedGuards.push({ cycle: t, op: id, reg: pred.reg });
+      return h;
+    }
+    function locKey(w) { return w.kind === "reg" ? "r:" + w.reg : "m:" + w.array + "[" + w.idx + "]"; }
+    function put(w, v) { if (w.kind === "reg") regs[w.reg] = v; else mem[w.array][w.idx] = v; }
+    function withValue(w, v) { return { kind: w.kind, reg: w.reg, array: w.array, idx: w.idx, value: v, op: w.op }; }
     function commit(t) {
       var now = pending.filter(function (w) { return w.due === t; });
       pending = pending.filter(function (w) { return w.due !== t; });
-      var plain = now.filter(function (w) { return !w.pred; }), guarded = now.filter(function (w) { return w.pred; });
-      function apply(list) {
-        var byLoc = {}, keys = [];
-        list.forEach(function (w) {
-          var k = w.kind === "reg" ? "r:" + w.reg : "m:" + w.array + "[" + w.idx + "]";
-          if (!has(byLoc, k)) { byLoc[k] = []; keys.push(k); }
-          byLoc[k].push(w);
-        });
-        keys.forEach(function (k) {
-          var ws = byLoc[k], v = ws.length === 1 ? ws[0].value : null;
-          if (ws.length > 1) conflicts.push({ cycle: t, location: k.slice(2), ops: ws.map(function (w) { return w.op; }) });
-          if (ws[0].kind === "reg") regs[ws[0].reg] = v; else mem[ws[0].array][ws[0].idx] = v;
-        });
-      }
-      apply(plain);
-      apply(guarded.filter(function (w) { return guardHolds(w.pred, regs) !== false; }));
+      var plain = now.filter(function (w) { return !w.pred; }), eff = plain.slice(), seen = {};
+      plain.forEach(function (w) { var k = locKey(w); put(w, has(seen, k) ? null : w.value); seen[k] = true; });
+      now.filter(function (w) { return w.pred; }).forEach(function (w) {
+        var h = holds(w.pred, t, w.op);
+        if (h === false) { if (w.predDef) eff.push(withValue(w, 0)); return; }
+        eff.push(h === null ? withValue(w, null) : w);
+      });
+      var byLoc = {}, keys = [];
+      eff.forEach(function (w) {
+        var k = locKey(w);
+        if (!has(byLoc, k)) { byLoc[k] = []; keys.push(k); }
+        byLoc[k].push(w);
+      });
+      keys.forEach(function (k) {
+        var ws = byLoc[k];
+        if (ws.length > 1) conflicts.push({ cycle: t, location: k.slice(2), ops: ws.map(function (w) { return w.op; }) });
+        put(ws[0], ws.length === 1 ? ws[0].value : null);
+      });
     }
     while (b !== "exit") {
       if (path.length > 1000) fail("timed run did not leave the region");
@@ -1228,15 +1263,25 @@
         (B.cycles[c] || []).forEach(function (op) {
           issued += 1;
           end = Math.max(end, t + extent(machine.specs[op.opcode]));
-          if (predRead === "issue" && guardHolds(op.pred, regs) === false) return;
-          var wp = predRead === "write" ? op.pred || null : null, l = machine.specs[op.opcode].latency;
+          var l = machine.specs[op.opcode].latency, unknown = false;
+          if (predRead === "issue" && op.pred) {
+            var h = holds(op.pred, t, op.id);
+            if (h === false) {
+              if (op.predDef && op.dst) pending.push({ due: t + l, kind: "reg", reg: op.dst, value: 0, pred: null, op: op.id });
+              return;
+            }
+            unknown = h === null;
+          }
+          var wp = predRead === "write" ? op.pred || null : null;
           if (op.opcode === "br") {
-            if (guardHolds({ reg: op.src[0], neg: op.neg }, regs)) taken = op.target;
+            if (!unknown && holds({ reg: op.src[0], neg: op.neg }, t, op.id)) taken = op.target;
           } else if (op.opcode === "store") {
-            pending.push({ due: t + l, kind: "mem", array: op.array, idx: val(op.index), value: val(op.src[0]), pred: wp, op: op.id });
+            pending.push({ due: t + l, kind: "mem", array: op.array, idx: val(op.index), value: unknown ? null : val(op.src[0]),
+                           pred: wp, predDef: false, op: op.id });
           } else {
             var v = op.opcode === "load" ? mem[op.array][val(op.index)] : aluValue(op, val);
-            pending.push({ due: t + l, kind: "reg", reg: op.dst, value: v === undefined ? null : v, pred: wp, op: op.id });
+            pending.push({ due: t + l, kind: "reg", reg: op.dst, value: unknown || v === undefined ? null : v,
+                           pred: wp, predDef: !!op.predDef, op: op.id });
           }
         });
         if (taken) { nextB = taken; stop = c + 1; break; }
@@ -1249,7 +1294,8 @@
     for (var t2 = g; t2 <= last; t2++) commit(t2);
     var live = {};
     (o.liveOut || []).forEach(function (r) { live[r] = has(regs, r) ? regs[r] : null; });
-    return { mem: mem, live: live, path: path, cycles: Math.max(end, g), conflicts: conflicts, issued: issued };
+    return { mem: mem, live: live, path: path, cycles: Math.max(end, g), conflicts: conflicts,
+             undefinedGuards: undefinedGuards, issued: issued };
   }
   function sameObservation(a, b) { return JSON.stringify([a.mem, a.live]) === JSON.stringify([b.mem, b.live]); }
   /* Run every input on the reference and on the scheduled code. P(π) multiplies the branch probabilities
@@ -1265,7 +1311,8 @@
       for (var i = 0; i + 1 < hops.length; i++)          // P(π) = Π Pr(b_i, b_{i+1}), b_{m+1} = exit
         p *= f[hops[i]] > 0 ? (pcfg.profile[hops[i] + ">" + hops[i + 1]] || 0) / f[hops[i]] : 0;
       rows.push({ path: ref.path, scheduledPath: run.path, cycles: run.cycles, probability: p,
-                  ok: sameObservation(ref, run) && run.conflicts.length === 0, conflicts: run.conflicts,
+                  ok: sameObservation(ref, run) && run.conflicts.length === 0 && run.undefinedGuards.length === 0,
+                  conflicts: run.conflicts, undefinedGuards: run.undefinedGuards,
                   reference: { mem: ref.mem, live: ref.live }, observed: { mem: run.mem, live: run.live } });
       if (!seen[key]) { seen[key] = true; expected += p * run.cycles; mass += p; }
     });
@@ -1276,6 +1323,21 @@
     var n = 0;
     Object.keys(code.blocks).forEach(function (b) { code.blocks[b].cycles.forEach(function (c) { n += c.length; }); });
     return n;
+  }
+  /* Block selection value of Mahlke et al. 1992 §3.1 for block b against the main path M:
+   * BSV(b) = K · (f(b) / |ops(b)|) · (|ops(M)| / f(M)) · char(b). f(M) = f(entry, b₁) · P(M) is the number of
+   * entries that follow M (definition 8.3), |ops(M)| the number of ops on M; char(b) <= 1 (o.char, default 1)
+   * is lowered for hazardous ops such as calls; K (o.K, default 1) reflects the issue rate. */
+  function blockSelectionValue(cfg, mainPath, b, o) {
+    o = o || {};
+    var f = blockFreq(cfg), K = o.K == null ? 1 : o.K, ch = o.char == null ? 1 : o.char;
+    var hops = mainPath.concat(["exit"]), p = 1, size = 0, entries = cfg.profile["entry>" + mainPath[0]] || 0;
+    for (var i = 0; i + 1 < hops.length; i++)
+      p *= f[hops[i]] > 0 ? (cfg.profile[hops[i] + ">" + hops[i + 1]] || 0) / f[hops[i]] : 0;
+    mainPath.forEach(function (x) { size += cfg.blocks[x].ops.length; });
+    var fM = entries * p, nb = cfg.blocks[b].ops.length;
+    if (!(fM > 0) || nb === 0) fail("the main path must be executed and the block must have ops");
+    return { value: K * (f[b] / nb) * (size / fM) * ch, mainFreq: fM, mainSize: size, freq: f[b], size: nb };
   }
   /* The if-converted body as a modulo loop (branch-free, guards ignored: a nullified op keeps its slot).
    * K: k = i + 1 feeds the next iteration's address and the loop count; hwloop drops it. promote: the
@@ -1388,6 +1450,7 @@
     blockFreq: blockFreq, selectTraces: selectTraces, tailDuplicate: tailDuplicate, regionDeps: regionDeps,
     regionList: regionList, scheduleBlocks: scheduleBlocks, scheduleSuperblock: scheduleSuperblock,
     ifConvert: ifConvert, scheduleIfConverted: scheduleIfConverted, regionReference: regionReference,
-    regionRun: regionRun, regionPaths: regionPaths, codeSize: codeSize, ifConvertedLoop: ifConvertedLoop
+    regionRun: regionRun, regionPaths: regionPaths, codeSize: codeSize, ifConvertedLoop: ifConvertedLoop,
+    blockSelectionValue: blockSelectionValue
   };
 });

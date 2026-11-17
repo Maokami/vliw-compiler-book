@@ -259,18 +259,18 @@ test("ch8 tail duplication of [B0,B1,B3]: copy B3 (1 op), B2 -> B3′ count 10, 
   var cut = C.tailDuplicate(RC, ["B0", "B1", "B3"], { maxGrowth: 0 });
   assert.deepStrictEqual([cut.cut, cut.trace, cut.growth], [true, ["B0", "B1"], 0]);
 });
-test("ch8 superblock without renaming: mul hoisted to 2 above br@3, w written twice at cycle 5 on the exit path", function () {
+test("ch8 superblock without renaming: mul hoisted to 2 above br@3, res written twice at cycle 5 on the exit path", function () {
   var code = C.scheduleSuperblock(RC, RM, ["B0", "B1", "B3"], { rename: false });
   assert.deepStrictEqual(code.starts.SB, { ld: 0, k: 0, mul: 2, cmp: 2, br: 3, st: 5 });
   assert.deepStrictEqual(code.speculated, [{ op: "mul", above: "br" }]);
   var r = C.regionPaths(RC, code, RM, RI);
   assert.deepStrictEqual(pathRows(r), [["B0B1B3", 6, true], ["B0B2B3", 6, false]]);
-  assert.deepStrictEqual(r.paths[1].conflicts, [{ cycle: 5, location: "w", ops: ["mul", "add"] }]);
+  assert.deepStrictEqual(r.paths[1].conflicts, [{ cycle: 5, location: "res", ops: ["mul", "add"] }]);
   assert.deepStrictEqual([r.paths[1].observed.mem.y, r.paths[1].reference.mem.y], [[null], [5]]);
 });
-test("ch8 superblock with renaming: mul -> t, exit block B2+B3′ add@4 st@5; both paths 6, expected 6.0, 8 ops", function () {
+test("ch8 superblock with renaming: mul -> prod, exit block B2+B3′ add@4 st@5; both paths 6, expected 6.0, 8 ops", function () {
   var code = C.scheduleSuperblock(RC, RM, ["B0", "B1", "B3"], { rename: true });
-  assert.deepStrictEqual(code.renamed, { mul: "t" });
+  assert.deepStrictEqual(code.renamed, { mul: "prod" });
   assert.deepStrictEqual(code.starts["B2+B3′"], { add: 0, "st′": 1 });
   var r = C.regionPaths(RC, code, RM, RI);
   assert.deepStrictEqual(pathRows(r), [["B0B1B3", 6, true], ["B0B2B3", 6, true]]);
@@ -288,6 +288,11 @@ test("ch8 if-conversion: guard read at issue 7 (mul,add@3 st@6); at write 6 (mul
   assert.deepStrictEqual(pathRows(C.regionPaths(RC, b, RM, RI)), [["B0B1B3", 6, true], ["B0B2B3", 6, true]]);
   var c = C.scheduleIfConverted(RC, RM, { promote: true });
   assert.deepStrictEqual(c.starts.IC, { ld: 0, k: 0, mul: 2, cmp: 2, add: 3, "st!p": 4, stp: 5 });
+  // Promotion renames the product to prod and the sum to sum; the two stores read them under p and !p.
+  var cops = c.blocks.IC.cycles.reduce(function (a, x) { return a.concat(x); }, []);
+  assert.deepStrictEqual(cops.filter(function (op) { return op.opcode !== "load" && op.id !== "k"; })
+    .map(function (op) { return [op.id, op.dst || op.src[0], op.pred ? (op.pred.neg ? "!" : "") + op.pred.reg : ""]; }),
+    [["cmp", "p", ""], ["mul", "prod", ""], ["add", "sum", ""], ["st!p", "sum", "!p"], ["stp", "prod", "p"]]);
   assert.deepStrictEqual([pathRows(C.regionPaths(RC, c, RM, RI)), C.codeSize(c)], [[["B0B1B3", 6, true], ["B0B2B3", 6, true]], 7]);
   // Write-time guards turn the guard edge cmp -> mul into latency ℓ(cmp) − ℓ(mul) = −2 (exercise 8.5).
   assert.ok(C.regionDeps(C.ifConvert(RC).blocks.IC.ops, RM, { predRead: "write" })
@@ -296,7 +301,7 @@ test("ch8 if-conversion: guard read at issue 7 (mul,add@3 st@6); at write 6 (mul
 test("ch8 exercise 8.1: block-by-block expected 7.0 at p = 0.5", function () {
   assert.strictEqual(C.regionPaths(RC, C.scheduleBlocks(RC, RM), RM, RI, { profileCfg: C.condLoop({ hot: 50 }) }).expected, 7);
 });
-test("ch8 exercise 8.4: MUL latency 2, no renaming: mul@2 commits w at 4 < add's 5; paths 5 / 6, both correct", function () {
+test("ch8 exercise 8.4: MUL latency 2, no renaming: mul@2 commits res at 4 < add's 5; paths 5 / 6, both correct", function () {
   var m2 = C.regionMachine({ mulLat: 2 });
   var code = C.scheduleSuperblock(RC, m2, ["B0", "B1", "B3"], { rename: false });
   assert.deepStrictEqual(code.starts.SB, { ld: 0, k: 0, cmp: 2, mul: 2, br: 3, st: 4 });
@@ -318,6 +323,120 @@ test("ch8 if-converted loop: ADD k,cmp,add -> ResMII 3, II 3; hardware loop drop
     });
   var d = C.resMII(C.ifConvertedLoop({ promote: true }), RM).filter(function (x) { return x.resource === "ST" || x.resource === "ADD"; });
   assert.deepStrictEqual(d.map(function (x) { return [x.resource, x.demand]; }), [["ADD", 3], ["ST", 2]]);
+});
+
+test("ch8 example registers and Out: val, res; Out = {k, a, b}", function () {
+  assert.deepStrictEqual([RC.blocks.B0.ops[0].dst, RC.blocks.B1.ops[0].dst, RC.blocks.B2.ops[0].dst, RC.blocks.B3.ops[0].src[0]],
+    ["val", "res", "res", "res"]);
+  assert.deepStrictEqual(RC.liveOut, ["k", "a", "b"]);
+});
+test("ch8 trace selection: succ* counts the exit edge, so a block that mostly leaves the region ends its trace", function () {
+  var g = { entry: "A", order: ["A", "B"],
+    blocks: { A: { ops: [{ id: "br", opcode: "br", src: ["p"], target: "exit" }], next: "B" }, B: { ops: [], next: "exit" } },
+    profile: { "entry>A": 100, "A>exit": 90, "A>B": 10, "B>exit": 10 } };
+  assert.deepStrictEqual(C.selectTraces(g).traces, [["A"], ["B"]]);
+});
+
+/* Tail duplication with a side entrance whose tail lies inside the copied tail (rigor review D3):
+ * trace (A, B, C, D), side entrances (X, B) 30 and the skip edge (B, D) 20. */
+function skipCfg() {
+  return { entry: "A", order: ["A", "X", "B", "C", "D"],
+    blocks: { A: { ops: [{ id: "brA", opcode: "br", dst: null, src: ["p"], target: "X" }], next: "B" },
+              X: { ops: [{ id: "x1", opcode: "add", dst: "r", src: ["a", 1] }], next: "B" },
+              B: { ops: [{ id: "b1", opcode: "add", dst: "r2", src: ["a", 1] }, { id: "brB", opcode: "br", dst: null, src: ["q"], target: "D" }], next: "C" },
+              C: { ops: [{ id: "c1", opcode: "add", dst: "r3", src: ["a", 1] }], next: "D" },
+              D: { ops: [{ id: "d1", opcode: "add", dst: "r4", src: ["a", 1] }], next: "exit" } },
+    profile: { "entry>A": 100, "A>B": 70, "A>X": 30, "X>B": 30, "B>C": 80, "B>D": 20, "C>D": 80, "D>exit": 100 }, liveOut: [] };
+}
+test("ch8 tail duplication splits a side entrance from inside the copied tail and conserves flow at every block", function () {
+  var td = C.tailDuplicate(skipCfg(), ["A", "B", "C", "D"]), counts = {};
+  C.cfgEdges(td.cfg).forEach(function (e) { counts[e.src + ">" + e.dst] = Math.round(e.count * 1e9) / 1e9; });
+  assert.deepStrictEqual(counts, { "A>X": 30, "A>B": 70, "X>B′": 30, "B>D′": 14, "B>C": 56, "C>D": 56, "D>exit": 56,
+    "B′>D′": 6, "B′>C′": 24, "C′>D′": 24, "D′>exit": 44 });
+  // Every profile key is a control edge (or the region entry): no count is left on a redirected edge.
+  var keys = {}; Object.keys(counts).forEach(function (k) { keys[k] = true; });
+  assert.deepStrictEqual(Object.keys(td.cfg.profile).filter(function (k) { return !keys[k] && k.indexOf("entry>") !== 0; }), []);
+  var fin = C.blockFreq(td.cfg), fout = {};
+  C.cfgEdges(td.cfg).forEach(function (e) { fout[e.src] = (fout[e.src] || 0) + e.count; });
+  Object.keys(fin).forEach(function (b) { assert.ok(Math.abs(fin[b] - fout[b]) < 1e-9, b + ": in " + fin[b] + ", out " + fout[b]); });
+});
+
+/* Property 8.5 on a nested region (rigor review D1). B0 {val = x[i]; p = val > 0; br !p -> B3},
+ * B1 {q = a > 0; br !q -> B3}, B2 {y[i] = b}, B3 {} -> exit. B1 depends on (B0, B1) and B2 on (B1, B2);
+ * the if-converted block is val = x[i]; p = val > 0; (p) q = a > 0; (q) y[i] = b. */
+function nestedRegion() {
+  return { entry: "B0", order: ["B0", "B1", "B2", "B3"],
+    blocks: { B0: { ops: [{ id: "ld", opcode: "load", dst: "val", src: [], array: "x", index: "i" },
+                          { id: "cp", opcode: "cmp", dst: "p", src: ["val", 0] },
+                          { id: "br0", opcode: "br", dst: null, src: ["p"], neg: true, target: "B3" }], next: "B1" },
+              B1: { ops: [{ id: "cq", opcode: "cmp", dst: "q", src: ["a", 0] },
+                          { id: "br1", opcode: "br", dst: null, src: ["q"], neg: true, target: "B3" }], next: "B2" },
+              B2: { ops: [{ id: "st", opcode: "store", dst: null, src: ["b"], array: "y", index: "i" }], next: "B3" },
+              B3: { ops: [], next: "exit" } },
+    profile: { "entry>B0": 100, "B0>B1": 50, "B0>B3": 50, "B1>B2": 25, "B1>B3": 25, "B2>B3": 25, "B3>exit": 100 }, liveOut: [] };
+}
+function nestedIfConverted(predDef) {
+  var ops = [{ id: "ld", opcode: "load", dst: "val", src: [], array: "x", index: "i" },
+             { id: "cp", opcode: "cmp", dst: "p", src: ["val", 0] },
+             { id: "cq", opcode: "cmp", dst: "q", src: ["a", 0], pred: { reg: "p", neg: false }, predDef: predDef },
+             { id: "st", opcode: "store", dst: null, src: ["b"], array: "y", index: "i", pred: { reg: "q", neg: false } }];
+  var s = C.regionList(ops, C.regionDeps(ops, RM), RM), len = 0;
+  ops.forEach(function (op) { len = Math.max(len, s[op.id] + 1); });
+  var cycles = []; for (var c = 0; c < len; c++) cycles.push([]);
+  ops.forEach(function (op) { cycles[s[op.id]].push(op); });
+  return { starts: s, code: { entry: "IC", blocks: { IC: { cycles: cycles, length: len, next: "exit" } } } };
+}
+function nestedInputs() {   // x, a, the value q holds on entry (undefined = never written)
+  return [[5, 5, undefined], [5, -1, undefined], [-2, 5, undefined], [-2, 5, 1], [5, -1, 1]].map(function (x) {
+    var regs = { i: 0, a: x[1], b: 7 };
+    if (x[2] !== undefined) regs.q = x[2];
+    return { regs: regs, mem: { x: [x[0]], y: [0] } };
+  });
+}
+test("ch8 property 8.5, nested region: a predicate-defining op that writes false under a false guard keeps every path equal", function () {
+  var r = nestedIfConverted(true);
+  assert.deepStrictEqual(r.starts, { ld: 0, cp: 2, cq: 3, st: 4 });
+  var p = C.regionPaths(nestedRegion(), r.code, RM, nestedInputs());
+  assert.deepStrictEqual(p.paths.map(function (x) { return [x.path.join(""), x.observed.mem.y[0], x.ok]; }),
+    [["B0B1B2B3", 7, true], ["B0B1B3", 0, true], ["B0B3", 0, true], ["B0B3", 0, true], ["B0B1B3", 0, true]]);
+  assert.strictEqual(p.ok, true);
+});
+test("ch8 property 8.5 counterexample: a nullified predicate-defining op leaves the stale q, and the store runs", function () {
+  var p = C.regionPaths(nestedRegion(), nestedIfConverted(false).code, RM, nestedInputs());
+  // x = -2 with q = 1 on entry: the original path B0 -> B3 leaves y[0] = 0, the if-converted block writes 7.
+  assert.deepStrictEqual([p.paths[3].path.join(""), p.paths[3].reference.mem.y[0], p.paths[3].observed.mem.y[0], p.paths[3].ok],
+    ["B0B3", 0, 7, false]);
+  // x = -2 with q never written: the store reads an undefined guard, which the executor reports.
+  assert.deepStrictEqual([p.paths[2].ok, p.paths[2].undefinedGuards], [false, [{ cycle: 4, op: "st", reg: "q" }]]);
+  assert.strictEqual(p.ok, false);
+});
+test("ch8 executor: an unguarded and a true guarded write to one register in one cycle conflict in both guard modes", function () {
+  var cycles = [[{ id: "c", opcode: "cmp", dst: "p", src: ["one", 0] }], [{ id: "m", opcode: "mul", dst: "res", src: ["a", "a"] }], [],
+                [{ id: "g", opcode: "add", dst: "res", src: ["a", "b"], pred: { reg: "p", neg: false } }],
+                [{ id: "s", opcode: "store", dst: null, src: ["res"], array: "y", index: "i" }]];
+  var code = { entry: "X", blocks: { X: { cycles: cycles, length: 5, next: "exit" } } };
+  ["issue", "write"].forEach(function (mode) {
+    var r = C.regionRun(code, RM, { regs: { i: 0, a: 3, b: 7, one: 1 }, mem: { y: [0] } }, { predRead: mode });
+    assert.deepStrictEqual([r.conflicts, r.mem.y], [[{ cycle: 4, location: "res", ops: ["m", "g"] }], [null]], mode);
+  });
+});
+test("ch8 if-converted loop with a hardware loop: II 2 at L0 P2 M3 A3 S6; the sum lives 3 cycles > II, so MVE 2 (EQ); II 3 needs 1", function () {
+  var hw = C.ifConvertedLoop({ hwloop: true }), r = C.moduloSchedule(hw, RM);
+  assert.deepStrictEqual([r.ii, r.starts], [2, { L: 0, P: 2, M: 3, A: 3, S: 6 }]);
+  var lt = C.moduloLifetimes(hw, RM, r.starts, r.ii, "eq");
+  assert.deepStrictEqual(lt.filter(function (l) { return l.value === "A"; }).map(function (l) { return [l.start, l.end, l.length]; }), [[4, 7, 3]]);
+  assert.strictEqual(C.mveFactor(lt, r.ii), 2);
+  var base = C.ifConvertedLoop({}), r3 = C.moduloSchedule(base, RM);
+  assert.strictEqual(C.mveFactor(C.moduloLifetimes(base, RM, r3.starts, r3.ii, "eq"), r3.ii), 1);
+});
+test("ch8 hyperblock block selection (Mahlke et al. §3.1): main path (B0,B1,B3) runs 90 times with 6 ops; BSV(B2) = 10/1 · 6/90 = 2/3 per unit K", function () {
+  var v = C.blockSelectionValue(RC, ["B0", "B1", "B3"], "B2");
+  assert.deepStrictEqual([v.mainFreq, v.mainSize, v.freq, v.size], [90, 6, 10, 1]);
+  assert.ok(Math.abs(v.value - 2 / 3) < 1e-12);
+});
+test("ch8 chapter exercise 8 (optional reading): per-tile engine demand from the chapter 12 durations L 4, T 6, V 2, S 3", function () {
+  var A = require(path.join(ROOT, "course", "assets", "engine-accel.js")), d = A.NOMINAL;
+  assert.deepStrictEqual([d.L + d.S, d.L + d.L + d.S, d.T, d.V], [7, 11, 6, 2]);
 });
 
 console.log("\n" + passed + " passed, " + failed + " failed");

@@ -48,7 +48,7 @@
 
 예제 기계: issue width 4, slot LD/MUL/ADD/ST 각 1, latency load 2, mul 3, add 1, store 1, copy 1(ADD 사용). bank x→bank0, y→bank1(shared면 둘 다 bank0, 각 1포트). cycle t에 **완료를 먼저 기록한 뒤 새 명령이 입력을 읽는다**(write-before-read). 같은 packet 안 forwarding 없음.
 
-8장 기계(`regionMachine`): 위 예제 기계에 BR slot 하나를 더하고 issue width 5. 비교(cmp)는 ADD slot, 지연 1. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 목적지 블록을 실행한다(delay slot 없음). 기록은 EQ. 루프 종료 검사와 back-edge 분기는 세지 않는다. 경로별 수치는 `regionPaths`가 입력 x[0] = 5(B1 쪽)와 −2(B2 쪽)로 참조 실행과 시간표 실행을 모두 돌려 관찰 결과를 비교한 값이다.
+8장 기계(`regionMachine`): 위 예제 기계에 BR slot 하나를 더하고 issue width 5. 비교(cmp)는 ADD slot, 지연 1. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 목적지 블록을 실행한다(delay slot 없음). 기록은 EQ. 루프 종료 검사와 back-edge 분기는 세지 않는다. 경로별 수치는 `regionPaths`가 입력 x[0] = 5(B1 쪽)와 −2(B2 쪽)로 참조 실행과 시간표 실행을 모두 돌려 관찰 결과를 비교한 값이다. 예제 레지스터는 load `val`, 곱셈·덧셈 `res`, 이름 바꾸기·promotion의 새 레지스터 `prod`(곱셈)·`sum`(덧셈)이고 Out = {k, a, b}다. 시간표 실행기는 같은 cycle·같은 위치의 두 쓰기(술어가 있든 없든)와, 쓴 적 없는 술어·분기 조건을 읽는 일을 진단으로 남기고 다름으로 판정한다.
 
 다음은 본문에서 유지하는 예제 조건과 수치다. 계산·시간표·위젯 검사는 각 장과 `course/tests/`에 있다. 탐색 node 수와 이전 지연 표본은 특정 탐색 순서·입력에 대한 기록이며 일반 하한이나 성능 보장이 아니다. Python 교차 검증은 더 이상 실행하지 않는다. 제거 전 수치의 출처와 현재 검증 범위는 `docs/report-remove-python.md`에 기록한다.
 
@@ -79,16 +79,20 @@
 | admission 큐 깊이 2 | 3에 완료 |
 | admission 큐 깊이 1, producer-first | 순서 B0,A0,A1 → 3에 완료 |
 | 8장 조건 루프, 블록 단위(profile 90 : 10) | B0 {ld, k}@0, cmp@2, br@3. 블록 길이 4·3·1·1. 경로 B0→B1→B3 8, B0→B2→B3 6, T̄ 7.8. 같은 코드에 실행 profile 50 : 50이면 7.0, 10 : 90이면 6.2. 연산 7 |
-| 8장 trace 선택(알고리즘 8.1) | (B0, B1, B3), (B2). 뒤집힌 profile(10 : 90)에서 (B0, B2, B3), (B1). 50 : 50에서는 동점을 앞선 블록이 가져가 (B0, B1, B3), (B2). 연습문제 4의 그래프: θ = 0이면 (X, E), (A, B), (C), θ = 0.7이면 (X, E), (A), (B), (C) |
+| 8장 trace 선택(알고리즘 8.1) | succ*는 exit edge도 후보로 본다(A→exit 90, A→B 10이면 (A), (B)). (B0, B1, B3), (B2). 뒤집힌 profile(10 : 90)에서 (B0, B2, B3), (B1). 50 : 50에서는 동점을 앞선 블록이 가져가 (B0, B1, B3), (B2). 연습문제 4의 그래프: θ = 0이면 (X, E), (A, B), (C), θ = 0.7이면 (X, E), (A), (B), (C) |
 | 8장 tail duplication(알고리즘 8.2) | trace (B0, B1, B3)에서 B3 복사, Δ = 1. f(B2, B3′) = 10, f(B3) = 90. Δmax = 0이면 복사 없이 trace (B0, B1) |
-| 8장 superblock, 이름 그대로 | ld 0, k 0, mul 2(br 3 위로 투기), cmp 2, br 3, st 5. B0→B2→B3에서 cycle 5에 w로 두 결과(mul, add), y[i] 정의되지 않음 |
-| 8장 superblock, 이름 바꾸기 | mul → t. 출구 블록 B2+B3′: add 4, st′ 5. 두 경로 6, T̄ 6.0(실행 profile을 뒤집어도 6.0), 연산 8 |
+| 8장 tail duplication, 꼬리 부분 안에서 나가는 측면 입구 | trace (A, B, C, D), 측면 입구 (X, B) 30·(B, D) 20, f(A, B) 70, f(B, C) 80: X→B′ 30, B→D′ 14, B→C 56, C→D 56, D→exit 56, B′→D′ 6, B′→C′ 24, C′→D′ 24, D′→exit 44. 모든 블록에서 들어온 빈도 = 나간 빈도 |
+| 8장 superblock, 이름 그대로 | ld 0, k 0, mul 2(br 3 위로 투기), cmp 2, br 3, st 5. B0→B2→B3에서 cycle 5에 res로 두 결과(mul, add), y[i] 정의되지 않음 |
+| 8장 superblock, 이름 바꾸기 | mul → prod. 출구 블록 B2+B3′: add 4, st′ 5. 두 경로 6, T̄ 6.0(실행 profile을 뒤집어도 6.0), 연산 8 |
 | 8장 superblock, MUL 지연 2, 이름 그대로 | st 4. 경로 5·6, 충돌 없음 |
 | 8장 뒤집힌 profile로 고른 superblock (B0, B2, B3) | B0→B1→B3 8, B0→B2→B3 5 |
 | 8장 if-conversion, 술어를 발행 때 읽음 | cmp 2, mul·add 3, st 6. 두 경로 7, 연산 6 |
 | 8장 if-conversion, 술어를 쓸 때 읽음 | 술어 edge cmp→mul 지연 −2. mul 2, add 3, st 5. 두 경로 6 |
-| 8장 predicate promotion | mul 2, cmp 2, add 3, (!p) st 4, (p) st 5. 두 경로 6, 연산 7 |
-| 8장 if-conversion한 몸체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2 |
+| 8장 predicate promotion | mul 2(→ prod), cmp 2, add 3(→ sum), (!p) st 4(sum), (p) st 5(prod). 두 경로 6, 연산 7 |
+| 8장 성질 8.5, 중첩 영역 | B0 {val = x[i]; p = val > 0; br !p → B3}, B1 {q = a > 0; br !q → B3}, B2 {y[i] = b}, B3 {}. if-conversion: ld 0, p 2, (p) q 3, (q) st 4. 술어 생성 연산 (p) q가 거짓일 때 거짓을 쓰면 다섯 입력(x, a, 처음 q) = (5, 5, 없음), (5, −1, 없음), (−2, 5, 없음), (−2, 5, 1), (5, −1, 1) 모두 참조와 같음. 무효화되면 (−2, 5, 1)에서 y[0] = 7(참조 0), (−2, 5, 없음)에서 cycle 4의 store가 쓴 적 없는 q를 읽음 |
+| 8장 if-conversion한 본체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2. hardware loop 판 II 2의 시간표 L 0, P 2, M 3, A 3, S 6에서 덧셈 결과의 EQ 수명 [4, 7) = 3 > II라 MVE 2. II 3 판은 MVE 1 |
+| 8장 hyperblock 블록 선택(선택 읽기) | 주 경로 (B0, B1, B3): f 90, 연산 6. B2: f 10, 연산 1. BSV(B2) = K · (10/1) · (6/90) = 2K/3 |
+| 8장 장 끝 연습문제 8(선택 읽기) | 12장 작업 시간 L 4, T 6, V 2, S 3(`engine-accel.js`의 NOMINAL)에서 경로 T의 DMA 4 + 3 = 7, 경로 V의 DMA 4 + 4 + 3 = 11, TENSOR 6, VECTOR 2 |
 
 검사 범위와 추가 예제:
 

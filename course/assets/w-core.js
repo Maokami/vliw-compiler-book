@@ -219,7 +219,7 @@
     var variants = REGION_VARIANTS.map(function (v) { return v[0]; });
     var st = { variant: variants.indexOf(o.variant) >= 0 ? o.variant : "blocks", hot: intOpt(o.hot, 90, 0, 100) };
     st.run = intOpt(o.run, st.hot, 0, 100);
-    var f = frame(el, "조건 루프의 영역 스케줄", "v = x[i]; k = i + 1; if (v > 0) w = v·a; else w = v + b; y[i] = w · 예제 기계 + BR slot, EQ");
+    var f = frame(el, "조건 루프의 영역 스케줄", "val = x[i]; k = i + 1; if (val > 0) res = val·a; else res = val + b; y[i] = res · 예제 기계 + BR slot, EQ");
     function set(k) { return function (v) { st[k] = v; render(); }; }
     f.controls.appendChild(selectField("방식", REGION_VARIANTS, st.variant, set("variant")));
     f.controls.appendChild(numField("컴파일 프로파일: B1 쪽 %", st.hot, 0, 100, set("hot")));
