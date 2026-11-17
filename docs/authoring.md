@@ -111,10 +111,22 @@ python3 tools/artifact_sync.py build/artifact/book.html --record-baseline
 
 ## 부록 번호와 URL
 
-현재 부록 A는 커널 전체 계산(`apB-walkthrough.html`), 부록 B는 분기를 넘는 스케줄링
-(`apC-regions.html`)이다. 퇴역한 Python 실습·코드 부록의 빈 번호를 정리하면서 표시 번호만
-바꿨다. 기존 파일명과 절 id는 독자 링크·메모·역사 판을 위해 유지한다. 본문과 목차·표시 참조는
-현재 A/B 번호를 쓰고, 역사 판은 그 판의 B/C 번호와 자산으로 읽는다.
+장·부록 파일명은 표시 번호를 따른다. C안 재구성에서 파일명을 새 번호로 바꿨다.
+
+| 현재 | 파일 | 옛 파일(옛 표시 번호) |
+| --- | --- | --- |
+| 8장 분기를 넘는 스케줄링 | `ch08-regions.html` | `apC-regions.html`(부록 B, 그 전 부록 C) |
+| 12–15장 | `ch12-tiles.html`, `ch13-async.html`, `ch14-trust.html`, `ch15-sota.html` | `ch08-tiles.html` … `ch11-sota.html`(8–11장) |
+| 부록 A 커널 하나를 끝까지 | `apA-walkthrough.html` | `apB-walkthrough.html`(부록 A, 그 전 부록 B) |
+| 부록 B 종합 실습: C에서 Hexagon packet까지 | `apB-hexagon.html` | 옛 15장(그 전 11장)의 종합 실습 절 |
+| 9–11장 | `ch09-loops.html`, `ch10-clusters.html`, `ch11-isa.html` | 새 장 |
+
+옛 파일명은 `docs/page-aliases.json`의 별칭으로 새 이름에 잇는다. 옛 URL은 새 이름으로 301 이동하고,
+메모와 판 이력은 두 이름의 것을 함께 보인다([교재 버전 이력](version-history.md)의 "장 파일 이름을 바꿀 때").
+절 id는 바꾸지 않는다. 다른 파일로 옮긴 절(15장의 종합 실습)은 옛 쪽에 남긴 빈 앵커가 옛 `#절` 링크를 새
+쪽의 같은 절로 보낸다. 본문과 목차·표시 참조는 현재 번호를 쓰고, 역사 판은 그 판의 파일명·번호·자산으로
+읽는다(`/editions/<commit>/course/<그 판의 파일명>`). 번호 대응 명세는 `docs/renumber-map.json`, 변환
+절차는 [참조 무결성 검사와 장 번호 변환](restructure.md)에 있다.
 
 ## 장 목록
 

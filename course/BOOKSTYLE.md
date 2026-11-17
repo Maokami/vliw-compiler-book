@@ -4,9 +4,25 @@
 
 ## 1. 무엇을 만드는가
 
-DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 컴파일러 개발자를 위한 **교과서**다. 이론의 뼈대는 검증된 교과서와 개관 논문에서 가져오고, 장마다 "실제 구현" 절에서 현재 공개 구현(SOTA)이 그 이론을 어떻게 구현하는지 보인다. 독자는 IR·basic block·pass를 알고, VLIW와 스케줄링은 처음이다.
+VLIW 기계(DSP·임베디드 VLIW, EPIC, DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어)의 컴파일러를 만들거나 검토하는 컴파일러 개발자를 위한 **교과서**다. 1–7장은 모든 VLIW에 공통인 기계 모델과 블록·루프 스케줄링을, 8–11장은 분기를 넘는 스케줄링·루프 변환과 메모리 의존·클러스터·ISA 지원과 세대 호환을, 12–13장은 가속기의 타일 층을, 14장은 검증과 최적성을 다루고, 15장은 공개 구현과 연구 지도다. 이론의 뼈대는 검증된 교과서와 개관 논문에서 가져오고, 장마다 "실제 구현" 절에서 현재 공개 구현(SOTA)이 그 이론을 어떻게 구현하는지 보인다. 독자는 IR·basic block·pass를 알고, VLIW와 스케줄링은 처음이다.
+
+부 구성은 제1부 기계(1–3장), 제2부 블록과 루프(4–7장), 제3부 일반 VLIW 확장(8–11장), 제4부 가속기(12–13장), 제5부 신뢰와 현재(14–15장), 부록 A(커널 하나를 끝까지)와 부록 B(종합 실습: C에서 Hexagon packet까지)다. 각 장의 `.chapter-no`와 `course/assets/course.js`의 `CHAPTERS`가 이 부 이름을 쓴다.
+
+읽기 경로와 선행 관계는 다음과 같다. `index.html`의 "읽는 법"이 같은 경로를 독자에게 안내한다.
+
+- 일반 VLIW 컴파일러: 1–11장 → 14장 → 15장.
+- 가속기 컴파일러: 1–7장 → 12–14장 → 15장. 8–11장은 선택이다.
+- 아키텍처 검토: 1 → 2 → 3 → 6 → 10 → 11 → 12 → 13 → 14장.
+- 부록 A는 7장 뒤에, 부록 B는 15.1절 뒤에 읽는다(6·7장, 14.2절, 15.1절을 쓴다).
+
+이 경로를 지키는 집필 규칙 둘을 둔다.
+
+- 12–13장은 1–7장만 전제한다. 8–11장의 정의·예제를 근거로 쓰지 않으며, 가리킬 때는 건너뛰어도 읽히는 안내로만 둔다.
+- 14장에서 12–13장을 전제하는 곳(예제 14.3, 14.6절, 표 14.1의 가속기 세 행)은 그렇다고 표시한다.
 
 ## 2. 뼈대 출처 (장별 기준)
+
+C안 구성(15장과 부록 둘)의 기준이다. 8–11장 행은 집필 계획의 기준이며, 장을 쓸 때 1차 자료로 다시 확인하고 실제로 쓴 것에 맞춰 고친다.
 
 | 장 | 주제 | 이론의 기준 | 실제 구현 절 |
 |---|---|---|---|
@@ -17,11 +33,18 @@ DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 �
 | 5 | List scheduling | Dragon Book 10.3; Cooper·Torczon; Muchnick 17장; Müller 1993, Proebsting·Fraser 1994, Bala·Rubin 1995 | LLVM `MachineScheduler`(GenericScheduler), `DFAPacketizer`, Hexagon VLIW scheduler, AIE scheduler |
 | 6 | Modulo scheduling | Dragon Book 10.5; Allan 외 1995 개관; Lam 1988; Rau 1994; Llosa 외 1996 | LLVM `MachinePipeliner`·`ModuloScheduleExpander`, GCC SMS, Peano `AIEPostPipeliner`+Z3, Ruttenberg 외 1996 |
 | 7 | 레지스터와 수명 | Rau 외 PLDI 1992; HPL-PD EQ/LEQ; Goodman·Hsu 1988; Castañeda Lozano·Schulte 2019 | Unison, LLVM 압력 추적 |
-| 8 | 타일 파이프라인과 버퍼 | Smith 1982(decoupled access/execute); VTA(Moreau 외 2019); 5–7장의 일반화 | MLIR-AIR async token, AIE DMA·lock, TPU HBM DMA, Groq TSP |
-| 9 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
-| 10 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
-| 11 | SOTA 지도와 연구 | 앞 장 종합; Exo 2, Halide, Filament, TauLang, Isaria, Diospyros | 2주 읽기 계획 |
-| 부록 B | 전역 스케줄링 | Fisher 1981; Hwu 외 1993; Mahlke 외 1992; Dragon Book 10.4 | — |
+| 8 | 분기를 넘는 스케줄링 | Fisher 1981; Hwu 외 1993; Mahlke 외 1992; Dragon Book 10.4; FFY 8.1–8.2, 8.4; H&P H.3–H.5; Cooper·Torczon 12장 영역 스케줄링 | GCC `tracer`·`sched-rgn`·`sel-sched`, LLVM `HexagonEarlyIfConv`·`TailDuplication`, CompCert superblock 검사기(Chamois) |
+| 9 | 루프 변환과 메모리 의존 | Allan 외 1995 §1.7, §2.3–2.4; Rau·Fisher 1993 §3.2.3; H&P H.2, H.5 | LLVM `LoopUnrollAndJam`·`LoopVersioning`·`LoopAccessAnalysis`·`MachinePipeliner`, GCC ia64 투기 hook |
+| 10 | 클러스터 VLIW | FFY 4.2.1, 8.2.6, 부록 A; Ellis 1986; Özer 외 1998; Nystrom·Eichenberger 1998 | GCC c6x(side 배정·reshuffle), TI C6000 cross path, VEX |
+| 11 | ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환 | FFY 3.2.2, 3.5, 4.4, 8.5, 9.3, 6.4.3; Cooper·Torczon 11장(명령어 선택); Rau 1993(DSVLIW); HPL-PD. 부록 A의 A.2–A.3을 실행 예제로 옮겨 온다 | Hexagon NewValueJump·HardwareLoops·duplex, GCC c6x delayed branch·hwloop, ia64 bundling; Transmeta·Denver·DAISY(P) |
+| 12 | 타일 파이프라인과 버퍼 | Smith 1982(decoupled access/execute); VTA(Moreau 외 2019); 5–7장의 일반화 | MLIR-AIR async token, AIE DMA·lock, TPU HBM DMA, Groq TSP |
+| 13 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
+| 14 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
+| 15 | 공개 구현과 연구 지도 | 앞 장 종합; Exo 2, Halide, Filament, TauLang, Isaria, Diospyros | 2주 읽기 계획 |
+| 부록 A | 커널 하나를 끝까지 | 3.5절·4·6·7장의 정의(예제 ISA의 계산) | — |
+| 부록 B | 종합 실습: C에서 Hexagon packet까지 | 15.1절의 읽는 법; 6·7·14장 | LLVM 21.1.8 Hexagon v60의 실제 출력(`course/labs/hexagon21`) |
+
+FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다.
 
 서지 정보는 `CONTRACT.md` §8과 각 이전 판 장의 참고 자료(검증됨)를 쓴다. 새 출처는 웹에서 확인한 뒤에만 쓴다.
 
@@ -104,7 +127,7 @@ DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어를 검토하는 �
 ## 7. 실행 예제
 
 1–7장: `y[i] = 3·x[i] + 7`, 기계는 본문의 예제 기계 (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 본문에 정의한 greedy-trap 그래프도 쓴다.
-8–10장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개.
+12–14장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개.
 숫자는 `CONTRACT.md` §4의 예제 조건과 각 장의 계산·시간표에 있는 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: 발행 계약(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(완료부터) 3.
 
 ## 8. HTML
