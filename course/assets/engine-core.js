@@ -795,24 +795,28 @@
   /* Mutual-most-likely trace selection. succ*(b) is the successor on b's most frequent out edge,
    * pred*(c) the predecessor on c's most frequent in edge (ties: earlier block). The trace ending at b
    * grows by c iff c = succ*(b), b = pred*(c), c is unvisited, (b, c) is a forward edge and
-   * f(b, c) / f(b) >= minProb; it grows backwards symmetrically. Seeds: the most frequent unvisited block.
+   * Pr(b, c) = f(b, c) / f(b) >= minProb (Pr = 0 when f(b) = 0); it grows backwards symmetrically.
+   * Seeds: the most frequent unvisited block. Every tie goes to the block earlier in cfg.order.
    * O(|Blk|^2 + |Blk|·|Arc|) as written (a heap and per-block edge lists give O(|Blk| log |Blk| + |Arc|)). */
   function selectTraces(cfg, o) {
     o = o || {};
     var minProb = o.minProb == null ? 0 : o.minProb;
     var f = blockFreq(cfg), edges = cfgEdges(cfg), pos = {};
     cfg.order.forEach(function (b, i) { pos[b] = i; });
-    function best(list) {
+    function best(list, end) {           // largest count; ties go to the block earlier in cfg.order
       var r = null;
-      list.forEach(function (e) { if (!r || e.count > r.count) r = e; });
+      list.forEach(function (e) {
+        if (!r || e.count > r.count || (e.count === r.count && pos[e[end]] < pos[r[end]])) r = e;
+      });
       return r;
     }
     function succStar(b) {
-      return best(edges.filter(function (e) { return e.src === b && e.dst !== "exit"; }));
+      return best(edges.filter(function (e) { return e.src === b && e.dst !== "exit"; }), "dst");
     }
     function predStar(c) {
-      return best(edges.filter(function (e) { return e.dst === c; }));
+      return best(edges.filter(function (e) { return e.dst === c; }), "src");
     }
+    function prob(e) { return f[e.src] > 0 ? e.count / f[e.src] : 0; }   // Pr = 0 when f(b) = 0
     function forward(e) { return pos[e.dst] > pos[e.src]; }
     var visited = {}, traces = [];
     while (true) {
@@ -823,14 +827,12 @@
       visited[seed] = true;
       for (var b = seed; ;) {
         var e = succStar(b);
-        if (!e || visited[e.dst] || !forward(e) || predStar(e.dst) !== e) break;
-        if (f[b] > 0 && e.count / f[b] < minProb) break;
+        if (!e || visited[e.dst] || !forward(e) || predStar(e.dst) !== e || prob(e) < minProb) break;
         tr.push(e.dst); visited[e.dst] = true; b = e.dst;
       }
       for (var c = seed; ;) {
         var d = predStar(c);
-        if (!d || visited[d.src] || !forward(d) || succStar(d.src) !== d) break;
-        if (f[d.src] > 0 && d.count / f[d.src] < minProb) break;
+        if (!d || visited[d.src] || !forward(d) || succStar(d.src) !== d || prob(d) < minProb) break;
         tr.unshift(d.src); visited[d.src] = true; c = d.src;
       }
       traces.push(tr);
@@ -862,11 +864,12 @@
     var copies = [];
     for (t = k; t < trace.length; t++) {
       var B = cfg.blocks[trace[t]], nb = cfgCopy(B), name = prime(trace[t]);
+      var inTail = function (x) { return trace.indexOf(x) >= k; };   // edges into the copied tail go to copies
       nb.ops.forEach(function (op) {
         op.id = prime(op.id);
-        if (op.opcode === "br" && t + 1 < trace.length && op.target === trace[t + 1]) op.target = prime(op.target);
+        if (op.opcode === "br" && inTail(op.target)) op.target = prime(op.target);
       });
-      if (t + 1 < trace.length && B.next === trace[t + 1]) nb.next = prime(B.next);
+      if (inTail(B.next)) nb.next = prime(B.next);
       g.blocks[name] = nb;
       g.order.push(name);
       copies.push(name);
@@ -890,7 +893,7 @@
       share[name2] = f[name2] > 0 ? inCopy / f[name2] : 0;
       cfgEdges(cfg).filter(function (e) { return e.src === name2; }).forEach(function (e) {
         var c = e.count * share[name2];
-        var dst = (t + 1 < trace.length && e.dst === trace[t + 1]) ? prime(e.dst) : e.dst;
+        var dst = trace.indexOf(e.dst) >= k ? prime(e.dst) : e.dst;
         g.profile[prime(name2) + ">" + dst] = c;
         g.profile[name2 + ">" + e.dst] = e.count - c;
       });
@@ -993,12 +996,17 @@
     return cycles;
   }
 
-  /* Block by block: every block is scheduled alone and its length makes every result committed by the
-   * cycle the next block starts: length = max(σ(v) + ℓ(v)). */
+  /* Block by block: every block is scheduled alone, its branch sits in its last cycle, and its length
+   * makes every result committed by the cycle the next block starts: length = max(σ(v) + ℓ(v)). */
   function scheduleBlocks(cfg, machine) {
     var code = { entry: cfg.entry, blocks: {}, starts: {} };
     cfg.order.forEach(function (b) {
-      var B = cfg.blocks[b], s = regionList(B.ops, regionDeps(B.ops, machine), machine), len = 0;
+      var B = cfg.blocks[b], deps = regionDeps(B.ops, machine), br = lastBranch(B), len = 0;
+      // The branch goes in the block's last cycle: u -> br with latency ℓ(u) − 1.
+      if (br) B.ops.forEach(function (u) {
+        if (u !== br) deps.push({ src: u.id, dst: br.id, latency: machine.specs[u.opcode].latency - 1, distance: 0, reason: "block end" });
+      });
+      var s = regionList(B.ops, deps, machine);
       B.ops.forEach(function (op) { len = Math.max(len, s[op.id] + machine.specs[op.opcode].latency); });
       code.blocks[b] = { cycles: toCycles(B.ops, s, len), length: len, next: B.next };
       code.starts[b] = s;
@@ -1245,18 +1253,17 @@
   }
   function sameObservation(a, b) { return JSON.stringify([a.mem, a.live]) === JSON.stringify([b.mem, b.live]); }
   /* Run every input on the reference and on the scheduled code. P(π) multiplies the branch probabilities
-   * f(b, c) / f(b) of `profileCfg` along the reference path; expected = Σ P(π)·T(π) over distinct paths. */
+   * f(b, c) / f(b) of `profileCfg` along the reference path including the edge to exit (definition 8.3);
+   * expected = Σ P(π)·T(π) over distinct paths. */
   function regionPaths(cfg, code, machine, inputs, o) {
     o = o || {};
     var pcfg = o.profileCfg || cfg, f = blockFreq(pcfg), seen = {}, rows = [], expected = 0, mass = 0;
     inputs.forEach(function (input) {
       var ref = regionReference(cfg, input);
       var run = regionRun(code, machine, input, { predRead: o.predRead, liveOut: cfg.liveOut });
-      var key = ref.path.join(">"), p = 1;
-      for (var i = 0; i < ref.path.length; i++) {
-        var src = i === 0 ? "entry" : ref.path[i - 1], dst = ref.path[i];
-        if (i > 0) p *= (pcfg.profile[src + ">" + dst] || 0) / f[src];
-      }
+      var key = ref.path.join(">"), p = 1, hops = ref.path.concat(["exit"]);
+      for (var i = 0; i + 1 < hops.length; i++)          // P(π) = Π Pr(b_i, b_{i+1}), b_{m+1} = exit
+        p *= f[hops[i]] > 0 ? (pcfg.profile[hops[i] + ">" + hops[i + 1]] || 0) / f[hops[i]] : 0;
       rows.push({ path: ref.path, scheduledPath: run.path, cycles: run.cycles, probability: p,
                   ok: sameObservation(ref, run) && run.conflicts.length === 0, conflicts: run.conflicts,
                   reference: { mem: ref.mem, live: ref.live }, observed: { mem: run.mem, live: run.live } });

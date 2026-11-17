@@ -540,7 +540,7 @@
       title: "Intel Itanium Architecture Software Developer's Manual, Vol. 1: Application Architecture, Rev. 2.3 (245317)", venue: "Intel", year: 2010,
       url: "https://kib.kiev.ua/x86docs/Intel/Itanium/IA64_SDMs/245317-006.pdf",
       note: "5장 Software Pipelining and Loop Support: 회전 레지스터(r32~, f32–f127, p16–p63), br.ctop과 LC·EC. Intel 원 URL은 스크립트 접근이 막혀 미러를 적었다.",
-      checked: "2026-11-12 미러 PDF의 p.1:181, 1:186–187 문장 대조" },
+      checked: "2026-11-12 미러 PDF의 p.1:181, 1:186–187 문장 대조. 2026-11-18 같은 PDF의 Vol. 1 §4.4.4(pp.1:60–1:61), §4.4.5(pp.1:63–1:65), Part 2 §3.5.1(p.1:157) 대조" },
     "gcc-optimize-doc": { type: "doc", authors: "GCC Project",
       title: "GCC Manual: Options That Control Optimization", venue: "GCC documentation", year: 2026,
       url: "https://gcc.gnu.org/onlinedocs/gcc/Optimize-Options.html",

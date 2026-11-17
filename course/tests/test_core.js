@@ -244,6 +244,8 @@ test("ch8 trace selection (mutual most likely): [B0,B1,B3], [B2]; inverted profi
               B: { ops: [], next: "E" }, C: { ops: [], next: "E" }, E: { ops: [], next: "exit" } },
     profile: { "entry>A": 100, "entry>X": 200, "A>B": 60, "A>C": 40, "B>E": 60, "C>E": 40, "X>E": 200, "E>exit": 300 } };
   assert.deepStrictEqual(C.selectTraces(g).traces, [["X", "E"], ["A", "B"], ["C"]]);
+  // Ties go to the earlier block: at 50 : 50, succ*(B0) = B1 and pred*(B3) = B1.
+  assert.deepStrictEqual(C.selectTraces(C.condLoop({ hot: 50 })).traces, [["B0", "B1", "B3"], ["B2"]]);
   // minProb 0.7 cuts A -> B (0.6).
   assert.deepStrictEqual(C.selectTraces(g, { minProb: 0.7 }).traces, [["X", "E"], ["A"], ["B"], ["C"]]);
 });

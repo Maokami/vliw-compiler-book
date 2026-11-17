@@ -222,8 +222,8 @@
     var f = frame(el, "조건 루프의 영역 스케줄", "v = x[i]; k = i + 1; if (v > 0) w = v·a; else w = v + b; y[i] = w · 예제 기계 + BR slot, EQ");
     function set(k) { return function (v) { st[k] = v; render(); }; }
     f.controls.appendChild(selectField("방식", REGION_VARIANTS, st.variant, set("variant")));
-    f.controls.appendChild(numField("컴파일 profile: B1 쪽 %", st.hot, 0, 100, set("hot")));
-    f.controls.appendChild(numField("실행 profile: B1 쪽 %", st.run, 0, 100, set("run")));
+    f.controls.appendChild(numField("컴파일 프로파일: B1 쪽 %", st.hot, 0, 100, set("hot")));
+    f.controls.appendChild(numField("실행 프로파일: B1 쪽 %", st.run, 0, 100, set("run")));
     function codeTable(B, base) {
       var rows = B.cycles.map(function (ops, c) {
         var cells = REGION_COLS.map(function () { return []; });
@@ -248,7 +248,7 @@
         else code = C.scheduleIfConverted(cfg, m, { promote: true });
         var r = C.regionPaths(cfg, code, m, C.condLoopInputs(), { profileCfg: run });
         r.paths.forEach(function (p) { f.stats.appendChild(stat(p.path.join("→"), p.cycles, "cycle")); });
-        f.stats.appendChild(stat("기대값 T̄", r.expected, "cycle"));
+        f.stats.appendChild(stat("기대 cycle T̄", r.expected));
         f.stats.appendChild(stat("연산 수", C.codeSize(code)));
         if (trace) f.stats.appendChild(stat("trace", trace.join("→")));
         var names = Object.keys(code.blocks), brStart = code.blocks.SB ? code.starts.SB : null;
@@ -272,9 +272,9 @@
             p.observed.mem.y[0] === null ? "정의되지 않음" : String(p.observed.mem.y[0]), p.ok ? "같음" : "다름: " + (bad.join("; ") || "관찰 결과가 다름")];
         })));
         if (st.variant === "superblock-norename")
-          f.note.textContent = "분기 위로 올린 연산이 원래 목적지에 쓰면, 그 쓰기는 출구 블록의 시간축 위에 떨어집니다. 성질 8.3의 (S2)를 확인해 보십시오.";
+          f.note.textContent = "분기 위로 올린 연산이 원래 목적지에 쓰면, 그 쓰기는 출구 블록의 시간축 위에 떨어집니다. 성질 8.4의 (S2)를 확인해 보십시오.";
         else if (st.run !== st.hot)
-          f.note.textContent = "코드는 컴파일 profile로 만들고, 기대값은 실행 profile의 분기 확률로 계산합니다.";
+          f.note.textContent = "코드는 컴파일 프로파일로 만들고, 기대 cycle은 실행 프로파일의 분기 확률로 계산합니다.";
       } catch (err) { f.out.appendChild(errorBox(err)); }
     }
     render();

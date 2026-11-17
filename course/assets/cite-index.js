@@ -126,11 +126,6 @@
   ],
   [
    "ch08-regions.html",
-   "motion",
-   "8장 · 8.2블록 사이의 이동과 지배"
-  ],
-  [
-   "ch08-regions.html",
    "speculation",
    "8장 · 8.6투기와 예외"
   ],
@@ -200,8 +195,8 @@
   ],
   [
    "ch08-regions.html",
-   "speculation",
-   "8장 · 8.6투기와 예외"
+   "notes",
+   "8장 · 장 노트"
   ],
   [
    "index.html",

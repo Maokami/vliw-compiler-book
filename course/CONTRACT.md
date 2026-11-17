@@ -79,7 +79,7 @@
 | admission 큐 깊이 2 | 3에 완료 |
 | admission 큐 깊이 1, producer-first | 순서 B0,A0,A1 → 3에 완료 |
 | 8장 조건 루프, 블록 단위(profile 90 : 10) | B0 {ld, k}@0, cmp@2, br@3. 블록 길이 4·3·1·1. 경로 B0→B1→B3 8, B0→B2→B3 6, T̄ 7.8. 같은 코드에 실행 profile 50 : 50이면 7.0, 10 : 90이면 6.2. 연산 7 |
-| 8장 trace 선택(알고리즘 8.1) | (B0, B1, B3), (B2). 뒤집힌 profile(10 : 90)에서 (B0, B2, B3), (B1). 연습문제 4의 그래프: θ = 0이면 (X, E), (A, B), (C), θ = 0.7이면 (X, E), (A), (B), (C) |
+| 8장 trace 선택(알고리즘 8.1) | (B0, B1, B3), (B2). 뒤집힌 profile(10 : 90)에서 (B0, B2, B3), (B1). 50 : 50에서는 동점을 앞선 블록이 가져가 (B0, B1, B3), (B2). 연습문제 4의 그래프: θ = 0이면 (X, E), (A, B), (C), θ = 0.7이면 (X, E), (A), (B), (C) |
 | 8장 tail duplication(알고리즘 8.2) | trace (B0, B1, B3)에서 B3 복사, Δ = 1. f(B2, B3′) = 10, f(B3) = 90. Δmax = 0이면 복사 없이 trace (B0, B1) |
 | 8장 superblock, 이름 그대로 | ld 0, k 0, mul 2(br 3 위로 투기), cmp 2, br 3, st 5. B0→B2→B3에서 cycle 5에 w로 두 결과(mul, add), y[i] 정의되지 않음 |
 | 8장 superblock, 이름 바꾸기 | mul → t. 출구 블록 B2+B3′: add 4, st′ 5. 두 경로 6, T̄ 6.0(실행 profile을 뒤집어도 6.0), 연산 8 |
@@ -141,7 +141,7 @@
 6. `tiles` — 옵션 `data-tiles`(6), `data-buffers`(2), `data-shared`(0|1), `data-reuse`(1|0), `data-mode`(static|tokens), `data-jitter`(0|1), `data-seed`(7), `data-dl/dt/dv/ds`(4/6/2/3), `data-policy`(source|store-first), `data-scenario`(gap; 고정 timeline 재현). 출력: makespan, II_tile 하한, 엔진별 Gantt, 버퍼별 값 수명 막대, 검사 결과 4종: **token 검사, 엔진 충돌, 구간 겹침 검사, 값 수명 검사(정의→마지막 사용)**, 수치 실행. 지연열에 따라 jitter의 완료 시간은 달라진다.
 7. `blockflag` — 옵션 `data-blocks`(6), `data-buffers`(2), `data-dma`(5), `data-jitter`(4), `data-seed`(7), `data-blen`(6), `data-mode`(flag|static). 비동기 DMA가 블록 입력을 채우고 완료 flag를 올린다. flag 모드: T_B(k)=max(flag_k, 블록 k−1 끝); 내부 δ 불변. static 모드: 명목 DMA 시간으로 짠 계획을 실제 지연으로 실행 → flag보다 먼저 시작한 블록을 위반으로 표시. 출력: 타임라인(DMA/core/stall), T_B·stall 표, 총 시간, 위반 목록.
 8. `queues` — 옵션 `data-preset`(admission|pipeline), `data-depth`(1), `data-order`(as-is|producer-first). 단계 실행 UI(**한 단계 / 끝까지 / 처음으로**), producer 위치, 엔진별 FIFO 칸, running slot, trace, 상태(deadlock/completed). admission의 명령 순서는 A0 waits B0, A1, B0이다.
-9. `regions` — 옵션 `data-variant`(blocks|superblock|superblock-norename|ifconv|ifconv-write|promote), `data-hot`(90), `data-run`(기본은 hot과 같음). 컨트롤: **방식, 컴파일 profile: B1 쪽 %, 실행 profile: B1 쪽 %**. 출력: 경로별 cycle, 기대값 T̄, 연산 수, trace, 블록별 cycle×slot 표(LD/MUL/ADD/ST/BR), 경로별 실행 결과(참조 실행과 y[i] 비교, 같은 cycle 두 쓰기). 8장 실습 8.1.
+9. `regions` — 옵션 `data-variant`(blocks|superblock|superblock-norename|ifconv|ifconv-write|promote), `data-hot`(90), `data-run`(기본은 hot과 같음). 컨트롤: **방식, 컴파일 프로파일: B1 쪽 %, 실행 프로파일: B1 쪽 %**. 출력: 경로별 cycle, 기대 cycle T̄, 연산 수, trace, 블록별 cycle×slot 표(LD/MUL/ADD/ST/BR), 경로별 실행 결과(참조 실행과 y[i] 비교, 같은 cycle 두 쓰기). 8장 실습 8.1.
 
 ## 8. 출처 (확인된 것; 새 출처는 직접 확인 후 추가)
 
