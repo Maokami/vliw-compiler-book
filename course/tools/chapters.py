@@ -3,10 +3,12 @@
 Run from the project root:  python3 course/tools/chapters.py
 course.js builds the sidebar and the previous/next links from CHAPTERS, so it is
 the one place the chapter list is written. Tools read it here instead of keeping
-their own copies, and course.js itself is never rewritten. The literal is read as
-data (double-quoted strings, bare keys, true/false); anything else is an error.
-The same reader for Node is chapters.mjs, and tests/chapters.test.mjs checks both
-against the value the browser sees.
+their own copies. The literal is read as data (double-quoted strings, bare keys,
+true/false); anything else is an error. The same reader for Node is chapters.mjs,
+and tests/chapters.test.mjs checks both against the value the browser sees.
+The only tool that writes CHAPTERS is tools/restructure.py (a chapter renumbering):
+it replaces strings in place at the offsets of tokens() and reads the result back
+with parse().
 """
 import json
 import os
@@ -20,10 +22,8 @@ START = re.compile(r"\bvar CHAPTERS\s*=\s*")
 TOKEN = re.compile(r'\s+|"(?:[^"\\\n]|\\.)*"|[\[\]{},:]|true\b|false\b|(?P<key>[A-Za-z_$][\w$]*)(?=\s*:)')
 
 
-def groups(source=SOURCE):
-    """The CHAPTERS value: [{part, items: [[file, label, title]], collapsed?}] in sidebar order."""
-    with open(source, encoding="utf-8") as f:
-        text = f.read()
+def tokens(text, source=SOURCE):
+    """The tokens of the CHAPTERS literal in text, from its "[" to the matching "]" (re.Match, spaces included)."""
     start = START.search(text)
     if not start or not text.startswith("[", start.end()):
         raise ValueError("CHAPTERS array not found in " + source)
@@ -34,10 +34,14 @@ def groups(source=SOURCE):
             raise ValueError(f"unexpected text in CHAPTERS at offset {pos}")
         word, pos = token.group(), token.end()
         depth += (word in ("[", "{")) - (word in ("]", "}"))
-        out.append(json.dumps(word) if token.group("key") else word)
+        out.append(token)
         if depth == 0:
-            break
-    value = json.loads("".join(out))
+            return out
+
+
+def parse(text, source=SOURCE):
+    """The CHAPTERS value in the text of course.js: [{part, items: [[file, label, title]], collapsed?}]."""
+    value = json.loads("".join(json.dumps(t.group()) if t.group("key") else t.group() for t in tokens(text, source)))
     files = []
     for group in value:
         if not (isinstance(group, dict) and set(group) <= {"part", "items", "collapsed"}
@@ -52,6 +56,12 @@ def groups(source=SOURCE):
     if len(files) != len(set(files)):
         raise ValueError("duplicate page in CHAPTERS")
     return value
+
+
+def groups(source=SOURCE):
+    """The CHAPTERS value of course.js in sidebar order."""
+    with open(source, encoding="utf-8") as f:
+        return parse(f.read(), source)
 
 
 def items(source=SOURCE, archived=False):

@@ -338,9 +338,25 @@ class Run(unittest.TestCase):
         js = rs.ChaptersJs(str(self.root), plan)
         self.assertEqual((len(js.edits), js.problems), (6, []))
         for broken in (js.after.replace('"타일"]', '"타일 "]'), js.after.replace('VL.CHAPTERS', 'VL.LIST'),
-                       js.after.replace('"ch13-async.html", "13"', '"ch13-async.html", "9"')):
+                       js.after.replace('"ch13-async.html", "13"', '"ch13-async.html", "9"'),
+                       js.after.replace('"13"', '13')):   # not data that course/tools/chapters.py reads
             js.after = broken
             self.assertTrue(js.check(plan), broken)
+
+    def test_chapters_are_read_by_course_tools_chapters(self):
+        plan = rs.Plan(MAP)
+        quoted = COURSE_JS.replace('part:', '"part":').replace('items:', '"items":')
+        self.write('course/assets/course.js', quoted)
+        js = rs.ChaptersJs(str(self.root), plan)
+        self.assertEqual(js.problems, [])
+        self.assertIn('{ "part": "가속기", "items": [\n      ["ch12-tiles.html", "12", "타일"]', js.after)
+        # what chapters.py refuses, the conversion refuses before writing anything
+        for text in (COURSE_JS.replace('"영역"]]', '"영역"],]'), COURSE_JS.replace(' },\n', ' }, // 주석\n', 1),
+                     COURSE_JS.replace('part: "시작",', 'part: "시작", part: "처음",')):
+            self.write('course/assets/course.js', text)
+            js = rs.ChaptersJs(str(self.root), plan)
+            self.assertEqual((js.edits, js.after), ([], None), text)
+            self.assertTrue(js.problems and js.problems[0].startswith('course.js: '), js.problems)
 
     def test_new_suspect_in_a_renumbered_chapter_stops_the_run(self):
         intro = self.root / 'course' / 'ch01-intro.html'

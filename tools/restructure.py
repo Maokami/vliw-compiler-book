@@ -20,7 +20,8 @@ same target (chapter slug, kind, local number) as before; each external number
 
 The sidebar list (CHAPTERS in course/assets/course.js) gets the new file names and
 number labels of the current edition; its part names, order and the entries of new
-chapters are manual work.
+chapters are manual work. The list is read, and read back after the rewrite, by
+course/tools/chapters.py, the reader every other tool uses.
 
 Mentions that look like citations of another book ("suspects") are compared with the
 reviewed list in docs/renumber-suspects.json. A new suspect whose number the
@@ -40,9 +41,10 @@ import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from typing import Any, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "course", "tools"))
+import chapters as ch  # noqa: E402  (the one reader of CHAPTERS in course.js)
 import refgraph as rg  # noqa: E402
 
 SUSPECTS = os.path.join("docs", "renumber-suspects.json")
@@ -435,7 +437,7 @@ def manual_items(before, after, plan, edits, root):
     if os.path.exists(js_path):
         js = rg.read_text(js_path)
         try:
-            a, b = chapters_literal(js)[1]
+            a, b = chapters_span(js, js_path)
             chapters_lines = range(js.count("\n", 0, a) + 1, js.count("\n", 0, b) + 2)
         except ValueError:
             pass
@@ -492,11 +494,6 @@ def manual_items(before, after, plan, edits, root):
 # ---------------------------------------------------------------------------
 # course.js CHAPTERS: the sidebar list gets the new file names and number labels
 # ---------------------------------------------------------------------------
-JS_START = re.compile(r"\bvar CHAPTERS\s*=\s*")
-# the grammar of course/tools/chapters.py: double-quoted strings, bare keys, true/false
-JS_TOKEN = re.compile(r'\s+|"(?:[^"\\\n]|\\.)*"|[\[\]{},:]|true\b|false\b|[A-Za-z_$][\w$]*(?=\s*:)')
-
-
 @dataclass
 class JsString:
     value: str
@@ -504,74 +501,49 @@ class JsString:
     end: int
 
 
-def chapters_literal(text):
-    """(groups, (start, end)) of the CHAPTERS literal; every string keeps its offsets in text.
+def chapters_span(text, source=COURSE_JS):
+    """(start, end) of the CHAPTERS literal in text, from its "[" to the matching "]"."""
+    tokens = ch.tokens(text, source)
+    return tokens[0].start(), tokens[-1].end()
 
-    groups: [{"part": JsString, "items": [[file, label, title]], "collapsed": bool}]"""
-    start = JS_START.search(text)
-    if not start or not text.startswith("[", start.end()):
-        raise ValueError("CHAPTERS array not found")
-    tokens, pos, depth = [], start.end(), 0
-    while True:
-        m = JS_TOKEN.match(text, pos)
-        if not m:
-            raise ValueError(f"unexpected text in CHAPTERS at offset {pos}")
-        pos = m.end()
-        if m.group().isspace():
-            continue
-        tokens.append(m)
-        depth += (m.group() in ("[", "{")) - (m.group() in ("]", "}"))
-        if depth == 0:
-            break
 
-    def value(i) -> Tuple[Any, int]:
-        tok = tokens[i].group()
-        if tok in ("[", "{"):
-            close = "]" if tok == "[" else "}"
-            items, keys = [], []
-            i += 1
-            while tokens[i].group() != close:
-                if tok == "{":
-                    key = tokens[i].group()
-                    if key in ("[", "{", "]", "}", ",", ":") or tokens[i + 1].group() != ":":
-                        raise ValueError(f"unexpected key {key!r} in CHAPTERS")
-                    keys.append(json.loads(key) if key.startswith('"') else key)
-                    i += 2
-                item, i = value(i)
-                items.append(item)
-                if tokens[i].group() == ",":
-                    i += 1
-                    if tokens[i].group() == close:
-                        raise ValueError("trailing comma in CHAPTERS")
-                elif tokens[i].group() != close:
-                    raise ValueError(f"unexpected {tokens[i].group()!r} in CHAPTERS")
-            return (dict(zip(keys, items)) if tok == "{" else items), i + 1
-        if tok.startswith('"'):
-            return JsString(json.loads(tok), tokens[i].start(), tokens[i].end()), i + 1
-        if tok in ("true", "false"):
-            return tok == "true", i + 1
-        raise ValueError(f"unexpected {tok!r} in CHAPTERS")
+def chapters_located(text, source=COURSE_JS):
+    """The CHAPTERS value as course/tools/chapters.py reads it, every string a JsString with its offsets in text.
 
-    groups, _ = value(0)
-    for g in groups:
-        if not (isinstance(g, dict) and set(g) <= {"part", "items", "collapsed"} and isinstance(g.get("part"), JsString)
-                and isinstance(g.get("items"), list) and isinstance(g.get("collapsed", False), bool)
-                and all(isinstance(it, list) and len(it) == 3 and all(isinstance(x, JsString) for x in it)
-                        for it in g["items"])):
-            raise ValueError("malformed CHAPTERS group")
-    return groups, (start.end(), tokens[-1].end())
+    [{"part": JsString, "items": [[file, label, title]], "collapsed": bool}]. The string values of the
+    literal (string tokens that are not keys) come in the order of a depth-first walk of the value."""
+    tokens = [t for t in ch.tokens(text, source) if not t.group().isspace()]
+    strings = iter(t for t, after in zip(tokens, tokens[1:]) if t.group().startswith('"') and after.group() != ":")
+
+    def locate(v):
+        if isinstance(v, list):
+            return [locate(x) for x in v]
+        if isinstance(v, dict):
+            return {k: locate(x) for k, x in v.items()}
+        if not isinstance(v, str):
+            return v
+        t = next(strings, None)
+        if t is None or json.loads(t.group()) != v:
+            raise ValueError("CHAPTERS strings do not line up with its value (a repeated key?)")
+        return JsString(v, t.start(), t.end())
+
+    groups = locate(ch.parse(text, source))
+    if next(strings, None) is not None:
+        raise ValueError("CHAPTERS strings do not line up with its value (a repeated key?)")
+    return groups
 
 
 def chapters_shape(groups, plan=None):
-    """(part, collapsed, [(file, label, title)]) per group; with plan, the current edition as converted."""
+    """(part, collapsed, [(file, label, title)]) per group of chapters.parse; with plan, the current edition
+    as converted."""
     by_from = {e["from"]: e for e in plan.entries if e.get("from")} if plan else {}
     out = []
     for g in groups:
         items = []
         for f, label, title in g["items"]:
-            e = None if g.get("collapsed") else by_from.get(f.value)
-            items.append((e["to"], e["new"], title.value) if e else (f.value, label.value, title.value))
-        out.append((g["part"].value, g.get("collapsed", False), items))
+            e = None if g.get("collapsed") else by_from.get(f)
+            items.append((e["to"], e["new"], title) if e else (f, label, title))
+        out.append((g["part"], g.get("collapsed", False), items))
     return out
 
 
@@ -587,7 +559,7 @@ class ChaptersJs:
             return
         self.before = rg.read_text(self.path)
         try:
-            self.groups, _ = chapters_literal(self.before)
+            self.groups = chapters_located(self.before, self.path)
         except ValueError as e:
             self.problems.append(f"course.js: {e}")
             return
@@ -618,15 +590,16 @@ class ChaptersJs:
         self.problems += self.check(plan)
 
     def check(self, plan):
-        """The rewritten list must be the original with the map's names and labels, and nothing else."""
+        """Read back by chapters.py, the rewritten list must be the original with the map's names and labels,
+        and the text around it unchanged."""
         before, text = self.before or "", self.after or ""
         try:
-            after, (a2, b2) = chapters_literal(text)
-            (a1, b1) = chapters_literal(before)[1]
+            after, (a2, b2) = ch.parse(text, self.path), chapters_span(text, self.path)
+            a1, b1 = chapters_span(before, self.path)
         except ValueError as e:
             return [f"course.js after the conversion: {e}"]
         probs = []
-        if chapters_shape(self.groups, plan) != chapters_shape(after):
+        if chapters_shape(ch.parse(before, self.path), plan) != chapters_shape(after):
             probs.append("course.js: CHAPTERS after the conversion is not the original with the map's names and labels")
         if before[:a1] != text[:a2] or before[b1:] != text[b2:]:
             probs.append("course.js: text outside CHAPTERS changed")
@@ -638,7 +611,10 @@ class ChaptersJs:
             return ["course/assets/course.js가 없어 CHAPTERS를 바꾸지 않았다"]
         if self.after is None:
             return []
-        groups = chapters_shape(chapters_literal(self.after)[0])
+        try:
+            groups = chapters_shape(ch.parse(self.after, self.path))
+        except ValueError:
+            return []   # check() has reported it
         now = " / ".join(f"{part}({', '.join(label or file for file, label, _ in items)})"
                          for part, collapsed, items in groups if not collapsed)
         planned = " / ".join(f"{p['part']}({', '.join(p['chapters'])})" for p in plan.map.get("parts", {}).get("planned", []))
