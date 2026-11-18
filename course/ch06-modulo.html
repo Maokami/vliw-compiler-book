@@ -14,7 +14,7 @@
   <button class="menu-btn" type="button" aria-label="목차 열기">☰ 목차</button>
   <main>
     <article class="content book">
-      <div class="chapter-no">제2부 · 스케줄링</div>
+      <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>6장. Modulo scheduling</h1>
 
       <p>5장의 list scheduling은 예제 루프를 N번 완전히 펼친 직선 코드에서 N + 6 cycle을 냈고, 성질 1.1에 따라 이것이 최적이다. 그러나 펼친 코드에는 연산이 4N개 있고, N은 컴파일할 때 알려져 있어야 한다. 실제 루프는 N이 수백만이거나 실행할 때 정해지며, 컴파일러 앞에는 본체 하나만 있다. 펼치지 않은 본체를 그대로 스케줄하면 반복마다 7 cycle, 곧 7N이 걸린다.</p>
@@ -466,6 +466,7 @@ loop:
       </div>
 
 
+      <p>정상 상태 kernel의 반복 수를 hardware loop의 계수로 옮길 때의 경계는 <a href="ch11-isa.html#hardware-loop">11.3절</a>에서 구분한다.</p>
       <h2 id="recurrences"><span class="sec">6.7</span>하한을 낮추는 변환</h2>
       <p>6.3절의 하한은 주어진 그래프의 하한이다. 그래프를 바꾸면 하한도 바뀐다. 스케줄러가 MII에 닿았는데도 처리량이 모자라면, 남은 길은 루프를 고쳐 MII 자체를 낮추는 것이다. 대표적인 두 변환을 계산으로 본다.</p>
       <div class="example"><span class="head">예제 6.9 (누산기 나누기)</span>
@@ -476,12 +477,12 @@ loop:
         <p>binary32로 x = [10<sup>8</sup>, 1, −10<sup>8</sup>, 1]을 더한다. 10<sup>8</sup>은 binary32로 정확히 표현되지만 10<sup>8</sup> + 1은 가장 가까운 값으로 반올림되어 10<sup>8</sup>이 된다(그 근처의 간격이 8이다). 순서대로 더하면 (((0 + 10<sup>8</sup>) + 1) − 10<sup>8</sup>) + 1 = 1이다. 누산기 둘로 짝수 번째와 홀수 번째를 따로 더하면 (10<sup>8</sup> − 10<sup>8</sup>) + (1 + 1) = 2다. 각 덧셈 뒤에 binary32 반올림을 적용한 결과다.</p>
       </div>
       <p>컴파일러는 언어와 옵션이 재결합을 허락할 때만 이 변환을 스스로 한다. GCC의 <code>-fassociative-math</code>는 부동소수점 연산열의 재결합을 허용하며 계산 결과가 바뀔 수 있다고 문서에 적혀 있고<cite data-ref="gcc-optimize-doc" data-loc="-fassociative-math"></cite>, LLVM IR에서는 명령에 붙은 <code>reassoc</code> 플래그가 같은 허락을 전한다<cite data-ref="llvm-langref" data-loc="Fast-Math Flags · reassoc"></cite>. 수치 계약이 무엇을 허용하는지는 사용자와 라이브러리가 정하고, 컴파일러는 그 허락을 옵션이나 플래그로 받는다.</p>
-      <p>두 번째 변환은 pipelining 전에 본체를 펼치는 것이다. 하한의 올림 ⌈ ⌉은 처리량을 버린다. 반복마다 load 3개가 필요하고 LD 포트가 2개이면 ResMII = ⌈3/2⌉ = 2로 반복당 2 cycle이다. 본체를 두 번 펼친 뒤 pipelining하면 펼친 반복 하나에 load 6개, ResMII = 3이므로 원래 반복당 1.5 cycle이다. 순환도 같다. L(C) = 3, D(C) = 2인 순환은 ⌈1.5⌉ = 2를 주지만, 두 번 펼치면 짝수 반복과 홀수 반복이 각각 ⟨3, 1⟩인 독립된 사슬이 되어 펼친 반복당 3, 원래 반복당 1.5다. 8장의 타일 파이프라인에서 간격 6과 7을 번갈아 써서 평균 6.5를 얻는 것도 같은 현상이다.</p>
+      <p>두 번째 변환은 pipelining 전에 본체를 펼치는 것이다. 하한의 올림 ⌈ ⌉은 처리량을 버린다. 반복마다 load 3개가 필요하고 LD 포트가 2개이면 ResMII = ⌈3/2⌉ = 2로 반복당 2 cycle이다. 본체를 두 번 펼친 뒤 pipelining하면 펼친 반복 하나에 load 6개, ResMII = 3이므로 원래 반복당 1.5 cycle이다. 순환도 같다. L(C) = 3, D(C) = 2인 순환은 ⌈1.5⌉ = 2를 주지만, 두 번 펼치면 짝수 반복과 홀수 반복이 각각 ⟨3, 1⟩인 독립된 사슬이 되어 펼친 반복당 3, 원래 반복당 1.5다. 12장의 타일 파이프라인에서 간격 6과 7을 번갈아 써서 평균 6.5를 얻는 것도 같은 현상이다.</p>
       <div class="prop"><span class="head">성질 6.4 (펼침이 되찾는 몫)</span>
         <p>본체를 U번 펼친 루프의 자원 하한을 원래 반복 하나로 나눈 값은 max<sub>r</sub> ⌈U·D(r)/c(r)⌉ / U이고, 이 값은 max<sub>r</sub> D(r)/c(r) 이상이며 U·D(r)/c(r)가 모두 정수이면 같아진다. 어떤 스케줄도 N번 반복을 N·max<sub>r</sub> D(r)/c(r) cycle보다 빨리 끝낼 수 없다.</p>
         <p class="proof">펼친 본체는 r을 U·D(r)만큼 쓰므로 정리 6.1에서 ResMII<sub>U</sub> = max<sub>r</sub> ⌈U·D(r)/c(r)⌉이다. ⌈x⌉ ≥ x이므로 U로 나눈 값은 max D(r)/c(r) 이상이고, 모든 x가 정수이면 등호다. 마지막 주장: N번 반복하는 어떤 스케줄이든 r을 N·D(r)만큼 쓰고 cycle마다 c(r) 이하만 쓰므로 T ≥ N·D(r)/c(r)이다(성질 2.2).</p>
       </div>
-      <p>대가는 코드 크기와 레지스터, 그리고 반복 수가 펼친 배수로 나누어떨어지지 않을 때의 나머지 처리다. IMEM 크기가 이 변환의 상한이 된다(3.5절).</p>
+      <p>대가는 코드 크기와 레지스터, 그리고 반복 수가 펼친 배수로 나누어떨어지지 않을 때의 나머지 처리다. IMEM 크기가 이 변환의 상한이 된다(3.5절). 메모리 의존을 지우는 변환, 바깥 루프를 펼쳐 안쪽 본체에 합치는 unroll-and-jam, 반복 사이의 중복 load 제거와 back-substitution은 <a href="ch09-loops.html">9장</a>이 이 두 변환과 함께 분류한다(표 9.4).</p>
       <div class="practice"><span class="head">연습 문제 6.6</span>
         <p>dot 루프에서 load 두 개가 LD 하나를 쓰고 부동소수점 덧셈의 지연이 4라면, II를 가장 작게 만드는 누산기 수와 그때의 II는 얼마인가? LD를 둘로 늘리면 어떻게 바뀌는가? x와 y는 서로 다른 bank에 있다고 하자.</p>
       </div>
@@ -524,7 +525,7 @@ loop:
         <li><span class="claim">오해: 탐색이 어떤 II에서 해를 찾지 못하면 그 II는 불가능하다.</span> 표 6.2의 창 제한 탐색은 창 [0, stage 상한·II − 1] 안만 본다. stage 상한이 4이면 II = 1의 창은 [0, 3]인데 A는 5 이후여야 하므로 들어가지 않고, II = 2의 창 [0, 7]에서 s = {L: 0, M: 2, A: 5, S: 6}을 찾는다. 이 II = 2는 창 때문이고, 창을 넓히면 II = 1이다. stage 상한이 rotating register 수나 loop buffer 크기처럼 기계의 실제 제약이라면 II = 2가 그 기계의 답이고, 탐색을 줄이려고 둔 한도라면 II = 1을 놓친 것이다. 창 안에 해가 없다는 결과(no_solution_in_window)나 예산 소진(budget_exhausted)은 탐색의 한도에 관한 말이지 기계에 관한 말이 아니다.</li>
       </ol>
 
-      <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apB-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="apC-regions.html">부록 B</a>에서 다룬다.</p>
+      <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apA-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="ch08-regions.html">8장</a>에서 다룬다.</p>
       <h2 id="summary">요약</h2>
       <ul>
         <li>software pipelining은 연속한 반복을 겹쳐 실행하는 변환이고, modulo scheduling은 반복 하나의 스케줄 s와 시작 간격 II를 정해 반복 k의 v를 s(v) + k·II에 발행한다.</li>

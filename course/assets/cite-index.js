@@ -2,27 +2,48 @@
 (function (root) { root.VL = root.VL || {}; root.VL.CITE_INDEX = {
  "llvm-codegen-design": [
   [
-   "apB-walkthrough.html",
+   "apA-walkthrough.html",
    "notes",
    "부록 A · 장 노트"
   ]
  ],
+ "llvm21-hexagon": [
+  [
+   "apB-hexagon.html",
+   "",
+   "부록 B"
+  ],
+  [
+   "apB-hexagon.html",
+   "hexagon-report",
+   "부록 B · B.5하한, 정상 상태, 짧은 반복의 비용"
+  ]
+ ],
+ "llvm23-mir": [
+  [
+   "apB-hexagon.html",
+   "hexagon-debug",
+   "부록 B · B.7정의 하나를 지워 검사기의 범위를 확인하기"
+  ],
+  [
+   "ch07-registers.html",
+   "maxlive",
+   "7장 · 7.2MaxLive와 구간 할당"
+  ]
+ ],
+ "llvm23-testing": [
+  [
+   "apB-hexagon.html",
+   "hexagon-debug",
+   "부록 B · B.7정의 하나를 지워 검사기의 범위를 확인하기"
+  ],
+  [
+   "ch14-trust.html",
+   "guarantees",
+   "14장 · 14.2검사마다 다른 보장"
+  ]
+ ],
  "aho2006": [
-  [
-   "apC-regions.html",
-   "blocks",
-   "부록 B · B.1블록 하나의 한계"
-  ],
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
   [
    "ch01-ilp.html",
    "serial-vs-overlap",
@@ -99,106 +120,41 @@
    "6장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch08-regions.html",
+   "blocks",
+   "8장 · 8.1블록 하나의 한계"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
   ]
  ],
- "fisher1981": [
+ "rau1993": [
   [
-   "apC-regions.html",
-   "trace",
-   "부록 B · B.2Trace scheduling과 보정 코드"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
+   "ch01-ilp.html",
+   "who-decides",
+   "1장 · 1.3병렬성을 찾고 전달하는 방식"
   ],
   [
    "ch01-ilp.html",
    "notes",
    "1장 · 장 노트"
-  ]
- ],
- "hwu1993": [
-  [
-   "apC-regions.html",
-   "trace",
-   "부록 B · B.2Trace scheduling과 보정 코드"
-  ],
-  [
-   "apC-regions.html",
-   "superblock",
-   "부록 B · B.3Superblock과 tail duplication"
-  ],
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ]
- ],
- "ellis1986": [
-  [
-   "apC-regions.html",
-   "trace",
-   "부록 B · B.2Trace scheduling과 보정 코드"
-  ],
-  [
-   "ch07-registers.html",
-   "clusters",
-   "7장 · 7.5분리된 레지스터 파일과 값의 이동"
-  ]
- ],
- "colwell1987": [
-  [
-   "apC-regions.html",
-   "trace",
-   "부록 B · B.2Trace scheduling과 보정 코드"
-  ],
-  [
-   "ch01-ilp.html",
-   "notes",
-   "1장 · 장 노트"
-  ],
-  [
-   "index.html",
-   "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
-  ]
- ],
- "lowney1993": [
-  [
-   "apC-regions.html",
-   "trace",
-   "부록 B · B.2Trace scheduling과 보정 코드"
-  ]
- ],
- "hplpd2000": [
-  [
-   "apC-regions.html",
-   "predication",
-   "부록 B · B.4술어 실행과 hyperblock"
-  ],
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
   ],
   [
    "ch03-contract.html",
@@ -206,130 +162,37 @@
    "3장 · 3.1계약이 정해야 할 것"
   ],
   [
-   "ch03-contract.html",
-   "stall",
-   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
+   "ch09-loops.html",
+   "scalar",
+   "9장 · 9.5반복 사이의 중복 load 제거와 back-substitution"
   ],
   [
-   "ch03-contract.html",
-   "eq-leq",
-   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
-  ],
-  [
-   "ch03-contract.html",
+   "ch09-loops.html",
    "notes",
-   "3장 · 장 노트"
+   "9장 · 장 노트"
   ],
   [
-   "ch07-registers.html",
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
    "notes",
-   "7장 · 장 노트"
+   "10장 · 장 노트"
   ],
   [
-   "ch09-async.html",
-   "three-answers",
-   "9장 · 9.2세 가지 대응"
-  ]
- ],
- "mahlke1992": [
-  [
-   "apC-regions.html",
-   "predication",
-   "부록 B · B.4술어 실행과 hyperblock"
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ]
- ],
- "itanium-sdm": [
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "exposed",
-   "3장 · 3.2노출 파이프라인과 인터록"
-  ],
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "notes",
-   "3장 · 장 노트"
-  ],
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ]
- ],
- "chen2015": [
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "notes",
-   "3장 · 장 노트"
-  ]
- ],
- "kaestner2003": [
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "exposed",
-   "3장 · 3.2노출 파이프라인과 인터록"
-  ],
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "notes",
-   "3장 · 장 노트"
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "schlansker2000": [
-  [
-   "apC-regions.html",
-   "speculation",
-   "부록 B · B.5투기"
-  ],
   [
    "ch01-ilp.html",
    "who-decides",
@@ -351,17 +214,259 @@
    "3장 · 장 노트"
   ],
   [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "norrie2020": [
+  [
+   "ch01-ilp.html",
+   "instruction",
+   "1장 · 1.4VLIW 명령어"
+  ],
+  [
+   "ch01-ilp.html",
+   "today",
+   "1장 · 1.6실제 구현: 오늘의 VLIW"
+  ],
+  [
+   "ch01-ilp.html",
+   "notes",
+   "1장 · 장 노트"
+  ],
+  [
+   "ch03-contract.html",
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch12-tiles.html",
+   "implementations",
+   "12장 · 12.8실제 구현: 타일 파이프라인과 버퍼"
+  ],
+  [
+   "ch12-tiles.html",
+   "notes",
+   "12장 · 장 노트"
+  ],
+  [
+   "ch13-async.html",
+   "implementations",
+   "13장 · 13.6실제 구현: 기다림을 표현하는 방법"
+  ],
+  [
+   "ch13-async.html",
+   "notes",
+   "13장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
+   "map",
+   "15장 · 15.2층별 구현 지도"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ]
+ ],
+ "jouppi2021": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch01-ilp.html",
+   "notes",
+   "1장 · 장 노트"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
+  ],
+  [
+   "ch15-sota.html",
+   "map",
+   "15장 · 15.2층별 구현 지도"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ]
+ ],
+ "ti-spru733": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch01-ilp.html",
+   "today",
+   "1장 · 1.6실제 구현: 오늘의 VLIW"
+  ],
+  [
+   "ch02-machine.html",
+   "occupancy",
+   "2장 · 2.2점유: 자원을 언제 다시 쓸 수 있는가"
+  ],
+  [
+   "ch02-machine.html",
+   "notes",
+   "2장 · 장 노트"
+  ],
+  [
+   "ch03-contract.html",
+   "what-contract",
+   "3장 · 3.1계약이 정해야 할 것"
+  ],
+  [
+   "ch03-contract.html",
+   "exposed",
+   "3장 · 3.2노출 파이프라인과 인터록"
+  ],
+  [
+   "ch03-contract.html",
+   "stall",
+   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
+  ],
+  [
+   "ch03-contract.html",
+   "eq-leq",
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
+  ],
+  [
+   "ch03-contract.html",
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch07-registers.html",
+   "clusters",
+   "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
+  ]
+ ],
+ "ti-spru732": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "dot",
+   "10장 · 10.3내적의 세 배정"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
+  ]
+ ],
+ "hexagon-v73-prm": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch03-contract.html",
+   "exposed",
+   "3장 · 3.2노출 파이프라인과 인터록"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
+  ]
+ ],
+ "ti-sprui04": [
+  [
+   "ch01-ilp.html",
+   "premises",
+   "1장 · 1.5정적 스케줄링의 전제와 대가"
+  ],
+  [
+   "ch03-contract.html",
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
   ]
  ],
  "llvm-snapshot": [
-  [
-   "apC-regions.html",
-   "code-size",
-   "부록 B · B.6코드 크기와 hardware loop"
-  ],
   [
    "ch01-ilp.html",
    "today",
@@ -428,280 +533,34 @@
    "7장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ],
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
+  ],
+  [
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
-  ]
- ],
- "six2022": [
-  [
-   "apC-regions.html",
-   "verification",
-   "부록 B · B.7분기를 넘는 스케줄을 믿는 근거"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ],
-  [
-   "ch10-trust.html",
-   "tv",
-   "10장 · 10.3Translation validation"
-  ],
-  [
-   "ch10-trust.html",
-   "notes",
-   "10장 · 장 노트"
-  ],
-  [
-   "ch11-sota.html",
-   "research",
-   "11장 · 11.3연구 지도"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ]
- ],
- "compcert-cpp22-doc": [
-  [
-   "apC-regions.html",
-   "verification",
-   "부록 B · B.7분기를 넘는 스케줄을 믿는 근거"
-  ]
- ],
- "cooper2023": [
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
-  [
-   "ch04-deps.html",
-   "notes",
-   "4장 · 장 노트"
-  ],
-  [
-   "ch07-registers.html",
-   "notes",
-   "7장 · 장 노트"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ],
-  [
-   "ch11-sota.html",
-   "notes",
-   "11장 · 장 노트"
-  ]
- ],
- "hennessy2017": [
-  [
-   "apC-regions.html",
-   "notes",
-   "부록 B · 장 노트"
-  ],
-  [
-   "ch01-ilp.html",
-   "notes",
-   "1장 · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "eq-leq",
-   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
-  ],
-  [
-   "ch03-contract.html",
-   "notes",
-   "3장 · 장 노트"
-  ],
-  [
-   "ch04-deps.html",
-   "notes",
-   "4장 · 장 노트"
-  ],
-  [
-   "index.html",
-   "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
-  ]
- ],
- "rau1993": [
-  [
-   "ch01-ilp.html",
-   "who-decides",
-   "1장 · 1.3병렬성을 찾고 전달하는 방식"
-  ],
-  [
-   "ch01-ilp.html",
-   "notes",
-   "1장 · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "what-contract",
-   "3장 · 3.1계약이 정해야 할 것"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ],
-  [
-   "index.html",
-   "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
-  ]
- ],
- "norrie2020": [
-  [
-   "ch01-ilp.html",
-   "instruction",
-   "1장 · 1.4VLIW 명령어"
-  ],
-  [
-   "ch01-ilp.html",
-   "today",
-   "1장 · 1.6실제 구현: 오늘의 VLIW"
-  ],
-  [
-   "ch01-ilp.html",
-   "notes",
-   "1장 · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ],
-  [
-   "ch08-tiles.html",
-   "implementations",
-   "8장 · 8.8실제 구현: 타일 파이프라인과 버퍼"
-  ],
-  [
-   "ch08-tiles.html",
-   "notes",
-   "8장 · 장 노트"
-  ],
-  [
-   "ch09-async.html",
-   "implementations",
-   "9장 · 9.6실제 구현: 기다림을 표현하는 방법"
-  ],
-  [
-   "ch09-async.html",
-   "notes",
-   "9장 · 장 노트"
-  ],
-  [
-   "ch11-sota.html",
-   "map",
-   "11장 · 11.2층별 구현 지도"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ]
- ],
- "jouppi2021": [
-  [
-   "ch01-ilp.html",
-   "premises",
-   "1장 · 1.5정적 스케줄링의 전제와 대가"
-  ],
-  [
-   "ch01-ilp.html",
-   "notes",
-   "1장 · 장 노트"
-  ],
-  [
-   "ch11-sota.html",
-   "map",
-   "11장 · 11.2층별 구현 지도"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ]
- ],
- "ti-spru733": [
-  [
-   "ch01-ilp.html",
-   "today",
-   "1장 · 1.6실제 구현: 오늘의 VLIW"
-  ],
-  [
-   "ch02-machine.html",
-   "occupancy",
-   "2장 · 2.2점유: 자원을 언제 다시 쓸 수 있는가"
-  ],
-  [
-   "ch02-machine.html",
-   "notes",
-   "2장 · 장 노트"
-  ],
-  [
-   "ch03-contract.html",
-   "what-contract",
-   "3장 · 3.1계약이 정해야 할 것"
-  ],
-  [
-   "ch03-contract.html",
-   "exposed",
-   "3장 · 3.2노출 파이프라인과 인터록"
-  ],
-  [
-   "ch03-contract.html",
-   "stall",
-   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
-  ],
-  [
-   "ch03-contract.html",
-   "eq-leq",
-   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
-  ],
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ],
-  [
-   "ch03-contract.html",
-   "notes",
-   "3장 · 장 노트"
-  ],
-  [
-   "ch07-registers.html",
-   "clusters",
-   "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+   "15장 · 장 노트"
   ]
  ],
  "amd-aie": [
@@ -723,24 +582,24 @@
    "3장 · 3.5명령어 인코딩과 코드 크기"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "implementations",
-   "8장 · 8.8실제 구현: 타일 파이프라인과 버퍼"
+   "12장 · 12.8실제 구현: 타일 파이프라인과 버퍼"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "six2020": [
@@ -755,24 +614,24 @@
    "3장 · 3.6실제 구현: 네 가지 계약"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "tv",
-   "10장 · 10.3Translation validation"
+   "14장 · 14.3Translation validation"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "fisher2005": [
@@ -795,6 +654,107 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
+  ]
+ ],
+ "hennessy2017": [
+  [
+   "ch01-ilp.html",
+   "notes",
+   "1장 · 장 노트"
+  ],
+  [
+   "ch03-contract.html",
+   "eq-leq",
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
+  ],
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch04-deps.html",
+   "notes",
+   "4장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch09-loops.html",
+   "versioning",
+   "9장 · 9.2실행 중 겹침 검사와 loop versioning"
+  ],
+  [
+   "ch09-loops.html",
+   "scalar",
+   "9장 · 9.5반복 사이의 중복 load 제거와 back-substitution"
+  ],
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
+  ]
+ ],
+ "fisher1981": [
+  [
+   "ch01-ilp.html",
+   "notes",
+   "1장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "trace",
+   "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "colwell1987": [
+  [
+   "ch01-ilp.html",
+   "notes",
+   "1장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "index.html",
+   "architecture-history",
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "dehnert1989": [
@@ -816,7 +776,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "anu-register-file": [
@@ -855,14 +815,14 @@
    "5장 · 5.4자원 검사: 예약표에서 자동기계로"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "llvm-aie-snapshot": [
@@ -897,42 +857,94 @@
    "7장 · 장 노트"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+   "14장 · 14.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "open",
-   "11장 · 11.4열린 문제"
+   "15장 · 15.4열린 문제"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "pitfalls",
-   "11장 · 흔한 오해와 함정"
+   "15장 · 흔한 오해와 함정"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
   ]
  ],
- "hexagon-v73-prm": [
+ "hplpd2000": [
+  [
+   "ch03-contract.html",
+   "what-contract",
+   "3장 · 3.1계약이 정해야 할 것"
+  ],
+  [
+   "ch03-contract.html",
+   "stall",
+   "3장 · 3.3기다리는 동안 어디까지 멈추는가"
+  ],
+  [
+   "ch03-contract.html",
+   "eq-leq",
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
+  ],
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch07-registers.html",
+   "notes",
+   "7장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "predication",
+   "8장 · 8.5술어 실행과 hyperblock"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch11-isa.html",
+   "branch",
+   "11장 · 11.2분기는 결과를 어디에 기록하는가"
+  ],
+  [
+   "ch13-async.html",
+   "three-answers",
+   "13장 · 13.2세 가지 대응"
+  ]
+ ],
+ "itanium-sdm": [
   [
    "ch03-contract.html",
    "exposed",
@@ -940,8 +952,60 @@
   ],
   [
    "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "kaestner2003": [
+  [
+   "ch03-contract.html",
+   "exposed",
+   "3장 · 3.2노출 파이프라인과 인터록"
+  ],
+  [
+   "ch03-contract.html",
+   "encoding",
+   "3장 · 3.5명령어 인코딩과 코드 크기"
+  ],
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "hennessy1983": [
@@ -963,7 +1027,7 @@
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "killian1991": [
@@ -1011,28 +1075,6 @@
    "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ]
  ],
- "ti-sprui04": [
-  [
-   "ch03-contract.html",
-   "encoding",
-   "3장 · 3.5명령어 인코딩과 코드 크기"
-  ],
-  [
-   "ch03-contract.html",
-   "implementations",
-   "3장 · 3.6실제 구현: 네 가지 계약"
-  ],
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ]
- ],
  "compcert-kvx-doc": [
   [
    "ch03-contract.html",
@@ -1040,19 +1082,68 @@
    "3장 · 3.6실제 구현: 네 가지 계약"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "tv",
-   "10장 · 10.3Translation validation"
+   "14장 · 14.3Translation validation"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+   "14장 · 14.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
+  ]
+ ],
+ "six2022": [
+  [
+   "ch03-contract.html",
+   "implementations",
+   "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ],
+  [
+   "ch14-trust.html",
+   "tv",
+   "14장 · 14.3Translation validation"
+  ],
+  [
+   "ch14-trust.html",
+   "notes",
+   "14장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
+   "research",
+   "15장 · 15.3연구 지도"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ]
+ ],
+ "chen2015": [
+  [
+   "ch03-contract.html",
+   "notes",
+   "3장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
   ]
  ],
  "clang-fp-contract": [
@@ -1074,19 +1165,19 @@
    "5장 · 5.7실제 구현: list scheduler와 packet"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
   ]
  ],
  "llvm23-legalizer": [
@@ -1186,19 +1277,61 @@
    "6장 · 6.8실제 구현: pipeliner를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ],
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
+  ]
+ ],
+ "cooper2023": [
+  [
+   "ch04-deps.html",
+   "notes",
+   "4장 · 장 노트"
+  ],
+  [
+   "ch07-registers.html",
+   "notes",
+   "7장 · 장 노트"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ],
+  [
+   "ch15-sota.html",
+   "notes",
+   "15장 · 장 노트"
   ]
  ],
  "cooper2011": [
@@ -1264,9 +1397,9 @@
    "5장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "proebsting1994": [
@@ -1281,9 +1414,9 @@
    "5장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "bala1995": [
@@ -1310,14 +1443,14 @@
    "6장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
   ]
  ],
  "gibbons1986": [
@@ -1363,14 +1496,24 @@
    "6장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
   ],
   [
-   "ch11-sota.html",
+   "ch09-loops.html",
    "notes",
-   "11장 · 장 노트"
+   "9장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ],
+  [
+   "ch15-sota.html",
+   "notes",
+   "15장 · 장 노트"
   ]
  ],
  "rau1994": [
@@ -1385,24 +1528,24 @@
    "6장 · 장 노트"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "tile-ii",
-   "8장 · 8.2타일 파이프라인은 modulo 스케줄이다"
+   "12장 · 12.2타일 파이프라인은 modulo 스케줄이다"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "llosa1996": [
@@ -1427,9 +1570,9 @@
    "7장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "huff1993": [
@@ -1471,19 +1614,24 @@
    "7장 · 장 노트"
   ],
   [
-   "ch08-tiles.html",
-   "registers-view",
-   "8장 · 8.7한 단계 위의 레지스터"
-  ],
-  [
-   "ch08-tiles.html",
+   "ch09-loops.html",
    "notes",
-   "8장 · 장 노트"
+   "9장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch12-tiles.html",
+   "registers-view",
+   "12장 · 12.7한 단계 위의 레지스터"
+  ],
+  [
+   "ch12-tiles.html",
+   "notes",
+   "12장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "rau1992tr": [
@@ -1518,18 +1666,6 @@
    "7장 · 장 노트"
   ]
  ],
- "ti-spru732": [
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ]
- ],
  "ti-c7000-swp": [
   [
    "ch06-modulo.html",
@@ -1537,14 +1673,14 @@
    "6장 · 6.6코드 생성: prologue, kernel, epilogue"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "gcc-optimize-doc": [
@@ -1573,14 +1709,14 @@
    "6장 · 장 노트"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+   "14장 · 14.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ]
  ],
  "rau1981": [
@@ -1607,14 +1743,14 @@
    "7장 · 장 노트"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "registers-view",
-   "8장 · 8.7한 단계 위의 레지스터"
+   "12장 · 12.7한 단계 위의 레지스터"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ]
  ],
  "hack2006": [
@@ -1639,18 +1775,6 @@
    "ch07-registers.html",
    "phase",
    "7장 · 7.3스케줄과 할당의 순서"
-  ]
- ],
- "llvm23-mir": [
-  [
-   "ch07-registers.html",
-   "maxlive",
-   "7장 · 7.2MaxLive와 구간 할당"
-  ],
-  [
-   "ch11-sota.html",
-   "hexagon-lab",
-   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
   ]
  ],
  "goodman1988": [
@@ -1689,24 +1813,41 @@
    "7장 · 장 노트"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+   "14장 · 14.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "notes",
-   "11장 · 장 노트"
+   "15장 · 장 노트"
+  ]
+ ],
+ "ellis1986": [
+  [
+   "ch07-registers.html",
+   "clusters",
+   "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
   ]
  ],
  "ozer1998": [
@@ -1714,6 +1855,16 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "nystrom1998": [
@@ -1721,6 +1872,16 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "unison2019": [
@@ -1735,511 +1896,644 @@
    "7장 · 장 노트"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+   "14장 · 14.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
+   "notes",
+   "14장 · 장 노트"
+  ],
+  [
+   "ch15-sota.html",
+   "research",
+   "15장 · 15.3연구 지도"
+  ],
+  [
+   "ch15-sota.html",
+   "plan",
+   "15장 · 15.5두 주 읽기 계획"
+  ]
+ ],
+ "ferrante1987": [
+  [
+   "ch08-regions.html",
+   "motion",
+   "8장 · 8.2블록 사이의 이동과 지배"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "hwu1993": [
+  [
+   "ch08-regions.html",
+   "trace",
+   "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "superblock",
+   "8장 · 8.4Superblock과 측면 출구 위의 투기"
+  ],
+  [
+   "ch08-regions.html",
+   "speculation",
+   "8장 · 8.6투기와 예외"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "lowney1993": [
+  [
+   "ch08-regions.html",
+   "trace",
+   "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "chang1988": [
+  [
+   "ch08-regions.html",
+   "trace",
+   "8장 · 8.3영역과 trace"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "mahlke1992": [
+  [
+   "ch08-regions.html",
+   "predication",
+   "8장 · 8.5술어 실행과 hyperblock"
+  ],
+  [
+   "ch08-regions.html",
+   "notes",
+   "8장 · 장 노트"
+  ]
+ ],
+ "compcert-cpp22-doc": [
+  [
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ]
+ ],
+ "chamois-snapshot": [
+  [
+   "ch08-regions.html",
+   "implementations",
+   "8장 · 8.7실제 구현: 영역 형성, 영역 스케줄, 검사기"
+  ]
+ ],
+ "tirumalai1990": [
+  [
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
+  ]
+ ],
+ "kerns1993": [
+  [
+   "ch09-loops.html",
+   "speculation",
+   "9장 · 9.3루프 안의 데이터 투기"
+  ]
+ ],
+ "ti-c7000-restrict": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "ti-spruig8k": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "ti-c7000-iterate": [
+  [
+   "ch09-loops.html",
+   "implementations",
+   "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ]
+ ],
+ "callahan1990": [
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ]
+ ],
+ "carr1994": [
+  [
+   "ch09-loops.html",
+   "notes",
+   "9장 · 장 노트"
+  ]
+ ],
+ "vex-manual": [
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
    "notes",
    "10장 · 장 노트"
-  ],
+  ]
+ ],
+ "ti-cluster-linear": [
   [
-   "ch11-sota.html",
-   "research",
-   "11장 · 11.3연구 지도"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "smith1982": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "",
-   "8장"
+   "12장"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ]
  ],
  "moreau2019": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "",
-   "8장"
+   "12장"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "tasks",
-   "8장 · 8.1연산에서 작업으로"
+   "12장 · 12.1연산에서 작업으로"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "implementations",
-   "9장 · 9.6실제 구현: 기다림을 표현하는 방법"
+   "13장 · 13.6실제 구현: 기다림을 표현하는 방법"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "smith1984": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "tasks",
-   "8장 · 8.1연산에서 작업으로"
+   "12장 · 12.1연산에서 작업으로"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "",
-   "9장"
+   "13장"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "queues",
-   "9장 · 9.4유한 큐와 진행성"
+   "13장 · 13.4유한 큐와 진행성"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ]
  ],
  "wang2025": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "implementations",
-   "8장 · 8.8실제 구현: 타일 파이프라인과 버퍼"
+   "12장 · 12.8실제 구현: 타일 파이프라인과 버퍼"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "mlir-air-snapshot": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "implementations",
-   "8장 · 8.8실제 구현: 타일 파이프라인과 버퍼"
+   "12장 · 12.8실제 구현: 타일 파이프라인과 버퍼"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "implementations",
-   "9장 · 9.6실제 구현: 기다림을 표현하는 방법"
+   "13장 · 13.6실제 구현: 기다림을 표현하는 방법"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "mlir-aie-snapshot": [
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "implementations",
-   "8장 · 8.8실제 구현: 타일 파이프라인과 버퍼"
+   "12장 · 12.8실제 구현: 타일 파이프라인과 버퍼"
   ],
   [
-   "ch08-tiles.html",
+   "ch12-tiles.html",
    "notes",
-   "8장 · 장 노트"
+   "12장 · 장 노트"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "implementations",
-   "9장 · 9.6실제 구현: 기다림을 표현하는 방법"
+   "13장 · 13.6실제 구현: 기다림을 표현하는 방법"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "lamport1977": [
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "safety-progress",
-   "9장 · 9.5안전성과 진행성"
+   "13장 · 13.5안전성과 진행성"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ]
  ],
  "kim2024": [
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "implementations",
-   "9장 · 9.6실제 구현: 기다림을 표현하는 방법"
+   "13장 · 13.6실제 구현: 기다림을 표현하는 방법"
   ],
   [
-   "ch09-async.html",
+   "ch13-async.html",
    "notes",
-   "9장 · 장 노트"
+   "13장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "open",
-   "11장 · 11.4열린 문제"
+   "15장 · 15.4열린 문제"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ]
- ],
- "llvm23-testing": [
-  [
-   "ch10-trust.html",
-   "guarantees",
-   "10장 · 10.2검사마다 다른 보장"
-  ],
-  [
-   "ch11-sota.html",
-   "hexagon-lab",
-   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "pnueli1998": [
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "tv",
-   "10장 · 10.3Translation validation"
+   "14장 · 14.3Translation validation"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ]
  ],
  "necula2000": [
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "tv",
-   "10장 · 10.3Translation validation"
+   "14장 · 14.3Translation validation"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ]
  ],
  "wilken2000": [
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "exact",
-   "10장 · 10.5정확 탐색"
+   "14장 · 14.5정확 탐색"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "exercises",
-   "11장 · 연습문제"
+   "15장 · 연습문제"
   ]
  ],
  "vanbeek2001": [
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "exact",
-   "10장 · 10.5정확 탐색"
+   "14장 · 14.5정확 탐색"
   ],
   [
-   "ch10-trust.html",
+   "ch14-trust.html",
    "notes",
-   "10장 · 장 노트"
+   "14장 · 장 노트"
   ]
  ],
  "tpc-llvm-snapshot": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "gcc-devopts": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ]
  ],
  "llvm23-hexagon": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "reading",
-   "11장 · 11.1스케줄러 코드베이스를 읽는 법"
+   "15장 · 15.1스케줄러 코드베이스를 읽는 법"
   ]
  ],
  "gcc-sms-2005": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "habana-tpc-doc": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ]
  ],
  "yang2026": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "map",
-   "11장 · 11.2층별 구현 지도"
+   "15장 · 15.2층별 구현 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "pitfalls",
-   "11장 · 흔한 오해와 함정"
+   "15장 · 흔한 오해와 함정"
   ]
  ],
  "ragankelley2013": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "nigam2023": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "ikarashi2022": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "ikarashi2025": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "vanhattum2021": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "thomas2024": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "kothari2024": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ]
  ],
  "hao2026": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ],
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "plan",
-   "11장 · 11.5두 주 읽기 계획"
+   "15장 · 15.5두 주 읽기 계획"
   ]
  ],
  "nigam2020": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
+   "15장 · 15.3연구 지도"
   ]
  ],
  "nigam2021": [
   [
-   "ch11-sota.html",
+   "ch15-sota.html",
    "research",
-   "11장 · 11.3연구 지도"
-  ]
- ],
- "llvm21-hexagon": [
-  [
-   "ch11-sota.html",
-   "hexagon-lab",
-   "11장 · 11.6종합 실습: C에서 Hexagon packet까지"
+   "15장 · 15.3연구 지도"
   ]
  ],
  "ibm360-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "patterson1980": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "intel-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "amd-x2-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "nvidia-cuda-history": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ],
  "jouppi2017-tpu": [
   [
    "index.html",
    "architecture-history",
-   "VLIW 컴파일러: 기계 모델에서 가속기 스케줄링까지 · 프로세서 설계의 흐름"
+   "VLIW 컴파일러: 기계 모델에서 분기·루프·가속기까지 · 프로세서 설계의 흐름"
   ]
  ]
 }; })(typeof window !== 'undefined' ? window : this);

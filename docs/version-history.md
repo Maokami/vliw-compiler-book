@@ -77,6 +77,13 @@ API 문서처럼 여러 호환성 계열을 관리하지 않으므로 major/mino
   새 판은 게시한 파일 이름으로 기록한다.
 - 절 하나를 다른 파일로 옮기는 분리는 page 단위 별칭으로 옮겨지지 않는다.
   그 절에 남은 메모와 `#절` 링크는 따로 다룬다.
+  - `#절` 링크: 조각은 서버에 오지 않으므로 옛 쪽의 옛 자리에 빈 앵커
+    `<span id="옛 id" data-moved-to="새 쪽.html#id" aria-hidden="true"></span>`를 남긴다.
+    `course.js`가 그 id로 들어온 독자를 새 쪽의 같은 절로 보내고(`location.replace`), 스크립트가 없으면
+    독자는 옛 자리에 남긴 안내 문단에 닿는다. `check_pages.py`가 `data-moved-to`의 대상 쪽과 id를 확인한다.
+    C안 전환에서 15장의 종합 실습(`ch15-sota.html#hexagon-*`)을 부록 B(`apB-hexagon.html`)로 옮길 때 썼다.
+    옛 이름 `ch11-sota.html#hexagon-*`도 page 별칭으로 15장에 온 뒤 같은 앵커로 부록 B에 간다.
+  - 메모: 옮긴 절의 문장에 남은 메모는 옛 쪽에 그대로 있고, 인용문을 찾지 못하면 이전 판 메모로 보인다.
 
 `tests/page-aliases.test.mjs`(Miniflare D1/R2)와 `tests/alias-ui.mjs`(브라우저)가 전환 전 무변경,
 전환 후 이동·메모·이력, 되돌림, 두 이름이 모두 살아 있는 경우를 검사한다.

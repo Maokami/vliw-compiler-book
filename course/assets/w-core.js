@@ -1,4 +1,4 @@
-/* VLIW course — core widgets: axpy, greedy, modulo, lifetimes, encoding.
+/* VLIW course — core widgets: axpy, greedy, modulo, lifetimes, encoding, regions.
  * Computation lives in engine-core.js (global VLCore); this file only builds DOM.
  * Colors go through CSS variables only (see course.css tokens).
  */
@@ -196,6 +196,90 @@
     }));
   }
 
+  /* ============================================================ regions (ch. 8) */
+  var REGION_VARIANTS = [["blocks", "블록 단위"], ["superblock", "superblock, 이름 바꾸기"],
+    ["superblock-norename", "superblock, 이름 그대로"], ["ifconv", "if-conversion, 술어를 발행 때 읽음"],
+    ["ifconv-write", "if-conversion, 술어를 쓸 때 읽음"], ["promote", "predicate promotion"]];
+  var REGION_COLS = ["LD", "MUL", "ADD", "ST", "BR"];
+  var REGION_UNIT = { load: "LD", mul: "MUL", add: "ADD", cmp: "ADD", store: "ST", br: "BR" };
+  function regionOpText(op) {
+    var a = op.src.map(String), g = op.pred ? "(" + (op.pred.neg ? "!" : "") + op.pred.reg + ") " : "";
+    switch (op.opcode) {
+      case "load": return g + op.dst + " = " + op.array + "[" + op.index + "]";
+      case "store": return g + op.array + "[" + op.index + "] = " + a[0];
+      case "add": return g + op.dst + " = " + a[0] + " + " + a[1];
+      case "mul": return g + op.dst + " = " + a[0] + " · " + a[1];
+      case "cmp": return g + op.dst + " = " + a[0] + " > " + a[1];
+      case "br": return "br " + (op.neg ? "!" : "") + a[0] + " → " + op.target;
+      default: return g + op.id;
+    }
+  }
+  VL.register("regions", function (el, o) {
+    var C = core();
+    var variants = REGION_VARIANTS.map(function (v) { return v[0]; });
+    var st = { variant: variants.indexOf(o.variant) >= 0 ? o.variant : "blocks", hot: intOpt(o.hot, 90, 0, 100) };
+    st.run = intOpt(o.run, st.hot, 0, 100);
+    var f = frame(el, "조건 루프의 영역 스케줄", "val = x[i]; k = i + 1; if (val > 0) res = val·a; else res = val + b; y[i] = res · 예제 기계 + BR slot, EQ");
+    function set(k) { return function (v) { st[k] = v; render(); }; }
+    f.controls.appendChild(selectField("방식", REGION_VARIANTS, st.variant, set("variant")));
+    f.controls.appendChild(numField("컴파일 프로파일: B1 쪽 %", st.hot, 0, 100, set("hot")));
+    f.controls.appendChild(numField("실행 프로파일: B1 쪽 %", st.run, 0, 100, set("run")));
+    function codeTable(B, base) {
+      var rows = B.cycles.map(function (ops, c) {
+        var cells = REGION_COLS.map(function () { return []; });
+        ops.forEach(function (op) {
+          var i = REGION_COLS.indexOf(REGION_UNIT[op.opcode]);
+          if (i >= 0) cells[i].push(h("span", { class: "op " + (OPCLASS[op.opcode === "cmp" ? "add" : op.opcode] || "") }, regionOpText(op)));
+        });
+        return [String(base + c)].concat(cells.map(function (l) { return l.length ? { td: l } : ""; }));
+      });
+      return miniTable(["cycle"].concat(REGION_COLS), rows, "sched");
+    }
+    function render() {
+      clear(f.stats); clear(f.out); clear(f.note);
+      try {
+        var m = C.regionMachine(), cfg = C.condLoop({ hot: st.hot }), run = C.condLoop({ hot: st.run }), code, trace = null;
+        if (st.variant === "blocks") code = C.scheduleBlocks(cfg, m);
+        else if (st.variant === "superblock" || st.variant === "superblock-norename") {
+          trace = C.selectTraces(cfg).traces[0];
+          code = C.scheduleSuperblock(cfg, m, trace, { rename: st.variant === "superblock" });
+        } else if (st.variant === "ifconv") code = C.scheduleIfConverted(cfg, m, {});
+        else if (st.variant === "ifconv-write") code = C.scheduleIfConverted(cfg, m, { predRead: "write" });
+        else code = C.scheduleIfConverted(cfg, m, { promote: true });
+        var r = C.regionPaths(cfg, code, m, C.condLoopInputs(), { profileCfg: run });
+        r.paths.forEach(function (p) { f.stats.appendChild(stat(p.path.join("→"), p.cycles, "cycle")); });
+        f.stats.appendChild(stat("기대 cycle T̄", r.expected));
+        f.stats.appendChild(stat("연산 수", C.codeSize(code)));
+        if (trace) f.stats.appendChild(stat("trace", trace.join("→")));
+        var names = Object.keys(code.blocks), brStart = code.blocks.SB ? code.starts.SB : null;
+        names.forEach(function (b) {
+          var B = code.blocks[b], base = 0, head = b;
+          if (b === "SB") head = "superblock " + trace.join("·");
+          else if (brStart && b !== "SB") {
+            Object.keys(brStart).forEach(function (id) {
+              code.blocks.SB.cycles[brStart[id]].forEach(function (op) { if (op.opcode === "br" && op.target === b) base = brStart[id] + 1; });
+            });
+            head = "출구 블록 " + b + " (분기 다음 cycle부터)";
+          } else if (st.variant === "blocks") head = "블록 " + b + " (길이 " + B.length + ", 블록 안의 cycle)";
+          else head = "if-conversion한 본체";
+          f.out.appendChild(sub(head));
+          f.out.appendChild(h("div", { class: "vl-scroll" }, codeTable(B, base)));
+        });
+        f.out.appendChild(sub("경로별 실행 결과 (참조 실행과 비교)"));
+        f.out.appendChild(miniTable(["경로", "실행한 코드", "cycle", "y[i] 참조", "y[i] 실행", "판정"], r.paths.map(function (p) {
+          var bad = p.conflicts.map(function (c) { return "cycle " + c.cycle + "에 " + c.location + "로 두 결과(" + c.ops.join(", ") + ")"; });
+          return [p.path.join("→"), p.scheduledPath.join(" → "), String(p.cycles), String(p.reference.mem.y[0]),
+            p.observed.mem.y[0] === null ? "정의되지 않음" : String(p.observed.mem.y[0]), p.ok ? "같음" : "다름: " + (bad.join("; ") || "관찰 결과가 다름")];
+        })));
+        if (st.variant === "superblock-norename")
+          f.note.textContent = "분기 위로 올린 연산이 원래 목적지에 쓰면, 그 쓰기는 출구 블록의 시간축 위에 떨어집니다. 성질 8.4의 (S2)를 확인해 보십시오.";
+        else if (st.run !== st.hot)
+          f.note.textContent = "코드는 컴파일 프로파일로 만들고, 기대 cycle은 실행 프로파일의 분기 확률로 계산합니다.";
+      } catch (err) { f.out.appendChild(errorBox(err)); }
+    }
+    render();
+  });
+
   /* ============================================================ axpy */
   VL.register("axpy", function (el, o) {
     var C = core();
@@ -383,8 +467,12 @@
     var C = core();
     var KOPTS = [["axpy", "axpy"], ["axpy-shared", "axpy (x·y 같은 bank)"], ["axpy-mul3", "axpy (MUL 점유 3)"],
                  ["recurrence", "recurrence"], ["dot", "dot (s += x·y)"]];
+    // data-kernels="loops" switches to chapter 9's list (C.loopKernel); without it the list above is used.
+    var LOOPS = o.kernels === "loops";
+    if (LOOPS) KOPTS = C.loopKernelLabels;
     var st = {
-      kernel: C.KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy",
+      kernel: LOOPS ? (C.LOOP_KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy-alias")
+                    : (C.KERNELS.indexOf(o.kernel) >= 0 ? o.kernel : "axpy"),
       maxStages: intOpt(o.maxstages, 8, 1, 16), maxII: intOpt(o.maxii, 12, 1, 24),
       budget: intOpt(o.budget, 200000, 0, 10000000), iters: intOpt(o.iters, 6, 1, 16),
       contract: contractOpt(o.contract)
@@ -401,7 +489,7 @@
     function render() {
       clear(f.stats); clear(f.out); clear(f.note);
       try {
-        var K = C.moduloKernel(st.kernel), loop = K.loop, mach = K.machine;
+        var K = LOOPS ? C.loopKernel(st.kernel) : C.moduloKernel(st.kernel), loop = K.loop, mach = K.machine;
         var byId = {};
         loop.ops.forEach(function (op) { byId[op.id] = op; });
         var c = function (id, extra) { return chip(id, byId[id].opcode, extra); };
@@ -491,6 +579,93 @@
   });
 
   /* ============================================================ lifetimes */
+  /* ------------------------------------------------------------------ clusters (ch. 10) */
+  var CLUSTER_KERNELS = {
+    "dot": { label: "내적 (펼치지 않음)", unroll: 1, make: function (C) { return C.dotLoop(); },
+             presets: [["one", "모두 0"], ["loads", "load 나누기"]] },
+    "dot2": { label: "내적 2회 펼침, 누산기 하나", unroll: 2, make: function (C) { return C.dotUnrolled2(false); },
+              presets: [["one", "모두 0"], ["iter", "원소 하나씩"], ["loads", "load 나누기"]] },
+    "dot2split": { label: "내적 2회 펼침, 누산기 둘", unroll: 2, make: function (C) { return C.dotUnrolled2(true); },
+                   presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] },
+    "axpy2": { label: "AXPY 2회 펼침", unroll: 2, make: function (C) { return C.axpyUnrolled2(); },
+               presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] }
+  };
+  var CLUSTER_TRANSFER = [["copy", "이동 연산 (지연 1)"], ["path0", "경로로 읽기 (더하는 지연 0)"], ["path1", "경로로 읽기 (더하는 지연 1)"]];
+  function clusterPreset(loop, name) {
+    var k = {};
+    loop.ops.forEach(function (op) {
+      var primed = op.id.indexOf("'") >= 0;
+      k[op.id] = name === "iter" ? (primed ? 1 : 0) : name === "loads" ? (op.opcode === "load" && op.array === "y" ? 1 : 0) : 0;
+    });
+    return k;
+  }
+  VL.register("clusters", function (el, o) {
+    var C = core();
+    var st = { kernel: has(CLUSTER_KERNELS, o.kernel) ? o.kernel : "dot",
+               transfer: o.transfer === "path0" || o.transfer === "path1" ? o.transfer : "copy" };
+    st.kappa = clusterPreset(CLUSTER_KERNELS[st.kernel].make(C), o.assign || "one");
+    var f = frame(el, "클러스터 배정", "연산을 클러스터 0·1에 두고 II와 이동 수를 본다");
+    var opsBox = h("div", { class: "w-controls" }), presetBox = h("div", { class: "w-controls" });
+    function rebuildControls() {
+      clear(f.controls); clear(opsBox); clear(presetBox);
+      f.controls.appendChild(selectField("loop", Object.keys(CLUSTER_KERNELS).map(function (k) { return [k, CLUSTER_KERNELS[k].label]; }),
+        st.kernel, function (v) { st.kernel = v; st.kappa = clusterPreset(CLUSTER_KERNELS[v].make(C), "one"); rebuildControls(); render(); }));
+      f.controls.appendChild(selectField("전달 방식", CLUSTER_TRANSFER, st.transfer, function (v) { st.transfer = v; render(); }));
+      var loop = CLUSTER_KERNELS[st.kernel].make(C);
+      loop.ops.forEach(function (op) {
+        opsBox.appendChild(selectField(op.id, [["0", "0"], ["1", "1"]], String(st.kappa[op.id]), function (v) {
+          st.kappa[op.id] = parseInt(v, 10); render();
+        }));
+      });
+      presetBox.appendChild(h("span", { class: "vl-radio-label" }, "배정 예"));
+      CLUSTER_KERNELS[st.kernel].presets.forEach(function (p) {
+        presetBox.appendChild(button(p[1], function () { st.kappa = clusterPreset(loop, p[0]); rebuildControls(); render(); }));
+      });
+      f.controls.appendChild(opsBox);
+      f.controls.appendChild(presetBox);
+    }
+    function render() {
+      clear(f.stats); clear(f.out); clear(f.note);
+      try {
+        var K = CLUSTER_KERNELS[st.kernel], loop = K.make(C);
+        var mach = C.clusterMachine({ pathLat: st.transfer === "path1" ? 1 : 0 });
+        var a = C.assignLoop(loop, mach, st.kappa, { transfer: st.transfer === "copy" ? "copy" : "path" });
+        var r = C.clusterModulo(a);
+        f.stats.appendChild(stat("이동", a.copies ? a.copies + " (copy)" : a.paths ? a.paths + " (경로 읽기)" : "0"));
+        f.stats.appendChild(stat("ResMII", r.resMII));
+        f.stats.appendChild(stat("RecMII", r.recMII));
+        f.stats.appendChild(stat("II", r.ii == null ? "—" : r.ii));
+        f.stats.appendChild(stat("원소당 cycle", r.ii == null ? "—" : String(r.ii / K.unroll)));
+        if (r.status !== "found") f.stats.appendChild(h("span", { class: "msg-bad" }, r.status));
+        if (r.operands.length) f.out.appendChild(h("p", { class: "msg-bad" },
+          "피연산자 위치 (P) 위반이라 어떤 II로도 합법 스케줄이 없습니다: " + r.operands.join("; ")));
+        f.out.appendChild(sub("배정된 그래프의 edge ⟨지연, 거리⟩"));
+        f.out.appendChild(h("p", { class: "vl-edges" }, a.loop.edges.map(function (e, i) {
+          return [i ? ", " : "", e.src + "→" + e.dst + " ⟨" + e.latency + ", " + (e.distance || 0) + "⟩" + (e.via ? " (" + (e.via === "copy" ? "copy" : "경로") + ")" : "")];
+        })));
+        f.out.appendChild(sub("자원 수요 (반복 하나): ResMII = 자원별 ⌈수요/용량⌉의 최댓값"));
+        var tie = r.demand.every(function (d) { return d.bound === r.resMII; });
+        f.out.appendChild(miniTable(["자원", "수요", "용량", "⌈수요/용량⌉"], r.demand.map(function (d) {
+          return { cls: d.bound === r.resMII && !tie ? "vl-hot" : null,
+                   cells: [d.resource, String(d.demand), String(d.capacity), String(d.bound)] };
+        })));
+        if (r.starts) {
+          f.out.appendChild(sub("modulo 스케줄 s(v)"));
+          f.out.appendChild(miniTable(["연산", "클러스터", "s(v)", "행 s(v) mod II"], a.loop.ops.map(function (op) {
+            return [chip(op.id, op.base), op.base === "copy" ? op.from + " → " + op.cluster : String(op.cluster),
+                    String(r.starts[op.id]), String(r.starts[op.id] % r.ii)];
+          })));
+          var bad = C.clusterLegal(a, r.starts, r.ii);
+          f.out.appendChild(h("p", { class: bad.length ? "msg-bad" : "msg-ok" },
+            bad.length ? "합법성 위반: " + bad.join("; ") : "검사: (D_II), (R_II), 피연산자 위치 모두 통과"));
+        }
+        f.note.textContent = "공유 자원은 issue(8)와 bank0·bank1(포트 1)입니다. 유닛은 클러스터마다 LD·MUL·ADD·ST 하나씩이고, 경로 X0>1·X1>0(본문의 x0→1, x1→0)은 cycle당 하나를 옮깁니다. 경로 읽기는 연산 하나가 피연산자 하나만 받습니다. 프라임은 Lx'처럼 적습니다.";
+      } catch (err) { f.out.appendChild(errorBox(err)); }
+    }
+    rebuildControls();
+    render();
+  });
+
   VL.register("lifetimes", function (el, o) {
     var C = core();
     var st = { n: intOpt(o.n, 8, 1, 24), contract: contractOpt(o.contract), regs: intOpt(o.regs, 9, 0, 64) };
@@ -655,5 +830,22 @@
       } catch (err) { results.appendChild(errorBox(err)); }
     }
     build();
+  });
+  VL.register("isa", function (el) {
+    var C = core(), controls = h("div", { class: "w-controls" });
+    var count = h("input", { type: "number", min: 0, max: 64, value: 8 });
+    var latency = h("select", null, h("option", { value: 3 }, "MUL(곱셈) 지연 3"), h("option", { value: 4 }, "MUL(곱셈) 지연 4"));
+    var out = h("div", { class: "w-out", "aria-live": "polite" });
+    controls.appendChild(h("label", null, "반복 수 N ", count));
+    controls.appendChild(h("label", null, "실행 기계 ", latency)); el.appendChild(controls); el.appendChild(out);
+    function render() {
+      var n = Number(count.value);
+      if (count.value.trim() === "" || !Number.isInteger(n) || n < 0 || n > 64) { out.textContent = "N은 0부터 64까지의 정수로 넣으세요."; return; }
+      var basic = C.isaCosts(n, false), ext = C.isaCosts(n, true), old = C.generationReplay(n, Number(latency.value), false), fresh = C.generationReplay(n, Number(latency.value), true);
+      out.replaceChildren(h("p", null, "지연 3의 의존·자원 모델: 기본형 II ", basic.ii, " / T(N) ", basic.cycles, ", 확장형 II ", ext.ii, " / T(N) ", ext.cycles),
+        h("p", null, "선택한 실행 기계에서 기존 확장형 시간표: ", old.same ? "계획한 값을 읽음" : "기록 전 읽기 거부", "; 다시 배치한 시간표: T(N) ", fresh.cycles, ", ", fresh.same ? "계획한 값을 읽음" : "거부"),
+        h("p", { class: "w-note" }, "루프 설정·분기의 실제 위치·종료 코드는 실행하지 않습니다. 값 재생은 반복별로 분리한 레지스터에서 확인하며, 물리 레지스터 할당은 별도 검사입니다."));
+    }
+    count.addEventListener("input", render); latency.addEventListener("change", render); render();
   });
 })();
