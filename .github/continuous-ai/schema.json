@@ -16,7 +16,7 @@
         "properties": {
           "title": {"type": "string", "minLength": 1, "maxLength": 200},
           "url": {"type": "string", "minLength": 1, "maxLength": 1000},
-          "publication_date": {"type": "string", "maxLength": 10},
+          "publication_date": {"type": "string", "maxLength": 10, "pattern": "^(?:[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?)?$", "description": "Known publication precision: YYYY, YYYY-MM, YYYY-MM-DD, or empty when unknown. Never invent a month or day."},
           "checked_date": {"type": "string", "maxLength": 10},
           "evidence": {"type": "string", "enum": ["primary-source-checked", "paper-reported", "source-inspected", "proposal", "unverified"]},
           "claim": {"type": "string", "minLength": 1, "maxLength": 500}

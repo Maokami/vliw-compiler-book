@@ -26,7 +26,8 @@ You cannot run tests; never report that you did. Human review is required.
 Find at most six relevant primary sources for the explicit task, favoring recent
 papers and official implementation/documentation. Check original sources on the
 web. Record publication date separately from today's checked date; an unknown
-publication date is the empty string. For implementation claims use a fixed commit
+publication date is the empty string. Use YYYY, YYYY-MM, or YYYY-MM-DD according
+to the precision actually known; never invent a missing month or day. For implementation claims use a fixed commit
 URL and function when available. Distinguish preprint from accepted/published work,
 author-reported measurements from independent reproduction, and proposed textbook
 changes from established facts. Explain fit or mismatch with the current book,

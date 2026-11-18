@@ -118,6 +118,24 @@ class ProposalPolicy(unittest.TestCase):
             with self.assertRaises(ValueError):
                 ai.validate_result(invalid, REQUEST)
 
+    def test_publication_dates_preserve_known_precision(self):
+        output = result()
+        source = {'title': 'Primary source', 'url': 'https://example.org/paper',
+                  'publication_date': '2026-08', 'checked_date': REQUEST['checked_date'],
+                  'evidence': 'unverified', 'claim': 'Publication month is known; day is unknown.'}
+        output['sources'] = [source]
+        for date in ['', '2026', '2026-08', '2024-02-29', '2026-08-01']:
+            with self.subTest(date=date):
+                source['publication_date'] = date
+                checked = ai.validate_result(output, REQUEST)
+                self.assertEqual(checked['sources'][0]['publication_date'], date)
+        for date in ['0000', '0000-08', '2026-00', '2026-13', '2026-2',
+                     '2026-02-29', '2026-08-32', '2026-08-00', '2026/08', 'unknown']:
+            with self.subTest(date=date):
+                source['publication_date'] = date
+                with self.assertRaises(ValueError):
+                    ai.validate_result(output, REQUEST)
+
     def test_hostile_chapter_paths_rejected(self):
         env = {'MODE': 'edit', 'BASE_SHA': BASE, 'TASK': 'Clarify prose'}
         for path in ['../course/ch01-ilp.html', 'course/../package.json', '.github/workflows/check.yml',
