@@ -1,17 +1,17 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "1e241a6609843bef14fe87ffca0cf94c1e1a84aed973110989caaaac000e88bb",
-    "summary": "예제 1.1의 결론을 이 예제의 조건(반복마다 네 유닛을 하나씩 쓰고 반복 사이 의존이 없는 경우)으로 한정했다. 1.3절의 분류 설명을 두 문단으로 나누었다.",
+    "content_hash": "d394446ac5f26db1c8dcd2a84fa1fd4356a07cc1a9f2e74172f0869422edb5eb",
+    "summary": "병렬성 판단의 핵심을 먼저 설명하고 레지스터 비교 설명을 간결하게 고쳤다. 분류 배경·비교기 계산·TPU 명령어·Itanium 사례를 선택 읽기로 정리했다.",
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "955561816461c54a5ad876abb976e4adea5eecb83e782419b57742a5f1797238",
-    "summary": "읽기 우선 곁가지의 '완료된 결과'를 '기록되는 결과'로 고쳐 정의 2.2와 맞추었다. 실습 2.1에 설정을 되돌리는 순서를 넣어 표 2.2가 그대로 재현되게 했다. LLVM의 AcquireAtCycles·ReleaseAtCycles가 점유 구간을 정하는 방식과 Hexagon slot 정보가 있는 파일을 보충했다.",
+    "content_hash": "9359fde94e285db6adc6bb7d6cf2e394d794f24529d2f0064747757480c0652a",
+    "summary": "곱셈 실행 예로 발행·기록은 사건이고 지연은 시간 간격임을 설명했다. 소스(src)·목적지(dst) 레지스터를 소개하고 실제 기록과 보장된 읽기 시점을 구별했다. 구현 세부와 하한 달성 범위를 선택 읽기로 분리했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "431b983c98cdf857bdfc50d4d4b6dba4e9daa5d52b6b14b954635bcc733eaa68",
-    "summary": "정밀한 예외를 안내하는 Hennessy·Patterson의 부록 번호를 C로 바로잡았다.",
+    "content_hash": "badd74a0685bc46d30519e63fd9db7785cc2e9ca25ae2502a806b96d4ce087b7",
+    "summary": "인터록·stall·EQ/LEQ의 관계를 앞에서 설명하고 HPL-PD를 첫 등장에 소개했다. 소스·목적지 용어와 단일 대입의 의미를 명확히 하고, 인코딩·기계별 비교·참고 자료를 선택 읽기로 묶었다. 계약 점검표를 간결하게 다듬었다.",
     "feedback": []
   },
   "ch04-deps.html": {
