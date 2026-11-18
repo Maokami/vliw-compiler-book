@@ -48,8 +48,8 @@
     "hexagon-v73-prm": { type: "spec", authors: "Qualcomm Technologies",
       title: "Qualcomm Hexagon V73 Programmer’s Reference Manual", venue: "80-N2040-53 Rev. AB", year: 2024,
       url: "https://docs.qualcomm.com/doc/80-N2040-53/80-N2040-53_REV_AB_Qualcomm_Hexagon_V73_Programmers_Reference_Manual.pdf",
-      note: "§1.2.3: 파이프라인 hazard의 하드웨어 처리. §3.3: packet 실행·자원·의존 제약.",
-      checked: "2026-11-13 표지(2024-01-29)와 §1.2.3 원문 확인" },
+      note: "§1.2.3: 파이프라인 hazard의 하드웨어 처리. §3.3: packet 실행·자원·의존 제약. §8.2: hardware loop의 설정·계수·endloop.",
+      checked: "2026-11-13 표지(2024-01-29)와 §1.2.3 원문 확인. 2026-11-18 Rev. AB §8.2 Table 8-1 대조" },
     /* ---------- textbooks ---------- */
     "fisher2005": { type: "textbook", authors: "Joseph A. Fisher, Paolo Faraboschi, Cliff Young",
       title: "Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools", venue: "Morgan Kaufmann", year: 2005,

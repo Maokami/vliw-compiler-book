@@ -1003,5 +1003,30 @@ test("ch10 numbers the review found unpinned: table 10.2 all-on-0 demands; exerc
   assert.strictEqual(clusterRun(C.dotUnrolled2(false), DOT_SPLIT2, null, C.clusterMachine({ copyLat: 2 })).r.resMII, 2);
 });
 
+test("ch11 ISA selection preserves the appendix dependence/resource schedules and width 4", function () {
+  [1, 8, 100].forEach(function (n) {
+    var a = C.isaCosts(n, false), b = C.isaCosts(n, true);
+    assert.deepStrictEqual([a.operations, a.resMII, a.recMII, a.ii, a.cycles], [8, 4, 1, 4, 4*n+3]);
+    assert.deepStrictEqual([b.operations, b.resMII, b.recMII, b.ii, b.cycles], [4, 1, 1, 1, n+6]);
+    assert.deepStrictEqual(a.errors, []); assert.deepStrictEqual(b.errors, []);
+    assert.strictEqual(a.demands.find(function (d) { return d.resource === "issue"; }).capacity, 4);
+  });
+  assert.strictEqual(C.isaCosts(0, false).cycles, 0); assert.strictEqual(C.isaCosts(0, true).cycles, 0);
+});
+test("ch11 branch delay and hardware-loop zero-trip boundaries", function () {
+  assert.deepStrictEqual(C.delayedBranchTrace(1), [{cycle:0,event:"BR"},{cycle:1,event:"target"}]);
+  assert.deepStrictEqual(C.delayedBranchTrace(3).map(function (v) {return v.event;}), ["BR","delay slot","delay slot","target"]);
+  assert.deepStrictEqual(C.hardwareLoopTrace(0), []); assert.deepStrictEqual(C.hardwareLoopTrace(3), [3,2,1]);
+  assert.throws(function () { C.delayedBranchTrace(0); }); assert.throws(function () { C.hardwareLoopTrace(-1); });
+});
+test("ch11 a slower exposed MUL invalidates the old time table; rescheduling restores every read", function () {
+  for (var n=1; n<=16; n++) {
+    var old=C.generationReplay(n,3,false), bad=C.generationReplay(n,4,false), fixed=C.generationReplay(n,4,true);
+    assert.strictEqual(old.same,true); assert.strictEqual(old.cycles,n+6);
+    assert.strictEqual(bad.same,false); assert.strictEqual(bad.errors.length,n);
+    assert.strictEqual(fixed.same,true); assert.strictEqual(fixed.cycles,n+7);
+  }
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

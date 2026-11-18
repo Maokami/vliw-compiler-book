@@ -172,6 +172,16 @@
    "9장 · 장 노트"
   ],
   [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
+  ],
+  [
    "ch15-sota.html",
    "plan",
    "15장 · 15.5두 주 읽기 계획"
@@ -283,6 +293,11 @@
    "1장 · 장 노트"
   ],
   [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
+  ],
+  [
    "ch15-sota.html",
    "map",
    "15장 · 15.2층별 구현 지도"
@@ -353,6 +368,16 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "ti-spru732": [
@@ -370,6 +395,21 @@
    "ch06-modulo.html",
    "notes",
    "6장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "dot",
+   "10장 · 10.3내적의 세 배정"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "hexagon-v73-prm": [
@@ -387,6 +427,11 @@
    "ch03-contract.html",
    "implementations",
    "3장 · 3.6실제 구현: 네 가지 계약"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
   ]
  ],
  "ti-sprui04": [
@@ -414,6 +459,11 @@
    "ch06-modulo.html",
    "notes",
    "6장 · 장 노트"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
   ]
  ],
  "llvm-snapshot": [
@@ -491,6 +541,11 @@
    "ch09-loops.html",
    "implementations",
    "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch11-isa.html",
+   "implementations",
+   "11장 · 11.6실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다"
   ],
   [
    "ch15-sota.html",
@@ -604,6 +659,11 @@
    "ch08-regions.html",
    "notes",
    "8장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "hennessy2017": [
@@ -872,6 +932,11 @@
    "ch08-regions.html",
    "notes",
    "8장 · 장 노트"
+  ],
+  [
+   "ch11-isa.html",
+   "branch",
+   "11장 · 11.2분기는 결과를 어디에 기록하는가"
   ],
   [
    "ch13-async.html",
@@ -1220,6 +1285,11 @@
    "ch09-loops.html",
    "implementations",
    "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
+  ],
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
   ],
   [
    "ch15-sota.html",
@@ -1773,6 +1843,11 @@
    "ch08-regions.html",
    "notes",
    "8장 · 장 노트"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
   ]
  ],
  "ozer1998": [
@@ -1780,6 +1855,16 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "nystrom1998": [
@@ -1787,6 +1872,16 @@
    "ch07-registers.html",
    "clusters",
    "7장 · 7.5분리된 레지스터 파일과 값의 이동"
+  ],
+  [
+   "ch10-clusters.html",
+   "assign",
+   "10장 · 10.4배정 알고리즘"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "unison2019": [
@@ -1952,6 +2047,25 @@
    "ch09-loops.html",
    "notes",
    "9장 · 장 노트"
+  ]
+ ],
+ "vex-manual": [
+  [
+   "ch10-clusters.html",
+   "implementations",
+   "10장 · 10.5실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX"
+  ],
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
+  ]
+ ],
+ "ti-cluster-linear": [
+  [
+   "ch10-clusters.html",
+   "notes",
+   "10장 · 장 노트"
   ]
  ],
  "smith1982": [

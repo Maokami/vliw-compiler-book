@@ -30,7 +30,7 @@
 
       <h2 id="flow">책의 흐름</h2>
       <figure class="diagram wide">
-        <svg viewBox="0 0 980 190" role="img" aria-label="기계 모델에서 의존성 그래프, 스케줄링, 저장 공간, 가속기, 검증으로 이어지는 책의 흐름">
+        <svg viewBox="0 0 980 230" role="img" aria-label="기계 모델·의존·스케줄·저장 공간 뒤에 일반 VLIW 확장과 가속기, 검증을 잇는 책의 흐름">
           <defs><marker id="cs-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink-2)"/></marker></defs>
           <g font-size="13">
             <rect class="box" x="10" y="20" width="140" height="62" rx="8"/><text x="80" y="45" text-anchor="middle" font-weight="700">기계 모델</text><text x="80" y="66" text-anchor="middle" class="muted" font-size="12">ℓ, ρ, c · 1–3장</text>
@@ -50,7 +50,7 @@
             <text x="907" y="118" text-anchor="middle">맞는가, 좋은가</text>
           </g>
           <text x="490" y="176" text-anchor="middle" font-size="12.5" class="muted">같은 원리가 한 층 위에서 반복된다: 유닛 → 엔진, 레지스터 → 버퍼, 명령어 → 타일 작업, cycle → 블록 시작 T_B</text>
-        </svg>
+        <rect class="box" x="250" y="176" width="470" height="40" rx="6"/><text x="485" y="202" text-anchor="middle" font-size="14" fill="currentColor">일반 VLIW 확장 · 분기·루프 변환·클러스터·ISA · 8–11장</text></svg>
         <figcaption>그림 S.1 책의 흐름. 앞 칸의 결과가 뒤 칸의 입력이 된다.</figcaption>
       </figure>
 
@@ -110,6 +110,8 @@ MVE 배수 = max_v ⌈λ(v) / II⌉</div></div>
           <ul><li>데이터 준비 edge: L(k) → T(k) → V(k) → S(k).</li><li>버퍼 재사용 edge: T(k) → L(k+B), S(k) → T(k+B). 빠지면 값을 덮어쓴다.</li></ul></div>
       </div>
 
+      <h2 id="general-vliw">일반 VLIW 확장 · 8–11장</h2>
+      <div class="cs-grid cs-wide"><div class="cs-card"><h3>분기·루프 변환</h3><ul><li>코드 이동은 경로별 부작용까지 보존한다(8장).</li><li>버전 조건·투기 검사·펼친 반복 순서가 의존을 보존해야 한다(9장).</li></ul></div><div class="cs-card"><h3>클러스터·ISA</h3><ul><li>피연산자 위치와 이동을 그래프·자원에 포함한다(10장).</li><li>분기 지연 − 1 = 지연 슬롯 수. hardware loop와 kernel-only는 구분한다(11장).</li><li>인코딩·데이터 지연·자원 계약은 별도로 확인한다.</li></ul></div></div>
       <h2 id="async">가변 지연과 진행성</h2>
       <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>정적 블록 + 완료 flag <a href="ch13-async.html">13장</a></h3>

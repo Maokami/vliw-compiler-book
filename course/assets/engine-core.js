@@ -2058,7 +2058,59 @@
   }
 
   /* ------------------------------------------------------------------ exports */
+  /* Chapter 11: ISA costs of the same AXPY. Resource/dependence schedules do not
+   * encode a real control-flow loop; branch placement and exits are checked separately. */
+  function isaKernel(extended) {
+    var l = axpyLoop(), m = regionMachine();
+    m.issueWidth = 4;
+    if (extended) {
+      l.edges.push(edge("L", "L", 1, 1), edge("S", "S", 1, 1));
+      return { loop: l, machine: m, starts: { L: 0, M: 2, A: 5, S: 6 }, ii: 1 };
+    }
+    ["PX", "PY", "C"].forEach(function (id) { l.ops.push({ id: id, opcode: "add" }); });
+    l.ops.push({ id: "B", opcode: "br" });
+    l.edges = l.edges.concat([edge("PX", "PX", 1, 1), edge("PY", "PY", 1, 1),
+      edge("PX", "L", 1, 1), edge("PY", "S", 1, 1), edge("L", "PX", 0),
+      edge("S", "PY", 0), edge("C", "C", 1, 1), edge("C", "B", 1), edge("B", "C", 0, 1)]);
+    return { loop: l, machine: m, starts: { L: 0, PX: 0, M: 2, C: 3, B: 4, A: 5, S: 6, PY: 6 }, ii: 4 };
+  }
+  function isaCosts(n, extended) {
+    if (!isInt(n) || n < 0) fail("iteration count must be a nonnegative integer");
+    var k = isaKernel(extended), len = 0;
+    k.loop.ops.forEach(function (v) { len = Math.max(len, k.starts[v.id] + extent(k.machine.specs[v.opcode])); });
+    var demands = resMII(k.loop, k.machine);
+    return { operations: k.loop.ops.length, demands: demands, resMII: Math.max.apply(null, demands.map(function (d) { return d.bound; })), recMII: recurrenceBound(k.loop),
+      ii: k.ii, cycles: n === 0 ? 0 : (n - 1) * k.ii + len, len: len,
+      errors: validateModulo(k.loop, k.machine, k.starts, k.ii) };
+  }
+  function delayedBranchTrace(latency) {
+    if (!isInt(latency) || latency < 1) fail("branch latency must be a positive integer");
+    // A taken branch at cycle 0. Every delay-slot instruction executes regardless of its outcome.
+    var trace = [{ cycle: 0, event: "BR" }];
+    for (var t = 1; t < latency; t++) trace.push({ cycle: t, event: "delay slot" });
+    trace.push({ cycle: latency, event: "target" });
+    return trace;
+  }
+  function hardwareLoopTrace(n) {
+    if (!isInt(n) || n < 0) fail("iteration count must be a nonnegative integer");
+    // The caller's zero-trip guard is part of this model, not an ISA-wide assumption.
+    var trace = [], lc = n;
+    while (lc > 0) { trace.push(lc); lc--; }
+    return trace;
+  }
+  function generationReplay(n, mulLatency, reschedule) {
+    if (!isInt(n) || n < 0 || !isInt(mulLatency) || mulLatency < 1) fail("invalid generation parameters");
+    var m = tinyMachine({ mulLat: mulLatency }), l = axpyLoop();
+    var a = reschedule ? 2 + mulLatency : 5;
+    var starts = { L: 0, M: 2, A: a, S: a + 1 };
+    var run = axpyTimed(m, { n: n, ii: 1, starts: starts, loop: l }, axpyMemory(n, n + 2));
+    var expected = axpyReference(n, n + 2);
+    return { starts: starts, cycles: n === 0 ? 0 : run.cycles, errors: run.errors,
+      same: run.errors.length === 0 && run.mem.every(function (v, i) { return Object.is(v, expected[i]); }) };
+  }
+
   return {
+    isaKernel: isaKernel, isaCosts: isaCosts, delayedBranchTrace: delayedBranchTrace, hardwareLoopTrace: hardwareLoopTrace, generationReplay: generationReplay,
     // model
     extent: extent, tinyMachine: tinyMachine, reservations: reservations, capacity: capacity,
     axpy: axpy, greedyTrap: greedyTrap, dependencies: dependencies,

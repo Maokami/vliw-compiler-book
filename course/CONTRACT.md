@@ -75,8 +75,8 @@
 | 타일 6개, DMA 분리·버퍼 1 | 70 |
 | 타일 6개, DMA 분리·버퍼 3 | 45 |
 | 버퍼 재사용 의존 제거 | T0의 읽기와 L2의 쓰기가 x0에서 겹침 |
-| 정적 계획, 표 9.1의 지연 표본 | L0 완료 9, T0 시작 4로 완료 순서 위반 |
-| 완료 토큰 실행, 표 9.1의 지연 표본(이전 판의 seed 7 기록) | 64. 위젯의 표 9.1 고정 표본(`data-sample="table9-1"`)으로 재현된다. 위젯 난수 모드의 seed 7은 58 |
+| 정적 계획, 표 13.1의 지연 표본 | L0 완료 9, T0 시작 4로 완료 순서 위반 |
+| 완료 토큰 실행, 표 13.1의 지연 표본(이전 판의 seed 7 기록) | 64. 위젯의 표 13.1 고정 표본(`data-sample="table9-1"`)으로 재현된다. 위젯 난수 모드의 seed 7은 58 |
 | admission 큐 깊이 1 | cycle 0 교착 (A0 waits B0; producer blocked at A1) |
 | admission 큐 깊이 2 | 3에 완료 |
 | admission 큐 깊이 1, producer-first | 순서 B0,A0,A1 → 3에 완료 |
@@ -114,16 +114,20 @@
 | 10장 알고리즘 10.1(`greedyAssign`) | 비용 (max(ResMII, RecMII), 이동 수, 클러스터 번호) 사전순. 펼치지 않은 내적, 순서 Lx, Ly, M, A: 후보 (하한, 이동) Lx (1,0)/(1,0), Ly (2,0)/(1,0), M (1,1)/(1,1), A (1,1)/(1,2) → load 나누기. 누산기 하나·두 번 펼침, 순서 A′, A, M′, M, Ly′, Lx′, Ly, Lx: A의 후보 클러스터 0 (ResMII 2, RecMII 2), 1 (ResMII 1, RecMII 4) → 0. 결과 Lx·Ly만 1, 이동 cp(Lx)·cp(Ly), II 2. 단계별 고른 비용 1, 2, 2, 2, 2, 2, 2, 2. 비용을 ResMII만으로 두면 A를 1에 두고 II 4. AXPY 두 번 펼침, 프로그램 순서: 모두 클러스터 0, II 2. (P)를 어기는 후보는 비용 ∞. 표 10.7(예제 10.4 단계별 (ResMII, RecMII, 이동), 클러스터 0 / 1): A′ (1,0,0)/(1,0,0)→0, A (2,2,0)/(1,4,2)→0, M′·M·Ly′·Lx′ (2,2,0)/(2,2,1)→0, Ly (3,2,0)/(2,2,1)→1, Lx (3,2,1)/(2,2,2)→1. 같은 순서를 경로 방식으로: Lx를 1에 두는 후보는 M의 경로 읽기 2 > m_x 1이라 ∞, 결과 Lx만 0으로 바뀌어 ResMII 3, RecMII 2, II 3 |
 | 10장 하한이 달성되지 않는 루프(10.2절 끝) | 덧셈 A1, A2와 곱셈 M, edge A1→M ⟨1,0⟩, M→A1 ⟨3,1⟩, M→A2 ⟨3,0⟩, A2→M ⟨1,1⟩. 모두 클러스터 0: ResMII 2, RecMII 4, II 5. 여덟 배정 가운데 가장 좋은 II 5(섞은 배정은 RecMII 6). 합친 기계 ResMII 1, RecMII 4, II 4. 알고리즘 10.1(프로그램 순서)은 모두 0, 마지막 비용 4 |
 | 10장 탐색과 (P)의 경계(시험만) | `clusterModulo`는 dot·dot2·dot2split·axpy2의 (P)를 지키는 모든 배정(이동, 경로 0, 경로 1: 1,788개)에서 II = MII를 찾는다(고치기 전 dot2·dot2split·axpy2의 이동 방식 256개 가운데 154·122·158개가 탐색 예산 소진). 검토자 무작위 루프(seed 7·11·23·99 × 600)에서 (P)를 지키는 배정은 모두 II를 얻고 모두 합법. `perOp` 2·경로 용량 1에서 Lx·Ly를 1, M을 0에 두고 경로로 읽으면 (P) 위반. `perOp` 0에서 이동 방식 load 나누기 II 1. 실습 10.1 위젯의 dot2 모두 0에서 M만 1: ResMII 4, RecMII 2, II 4. 실습 10.1: 누산값 이동에서 A′만 0으로 옮기면 이동 cp(M′) 하나, ResMII 2, RecMII 2, II 2 |
+| 11장 ISA 선택: N ≥ 1, 설정·제어 흐름 추가 비용 제외 | 기본형 연산 8·ADD 수요 4·ResMII 4·RecMII 1, II 4, len 7, T(N)=4N+3. 확장형 연산 4·ADD 수요 1·ResMII 1·RecMII 1, II 1, len 7, T(N)=N+6. N=8은35/14, N=100은403/106. 발행 폭은4 |
+| 11장 세대 교체 재생 | MUL 지연3의 s={L0,M2,A5,S6}는 지연4에서 A가 기록 전 읽기를 하므로 거부. s={L0,M2,A6,S7}, II1로 재배치하면 len8, T(8)=15, T(100)=107. N=0은 본체 비용0. 실제 PC·예외·물리 레지스터 할당은 재생하지 않음 |
+| 11장 분기·hardware loop 경계 | 분기지연1/3의 delay slot수0/2. LC를3으로 진입하면 본체끝의 계수열3,2,1. N=0은 별도 진입검사로 본체를0회 실행 |
 
 검사 범위와 추가 예제:
 
-- 작업 **실행 구간의 겹침**만 보면 값의 수명을 놓친다. L0[0,4) x0 쓰기, L1[4,8) x0 덮어쓰기, T0[8,14) x0 읽기 타임라인은 구간 겹침 검사를 통과하지만, 값 수명 검사와 수치 실행에서 거부된다(10장).
+- 작업 **실행 구간의 겹침**만 보면 값의 수명을 놓친다. L0[0,4) x0 쓰기, L1[4,8) x0 덮어쓰기, T0[8,14) x0 읽기 타임라인은 구간 겹침 검사를 통과하지만, 값 수명 검사와 수치 실행에서 거부된다(14장).
 - 발행 계약은 목적지를 issue부터 확보하므로 AXPY에서 9개다. LEQ 계약은 발행 다음 cycle부터라 6개, EQ 의미론 + 같은 cycle write-before-read + 동일 목적지 pending write 허용이면 중간값 3개다. 특정 하드웨어의 실제 요구량으로 옮기면 안 된다.
 - shared DMA에서 S0를 L2보다 먼저 보내려고 DMA를 일부러 비우면 L2 [15,19), S0 [12,15), T2 시작 19, 전체 51 cycle로 49보다 나쁘다.
-- **49는 8장의 task graph에서 최적이다.** B=2의 k mod 2 배정, 고정 duration, 본문의 reuse edge를 전제한다. τ=마지막으로 시작하는 tensor T_j의 시작. (1) j≤3이면 T_{j+2}가 S_j→V_j→T_j를 기다려 τ 뒤에 시작 → j∈{4,5}. (2) τ 전에 load 6개(24)와 S0..S3(12, reuse edge S_i→T_{i+2})가 끝나야 함 → DMA 일 36. (3) [0,10)에는 L0·L1만 가능(L2·L3는 T0/T1 완료 ≥10, store는 ≥12) → DMA 유휴 ≥2. 따라서 τ≥38, makespan ≥ τ+6+2+3 = 49. 이전 판의 924개 DMA interleaving 전수 계산 기록에서도 최소 49였다. 버퍼 배정·reuse edge·duration이 바뀌면 다시 따져야 한다. 이 하한 증명은 DMA의 작업량을 세므로 비선점성을 요구하지 않는다. "15+5×7=50"은 하한이 아니다.
+- **49는 12장의 task graph에서 최적이다.** B=2의 k mod 2 배정, 고정 duration, 본문의 reuse edge를 전제한다. τ=마지막으로 시작하는 tensor T_j의 시작. (1) j≤3이면 T_{j+2}가 S_j→V_j→T_j를 기다려 τ 뒤에 시작 → j∈{4,5}. (2) τ 전에 load 6개(24)와 S0..S3(12, reuse edge S_i→T_{i+2})가 끝나야 함 → DMA 일 36. (3) [0,10)에는 L0·L1만 가능(L2·L3는 T0/T1 완료 ≥10, store는 ≥12) → DMA 유휴 ≥2. 따라서 τ≥38, makespan ≥ τ+6+2+3 = 49. 이전 판의 924개 DMA interleaving 전수 계산 기록에서도 최소 49였다. 버퍼 배정·reuse edge·duration이 바뀌면 다시 따져야 한다. 이 하한 증명은 DMA의 작업량을 세므로 비선점성을 요구하지 않는다. "15+5×7=50"은 하한이 아니다.
 - 위젯(JS): tiles shared+`store 우선` = 49(소스 순서와 동일 — L·S가 동시에 준비된 순간이 없음; 51은 DMA를 일부러 비우는 delay schedule). static+jitter seed 7 첫 위반 `L1->T1 done=15, start=10`, tokens+jitter seed 7 = 58. blockflag 기본값: flag 48 cycle·stall 12·위반 0, 정적 계획 위반 4건(블록 2–5). queues pipeline preset: 그대로 depth 1·2 deadlock@3, depth 3 completed 7; producer-first depth 1 completed 6.
 - core 위젯: modulo axpy MaxLive/MVE = 9/4(issue부터), 3/1(commit부터). dot: ResMII 2, RecMII 1, II 2, s={Lx0,Ly1,M3,A6}, MaxLive/MVE 7/2(leq), 3/1(eq). greedy exact: horizon 6 불가능(4 nodes), 7 발견(27 nodes). encoding demo: 압축 없음 20, op 7, nop 13, wait-N 13, mask 11, stop bit 8(+8 bit), template 8. modulo 컨트롤 라벨: kernel, stage 상한, II 상한, 탐색 예산, 펼칠 반복, 수명 계약.
 - modulo 탐색창 제한은 사용자 제약(stage 상한)과 탐색 제한을 구분해 보고한다. 스케줄의 합법성과 prologue/kernel/epilogue 생성·물리 레지스터 할당의 정확성은 별개다.
+
 
 ## 5. 장별 범위 (중복 금지: 다른 장의 내용은 한두 문장 + 링크)
 
@@ -135,7 +139,7 @@
 | 03-dependences.html | 의존성 그래프 | DAG 만들기, RAW/WAR/WAW, register vs memory, edge latency(operand별 latency 개념), alias와 restrict, bank 충돌은 의존성이 아님, loop-carried distance 예고, critical path height, 위상 순서≠스케줄 | (정적 SVG) |
 | 04-list-scheduling.html | List scheduling | 알고리즘(cycle-driven top-down), ready 집합, priority(height, slack, successor 수, pressure), 예약표·hazard recognizer·DFA(Müller, Proebsting–Fraser, Bala–Rubin), top-down/bottom-up, greedy-trap 8 vs 7 해부, 직접 배치와 검사 | greedy, axpy |
 | 05-modulo.html | Modulo scheduling | 반복 겹치기, II·처리량, prologue/kernel/epilogue, s(v)−s(u) ≥ ℓ − d·II 유도, ResMII/RecMII, MRT, Rau IMS, SMS, stage, MVE vs rotating register, kernel-only(stage predicate, loop buffer), 다중 accumulator와 재결합 주의, 짧은 trip count | modulo |
-| 06-registers.html | 레지스터와 값의 수명 | 9 vs 3 마찰로 시작: EQ/LEQ와 수명 계약, interval graph와 MaxLive, interval 할당, phase ordering(prepass/postpass, Goodman–Hsu IPS), pressure-aware scheduling, spill 후 재스케줄, modulo에서 lifetime>II, MaxLive 하한, Unison 예고, SRAM 버퍼로의 유비(→8장) | lifetimes, modulo |
+| 06-registers.html | 레지스터와 값의 수명 | 9 vs 3 마찰로 시작: EQ/LEQ와 수명 계약, interval graph와 MaxLive, interval 할당, phase ordering(prepass/postpass, Goodman–Hsu IPS), pressure-aware scheduling, spill 후 재스케줄, modulo에서 lifetime>II, MaxLive 하한, Unison 예고, SRAM 버퍼로의 유비(→12장) | lifetimes, modulo |
 | 07-regions.html | 분기를 넘는 스케줄링 | basic block 한계, trace scheduling과 보정 코드, superblock·tail duplication, hyperblock·if-conversion·predication, control/data speculation(IA-64 ld.s/chk.s, ld.a/ALAT), predicate 의미의 범위, 가속기 부작용(DMA enqueue, event id), 코드 증가와 IMEM, hardware loop | (정적 SVG) |
 | 08-tiles.html | 타일 파이프라인과 버퍼 | 명령→작업, 엔진 점유, II_tile 하한(6 vs 7), double buffering, data-ready vs buffer-reuse edge, B ≥ ⌈H/II⌉, 보수적 reader 구간, 45/49/70 해부, shared DMA 우선순위 역전(49 vs 51), input_consumed event 가설, 타일 수준 modulo 관점 | tiles |
 | 09-async.html | 가변 지연·완료 flag·유한 큐 | 정적 계획이 jitter에 깨짐, token/event/semaphore/lock(VTA dependency queue, TPU sync flag, AIE lock, MLIR-AIR async token), 정적 블록+flag 하이브리드 T_B+δ(op)와 블록 진입 조건, stall 의미, 유한 FIFO admission 교착(DAG인데 멈춤), head-of-line blocking, 안전성 vs 진행성, 소유권·수명·balance·capacity·progress 구분 | blockflag, queues, tiles(jitter) |
@@ -169,6 +173,8 @@
 9. `regions` — 옵션 `data-variant`(blocks|superblock|superblock-norename|ifconv|ifconv-write|promote), `data-hot`(90), `data-run`(기본은 hot과 같음). 컨트롤: **방식, 컴파일 프로파일: B1 쪽 %, 실행 프로파일: B1 쪽 %**. 출력: 경로별 cycle, 기대 cycle T̄, 연산 수, trace, 블록별 cycle×slot 표(LD/MUL/ADD/ST/BR), 경로별 실행 결과(참조 실행과 y[i] 비교, 같은 cycle 두 쓰기). 8장 실습 8.1.
 10. `modulo`의 9장 목록 — 옵션 `data-kernels="loops"`를 주면 kernel 목록이 9장의 것(`loopKernel`)으로 바뀐다: axpy(restrict), axpy-alias, axpy-alias4, axpy-spec, gemv1, gemv2, gemv4, gemv4-noshare, shift, shift-replaced, backsub2, backsub3. 기본값은 axpy-alias. 이 옵션이 없으면 3번의 목록 그대로다. 9장 실습 9.1(axpy-alias), 9.2(gemv2).
 11. `clusters` — 옵션 `data-kernel`(dot|dot2|dot2split|axpy2), `data-transfer`(copy|path0|path1), `data-assign`(one|iter|loads). 컨트롤: **loop, 전달 방식, 연산마다 클러스터(0·1), 배정 예(모두 0 / 원소 하나씩 / load 나누기)**. `data-assign`의 iter가 "원소 하나씩"이다. 출력: 이동 수, ResMII, RecMII, II, 원소당 cycle, 배정된 그래프의 edge ⟨지연, 거리⟩, 자원 수요 표, s(v)와 행, 합법성 검사((D_II), (R_II), 피연산자 위치), (P) 위반이면 그 이유. 10장 실습 10.1.
+
+12. `isa` — 11장 실습. 반복 수 N(0–64)과 실행 기계의 MUL 지연(3·4)을 바꿔 ISA 비용과 기존/재배치 시간표의 기록 전 읽기를 비교한다. 실제 분기 제어·인코딩·물리 할당을 실행하는 위젯은 아니다.
 
 ## 8. 출처 (확인된 것; 새 출처는 직접 확인 후 추가)
 

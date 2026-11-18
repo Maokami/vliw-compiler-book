@@ -1,77 +1,102 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "d394446ac5f26db1c8dcd2a84fa1fd4356a07cc1a9f2e74172f0869422edb5eb",
-    "summary": "병렬성 판단의 핵심을 먼저 설명하고 레지스터 비교 설명을 간결하게 고쳤다. 분류 배경·비교기 계산·TPU 명령어·Itanium 사례를 선택 읽기로 정리했다.",
+    "content_hash": "84d0d9ec9a4e688855aaca195959c4e7ec413f2b22899e673c38ed1e23b3cd75",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch02-machine.html": {
     "content_hash": "9359fde94e285db6adc6bb7d6cf2e394d794f24529d2f0064747757480c0652a",
-    "summary": "곱셈 실행 예로 발행·기록은 사건이고 지연은 시간 간격임을 설명했다. 소스(src)·목적지(dst) 레지스터를 소개하고 실제 기록과 보장된 읽기 시점을 구별했다. 구현 세부와 하한 달성 범위를 선택 읽기로 분리했다.",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "3fe0dac5013918c04a5cbd5d8a5bd377de89fbe8ad69b2af5bc8f9a2c6db7cd1",
-    "summary": "핵심 위젯 실습을 본문에 펼치고, 인터록·발행만 멈춤의 전제와 WAR 설명을 보완했다.",
+    "content_hash": "271450de0bed4b5a87ff306353cef19bdc68aeed82adc16f4c9874f56f090916",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "b8b0a6c891a02441eec75ebd42981162e10d3c88d0ba54dca19224990e2f48b2",
-    "summary": "의존 기본 정리의 네 가정을 명확히 하고 여러 cycle에 걸친 읽기가 기록 전에 끝나야 함을 밝혔다.",
+    "content_hash": "22cd9b3013f58c73c768671d6d35f57cb07b535f07bd32cbe0c1dd97494c6af4",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "0a82bd8ce62209c486e6ea875c2324ea4762ed03abcffd1f62878bf70af7d340",
-    "summary": "역방향 배치의 우선순위 비교를 명확히 하고 종단간 워크스루와 전역 스케줄링 부록을 연결했다.",
+    "content_hash": "b5ff298c30cb9d741c3c351502617efbbcb1542a4d6face0cea0eaf0f7c21960",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "a35dee35b3dba53e2753dabb43c77dcadc49bcad4087d4ffdc7c4350f4eab2d7",
-    "summary": "표의 행과 residue 표기를 바로잡고, 가중치 0인 순환에서도 높이를 계산하는 방법을 설명했다. 구현과 교과서 모델의 차이를 본문에 펼쳤다.",
+    "content_hash": "6f2f3d2f4effb2948aafe0ce83612121f2016df65dd48a217db824d377d8c25c",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "13435e2c245cbc9e6e386eeb10ad19e1985d9194b8b4d35c17f1142772b96e9f",
-    "summary": "EQ 재사용의 drain 예제와 그림을 본문에 펼치고 증명은 선택 읽기로 유지했다. 종단간 워크스루와 전역 스케줄링 부록을 연결했다.",
+    "content_hash": "482c7172ab123481b9b04d3694147a47c09346a083638e72de81ccedf0dc5e82",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
-  "ch08-tiles.html": {
-    "content_hash": "6ae02487aac70e1168b09280f2e0addf3f0d5b0b994a228a0f0b7b95e534bf0f",
-    "summary": "버퍼 두 개가 필요한 겹침을 tensor 입력 읽기와 다음 DMA 입력 쓰기로 한정했다. 접근·계산 분리의 역사 설명은 접힌 보충 읽기로 옮겼다.",
+  "ch08-regions.html": {
+    "content_hash": "471caa3e75800113494ce26f18009c536f15f9326099bba48ca1cc24237bbda0",
+    "summary": "부록의 영역 스케줄링을 본문 장으로 재구성하고, 코드 이동·경로·투기의 정의와 검토된 예제·위젯을 통합했다.",
     "feedback": []
   },
-  "ch09-async.html": {
-    "content_hash": "af7650f6f80eeabcb1e946675e48401ee7870c3621b657db36b773c050bb1fe2",
-    "summary": "정적 블록의 offset에 0을 포함하고 위상 순서 투입 정리에 실행 시간의 전제를 명시했다.",
+  "ch09-loops.html": {
+    "content_hash": "2fdb747b6abbb3e3744dff86087ad3306a21ce8bd614f663135696e7b7c1746f",
+    "summary": "루프 변환·alias·versioning·데이터 투기·중복 load 제거를 검토된 계산과 위젯으로 연결했다. 조건과 복구 설명을 보완했다.",
     "feedback": []
   },
-  "ch10-trust.html": {
-    "content_hash": "28af518f0d79b6a7b5c879f36223465f6140b8058d3c7e3272384024d71aa73b",
-    "summary": "makespan 인용 기호와 정수 계획의 자원 제약 범위를 바로잡았다. 값 수명 검사의 직접 생산자 전제와 화면의 타일별 표시를 구별했다.",
+  "ch10-clusters.html": {
+    "content_hash": "b1d66659e2b07246fa818811bee4b674cad3a83c3a78b39dcec9a4c26a41cddd",
+    "summary": "클러스터의 값 위치·이동·경로가 하한과 배정에 미치는 영향을 검토된 예제로 설명하고 도입부를 간결하게 고쳤다.",
     "feedback": []
   },
-  "ch11-sota.html": {
-    "content_hash": "e524d5dd6c40504577271aa48c3949a7d675ce900b7821a8210460c1bc323590",
-    "summary": "3·9·10장의 정의에 맞춰 인터록 기계의 지연 오차, 실행 계약 항목(EQ/LEQ는 시간 항목, stall 방식 추가), 성질 11.2의 대상(노출 파이프라인 EQ 기계), token·lock·완료 flag의 대응, 정적 블록의 조건, translation validation의 범위를 바로잡았다. Diospyros의 보장에 실수 의미와 선택적 검증을 밝혔다. 백엔드 단계 표를 표 11.2로 번호 매겨 이후 표 번호가 하나씩 밀렸다. 산문의 용어를 인터록·pass·target으로 통일했다.",
+  "ch11-isa.html": {
+    "content_hash": "3f4bd9aaff7888a39bb629f6f97e99125188fa24a99ebf9739b12a0f28348102",
+    "summary": "부록의 두 ISA 비교를 옮기고 분기·hardware loop·저장 비용·값 및 시간 호환을 같은 예제로 설명한다. ISA 비용과 세대 교체 재생 위젯을 추가했다.",
+    "feedback": []
+  },
+  "ch12-tiles.html": {
+    "content_hash": "27c4817dd210c6993dbbd0a160bde8f037c7c31efb1a8a54845b4dda1455863a",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "feedback": []
+  },
+  "ch13-async.html": {
+    "content_hash": "a178c290e28447815e9a7d7788548adc71f18213282537f6e7625274e736dd27",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "feedback": []
+  },
+  "ch14-trust.html": {
+    "content_hash": "7617e8bc9b6680a22c3be26b8dc45819228706e4422e5df82acf22dcb14838d7",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "feedback": []
+  },
+  "ch15-sota.html": {
+    "content_hash": "b91f1650f84d0d1022bd2af90f015f4a6457391c828f842920f94f4bf815e6af",
+    "summary": "Hexagon 실습을 부록 B로 분리하고 앞 장과 반복되는 구현 설명을 압축했다. 새 장의 구현 색인을 연결했다.",
     "feedback": []
   },
   "index.html": {
-    "content_hash": "a54a91b57d5ec4ae5422ab59a2efbbdfb3b91374cce74aca453ace7d18652e61",
-    "summary": "컴파일러 개발자가 IR 계약에서 할당·회귀 테스트·Hexagon 실습으로 이어 읽는 경로를 연결했다.",
+    "content_hash": "be5c0130e13e3aff6ba73ce75402fa3b7958583b4f4430947a555959e7e83c29",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
-  "apB-walkthrough.html": {
-    "content_hash": "255d2015f350f700268e53ee1013733c5f02806098791afa83577291733a5664",
-    "summary": "연습문제 2의 답을 A.1절의 LEQ 가정에 맞춰 바로잡고, EQ 계약을 쓰려면 필요한 하드웨어 조건을 밝혔다. 4.1.1절 참조, 반복 계수의 반의존, II = 1의 레지스터 하한 근거, TI 보고서 필드 이름을 보완했다.",
+  "apA-walkthrough.html": {
+    "content_hash": "7db012fc0a2950f317944ad30447bf309af309bf874b6e0a76dc41681498a70e",
+    "summary": "ISA 선택의 상세 설명은 11장으로 옮기고, 결과에서 레지스터 예산·MVE·종단간 코드로 이어지도록 정리했다.",
+    "feedback": []
+  },
+  "apB-hexagon.html": {
+    "content_hash": "ae966ead825acfa9db562e63fd392e147d57c836792929613d4718b87fe36c96",
+    "summary": "기존 종합 실습을 부록으로 분리하고 새 번호와 교차 참조를 연결했다.",
     "feedback": []
   },
   "glossary.html": {
-    "content_hash": "cd1577319e1c96151ba9805734c9272f09186c4e1137492ceadf105289a95da8",
-    "summary": "trace를 정의 B.1에 맞게 루프를 포함하지 않는 블록 경로로 고치고, hyperblock 항목에 영역 자체의 설명을 더했다.",
+    "content_hash": "88b4c58296d2ca61fa42a35f20b6e575e696c81a658bb60c3932cb0c46200cfc",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
-  "apC-regions.html": {
-    "content_hash": "29383f0f05712cbba0418e9b4de2745d9ba87669b81904838f3df2840654167e",
-    "summary": "기계 가정에 EQ 기록 모델을 밝히고, 요약의 일반화와 연습문제 3의 경계 조건(n ≥ 1)을 바로잡았다. 표 B.3의 사본 조건을 원전에 맞추고, 처음 설명하는 용어를 굵게 표시했다.",
+  "cheatsheet.html": {
+    "content_hash": "292cfc466ca8f3f928ac75127f7d2a7cc81b139b84bb78c8d41b7487b5275d96",
+    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   }
 }

@@ -831,4 +831,21 @@
     }
     build();
   });
+  VL.register("isa", function (el) {
+    var C = core(), controls = h("div", { class: "w-controls" });
+    var count = h("input", { type: "number", min: 0, max: 64, value: 8 });
+    var latency = h("select", null, h("option", { value: 3 }, "곱셈 지연 3"), h("option", { value: 4 }, "곱셈 지연 4"));
+    var out = h("div", { class: "w-out", "aria-live": "polite" });
+    controls.appendChild(h("label", null, "반복 수 N ", count));
+    controls.appendChild(h("label", null, "실행 기계 ", latency)); el.appendChild(controls); el.appendChild(out);
+    function render() {
+      var n = Number(count.value);
+      if (!Number.isInteger(n) || n < 0 || n > 64) { out.textContent = "N은 0부터 64까지의 정수로 넣으세요."; return; }
+      var basic = C.isaCosts(n, false), ext = C.isaCosts(n, true), old = C.generationReplay(n, Number(latency.value), false), fresh = C.generationReplay(n, Number(latency.value), true);
+      out.replaceChildren(h("p", null, "지연 3의 의존·자원 모델: 기본형 II ", basic.ii, " / T(N) ", basic.cycles, ", 확장형 II ", ext.ii, " / T(N) ", ext.cycles),
+        h("p", null, "선택한 실행 기계에서 기존 확장형 시간표: ", old.same ? "계획한 값을 읽음" : "기록 전 읽기 거부", "; 다시 배치한 시간표: T(N) ", fresh.cycles, ", ", fresh.same ? "계획한 값을 읽음" : "거부"),
+        h("p", { class: "w-note" }, "루프 설정·분기의 실제 위치·종료 코드는 실행하지 않습니다. 값 재생은 반복별로 분리한 레지스터에서 확인하며, 물리 레지스터 할당은 별도 검사입니다."));
+    }
+    count.addEventListener("input", render); latency.addEventListener("change", render); render();
+  });
 })();

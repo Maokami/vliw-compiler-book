@@ -36,7 +36,7 @@ C안 구성(15장과 부록 둘)의 기준이다. 8–11장 행은 집필 계획
 | 8 | 분기를 넘는 스케줄링 | Fisher 1981; Chang·Hwu 1988(trace 선택); Hwu 외 1993; Mahlke 외 1992; Ferrante·Ottenstein·Warren 1987(제어 의존); Dragon Book 10.2, 10.4; FFY 8.1–8.2, 8.4; H&P 부록 H.5; HPL-PD §3.3–3.4; Cooper·Torczon 12장 | GCC `tracer`·`sched-rgn`·`sel-sched`, LLVM `HexagonEarlyIfConv`·`TailDuplication`·`MachineBlockPlacement`, Chamois CompCert RTLpath superblock 검사기 |
 | 9 | 루프 변환과 메모리 의존 | Allan 외 1995 §1.7, §2.3–2.4; Rau·Fisher 1993 §3.2.3; H&P H.2, H.5 | LLVM `LoopUnrollAndJam`·`LoopVersioning`·`LoopAccessAnalysis`·`MachinePipeliner`, GCC ia64 투기 hook |
 | 10 | 클러스터 VLIW | FFY 4.2.1, 8.2.6, 부록 A; Ellis 1986; Özer 외 1998; Nystrom·Eichenberger 1998 | GCC c6x(side 배정·reshuffle), TI C6000 cross path, VEX |
-| 11 | ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환 | FFY 3.2.2, 3.5, 4.4, 8.5, 9.3, 6.4.3; Cooper·Torczon 11장(명령어 선택); Rau 1993(DSVLIW); HPL-PD. 부록 A의 A.2–A.3을 실행 예제로 옮겨 온다 | Hexagon NewValueJump·HardwareLoops·duplex, GCC c6x delayed branch·hwloop, ia64 bundling; Transmeta·Denver·DAISY(P) |
+| 11 | ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환 | 3·6·7장의 계약과 HPL-PD §3.2·§11. 부록 A의 A.2–A.3은 실행 예제로 옮기고 부록은 결과를 인용 | LLVM HardwareLoops·HexagonHardwareLoops, Hexagon V73 §8.2, TI SPLOOP 안내서 §4.8 |
 | 12 | 타일 파이프라인과 버퍼 | Smith 1982(decoupled access/execute); VTA(Moreau 외 2019); 5–7장의 일반화 | MLIR-AIR async token, AIE DMA·lock, TPU HBM DMA, Groq TSP |
 | 13 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
 | 14 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
@@ -71,7 +71,7 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 9. `연습문제`: 5–8개, 난이도 ★/★★/★★★. ★★ 이상 일부는 답을 숨김(`details`).
 10. `연습 문제 풀이`: 본문 연습 문제의 풀이.
 
-분량: 장당 본문 1.5만–2.5만 자. 깊이는 정의·증명·계산·알고리즘·실제 구현에서 나와야 하며 반복으로 채우지 않는다.
+분량: 장당 본문 1.5만–2.5만 자를 기준으로 삼는다. 본문 절의 텍스트를 공백·HTML 태그·SVG·코드 없이 재며, 개요·요약·장 노트·연습 문제·풀이·형식 증명 자료는 별도로 기록한다. 선택 읽기의 설명 문단은 본문 절에 포함한다. 하한을 맞추려고 내용을 늘리거나 상한을 맞추려고 핵심을 접지 않는다. 깊이는 정의·증명·계산·알고리즘·실제 구현에서 나와야 하며 반복으로 채우지 않는다.
 
 ## 4. 문체
 
@@ -152,6 +152,9 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 | U, 원소당 cycle | 10장: 펼친 배수와 II / U(개요, 표 10.3). 6.7절·9장의 "원래 반복당"과 같은 양 |
 | W, G_W, H, 하한(a), 이동(a), B | 10장: 알고리즘 10.1이 지금까지 배정한 연산의 집합과 그 연산만 남긴 그래프(성질 10.3), 후보 a를 시험 배정한 G_W^{κ,μ}, 그 비용의 두 성분((P)를 어기면 하한 ∞), 복잡도의 RecMII 후보 상한인 H의 지연 합(알고리즘 10.1). 클러스터 변수 b·한도 m_x와 겹치지 않게 b(a), m(a)로 적지 않는다 |
 
+| ℓ<sub>br</sub>, LS, LE, LC | 11장: 분기 지연(양의 정수), hardware loop의 시작·끝 주소와 남은 반복 수. 지연 슬롯 수는 ℓ<sub>br</sub> − 1 |
+| M, M′, P (호환) | 11장: 원래 기계·다음 기계·코드. 같은 동적 연산열에서의 레지스터 값 호환과 시간 호환이며 전체 바이너리 호환과 구분 |
+
 ## 7. 실행 예제
 
 1–7장: `y[i] = 3·x[i] + 7`, 기계는 본문의 예제 기계 (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 본문에 정의한 greedy-trap 그래프도 쓴다.
@@ -164,3 +167,5 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 ## 8. HTML
 
 `course/_template.html`을 바탕으로, `<article class="content book">`. 구성 요소 클래스: `.crux`, `.def`, `.prop`(+ `p.proof`), `.example`, `.algo`, `.aside`, `.practice`, `figure.diagram`, `table.sched`, `ol.pitfalls`, `ol.chapter-exercises`, `.solutions`, `.notes`. 머리글: `<span class="head">정의 2.1 (지연, latency)</span>`. 절 제목: `<h2 id="…"><span class="sec">2.1</span>연산의 시간</h2>`. 외부 스크립트·폰트 금지. 그림은 인라인 SVG, 색은 CSS 변수.
+
+11장: 같은 포인터 AXPY를 기본형(연산 8개·ADD 수요 4·BR 추가)과 post-increment+hardware loop형(연산 4개·ADD 수요 1)으로 비교한다. 발행 폭은 두 형식 모두 4다. BR 지연은 1이며, 실제 제어 흐름의 진입·탈출 비용과 자원 모델의 하한은 구분한다. 세대 교체 재생은 반복별 분리 레지스터를 쓰고 MUL 지연 3→4를 검사한다.

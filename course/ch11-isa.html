@@ -16,12 +16,114 @@
     <article class="content book">
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>11장. ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</h1>
+      <p>같은 AXPY도 포인터 갱신과 반복 계수를 명령으로 적으면 ADD 유닛이 바빠진다. 주소 갱신을 load·store에 넣고 반복 제어를 하드웨어에 맡기면, 반복 하나의 연산 수는 8개에서 4개로, 자원 하한은 4에서 1로 줄어든다. 시간표를 더 잘 고르기 전에, 어떤 명령으로 루프를 표현하는지가 답을 바꾼다.</p>
+      <p>ISA는 그 시간표를 실행하는 방법도 정한다. 분기 뒤의 연산이 언제까지 실행되는지, 루프 제어가 slot을 쓰는지, 빈 slot을 명령어 메모리에 저장하는지, 다음 칩에서도 같은 기록 시점을 보장하는지가 코드의 비용과 정확성을 함께 결정한다. 이 장은 같은 루프를 따라 이 차이들을 계산한다.</p>
+      <div class="crux"><span class="label">핵심 질문</span><p>같은 루프에서 ISA가 연산·제어·저장 형식을 바꾸면 시간표와 코드의 유효 범위는 어떻게 달라지는가?</p></div>
 
-      <p>VLIW 코드의 비용은 연산의 발행 시각만으로 정해지지 않는다. 루프의 분기와 반복 계수, 명령어 메모리의 크기, 지연이 다른 다음 구현에서의 실행도 비용이다. 부록 A의 두 ISA가 그 예다. 같은 AXPY에서 주소 갱신과 루프 제어를 명령으로 적는 기본형은 ResMII가 4이고, post-increment와 hardware loop가 있는 확장형은 1이다. 앞 장들은 이 비용을 따로 다루었다. 3.5절의 인코딩은 같은 시간표의 명령어 메모리 크기를 정하고, 6장의 prologue·epilogue와 7장의 modulo variable expansion은 코드를 늘리며, 성질 3.3은 기록 시각이 달라져도 결과가 바뀌지 않는 코드의 조건이다. 이 장은 이 비용들을 ISA 지원의 다섯 측면, 곧 분기, 루프 제어, 명령어 선택, 코드 크기, 세대 호환으로 나누고, 같은 kernel 하나의 cycle, slot 수요, 명령어 메모리 칸, 재컴파일 필요 여부를 한 표에서 비교한다.</p>
+      <h2 id="selection"><span class="sec">11.1</span>시간표를 고르기 전에 연산을 고른다</h2>
+      <p>계산은 <code>y[i] = 3*x[i] + 7</code>이다. 두 배열은 겹치지 않고, 주소는 유효하며 정수 계산은 넘치지 않는다. LD·MUL·ADD·ST가 하나씩, 발행 폭은 4이고 지연은 2·3·1·1이다. 모든 유닛의 시작 간격은 1이다. 기본형에만 지연 1인 BR 유닛을 더한다. 레지스터·bank·포트의 추가 제한과 루프 설정 비용은 아래 하한 계산에서 제외한다. 이 기계는 ISA 선택의 차이를 드러내기 위한 예제이며 실제 제품의 명령어 집합이 아니다.</p>
+      <div class="def"><span class="head">정의 11.1 (명령어 선택, instruction selection)</span><p>IR의 계산과 메모리 접근을 같은 관찰 결과를 내는 타깃 연산들의 그래프로 바꾸는 일을 명령어 선택이라 한다. 선택한 연산에는 피연산자·결과의 형식, 지연과 예약표가 붙는다. 따라서 선택의 결과는 연산 집합 V뿐 아니라 의존 E와 자원 수요도 정한다. 지원하지 않는 연산·형식을 지원되는 조합으로 바꾸는 합법화는 이 선택과 함께 필요하다(4.1.1절).</p></div>
+      <p>선택의 비용은 목적에 따라 다르다. 코드 크기를 줄이려면 저장 칸을, 처리량을 높이려면 선택 뒤의 II를 비교한다. 연산 수가 적다는 것만으로 II가 작다는 결론은 나오지 않는다. 하나로 합친 명령이 병목 유닛을 더 오래 점유할 수도 있다.</p>
+      <h3 id="isel"><span class="sec">11.1.1</span>주소 갱신과 반복 제어를 명령에 넣는가</h3>
+      <div class="def"><span class="head">정의 11.2 (후위 주소 갱신, post-increment)</span><p>메모리 연산이 기존 포인터로 접근한 뒤, 정해진 증가량을 더한 포인터를 결과로 남기는 주소 방식을 후위 주소 갱신이라 한다. 접근 주소와 새 포인터를 구분해야 한다. 이 예제에서는 갱신이 메모리 유닛에서 처리되어 ADD를 쓰지 않고, 새 포인터는 발행 다음 cycle에 보인다.</p></div>
+      <div class="example"><span class="head">예제 11.1 (같은 AXPY의 두 선택)</span>
+<pre><code>; 기본형: 포인터 갱신·계수를 ADD로 계산       ; 확장형: post-increment + hardware loop
+L : r1 = load [px + 0]                      L : r1 = load [px++4]
+M : r2 = mul  r1, 3                         M : r2 = mul  r1, 3
+A : r3 = add  r2, 7                         A : r3 = add  r2, 7
+S : store [py + 0], r3                      S : store [py++4], r3
+PX: px = add px, 4                         ; 반복 제어는 11.3절의 장치가 맡음
+PY: py = add py, 4
+C : n = add n, -1
+B : br.nz n, loop</code></pre>
+      <p>기본형의 A·PX·PY·C는 모두 ADD를 쓴다. 확장형에는 A만 남는다. 표 11.1에서 발행 폭보다 ADD 수요가 먼저 병목이 된다. 이 차이는 명령어 선택의 결과이므로, 같은 그래프에서 배치 순서만 바꾸는 스케줄러로는 없앨 수 없다.</p></div>
+      <div class="tbl-wrap"><table><caption>표 11.1 두 ISA에서 반복 하나의 자원 수요</caption><thead><tr><th>선택</th><th class="num">전체 연산</th><th class="num">LD</th><th class="num">MUL</th><th class="num">ADD</th><th class="num">ST</th><th class="num">BR</th><th class="num">ResMII</th></tr></thead><tbody><tr><td>기본형</td><td class="num">8</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">4</td></tr><tr><td>확장형</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">0</td><td class="num">1</td></tr></tbody></table></div>
+      <h3 id="graph"><span class="sec">11.1.2</span>선택이 바뀌면 의존도 바뀐다</h3>
+      <p>두 선택에는 L → M ⟨2, 0⟩, M → A ⟨3, 0⟩, A → S ⟨1, 0⟩의 사슬이 공통으로 남는다.</p>
+      <p>기본형에서 PX → L ⟨1, 1⟩은 새 px를 다음 반복의 load에 넘기고, L → PX ⟨0, 0⟩은 기존 px를 읽은 뒤 갱신하게 한다. PY와 store도 같다. 계수에는 C → C ⟨1, 1⟩, C → B ⟨1, 0⟩, B → C ⟨0, 1⟩이 있다. 확장형의 포인터 갱신은 L → L ⟨1, 1⟩과 S → S ⟨1, 1⟩로 나타난다. 기본형의 포인터 갱신 자체도 PX → PX ⟨1, 1⟩, PY → PY ⟨1, 1⟩의 순환을 만든다. 두 그래프의 RecMII는 모두 1이다.</p>
+      <div class="example"><span class="head">예제 11.2 (하한을 달성하는 의존·자원 시간표)</span>
+<pre><code>기본형: II = 4, s = {L:0, PX:0, M:2, C:3, B:4, A:5, S:6, PY:6}
+확장형: II = 1, s = {L:0, M:2, A:5, S:6}</code></pre>
+      <p>기본형의 ADD residue는 PX 0, A 1, PY 2, C 3으로 갈린다. PX는 L과 같은 cycle에 발행되지만 결과는 다음 cycle에 기록되므로 L은 갱신 전의 포인터를 읽는다. 두 시간표의 반복 하나 길이는 7이고, N ≥ 1에서 T(N)은 각각 4N + 3과 N + 6이다. N = 8이면 35와 14, N = 100이면 403과 106이다.</p>
+      <p>여기서 B는 BR 자원을 쓰는 node다. 이 시간표만으로 실제 제어 흐름이 올바르게 닫힌 루프를 얻지는 못한다. 분기 위치, 시작·마무리 코드, 반복 수 0의 우회를 별도로 구성해야 한다. 위 수치는 루프 설정과 제어 흐름의 추가 비용을 제외한 (D)·(R) 모델의 계산이다.</p></div>
 
-      <div class="crux"><span class="label">핵심 질문</span>
-        <p>같은 kernel의 cycle, slot 수요, 명령어 메모리 크기, 재컴파일 필요 여부는 ISA의 분기·루프 제어·명령어 형식에 따라 어떻게 달라지며, 그 가운데 컴파일러가 맡는 몫은 무엇인가?</p>
-      </div>
+      <h2 id="branch"><span class="sec">11.2</span>분기는 결과를 어디에 기록하는가</h2>
+      <p>덧셈의 결과는 레지스터에 기록된다. 분기의 효과는 다음에 어느 명령어를 발행할지에 나타난다. 데이터 지연과 마찬가지로, 분기 연산이 발행된 시각과 제어 이전이 효력을 내는 시각을 구분해야 한다.</p>
+      <div class="def"><span class="head">정의 11.3 (분기 지연과 지연 슬롯, branch latency and delay slot)</span><p>분기 b를 cycle σ(b)에 발행하고, 그 분기가 선택한 다음 명령어를 cycle σ(b) + ℓ<sub>br</sub>부터 발행한다고 하자. 양의 정수 ℓ<sub>br</sub>를 분기 지연이라 한다. 그 사이의 cycle σ(b) + 1부터 σ(b) + ℓ<sub>br</sub> − 1까지 발행되는 ℓ<sub>br</sub> − 1개의 명령어 자리를 지연 슬롯이라 한다. 이 모델에서 슬롯의 명령어는 분기의 선택과 무관하게 실행된다.</p></div>
+      <p>지연 1이면 지연 슬롯이 없다. 지연 3이면 분기 다음의 두 cycle이 지연 슬롯이다. 분기 발행 cycle에 같은 packet으로 실행되는 연산은 지연 슬롯 수에 넣지 않는다. 슬롯마다 여러 연산을 넣을 수 있으므로 지연 슬롯의 수는 연산 수와도 다르다. 2.1절과 같은 규약이다.</p>
+      <div class="example"><span class="head">예제 11.3 (taken 분기의 두 지연 슬롯)</span>
+<pre><code>cycle 0 : br target
+cycle 1 : X                 ; 분기가 taken이어도 실행됨
+cycle 2 : Y                 ; 분기가 taken이어도 실행됨
+cycle 3 : target의 첫 packet</code></pre>
+      <p>X와 Y를 채우려면 두 검사가 필요하다. 피연산자와 자원이 준비되어야 하고, 원래 실행되지 않던 경로에서 실행해도 관찰 결과를 바꾸지 않아야 한다. 예를 들어 Y가 메모리에 쓰는 연산이면 분기 목적지에서 가져와도 되는지 별도로 증명해야 한다. 8장의 제어 의존·보상 코드·투기 조건이 여기서 다시 필요하다.</p></div>
+      <figure><svg viewBox="0 0 640 130" role="img" aria-labelledby="branch-time-title"><title id="branch-time-title">분기 지연 3에서 두 지연 슬롯 뒤에 목적지로 이동하는 시간표</title><g fill="none" stroke="currentColor"><path d="M50 80H590"/><path d="M80 72v16M240 72v16M400 72v16M560 72v16"/></g><g fill="currentColor" text-anchor="middle" font-size="16"><text x="80" y="45">BR</text><text x="240" y="45">X · 지연 슬롯</text><text x="400" y="45">Y · 지연 슬롯</text><text x="560" y="45">목적지</text><text x="80" y="115">cycle 0</text><text x="240" y="115">1</text><text x="400" y="115">2</text><text x="560" y="115">3</text></g></svg><figcaption>그림 11.1 분기의 효과는 발행 3 cycle 뒤에 나타난다. 사이의 X·Y는 분기 결과와 무관하게 실행된다.</figcaption></figure>
+      <div class="prop"><span class="head">성질 11.1 (분기 지연도 코드 계약의 일부다)</span><p>연산의 값 의미와 모든 데이터 지연을 유지하더라도 분기 지연을 바꾸면 같은 코드의 관찰 결과가 달라질 수 있다.</p><p class="proof">예제 11.3에서 분기는 항상 taken이고, Y는 메모리 위치 z에 1을 쓴다고 하자. z의 초기값은 0이다. 지연 3에서는 Y가 실행되어 z가 1이 된다. 같은 코드에서 분기 지연만 1로 줄이면 cycle 1부터 목적지를 발행하므로 Y를 건너뛰고 z는 0이다. 끝난 메모리가 다르다.</p></div>
+      <p>HPL-PD도 LEQ 데이터 연산과 분기의 시점을 구분한다. 데이터 결과를 더 일찍 기록해도 된다는 계약에서, 분기의 효과까지 임의로 앞당겨도 된다는 결론은 나오지 않는다<cite data-ref="hplpd2000" data-loc="§3.2, §11"></cite>. 실제 ISA에는 annulled slot처럼 분기 결과에 따라 일부 슬롯을 무효화하는 형식도 있을 수 있으므로, 위 정의를 모든 ISA의 분기 의미로 가정하지 않는다.</p>
+
+      <h2 id="hardware-loop"><span class="sec">11.3</span>hardware loop가 없애는 비용과 남기는 비용</h2>
+      <div class="def"><span class="head">정의 11.4 (하드웨어 루프, hardware loop)</span><p>이 장의 hardware loop는 시작 주소 LS, 마지막 packet의 주소 LE, 남은 반복 수 LC를 가진 제어 장치다. LC ≥ 1로 진입하고 LE를 발행한 뒤 LC &gt; 1이면 LC를 하나 줄여 다음 발행 주소를 LS로 정한다. LC = 1이면 루프 밖으로 나간다. 이 반복 제어는 별도 BR·ADD 연산과 지연 슬롯을 쓰지 않는다. 초기 설정은 루프 밖의 연산으로 수행한다.</p></div>
+      <div class="algo"><span class="head">알고리즘 11.1 (0회 반복을 포함한 루프 진입)</span>
+<pre><code>입력: 반복 수 N ∈ ℕ₀, 루프 시작 LS, 끝 LE
+if N = 0: goto exit
+LC ← N; 루프 주소를 설정한다
+루프 본체를 실행한다
+LE를 발행할 때:
+    if LC > 1: LC ← LC − 1; 다음 주소 ← LS
+    else: 다음 주소 ← exit</code></pre>
+      <p>진입 검사는 O(1)이고, 반복 제어는 반복마다 O(1)이다. N = 0이면 본체를 한 번도 실행하지 않는다. 이 우회는 컴파일러가 넣는 것으로, LC에 0을 넣었을 때의 동작이 모든 ISA에서 같다는 가정이 아니다.</p></div>
+      <p>예제 11.1에서는 C와 B가 사라져 ADD·BR 수요가 줄었다. 그러나 load의 결과를 기다리거나 같은 bank를 다투는 시간까지 없어지지는 않는다. 또한 설정·진입 검사·루프 길이 제한이 남는다. 작은 반복 수에서는 설정 비용이 절약한 비용보다 클 수 있다.</p>
+      <p>hardware loop와 kernel-only 실행도 구분한다. 앞의 장치는 루프 끝의 계수·분기를 대신한다. kernel-only 지원은 여러 반복의 stage를 겹쳐 실행하고 시작·마무리의 유효 연산까지 관리하는 별도 기능이다. 회전 레지스터, stage 술어, TI의 loop buffer는 이 추가 문제와 연결된다(6.6절).</p>
+      <div class="practice"><span class="head">연습 문제 11.1</span><p>후위 주소 갱신만 추가하고 반복 계수 C와 분기 B를 남기면, 반복 하나의 ADD 수요와 ResMII는 얼마인가? 이 하한만으로 실제 실행 시간이 정해지는가?</p></div>
+
+      <h2 id="code-size"><span class="sec">11.4</span>동적 시간표와 저장된 코드는 다른 크기다</h2>
+      <p>N번 실행되는 루프라고 해서 본체를 N번 저장할 필요는 없다. 반대로 반복 하나를 네 연산으로 표현한다고 해서 명령어 메모리도 네 칸이면 충분한 것은 아니다. 시간표에서 비는 slot, prologue·epilogue, 물리 레지스터 이름을 반복시키는 MVE가 저장량을 바꾼다.</p>
+      <div class="def"><span class="head">정의 11.5 (이 장의 코드 크기 비용)</span><p>IMEM 비용은 선택한 인코딩으로 정적 코드를 저장하는 데 필요한 칸 수다. 동적 발행 cycle 수 T와 별도로 센다. 한 칸의 bit 수와 인코딩 규칙이 고정되지 않으면, 서로 다른 ISA의 칸 수를 byte 수처럼 직접 비교하지 않는다.</p></div>
+      <p>3.5절은 같은 bundle열을 고정 폭·mask·stop bit 등으로 저장하는 비용을 계산했다. 6장의 prologue·kernel·epilogue와 7장의 MVE는 그 인코딩에 넣을 정적 코드 자체를 바꾼다. 하나의 결정은 실행 표현을, 다른 결정은 저장 표현을 바꾸므로 둘 다 확인해야 한다.</p>
+      <div class="tbl-wrap"><table><caption>표 11.2 같은 AXPY에서 ISA 결정을 비교하는 비용 표</caption><thead><tr><th>결정</th><th>cycle·자원</th><th>IMEM·설정</th><th>호환·재컴파일</th></tr></thead><tbody>
+      <tr><td>주소·계수 명령을 모두 노출</td><td>ADD 수요 4, II 하한 4. 예제 11.2에서 T(8) = 35</td><td>반복 하나의 연산 8개. 실제 저장 칸은 인코딩·루프 생성 뒤 계산</td><td>그 명령과 지연 계약을 제공하는 기계가 필요</td></tr>
+      <tr><td>post-increment + hardware loop</td><td>ADD 수요 1, II 하한 1. 같은 모델에서 T(8) = 14</td><td>연산 4개와 별도 설정. prologue·epilogue는 아직 필요할 수 있음</td><td>새 주소 방식·루프 명령을 사용할 때 다시 명령어 선택</td></tr>
+      <tr><td>고정 폭 대신 압축 인코딩</td><td>저장 형식만 바꾸면 같은 동적 bundle열</td><td>빈 slot의 저장 비용을 줄일 수 있음. 표 3.7의 조건으로 계산</td><td>기존 명령 bit열을 그대로 읽을 수 있는지 별도 확인</td></tr>
+      <tr><td>MVE·kernel-only 지원</td><td>의존·자원·레지스터 예산은 계속 검사</td><td>MVE는 사본을 늘리고, kernel-only 지원은 시작·마무리 저장 비용을 줄일 수 있음</td><td>필요한 회전·술어·반복 제어 상태를 확인</td></tr>
+      <tr><td>MUL 지연 3 → 4</td><td>기존 시간표는 기록 전 읽기. 다시 배치하면 II = 1, T(8) = 15</td><td>노출된 대기나 배치 변경을 다시 인코딩</td><td>인터록의 보호 범위에 따라 재배치 또는 stall</td></tr>
+      </tbody></table></div>
+      <p>표 11.2는 크기가 아직 정해지지 않은 칸에 숫자를 만들어 넣지 않는다. 부록 A에서는 레지스터 예산과 MVE까지 정한 뒤 저장할 코드를 구성한다. 부록 B에서는 실제 Hexagon 컴파일 결과의 packet과 loop 끝을 확인한다. 예제 기계의 이론적 하한과 그 산출물을 같은 성능 측정으로 읽지 않는다.</p>
+
+      <h2 id="compatibility"><span class="sec">11.5</span>다음 기계에서도 같은 값을 읽는가</h2>
+      <p>기존 확장형 시간표의 M은 cycle 2, A는 5에 발행된다. MUL 지연이 3이면 기록과 A의 읽기가 cycle 5에 만나 맞다. 다음 기계에서 지연이 4가 되면 M은 6에 기록되므로 A는 준비되지 않은 값을 읽는다. 다시 배치해 A를 6, S를 7에 두면 II = 1을 유지하면서 올바른 결과를 얻고, 반복 하나의 길이는 8이 된다.</p>
+      <div class="def"><span class="head">정의 11.6 (값 호환과 시간 호환)</span><p>같은 인코딩과 연산의 값 의미를 가진 기계 M, M′와, M에서 계획한 코드 P를 둔다. 두 기계에서 같은 동적 연산열이 실행된다고 가정한다. M′가 허용하는 모든 기록 시각·stall의 선택에서 각 연산이 M의 계획과 같은 레지스터 값을 읽으면, P가 M에서 M′로 값 호환이라고 한다. 값 호환이면서 계획에 없던 stall이 없으면 시간 호환이라고 한다.</p><p>이 정의는 레지스터 읽기에 한정한다. 전체 프로그램의 바이너리 호환에는 제어 흐름·메모리·예외·호출 규약·특권 상태까지 같은 관찰을 보장해야 한다. 특히 분기 지연은 성질 11.1의 반례처럼 실행 연산열부터 바꿀 수 있다.</p></div>
+      <div class="prop"><span class="head">성질 11.2 (단일 대입 코드의 레지스터 값 호환)</span><p>지연 ℓ에 대해 단일 대입 조건(정의 3.7)을 만족하는 합법 코드 P를 둔다. 두 기계에서 명령어와 같은 packet의 연산 순서는 유지하며 피연산자는 발행 cycle에 읽는다.</p><ol><li>M′가 노출 파이프라인이고 각 데이터 연산의 실제 기록 시점이 발행 후 [1, ℓ] 안에 있으며, P가 M′의 예약표로도 합법이고 다른 원인의 stall이 없으면 P는 값 호환이고 시간 호환이다.</li><li>M′가 성질 3.1의 인터록·순서 규칙을 만족하고 모든 연산이 유한 시간에 끝나며 명령어를 결국 발행한다면, 데이터 지연이 무엇이든 P는 값 호환이다. 시간 호환은 보장하지 않는다.</li></ol><p class="proof">첫째 경우는 성질 3.3을 stall 없이 적용하면 된다. 둘째 경우, 단일 대입 조건 때문에 각 읽기는 계획에서 자신보다 앞선 명령어의 마지막 쓰기를 읽는다. 같은 packet의 쓰기는 빨라야 다음 cycle에 기록되므로 그 읽기를 바꾸지 않는다. 인터록 기계도 성질 3.1에 의해 그 순차 실행과 같은 값을 읽는다. 따라서 두 실행이 읽는 값이 같다. 지연이 늘면 인터록의 대기는 늘 수 있으므로 발행 시각이 같다는 결론은 나오지 않는다.</p></div>
+      <p>동시 기록 용량이 줄거나, 즉치값 범위·명령어 bit열이 바뀌면 위 성질의 가정이 깨진다. 단일 대입이라는 조건 하나로 모든 세대 차이를 흡수할 수는 없다. 또한 반복별 가상 레지스터에서 맞는 시간표라도 물리 레지스터를 재사용한 뒤에는 7장의 수명 계약을 다시 확인해야 한다.</p>
+      <div class="widget" data-widget="isa"></div>
+      <div class="practice"><span class="head">실습 11.1</span><p>N = 8에서 기본형 35·확장형 14를 확인하라. 실행 기계의 MUL 지연을 4로 바꾸어 기존 시간표의 기록 전 읽기와 재배치한 시간표의 15를 비교하라. N = 0에서는 본체 비용이 0임을 확인하라. 이 위젯은 반복별로 분리한 레지스터의 읽기와 의존·자원 비용을 검사하며, 실제 분기 인코딩이나 전체 바이너리의 호환을 실행하지 않는다.</p></div>
+
+      <h2 id="implementations"><span class="sec">11.6</span>실제 구현: 명령의 지원과 사용 결정을 나누어 읽는다</h2>
+      <h3 id="impl-hexagon"><span class="sec">11.6.1</span>Hexagon의 loop 끝과 컴파일러의 변환</h3>
+      <p><strong>무엇을 구현하나.</strong> Hexagon V73의 hardware loop는 시작 주소 SA와 계수 LC를 두며 마지막 packet에 <code>:endloop0</code> 같은 표식을 붙인다. 계수가 1보다 크면 감소시키고 시작 주소로 돌아간다<cite data-ref="hexagon-v73-prm" data-loc="§8.2, Table 8-1"></cite>. 반복 수 0에서 본체를 건너뛰는 소스 루프를 만들 때는 이 끝 동작만 보지 말고 진입 경로도 확인해야 한다.</p>
+      <p><strong>어디를 읽나.</strong> LLVM 고정 commit의 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/HardwareLoops.cpp#L289-L338"><code>HardwareLoopsImpl::TryConvertLoop</code></a>는 분석 가능한 루프인지, 타깃이 이득이 있다고 판단하는지, 후보 조건이 맞는지를 차례로 본다. 타깃별 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/Target/Hexagon/HexagonHardwareLoops.cpp#L1209-L1250"><code>HexagonHardwareLoops::convertToHardwareLoop</code></a>는 중첩 루프를 먼저 처리하고, 사용 중인 loop 장치에 따라 loop0·loop1 명령을 고른다<cite data-ref="llvm-snapshot"></cite>. 두 함수는 서로 다른 층의 경로이며 모든 타깃이 두 pass를 모두 사용한다는 뜻은 아니다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 정의 11.4는 장치 하나와 임의 길이의 본체를 가정한다. 실제 형식에는 loop 장치 수와 명령 배치 제한이 있다. 기능이 ISA에 있다는 사실과 지금 루프를 그 기능으로 변환할 수 있다는 판단을 나누어 읽어야 한다. 실제 C에서 이 형식이 나오는 예는 <a href="apB-hexagon.html">부록 B</a>에 있다.</p>
+      <h3 id="impl-ti"><span class="sec">11.6.2</span>TI SPLOOP는 반복 제어 이상의 기능이다</h3>
+      <p><strong>무엇을 구현하나.</strong> TI의 SPLOOP loop buffer는 software pipelined loop의 반복 하나를 program memory에 저장해 코드 크기를 줄인다. 컴파일러 산출물에서는 SPLOOP 계열의 시작과 SPKERNEL의 끝을 확인한다<cite data-ref="ti-sprui04" data-loc="§4.8"></cite>.</p>
+      <p><strong>어디를 읽나.</strong> <a href="https://downloads.ti.com/docs/esd/SPRUI04/utilizing-the-loop-buffer-using-sploop-spru1878169.html">공식 컴파일러 안내서 §4.8</a>는 사용 조건과 크기·속도 선택을 설명한다. 이 자료는 소스 공개 구현이 아니라 문서에서 확인한 동작이다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 문서는 II와 한 반복의 동적 길이에 제한을 두며, 완전히 펼친 루프 등에는 loop buffer를 생성하지 않는다고 적는다. 따라서 표 11.2의 저장 비용을 줄일 가능성을 모든 루프에 적용하지 않는다. 자세한 시작·마무리 제어는 6.6절의 모델과 대조한다.</p>
+      <h3 id="impl-compat"><span class="sec">11.6.3</span>바이너리를 유지하는가, 소스를 다시 컴파일하는가</h3>
+      <p>TPU 설계자들은 세대 간 바이너리보다 컴파일러의 호환을 택한 설계 방향을 설명한다<cite data-ref="jouppi2021"></cite>. 이 선택은 같은 기계 코드를 보호하는 하드웨어와 새 시간표를 만드는 컴파일러 사이의 책임 배분이다. 성질 11.2는 이 선택을 대신 정하지 않고, 기존 코드를 유지할 때 확인할 전제만 준다.</p>
+      <p>개발자는 먼저 실제 명세에서 분기·기록·동결·인터록의 의미를 고정하고, 그 다음 새 예약표로 기존 시간표를 검사해야 한다. 실패하면 명령어 선택·스케줄링·물리 할당 가운데 무엇을 다시 해야 하는지 구분한다. 같은 값 의미를 가진 opcode가 남아 있다는 사실만으로 이전 코드를 승인하지 않는다.</p>
+
+      <h2 id="toolkit"><span class="sec">11.7</span>지금까지의 도구</h2>
+      <div class="tbl-wrap"><table><caption>표 11.3 일반 VLIW 확장을 검토할 때 되돌아갈 도구</caption><thead><tr><th>결정</th><th>검사할 것</th><th>정의·계산의 위치</th></tr></thead><tbody><tr><td>분기 밖으로 연산 이동</td><td>실행되는 경로와 추가 부작용</td><td>8장</td></tr><tr><td>alias·반복 변환</td><td>반복 인스턴스의 순서와 의존 거리</td><td>9장</td></tr><tr><td>클러스터 배정</td><td>피연산자의 위치와 이동·경로의 자원 수요</td><td>10장</td></tr><tr><td>ISA 지원 선택</td><td>선택 뒤의 하한, 제어·저장·호환 계약</td><td>11장</td></tr><tr><td>시간표와 레지스터</td><td>(D)·(R), 시작 간격과 수명</td><td>2·4·6·7장</td></tr></tbody></table></div>
+      <h2 id="pitfalls">흔한 오해와 함정</h2><ul class="pitfalls"><li><span class="claim">오해: delay slot 수가 분기 지연이다.</span> 이 장의 규약에서 지연 3은 그 사이의 슬롯 2개를 뜻한다.</li><li><span class="claim">오해: hardware loop면 시작·마무리도 사라진다.</span> 반복 제어와 stage별 유효성은 별개다.</li><li><span class="claim">오해: 연산 수가 적으면 언제나 빠르다.</span> 선택 뒤의 병목 자원과 순환을 다시 계산해야 한다.</li><li><span class="claim">오해: 같은 opcode면 다음 칩에서도 같은 코드가 맞다.</span> 분기·기록 시점과 자원 계약도 확인해야 한다.</li></ul>
+      <h2 id="summary">요약</h2><ul class="summary"><li>명령어 선택은 시간표의 연산·의존·자원 수요를 함께 정한다.</li><li>예제 AXPY의 ADD 수요는 기본형 4, 확장형 1이다.</li><li>분기 지연 ℓ<sub>br</sub>의 슬롯 수는 ℓ<sub>br</sub> − 1이다.</li><li>hardware loop는 반복 제어를 대신하지만 데이터 지연과 설정 비용은 남는다.</li><li>IMEM 비용은 동적 발행 cycle 수와 별도로 센다.</li><li>값 호환과 시간 호환을 구분하며, 단일 대입의 보장은 정해진 레지스터 모델 안에서 적용한다.</li></ul>
+      <h2 id="exercises">연습 문제</h2><ol class="exercises">
+      <li><span class="stars">★</span>연습 문제 11.1을 풀어라.<details><summary>답</summary><p>ADD는 A와 C의 2개이므로 ResMII는 2다. 실제 제어 흐름과 설정 비용을 더 확인해야 하므로 실행 시간은 이 하한만으로 정해지지 않는다.</p></details></li>
+      <li><span class="stars">★</span>분기 지연이 4이고 분기 packet에 다른 연산 둘이 함께 있다. 지연 슬롯은 몇 개인가?<details><summary>답</summary><p>3개다. 분기와 같은 packet의 연산 둘은 이 수에 포함하지 않는다.</p></details></li>
+      <li><span class="stars">★★</span>LC에 0을 넣어도 본체가 한 번 실행되는 실제 ISA가 있다면, 소스의 0회 반복을 보존하려면 무엇을 더해야 하는가?<details><summary>답</summary><p>루프 진입 전에 N = 0을 검사하여 전체 본체를 건너뛰는 경로를 둔다.</p></details></li>
+      <li><span class="stars">★★</span>성질 11.2에서 데이터 지연이 짧아져도 다중 대입 코드가 틀릴 수 있는 이유를 설명하라.<details><summary>답</summary><p>나중에 발행된 쓰기가 먼저 기록되어 이전 값의 마지막 읽기를 덮을 수 있다. 3장의 EQ 재사용 반례처럼 단일 대입 조건이 막던 간섭이 돌아온다.</p></details></li>
+      <li><span class="stars">★★</span>확장형의 MUL 지연이 4일 때 N = 100의 재배치 시간표 길이를 구하고, 실제 전체 함수 시간과 다른 항목을 적어라.<details><summary>답</summary><p>II = 1, len = 8이므로 99 + 8 = 107이다. 진입·루프 설정·반환, 실제 분기·인코딩·메모리 대기는 이 수에 포함하지 않았다.</p></details></li>
+      </ol>
+      <h2 id="notes">장 노트</h2><p>기본형·확장형의 선택과 의존 계산은 종전 부록 A의 A.2–A.3절에서 옮겼다. 부록 A는 이 결과에서 레지스터 예산과 MVE를 더해 코드 전체를 구성한다. 실제 제품의 제어 의미는 HPL-PD §3.2·§11, Hexagon V73 §8.2, TI 안내서 §4.8로 대조했다. LLVM 소스는 이 책의 고정 revision을 따르며, 소스에서 확인한 후보 검사와 하드웨어 실행 결과를 구별한다.</p>
+      <h2 id="references">참고문헌</h2><div class="bibliography"></div>
+      <details class="formal-notes" id="formal-notes"><summary>선택 읽기 · 검증 범위</summary><p>성질 11.2는 3장의 단일 대입·인터록 논증을 같은 동적 연산열에 적용한 것이다. 이 장에 새 Lean 정리를 추가했다고 주장하지 않는다. 실행 가능한 확인은 <code>course/tests/test_core.js</code>의 ISA 선택·분기 경계·세대 교체 재생 검사다. 분기의 PC·예외·특권 상태를 포함한 전체 바이너리 호환은 이 실행 모델과 검사 범위 밖이다.</p></details>
     </article>
   </main>
 </div>

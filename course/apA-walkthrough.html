@@ -40,34 +40,11 @@
         <li><strong>반복 수.</strong> n은 실행할 때 정해진다. 아래에서는 N = 100과 N = 8을 계산한다. hardware loop의 전용 제어 레지스터는 범용 레지스터 8개에 포함하지 않으며, 루프 설정·반환 비용은 계산에서 제외한다.</li>
       </ul>
 
-      <h2 id="isel"><span class="sec">A.2</span>명령어 선택</h2>
-      <p>두 가지 ISA를 비교한다. <strong>기본형</strong>은 주소를 "기준 레지스터 + 상수"로만 지정하고 루프를 분기로 닫는다. <strong>확장형</strong>은 load와 store가 주소를 쓴 뒤 포인터를 올리는 post-increment 주소 방식과, 반복 계수와 분기를 하드웨어가 맡는 hardware loop를 가진다. 확장형에서 포인터의 갱신은 발행 1 cycle 뒤에 보인다고 가정한다.</p>
-<pre><code>; 기본형: 반복 하나에 연산 8개                ; 확장형: 반복 하나에 연산 4개
-L : r1 = load [px + 0]                       L : r1 = load [px++4]
-M : r2 = mul  r1, 3                          M : r2 = mul  r1, 3
-A : r3 = add  r2, 7                          A : r3 = add  r2, 7
-S : store [py + 0], r3                       S : store [py++4], r3
-PX: px = add  px, 4                          ; 반복 계수와 분기는 hardware loop가 맡음
-PY: py = add  py, 4
-C : n  = add  n, -1
-B : br.nz n, loop</code></pre>
-      <p>4.1.1절에서 본 것처럼 명령어 선택은 포인터 갱신 같은 연산을 더하거나 없앤다. 기본형에서는 주소 갱신 둘과 반복 계수 하나가 7을 더하는 덧셈과 ADD를 다툰다. 표 A.1은 반복 하나의 자원 수요다.</p>
-      <div class="tbl-wrap"><table>
-        <caption>표 A.1 반복 하나의 자원 수요</caption>
-        <thead><tr><th>ISA</th><th class="num">연산 수</th><th class="num">LD</th><th class="num">MUL</th><th class="num">ADD</th><th class="num">ST</th><th class="num">BR</th><th class="num">issue</th><th class="num">ResMII</th></tr></thead>
-        <tbody>
-          <tr><td>기본형</td><td class="num">8</td><td class="num">1</td><td class="num">1</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">⌈8/4⌉ = 2</td><td class="num">4</td></tr>
-          <tr><td>확장형</td><td class="num">4</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">1</td><td class="num">—</td><td class="num">1</td><td class="num">1</td></tr>
-        </tbody>
-      </table></div>
-
+      <h2 id="isel"><span class="sec">A.2</span>명령어 선택의 결과</h2>
+      <p>기본형·확장형의 연산 선택과 주소 갱신 코드는 <a href="ch11-isa.html#selection">11.1절</a>에서 계산했다. 이 부록은 그 결과에 레지스터 예산과 물리 이름을 더한다. 표 A.1은 사용할 두 결과만 다시 적은 것이다.</p>
+      <div class="tbl-wrap"><table><caption>표 A.1 이 부록이 사용하는 ISA 선택 결과</caption><thead><tr><th>ISA</th><th>연산 수</th><th>ADD 수요</th><th>ResMII</th></tr></thead><tbody><tr><td>기본형</td><td>8</td><td>4</td><td>4</td></tr><tr><td>확장형</td><td>4</td><td>1</td><td>1</td></tr></tbody></table></div>
       <h2 id="graph"><span class="sec">A.3</span>의존성 그래프와 하한</h2>
-      <p>두 판 모두 L → M ⟨2, 0⟩, M → A ⟨3, 0⟩, A → S ⟨1, 0⟩의 사슬을 가진다. 나머지 edge는 주소와 루프 제어에서 온다.</p>
-      <ul>
-        <li><strong>기본형.</strong> 포인터 갱신은 자기 자신에게 PX → PX ⟨1, 1⟩, PY → PY ⟨1, 1⟩의 순환을 만들고, 다음 반복의 접근에 PX → L ⟨1, 1⟩, PY → S ⟨1, 1⟩로 값을 넘긴다. 같은 반복에서는 L이 px를 읽은 뒤 PX가 px에 쓰므로 반의존 L → PX가 있고, LEQ에서 그 지연은 0이다(표 4.1). S → PY도 같다. 반복 계수는 C → C ⟨1, 1⟩, C → B ⟨1, 0⟩이고, B가 n을 읽은 뒤 다음 반복의 C가 n에 쓰므로 반의존 B → C ⟨0, 1⟩도 있다.</li>
-        <li><strong>확장형.</strong> load가 px를 읽고 갱신하므로 L → L ⟨1, 1⟩, store도 S → S ⟨1, 1⟩이다.</li>
-      </ul>
-      <p>두 판에서 반복 거리가 양수인 순환은 모두 Σℓ = 1, Σd = 1이므로 RecMII = 1이다. 하한은 자원 쪽에서 정해진다. 기본형은 MII = max(4, 1) = 4, 확장형은 MII = max(1, 1) = 1이다. 스케줄러가 아무리 좋아도 기본형으로는 반복을 4 cycle보다 자주 시작할 수 없다.</p>
+      <p>두 선택의 그래프는 <a href="ch11-isa.html#graph">11.1.2절</a>과 같다. 두 그래프의 RecMII는 1이므로 기본형의 MII는 4, 확장형은 1이다. 아래에서는 이 하한을 달성하는 시간표를 시작점으로 삼고, 그 시간표를 물리 레지스터 8개에 옮길 수 있는지 확인한다.</p>
 
       <h2 id="schedule"><span class="sec">A.4</span>Modulo 스케줄</h2>
       <p>확장형은 6장의 스케줄 그대로 II = 1, s = {L: 0, M: 2, A: 5, S: 6}이 합법이다. stage 수 SC = 7, 반복 하나의 길이 len = 6 + 1 = 7이므로 성질 6.3에 따라 T(N) = N + 6이다.</p>
