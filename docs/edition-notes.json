@@ -15,23 +15,23 @@
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "3b691a83199e8fd3f0eac8a38d5423000183ae3f82541907dc6d9671b3c2fb09",
-    "summary": "RecMII를 모든 양의 거리 순환 하한의 최댓값으로 명확히 했다. FMA 반올림은 접힌 보충 설명에, 반복 의존의 변화는 반복 거리 설명 뒤에 배치했다.",
+    "content_hash": "d647efe545ba0912255602badbcd3fd89570496f89db50428acb6fe3ed2b5b97",
+    "summary": "의존을 읽기 전의 도입을 압축했다. DAG·위상 순서·SSA·가상/물리 레지스터 등의 용어를 첫 등장에 설명하고 명령어 선택의 상세·증명·소스 탐색 경로를 선택 읽기로 분리했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "7b2086b07042f0fb3e946787bfb7fd2dad72ce95c5c3aaa9a2e82bc565289752",
-    "summary": "단위 작업 특수 경우의 edge 지연 1 조건을 명시했다. bottom-up은 store 선택 예부터 설명하고 시간·예약표 변환 수식은 접힌 보충 설명으로 분리했다.",
+    "content_hash": "5976516421e88aa448828ac8fb121483449a21be1ddd8e32436ca1c0a468698c",
+    "summary": "작은 네 연산의 실행 예제를 앞당기고 배치와 발행, ready와 자원 검사, 준비 시각과 가장 이른 시각, 동점 규칙을 명확히 했다. 자원 자동기계의 상세 구성과 구현 세부를 선택 읽기로 분리했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "314a33ba36023b636b2bc3293844c165d9de7d7bbe2c31b7591ac3a83ba30ff9",
-    "summary": "장·절의 구성 예고와 다음 장 예고를 덜어내고, 정의·계산의 근거 참조는 유지했다.",
+    "content_hash": "7cd98cf05977bfd218f08ebb159d4eda125bd0027f23981b65a23df18a6797ff",
+    "summary": "MRT의 행 표기를 residue로 통일하고 소프트웨어 stage와 II·SC·len을 구분했다. RecMII 계산, SMS 배치 규칙, ISA 제어와 구현 정책을 선택 읽기로 정리했다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "319d024eda46da9935fdb8a374e79f0b874200bcee7b87333bd09ec92c624935",
-    "summary": "MaxLive 할당의 충분조건과 strict SSA 예외를 일치시켰다. LLVM 압력 집합의 가중치를 설명하고 EQ의 상세 증명·drain 예제를 접어 기본 할당으로 이어지는 흐름을 정돈했다.",
+    "content_hash": "d23784e1aad20ca3c446f0b32c5b847f9d5a3e19f20d274d85934373db8be766",
+    "summary": "레지스터 최대 압력을 필요한 레지스터 수의 하한으로 명확히 했다. 수명 계약의 반복 설명과 전체 cycle 표를 정리하고 간섭 그래프·spill·할당 관련 용어 및 pending write 참조를 보완했다.",
     "feedback": []
   },
   "ch08-tiles.html": {

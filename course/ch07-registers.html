@@ -17,8 +17,8 @@
       <div class="chapter-no">제2부 · 스케줄링</div>
       <h1>7장. 레지스터와 값의 수명</h1>
 
-      <p>5장과 6장의 스케줄러는 의존과 자원만 보고 시간표를 만들었다. 시간표가 정해지면 연산이 만든 값마다 언제부터 언제까지 레지스터를 차지하는지도 정해지고, 같은 cycle에 레지스터를 차지하는 값의 수가 필요한 레지스터 수가 된다. 레지스터는 스케줄의 결과이면서 스케줄을 제약하는 자원이다.</p>
-      <p>이 수를 세는 데에는 스케줄 말고도 하나가 더 필요하다. 1장의 AXPY 스케줄(반복 i를 L = i, M = i + 2, A = i + 5, S = i + 6에 발행)에서 목적지 레지스터를 발행 cycle부터 잡고 세면 cycle 6에 값 9개가 함께 레지스터를 차지한다. 이 장의 예제 기계에 레지스터가 8개 있다고 하면 할당할 수 없다. 그런데 같은 발행 시각 그대로, 결과가 정확히 지연만큼 뒤에 기록되는 기계에서는 레지스터 3개로 같은 출력을 낸다. 둘 다 맞다. 값이 레지스터를 언제부터 차지한다고 보는지, 곧 하드웨어와의 계약이 다를 뿐이다. 3장의 EQ·LEQ 모델과 6장의 modulo 스케줄을 쓴다.</p>
+      <p>스케줄은 값마다 언제부터 언제까지 레지스터가 필요한지를 정한다. 한 cycle에 함께 필요한 값의 수를 <strong>레지스터 압력(register pressure)</strong>이라 하고, 그 최댓값은 필요한 레지스터 수의 하한이다. 실제로 그 수만으로 할당할 수 있는지는 레지스터의 종류와 재사용 제약에 달려 있다.</p>
+      <p>3장의 같은 AXPY 시간표도 발행 계약에서는 레지스터 9개, LEQ에서는 6개, EQ에서는 3개를 요구했다. 차이는 목적지를 언제부터 확보하느냐였다. 이 장은 그 확보 구간을 계산하고, 같은 레지스터를 나누어 줄 수 있는 조건과 스케줄을 바꿔야 하는 경우를 다룬다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>고정된 스케줄에 레지스터는 몇 개 필요하고, 그 수는 스케줄과 하드웨어 계약에 따라 어떻게 달라지는가?</p>
@@ -37,7 +37,7 @@
       <div class="def"><span class="head">정의 7.1 (값의 수명, lifetime)</span>
         <p>값 v의 수명은 v가 레지스터 하나를 붙잡아 다른 값이 그 레지스터를 쓸 수 없는 cycle들의 반열린 구간 [a(v), b(v))다. 끝은 b(v) = max(σ(v) + ℓ(v), u(v)) + 1이다. 읽는 연산이 없으면 u(v) = σ(v)로 둔다. 수명의 길이를 λ(v) = b(v) − a(v)로 쓴다. a(v) ≤ t &lt; b(v)인 cycle t에 값 v가 살아 있다(live)고 한다.</p>
       </div>
-      <p>끝 b(v)는 완료 cycle σ(v) + ℓ(v)와 마지막 읽기 cycle u(v) 가운데 늦은 쪽의 다음 cycle이다. 이 장은 완료 때까지 목적지를 확보하고, 마지막 읽기가 있는 cycle도 수명에 포함한다. 읽는 연산이 없는 결과도 완료 cycle까지 확보한다. 이 규칙은 세 계약에 공통이다. 루프가 끝난 뒤에 읽히는 값도 그 마지막 읽기까지가 수명이다. 수명 길이 λ와 연산 지연 ℓ는 다른 기호다.</p>
+      <p>끝 b(v)는 완료 cycle과 마지막 읽기 cycle 중 늦은 쪽의 다음 cycle이다. 읽는 연산이 없는 결과도 완료까지 확보하고, 루프 밖에서 읽히는 값은 그 마지막 읽기까지 포함한다. 따라서 여기서 수명은 값을 실제로 담고 있는 시간과 결과를 위해 미리 확보하는 시간을 함께 센다. 수명 길이 λ와 연산 지연 ℓ는 다른 기호다.</p>
       <p>수명의 시작 a(v)는 결과가 레지스터에 기록될 수 있는 가장 이른 시점에 맞춘다. 가장 보수적인 규칙은 발행할 때부터 목적지를 확보하는 것이다.</p>
       <div class="def"><span class="head">정의 7.2 (수명 계약, lifetime contract)</span>
         <p>수명 계약은 수명의 시작 a(v)를 정하는 규칙이다. 이 책은 세 가지를 쓴다.</p>
@@ -45,8 +45,8 @@
 LEQ 계약(발행 다음 cycle부터)  a(v) = σ(v) + 1
 EQ 계약(완료부터)             a(v) = σ(v) + ℓ(v)</div>
       </div>
-      <p>EQ·LEQ의 차이는 <a href="ch03-contract.html#eq-leq">3장 정의 3.6</a>의 기록 시각에서 나온다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>. LEQ는 발행 다음 cycle부터 결과가 기록될 수 있으므로 그때부터 목적지를 다른 값에 줄 수 없다. EQ는 약속한 완료 직전까지 이전 값이 남아 있으므로 완료부터 센다.</p>
-      <p>발행 계약은 같은 cycle에 이전 값을 읽으면서 새 값의 목적지로 예약하는 재사용도 막는 선택이다. 세 구간은 값을 실제로 담고 있는 시간만을 뜻하지 않는다. <em>아직 나오지 않은 결과를 위해 목적지를 확보하는 시간</em>도 포함한다.</p>
+      <p>수명의 시작은 <a href="ch03-contract.html#eq-leq">정의 3.6의 기록 시각</a>에 맞춘다. 발행 계약은 목적지를 발행부터 예약하는 보수적인 규칙이다. LEQ는 가장 이른 기록 시점인 발행 다음 cycle부터, EQ는 정확한 기록 cycle부터 확보한다. 발행 계약은 이전 값을 읽는 cycle에 새 목적지로 예약하는 재사용도 막는다.</p>
+
       <details class="impl"><summary>문헌과의 대응: Rau 외의 수명 정의와 interrupt</summary>
         <p>Rau 외는 수명을 생산자의 발행부터 소비자가 모두 끝날 때까지로 정의한다. 각주는 발행된 연산을 interrupt 처리 전에 모두 완료시키는 기계에서 중단했다 재개하려면 이 정의가 필요하다고 설명한다. 그렇지 않다면 생산자가 끝날 때부터 마지막 소비자가 시작할 때까지로 잡을 수 있다고 적었다<cite data-ref="rau1992tr" data-loc="§1.3 각주"></cite>. 시작점은 각각 발행 계약과 EQ 쪽이지만, 소비자가 끝날 때까지 세는 끝점은 이 책보다 길다. 이 책의 읽기 시점과 수명 규칙에서 interrupt에 필요한 보장은 7.1.1절의 성질 7.1이 다룬다.</p>
       </details>
@@ -84,7 +84,8 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         </svg>
         <figcaption>그림 7.1 반복 i의 세 값의 수명. 끝은 세 계약에서 같고(소비자가 읽는 cycle의 다음), 시작만 다르다. 막대 안의 숫자가 λ이며, II = 1에서는 그 합이 안정 구간의 live 수다.</figcaption>
       </figure>
-      <p>표 7.1은 N = 8 전체에서 cycle마다 살아 있는 값을 센 것이다. 정점은 발행 계약에서 cycle 6–7의 9, LEQ 계약에서 cycle 6–8의 6, EQ 계약에서 cycle 6–9의 3이다. 발행 열은 정의 7.2의 발행 계약 구간으로 세고, LEQ 열은 같은 구간의 시작에 1을 더해, EQ 열은 시작을 완료 cycle로 바꿔 다시 셌다.</p>
+      <details class="impl"><summary>표 7.1: 모든 cycle의 레지스터 압력 확인</summary>
+      <p>표 7.1은 N = 8 전체에서 cycle마다 살아 있는 값을 센 것이다. 최대 압력은 발행 계약에서 cycle 6–7의 9, LEQ 계약에서 cycle 6–8의 6, EQ 계약에서 cycle 6–9의 3이다. 발행 열은 정의 7.2의 발행 계약 구간으로 세고, LEQ 열은 같은 구간의 시작에 1을 더해, EQ 열은 시작을 완료 cycle로 바꿔 다시 셌다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 7.1 AXPY(N = 8)에서 cycle별로 살아 있는 값의 수</caption>
         <thead><tr><th class="num">cycle</th><th>발행되는 연산</th><th class="num">발행</th><th class="num">LEQ</th><th class="num">EQ</th></tr></thead>
@@ -106,9 +107,10 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         </tbody>
       </table></div>
 
+            </details>
       <h3 id="eq-cost"><span class="sec">7.1.1</span>EQ 재사용이 요구하는 것</h3>
       <div class="def"><span class="head">정의 7.3 (대기 중인 쓰기, pending write)</span>
-        <p>cycle t의 bundle을 발행한 직후 σ(v) ≤ t &lt; σ(v) + ℓ(v)인 연산 v의 아직 기록되지 않은 결과를 대기 중인 쓰기(pending write)라 한다. 정의 3.7과 같은 쓰기를 세되, 여기서는 방금 발행한 연산까지 포함하는 bundle 직후의 상태를 본다.</p>
+        <p>EQ 기계에서 cycle t의 bundle을 발행한 직후, σ(v) ≤ t &lt; σ(v) + ℓ(v)인 연산 v의 아직 기록되지 않은 쓰기를 대기 중인 쓰기(pending write)라 한다. <a href="ch03-contract.html#exposed">3.2절</a>의 쓰기를, 여기서는 방금 발행한 연산까지 포함한 상태에서 센다.</p>
       </div>
       <p>숫자만 보면 EQ 계약이 가장 싸다. 레지스터 3개로 할당하는 가장 단순한 방법은 rL, rM, rA 하나씩에 모든 반복의 L, M, A 값을 차례로 넣는 것이고, 그러려면 하드웨어가 표 7.2의 조건을 모두 지켜야 한다. 표는 rL 하나를 반복 k의 L 값이 지나가는 cycle마다 따라간 것이다.</p>
       <div class="tbl-wrap"><table>
@@ -123,11 +125,11 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         </tbody>
       </table></div>
       <p>이 코드는 지연의 값에도 묶여 있다. 지연이 달라졌는데 하드웨어가 원래의 기록·읽기 순서를 보정해 주지 않으면 틀린 값을 읽을 수 있다. load 지연이 3인 다음 세대에서 이 코드를 돌리면 L<sub>k</sub>는 k + 3에 기록되고, k + 2에 발행된 M<sub>k</sub>는 rL에 남은 L<sub>k−1</sub>을 읽는다.</p>
-      <p>더 큰 대가는 interrupt다. 많은 하드웨어는 interrupt를 받으면 이미 발행된 연산을 끝까지 실행한 뒤(drain) 처리기로 간다. 3장의 성질 3.3과 그 뒤의 문단은 정의 3.7의 단일 대입 코드가 이런 interrupt에 안전하다는 것을 보였다. 할당의 말로 옮기면 다음과 같다.</p>
+      <p>이미 발행한 연산을 모두 끝내는 동작을 <strong>drain</strong>이라 한다. interrupt 전에 drain하는 기계에서 EQ 재사용이 깨질 수 있다는 점은 3.4절에서 보았다. 이 장에서는 수명에 맞춘 할당이 그 문제를 언제 피하는지 연결한다.</p>
       <div class="prop"><span class="head">성질 7.1 (LEQ 할당은 단일 대입 코드를 만든다)</span>
         <p>조건 (D)를 만족하고 모든 지연이 1 이상인 스케줄에서, 모든 값을 LEQ 계약의 수명으로(또는 그보다 이른 발행 계약의 수명으로) 겹치지 않게 레지스터에 할당하면, 그 코드는 정의 3.7의 단일 대입 코드다(루프 밖에서 들어오는 값도 구간을 가진 값으로 센다). 따라서 성질 3.3에 의해, 명령어를 순서대로 발행하고 피연산자를 발행 cycle에 읽으며 처리기가 레지스터를 보존하는 기계에서는, 발행된 연산을 끝낸 뒤 처리기로 가는 interrupt를 받아도 모든 연산이 계획과 같은 값을 읽는다.</p>
       </div>
-      <p>EQ 계약의 3개짜리 할당은 drain 뒤에 잘못된 값을 읽을 수 있다. EQ 재사용을 허용하는 기계는 그런 구간에서 interrupt를 막거나, 파이프라인에 들어 있는 연산들의 상태를 저장했다 복원하거나, 파이프라인 전체를 얼렸다가 같은 타이밍으로 재개해야 한다. 3장 <a href="ch03-contract.html#eq-leq">3.4절</a>은 실제 컴파일러가 이 교환을 어떻게 다루는지 정리한다. 9, 6, 3 가운데 어느 것도 특정 칩의 요구량이 아니다. 피연산자를 읽는 시점, 결과를 기록하는 시점, 같은 목적지에 대한 대기 중인 쓰기의 허용 여부를 명세한 뒤에야 그 칩에 필요한 레지스터 수를 셀 수 있다.</p>
+      <p>EQ의 레지스터 3개짜리 코드는 drain 뒤에 다른 값을 읽을 수 있다. interrupt를 막거나, 실행 중 연산의 상태를 저장·복원하거나, 전체를 동결해 기록·읽기 순서를 보존하는 등의 별도 보장이 필요하다(<a href="ch03-contract.html#eq-leq">3.4절</a>). 9·6·3은 특정 칩의 요구량이 아니라, 이 예제의 읽기·기록·재사용 규칙으로 계산한 값이다.</p>
       <details class="impl">
         <summary>선택 읽기 · LEQ 할당의 증명과 EQ 코드의 drain 예제</summary>
         <p><strong>성질 7.1의 증명.</strong> 수명이 겹치지 않는다는 조건으로 정의 3.7의 두 단일 대입 조건을 확인한다.</p>
@@ -193,7 +195,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       </details>
       <div class="widget" data-widget="lifetimes" data-n="8" data-contract="issue" data-regs="8"></div>
       <div class="practice"><span class="head">실습 7.1</span>
-        <p>위 위젯은 레지스터 8개, 수명 계약 "발행 cycle부터 (발행 계약)"로 열려 있으며 cycle 6에서 9개가 필요하다며 할당에 실패한다. <strong>수명 계약</strong>을 "발행 다음 cycle부터 (LEQ)"와 "완료부터 (EQ)"로 바꿔 peak가 6과 3이 되는지 확인하라. 그다음 LEQ에서 <strong>레지스터 수</strong>를 5로 줄여 실패하는 cycle을 찾고, 표 7.1의 LEQ 열과 맞춰 보라.</p>
+        <p>위 위젯은 레지스터 8개, 수명 계약 "발행 cycle부터 (발행 계약)"로 열려 있으며 cycle 6에서 9개가 필요하다며 할당에 실패한다. <strong>수명 계약</strong>을 "발행 다음 cycle부터 (LEQ)"와 "완료부터 (EQ)"로 바꿔 최대 압력이 6과 3이 되는지 확인하라. 그다음 LEQ에서 <strong>레지스터 수</strong>를 5로 줄여 실패하는 cycle을 찾고, 표 7.1의 LEQ 열과 맞춰 보라.</p>
       </div>
 
 
@@ -202,6 +204,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       <div class="def"><span class="head">정의 7.4 (간섭과 MaxLive)</span>
         <p>두 값이 함께 살아 있는 cycle이 있으면 두 수명이 겹친다고 하고, 두 값이 간섭(interfere)한다고 한다. 한 cycle에 살아 있는 값의 수를 레지스터 압력(register pressure)이라 한다. 스케줄 σ와 수명 계약이 주어졌을 때 그 최댓값이 MaxLive다. 레지스터 Q개로의 할당은 서로 간섭하는 값에 다른 번호를 주는 함수 reg : V → {0, …, Q − 1}이다.</p>
       </div>
+      <p>값을 node로, 서로 간섭하는 쌍을 방향 없는 edge로 연결한 것이 <strong>간섭 그래프(interference graph)</strong>다. 레지스터 번호를 색으로 보면 할당은 이웃한 node에 다른 색을 주는 그래프 색칠(graph coloring)에 해당한다.</p>
       <div class="prop"><span class="head">성질 7.2 (MaxLive는 하한이다)</span>
         <p>모든 레지스터 할당은 MaxLive개 이상의 레지스터를 쓴다.</p>
         <p class="proof">MaxLive가 되는 cycle t에서 살아 있는 값들은 모두 t를 포함하므로 서로 간섭한다. 그 값들은 서로 다른 레지스터를 받아야 한다.</p>
@@ -209,10 +212,12 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       <p>직선 코드에서는 반대 방향도 성립한다. 값마다 수명이 구간 하나이고 레지스터가 모두 같은 종류라는 전제가 필요하다.</p>
       <div class="prop"><span class="head">성질 7.3 (구간 할당은 MaxLive개로 충분하다)</span>
         <p>고정된 직선 스케줄에서 각 값의 수명이 비어 있지 않은 구간 하나이고 레지스터가 모두 같은 종류이면, 수명을 시작 순서로 방문하며 가장 작은 빈 번호를 주는 할당(알고리즘 7.1)은 번호 0, …, MaxLive − 1만 쓴다. 레지스터가 정확히 MaxLive개라면 어느 빈 레지스터를 주어도 실패하지 않는다.</p>
+        <details class="impl"><summary>증명</summary>
         <p class="proof">구간 v를 시작 a(v)에 방문하는 순간, 이미 레지스터를 받았고 아직 끝나지 않은 구간들은 시작이 a(v) 이하이고 끝이 a(v)보다 크므로 모두 a(v)를 포함한다. v도 a(v)를 포함하므로 cycle a(v)에 살아 있는 값은 적어도 그 수에 1을 더한 것이고, 이는 MaxLive 이하다. 그러므로 v를 방문할 때 쓰이고 있는 레지스터는 MaxLive − 1개 이하이고, MaxLive개 중 하나는 비어 있다. 번호 0, …, MaxLive − 1 가운데 빈 번호가 있으므로 가장 작은 빈 번호도 MaxLive − 1 이하다.</p>
+        </details>
       </div>
       <details class="impl"><summary>그래프로 보는 구간 할당: interval graph와 clique</summary>
-      <p>그래프로 말하면, 구간들의 간섭 그래프(interval graph)에서 서로 모두 간섭하는 값의 집합은 공통 cycle 하나를 포함한다. 서로 겹치는 구간들의 시작 가운데 가장 늦은 것이 끝 가운데 가장 이른 것보다 앞서기 때문이다. 그래서 가장 큰 clique의 크기가 MaxLive이고, 성질 7.3은 interval graph를 clique 크기만큼의 색으로 칠할 수 있다는 사실의 레지스터판이다. Rau 외의 보고서도 루프가 아닌 basic block 하나에서는 시작 순서 할당이 이 하한을 달성한다는 것을 같은 논증으로 보였다<cite data-ref="rau1992tr" data-loc="§4.2"></cite>.</p>
+      <p>그래프로 말하면, 구간들의 간섭 그래프(interval graph)에서 서로 모두 간섭하는 값의 집합은 공통 cycle 하나를 포함한다. 서로 겹치는 구간들의 시작 가운데 가장 늦은 것이 끝 가운데 가장 이른 것보다 앞서기 때문이다. 서로 모두 간섭하는 node 집합을 <strong>클리크(clique)</strong>라 한다. 가장 큰 clique의 크기가 MaxLive이고, 성질 7.3은 interval graph를 clique 크기만큼의 색으로 칠할 수 있다는 사실의 레지스터판이다. Rau 외의 보고서도 루프가 아닌 basic block 하나에서는 시작 순서 할당이 이 하한을 달성한다는 것을 같은 논증으로 보였다<cite data-ref="rau1992tr" data-loc="§4.2"></cite>.</p>
       </details>
       <div class="algo"><span class="head">알고리즘 7.1 (구간 할당)</span>
 <pre>입력: 구간 집합 I, 레지스터 수 Q
@@ -230,18 +235,21 @@ for v in I를 (a(v), 이름) 순으로 정렬:
       <h3 id="breaks"><span class="sec">7.2.1</span>전제가 깨지는 곳</h3>
       <p>성질 7.3은 "값마다 구간 하나, 레지스터는 모두 한 종류"라는 전제에서 나왔다. 실제 할당기에서는 이 전제가 자주 깨진다.</p>
       <ul>
-        <li><strong>제어 흐름.</strong> 분기와 합류가 있으면 수명은 여러 블록에 걸친 조각들의 합집합이 되고 간섭 그래프는 일반 그래프가 된다. 일반 그래프의 최소 색 수를 구하는 문제는 NP-hard이고, MaxLive개로 충분하다는 보장도 사라진다. 다만 strict SSA 형태에서는 간섭 그래프가 chordal이어서 MaxLive개로 칠할 수 있고<cite data-ref="hack2006"></cite>, 어려움은 φ를 없앨 때의 copy와 spill 결정으로 옮겨 간다.</li>
-        <li><strong>레지스터 class.</strong> 스칼라·벡터·predicate 레지스터 파일이 따로 있으면 MaxLive를 class별로 센다. 벡터 레지스터가 모자라면 스칼라 레지스터가 비어 있어도 소용없다.</li>
+        <li><strong>제어 흐름.</strong> 분기와 합류가 있으면 수명이 여러 구간으로 나뉘고 간섭 그래프는 일반 그래프가 된다. MaxLive개로 충분하다는 보장은 사라진다. 다만 일부 SSA 형태에는 이 보장이 남는다(아래 보충).</li>
+        <li><strong>레지스터 종류(register class).</strong> 스칼라·벡터·predicate 레지스터 파일이 따로 있으면 MaxLive를 class별로 센다. 벡터 레지스터가 모자라면 스칼라 레지스터가 비어 있어도 소용없다.</li>
         <li><strong>쌍과 정렬.</strong> 64비트 값을 짝수–홀수 쌍 (r0, r1) 또는 (r2, r3)에만 둘 수 있는 기계에서 r1과 r2에 32비트 값이 있으면, 빈 레지스터가 둘(r0, r3)인데도 64비트 값을 놓을 수 없다. 개수는 맞는데 배치가 막힌다.</li>
-        <li><strong>호출과 고정 레지스터.</strong> call을 넘어 사는 값은 callee가 보존하는 레지스터에 있거나 spill되어야 한다. ABI 인자 레지스터처럼 미리 정해진 레지스터는 색이 고정된 정점처럼 선택지를 줄인다.</li>
+        <li><strong>호출과 고정 레지스터.</strong> 호출 뒤에도 필요한 값은 호출된 함수(callee)가 보존하는 레지스터에 두거나 메모리에 저장(spill)해야 한다. 응용 프로그램 이진 인터페이스(Application Binary Interface, ABI)의 호출 규약이 인자 레지스터를 지정하면 할당기가 고를 수 있는 번호도 제한된다.</li>
         <li><strong>루프.</strong> 수명이 반복 경계를 넘으면 구간이 원 위의 호가 된다.</li>
       </ul>
+      <details class="impl"><summary>보충: SSA에서 MaxLive만으로 충분한 경우</summary><p>각 값의 정의가 모든 사용을 지배하는 형태를 strict SSA라 한다. 지배(dominate)한다는 것은 함수 입구에서 그 사용으로 가는 모든 경로가 해당 정의를 지난다는 뜻이다. 이 형태에서는 간섭 그래프를 MaxLive개 색으로 칠할 수 있다<cite data-ref="hack2006"></cite>. 다만 SSA를 없애는 copy와 spill을 정하는 문제는 별도로 남는다.</p></details>
       <div class="practice"><span class="head">연습 문제 7.2</span>
         <p>성질 7.3의 증명은 "시작 순서로 방문"을 어디에서 썼는가? 구간 [0, 2), [1, 4), [3, 6), [5, 7)을 이 순서가 아닌 다른 순서로 방문해, 가장 작은 빈 번호를 주는 규칙이 레지스터를 MaxLive보다 많이 쓰게 만들어 보라.</p>
       </div>
 
 
       <h3 id="operand-constraints"><span class="sec">7.2.2</span>같은 레지스터를 요구하는 피연산자</h3>
+      <p>명령어가 소스와 목적지에 같은 물리 레지스터를 요구하거나, 출력이 일부 입력의 읽기보다 먼저 기록될 수 있으면 추가 제약이 생긴다. 아래 예는 복사 연산과 겹침 금지가 필요한 이유를 보인다.</p>
+      <details class="impl"><summary>선택 읽기: 묶인 피연산자·조기 덮어쓰기·호출 경계</summary>
       <p>레지스터가 충분해도 명령 하나가 요구하는 배치를 만족하지 못할 수 있다. 어떤 타깃의 누산 명령이 <code>rD = rD + rX</code> 형태만 지원한다고 하자. SSA의 <code>z = a + x</code>에서 a가 뒤에서도 사용된다면, z의 목적지를 a와 같게 배정해 a를 덮어쓸 수 없다. a의 값을 새 목적지에 복사한 뒤 누산해야 한다.</p>
 <pre><code>; 변환 전: 두 입력과 별도 출력
 z = add a, x
@@ -258,6 +266,7 @@ use t</code></pre>
       <details class="aside"><summary>확장 읽기: 호출 경계에서 값을 보존하기</summary><p>함수 호출 규약(calling convention)은 인자·반환값의 위치와 호출을 넘어 보존되는 레지스터를 정한다. 호출 뒤에도 필요한 값이 caller-saved 레지스터에 있으면 컴파일러는 그 값을 옮기거나 저장했다가 다시 읽어야 한다. LLVM의 register mask는 호출이 보존하는 물리 레지스터 집합을 표현할 수 있다. stack slot을 만드는 결정 뒤에는 frame 배치와 prologue·epilogue 삽입도 따라온다. 여기서 함수의 prologue·epilogue는 6장의 software-pipelined loop를 채우고 비우는 코드와 다른 개념이다<cite data-ref="llvm23-codegen" data-loc="Register Allocation · Prolog/Epilog Code Insertion"></cite>.</p></details>
 
 
+            </details>
       <h2 id="phase"><span class="sec">7.3</span>스케줄과 할당의 순서</h2>
       <p>생산자를 일찍 실행하면 지연을 숨길 수 있지만, 결과를 나중에 읽을 때까지 레지스터가 필요하다. 생산자를 소비자 가까이 옮기면 수명은 짧아지지만, 실행을 겹칠 기회도 함께 줄어들 수 있다. 따라서 레지스터가 모자라면 할당뿐 아니라 스케줄도 다시 볼 필요가 있다.</p>
       <p>반대로 레지스터부터 정하면 같은 레지스터를 재사용하는 순서를 스케줄이 지켜야 한다. 스케줄은 수명을 바꾸고, 할당은 순서 제약을 더한다. 어느 쪽을 먼저 하느냐가 나중 단계의 선택을 제한한다.</p>
@@ -283,7 +292,9 @@ use t</code></pre>
           <tr><td class="num">4</td><td class="num">35</td><td class="num">3 (3)</td><td class="num">2 (2)</td><td class="num">2 (1)</td></tr>
         </tbody>
       </table></div>
-      <p>표의 균일 간격 가운데서는 발행 계약에서 레지스터 8개로 간격 2(21 cycle)가 가장 빠르다. 그러나 재스케줄이 균일할 필요는 없다. N = 8에서 정점 9는 cycle 6–7에만 나타난다. 반복 6과 7만 1 cycle 늦추면(L 시작 0, 1, 2, 3, 4, 5, 7, 8) 완료 시간은 15, 정점은 8이 되고, 성질 7.3에 의해 레지스터 8개로 할당된다. 반복 수가 큰 루프의 정상 상태에서는 사정이 다르다. II = 1이면 MaxLive가 Σλ 이상이다(7.4절의 성질 7.6). 발행 계약에서는 정의 7.1에 의해 수명이 지연보다 적어도 1 길므로 L, M, A의 수명은 3, 4, 2보다 짧아질 수 없고, 어떤 스케줄에서도 Σλ ≥ 9다. 그러므로 레지스터 8개로는 II = 1이 불가능하고 II = 2가 가장 빠르다. 간격 3 행의 정점 4는 괄호 안의 하한 3보다 크다. 그 이유도 7.4절에서 계산한다.</p>
+      <p>표의 균일 간격 가운데서는 발행 계약에서 레지스터 8개로 간격 2(21 cycle)가 가장 빠르다. 그러나 재스케줄이 균일할 필요는 없다. N = 8에서 최대 압력 9는 cycle 6–7에만 나타난다. 반복 6과 7만 1 cycle 늦추면(L 시작 0, 1, 2, 3, 4, 5, 7, 8) 완료 시간은 15, 최대 압력은 8이 되고, 성질 7.3에 의해 레지스터 8개로 할당된다.</p>
+      <p>반복 수가 큰 루프의 정상 상태에서는 사정이 다르다. II = 1이면 MaxLive가 Σλ 이상이다(7.4절의 성질 7.6). 발행 계약에서는 정의 7.1에 의해 수명이 지연보다 적어도 1 길므로 L, M, A의 수명은 3, 4, 2보다 짧아질 수 없고, 어떤 스케줄에서도 Σλ ≥ 9다. 그러므로 레지스터 8개로는 II = 1이 불가능하고 II = 2가 가장 빠르다.</p>
+      <p>간격 3 행의 최대 압력 4는 괄호 안의 하한 3보다 크다. 그 이유도 7.4절에서 계산한다.</p>
 
       <p>공개 도구체인의 실제 출력으로 이 과정을 따라가는 예는 <a href="ch11-sota.html#hexagon-spill">11.6.4절</a>에 있다. 같은 IR에서 할당 후보를 제한하면 계수를 stack에 저장하고 다시 읽는 코드가 생기며, 최종 반복 본체의 packet 수가 늘어난다.</p>
 
@@ -306,14 +317,17 @@ EQ 계약    σ(q) ≥ u(p) + 1 − ℓ(q)</div>
         <div class="math">발행:  σ(L<sub>i+1</sub>) ≥ σ(M<sub>i</sub>) + 1 = σ(L<sub>i</sub>) + 3,  σ(M<sub>i+1</sub>) ≥ σ(A<sub>i</sub>) + 1 = σ(M<sub>i</sub>) + 4,  σ(A<sub>i+1</sub>) ≥ σ(A<sub>i</sub>) + 2
 LEQ:  발행 간격 2, 3, 1
 EQ:   발행 간격 2 + 1 − 2 = 1,  3 + 1 − 3 = 1,  1 + 1 − 1 = 1</div>
-        <p>반복 간격의 하한은 가장 큰 발행 간격, 곧 발행 계약 4, LEQ 3, EQ 1이다. 발행 계약의 간격 4 스케줄 L<sub>i</sub> = 4i, M<sub>i</sub> = 4i + 2, A<sub>i</sub> = 4i + 5, S<sub>i</sub> = 4i + 6은 완료 시간 4·7 + 6 + 1 = 35이고, 표 7.3의 간격 4 행처럼 정점이 3이어서 레지스터 셋으로 충분하다. 같은 레지스터 셋으로 EQ 계약에서는 간격 1, 14 cycle이 가능하다. 거짓 의존이 스케줄을 얼마나 묶는지도 레지스터 개수만이 아니라 계약에 달려 있다.</p>
+        <p>반복 간격의 하한은 가장 큰 발행 간격, 곧 발행 계약 4, LEQ 3, EQ 1이다. 발행 계약의 간격 4 스케줄 L<sub>i</sub> = 4i, M<sub>i</sub> = 4i + 2, A<sub>i</sub> = 4i + 5, S<sub>i</sub> = 4i + 6은 완료 시간 4·7 + 6 + 1 = 35이고, 표 7.3의 간격 4 행처럼 최대 압력이 3이어서 레지스터 셋으로 충분하다. 같은 레지스터 셋으로 EQ 계약에서는 간격 1, 14 cycle이 가능하다. 거짓 의존이 스케줄을 얼마나 묶는지도 레지스터 개수만이 아니라 계약에 달려 있다.</p>
       </div>
       <p>이 세 하한 4, 3, 1은 그림 7.1의 막대 가운데 가장 긴 것과 같다. 7.4절의 성질 7.7이 이 일치를 설명한다.</p>
 
       <h3 id="between"><span class="sec">7.3.3</span>두 극단 사이</h3>
+      <p><strong>압력 인식(pressure-aware) 스케줄링</strong>은 레지스터가 부족해질 때 새 값을 만드는 후보보다 마지막 사용을 마치는 후보를 우선하는 식으로 압력을 줄인다. 다른 방법으로는 같은 II 안에서 생산자·소비자를 가깝게 옮기거나, 스케줄과 할당을 하나의 제약 최적화 문제로 함께 풀 수 있다. 아래 연구와 표 7.4는 이 선택들을 비교한다.</p>
+      <details class="impl"><summary>선택 읽기: 압력 인식·수명 단축·통합 최적화의 연구</summary>
       <p>두 단순한 방법은 서로 반대쪽에서 실패한다. postpass는 spill을 새로 만들지 않는 대신 거짓 의존에 묶이고, prepass는 반대다. Gibbons와 Muchnick은 코드 생성이 끝난 기계 명령을 basic block 단위로 재배치하는 postpass 스케줄러를 냈다<cite data-ref="gibbons1986"></cite>. Goodman과 Hsu는 큰 basic block에서 두 목표를 한 단계 안에서 오가는 integrated prepass scheduling을 제안했다. 남은 레지스터가 넉넉할 때는 파이프라인 지연을 숨기는 쪽으로, 모자랄 때는 레지스터 사용을 줄이는 쪽으로 스케줄 기준을 바꾼다. 같은 논문은 의존성 DAG를 보며 거짓 의존을 덜 만드는 레지스터를 고르는 DAG-driven 할당도 제안했다<cite data-ref="goodman1988"></cite>. 오늘날 production 컴파일러의 prepass 스케줄러는 대개 이 생각을 이은 압력 인식(pressure-aware) 스케줄링을 한다. class별 live 수를 추적하다가 한계에 가까워지면 압력을 줄이는 후보를 먼저 고른다(7.6.1절).</p>
       <p>루프에서는 스케줄 자체를 수명에 민감하게 만드는 방법들이 있다. Huff의 lifetime-sensitive modulo scheduling은 연산을 생산자와 소비자 가까이에 놓아 수명의 합을 줄이고<cite data-ref="huff1993"></cite>, Llosa 외의 Swing Modulo Scheduling은 배치 순서를 정할 때 이미 배치된 이웃이 한쪽에만 있게 해 각 연산이 이웃 가까이에 놓이게 한다<cite data-ref="llosa1996"></cite>. Eichenberger와 Davidson의 stage scheduling은 modulo 스케줄을 얻은 뒤 연산을 II의 배수만큼 옮긴다<cite data-ref="eichenberger1995"></cite>. MRT에서 연산이 차지하는 칸(residue)은 그대로이므로 자원 사용은 바뀌지 않고, 의존이 허락하는 범위에서 수명이 짧아질 수 있다. AXPY에는 이런 방법이 줄일 수명이 없다. s = {L: 0, M: 2, A: 5, S: 6}은 모든 소비자를 생산자의 완료 cycle에 놓으므로 수명이 이미 계약이 허용하는 최소다.</p>
-      <p>두 단계를 한 최적화 문제로 묶는 길도 있다. Castañeda Lozano와 Schulte의 개관은 레지스터 할당과 명령 스케줄링을 정수 계획법, constraint programming, PBQP, 열거로 푸는 연구를 분류하고, 이런 방법이 주어진 모델 안에서 최적해를 내고 서로 충돌하는 결정 사이의 교환을 다룰 수 있지만 컴파일 시간이 길다고 정리한다<cite data-ref="castaneda2019" data-loc="초록, 1절"></cite>. 표 7.4는 이 절의 선택지를 비교한 것이다.</p>
+      <p>두 단계를 한 최적화 문제로 묶는 길도 있다. Castañeda Lozano와 Schulte의 개관은 레지스터 할당과 명령 스케줄링을 정수 계획법, 제약 프로그래밍(constraint programming, 선택지와 제약식으로 푸는 최적화), PBQP(partitioned boolean quadratic programming, 선택 비용을 이차식으로 적는 최적화), 열거로 푸는 연구를 분류하고, 이런 방법이 주어진 모델 안에서 최적해를 내고 서로 충돌하는 결정 사이의 교환을 다룰 수 있지만 컴파일 시간이 길다고 정리한다<cite data-ref="castaneda2019" data-loc="초록, 1절"></cite>. 표 7.4는 이 절의 선택지를 비교한 것이다.</p>
+            </details>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 7.4 스케줄과 할당을 잇는 방법</caption>
         <thead><tr><th>방법</th><th>먼저 정하는 것</th><th>치르는 비용</th><th>예</th></tr></thead>
@@ -332,6 +346,8 @@ EQ:   발행 간격 2 + 1 − 2 = 1,  3 + 1 − 3 = 1,  1 + 1 − 1 = 1</div>
 
 
       <h3 id="allocation-repairs"><span class="sec">7.3.4</span>복사 제거, 수명 분할, 재계산의 비용</h3>
+      <p>할당기는 copy를 없애거나, 값의 보관 위치를 구간마다 바꾸거나, 값을 다시 계산할 수도 있다. 명령이 추가·삭제되면 자원 수요와 의존이 바뀌므로 스케줄도 다시 검사해야 한다.</p>
+      <details class="impl"><summary>선택 읽기: 복사 병합·수명 분할·재계산</summary>
       <p>7.2.2절에서는 덧셈 뒤에도 a를 읽으므로 그 값을 copy로 보존했다. 이번에는 뒤의 <code>use a</code>를 지워 보자.</p>
 <pre><code>t = copy a       ; a의 마지막 사용
 t = add t, x
@@ -347,21 +363,29 @@ use k</code></pre>
       <p>상수 7은 두 번째 사용 직전에 다시 만들어도 된다. 이런 <strong>재계산(rematerialization)</strong>은 저장·다시 읽기 대신 계산 명령의 비용을 낸다. 바뀔 수 있는 메모리의 load나 외부 부작용 연산은 같은 방식으로 반복할 수 없다<cite data-ref="llvm23-codegen" data-loc="Register Allocation"></cite>. 실제 타깃에서 상수를 만드는 데 드는 명령 수와 자원도 확인해야 한다.</p>
       <p>따라서 할당은 이름만 바꾸는 단계가 아니다. copy를 없애거나 새 명령을 넣으면 2장의 자원 수요와 4장의 의존도 달라진다. 바뀐 명령열을 기준으로 스케줄의 비용과 합법성을 다시 확인한다.</p>
 
+            </details>
       <h2 id="modulo"><span class="sec">7.4</span>Modulo 스케줄의 레지스터</h2>
       <p>II = 1인 AXPY에서 발행 계약의 곱셈 값은 M<sub>0</sub> [2, 6), M<sub>1</sub> [3, 7), M<sub>2</sub> [4, 8), M<sub>3</sub> [5, 9)로 이어진다. cycle 5에는 이 네 값이 모두 필요하다. 반복 하나의 수명은 4 cycle인데 반복은 매 cycle 시작하므로, 같은 종류의 값도 여러 반복에 걸쳐 겹친다.</p>
       <p>일반적으로 반복 k의 값 v는 [a(v) + k·II, b(v) + k·II)를 차지한다. 소비자가 반복 거리 d인 edge 너머에 있으면 그 소비자의 읽기 시각 s(w) + d·II까지 u(v)에 포함한다. 시작과 끝 부분을 지난 정상 상태에서는 살아 있는 값의 수가 II cycle마다 되풀이된다. 따라서 나머지(residue) 0부터 II − 1까지만 세면 된다.</p>
       <div class="def"><span class="head">정의 7.7 (modulo 스케줄의 MaxLive)</span>
-        <p>정상 상태에서 한 cycle에 살아 있는 값의 수를 II개의 residue별로 세고, 그 최댓값을 modulo 스케줄의 MaxLive라 한다. 정확히는 모든 v에 대해 q + m·II + 1 ≥ b(v)인 정수 m에 대해 다음과 같다.</p>
+        <p>modulo 스케줄의 MaxLive는 충분히 많은 반복이 겹치는 정상 상태에서, II개의 나머지(residue)별 live 수 중 최댓값이다. 같은 값이라도 서로 다른 반복의 수명이 한 cycle에 겹치면 각각 센다.</p>
+        <details class="impl"><summary>수식: 정상 상태의 live 수</summary>
+        <p>모든 v에 대해 q + m·II + 1 ≥ b(v)인 정수 m을 택한다. 이때 반복 시작 직후의 과도 구간을 지나며, 정상 상태의 live 수는 다음과 같다.</p>
         <div class="math">live(q) = Σ<sub>v</sub> |{k ≥ 0 : a(v) + k·II ≤ q + m·II &lt; b(v) + k·II}|
 MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
-        <p>같은 값 v라도 여러 반복의 구간이 한 cycle을 덮으면 각각 하나씩 센다.</p>
+
+        </details>
       </div>
       <p>II = 2이고 값 하나의 수명이 5 cycle이면, 정상 상태에서 두 residue의 live 수를 합한 값은 5다. 평균은 2.5이므로 어느 한쪽에는 적어도 3개가 살아 있다. 다음 하한은 이 계산을 모든 값에 대해 더한 것이다.</p>
       <div class="prop"><span class="head">성질 7.6 (MaxLive 하한)</span>
         <p>MaxLive ≥ ⌈Σ<sub>v</sub> λ(v) / II⌉이다.</p>
+        <details class="impl"><summary>증명</summary>
         <p class="proof">값 v 하나를 보자. 연속한 II개의 cycle을 지나는 동안 반복들의 v 구간이 그 cycle들을 덮는 횟수의 합은 λ(v)다. 구간을 II씩 옮긴 사본들이 길이 λ(v)짜리 띠를 residue 위에 감기 때문이다. 모든 값에 대해 더하면 Σ<sub>q</sub> live(q) = Σ<sub>v</sub> λ(v)이고, 최댓값은 평균 Σλ / II 이상이다. live 수는 정수이므로 올림한다.</p>
+        </details>
       </div>
+      <details class="impl"><summary>문헌과의 대응: MaxLive와 평균 수명 하한</summary>
       <p>Rau 외는 cycle마다 살아 있는 수명의 수를 kernel의 연속한 II개 cycle에서 세어 그 최댓값, 곧 정의 7.7의 MaxLive 자체를 레지스터 하한으로 쓰고, 이를 "단순하지만 놀랄 만큼 촘촘한" 하한이라고 부른다<cite data-ref="rau1992tr" data-loc="§3.2"></cite>. 성질 7.6의 ⌈Σλ / II⌉는 residue별로 세지 않고 얻는, 그보다 약한 하한이다. II = 1이면 residue가 하나뿐이므로 하한이 그대로 MaxLive다. AXPY의 세 계약에서 9, 6, 3이 그렇다. II가 커지면 Σλ이 residue에 고르게 나뉜다는 보장이 없어서 MaxLive가 ⌈Σλ / II⌉보다 클 수 있다.</p>
+            </details>
       <div class="example"><span class="head">예제 7.4 (MaxLive가 하한보다 큰 경우)</span>
         <p>곱셈기의 점유가 3이면 6장의 modulo 스케줄은 II = 3, s = {L: 0, M: 2, A: 5, S: 6}이다. 발행 계약에서 L [0, 3), M [2, 6), A [5, 7)이고 Σλ = 9이므로 하한은 3이다. 표 7.5처럼 residue마다 세면 3, 2, 4여서 MaxLive는 4다. M의 수명 4가 II보다 한 칸 길어 residue 2를 두 번 덮고, A도 residue 2에서 시작한다(그림 7.3). 같은 스케줄에 레지스터 3개로 알고리즘 7.1을 돌리면 "cycle 5에서 4개 필요"로 실패하는데, 5 mod 3 = 2다.</p>
         <p>A를 한 cycle 늦추면 residue 2의 겹침은 풀리지만 M의 수명이 5로 늘어 Σλ = 10, 하한이 ⌈10/3⌉ = 4가 된다. 그러므로 A를 옮기는 것으로는 II = 3과 레지스터 3개를 함께 만족시킬 수 없다. LEQ 계약에서는 같은 스케줄이 residue마다 2, 2, 2로 하한 2와 같고, EQ 계약에서는 L [2, 3)과 M [5, 6)이 모두 residue 2에 있어 하한 1에 MaxLive 2다.</p>
@@ -409,7 +433,9 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
       <p>앞의 M 값에 이름을 넷 주면 M<sub>0</sub>, M<sub>1</sub>, M<sub>2</sub>, M<sub>3</sub>가 서로 다른 레지스터를 쓴다. M<sub>4</sub>가 cycle 6에 첫 이름을 다시 쓸 때 M<sub>0</sub>의 수명 [2, 6)은 이미 끝났다. 세 이름만 주면 M<sub>3</sub>가 cycle 5에 첫 이름을 재사용해 M<sub>0</sub>와 겹친다. 필요한 이름 수는 수명과 재사용 간격을 비교해 정한다.</p>
       <div class="prop"><span class="head">성질 7.7 (MVE 배수)</span>
         <p>II ≥ 1, K ≥ 1이고 반복 수가 K보다 많을 때, 값마다 이름 K개로 충분할 필요충분조건은 모든 v에 대해 K·II ≥ λ(v)이다. 따라서 가장 작은 펼침 수는 K = max<sub>v</sub> ⌈λ(v) / II⌉이다. 특히 펼치지 않고(K = 1) 값마다 레지스터 하나를 쓰려면 II ≥ max<sub>v</sub> λ(v)여야 한다.</p>
+        <details class="impl"><summary>증명</summary>
         <p class="proof">이름 v<sub>j</sub>를 쓰는 반복은 k, k + K, k + 2K, …이다. 반복 k의 구간 [a(v) + k·II, b(v) + k·II)와 반복 k + K의 구간 [a(v) + (k + K)·II, …)이 겹치지 않을 조건은 a(v) + (k + K)·II ≥ b(v) + k·II, 곧 K·II ≥ λ(v)다. 반복 k와 k + K 사이의 다른 반복은 다른 이름을 쓰므로 이 조건만 보면 된다.</p>
+        </details>
       </div>
       <p>예제 7.3의 하한 4, 3, 1은 K = 1인 경우다. 레지스터 rL, rM, rA를 먼저 정하는 것은 값마다 이름 하나를 정하는 것이고, 그러면 II ≥ max λ이다. AXPY II = 1에서 펼침 수는 발행 계약 max(3, 4, 2) = 4, LEQ 계약 max(2, 3, 1) = 3, EQ 계약 1이다. 같은 스케줄인데 계약에 따라 kernel 코드가 네 배까지 차이 난다.</p>
       <p>MVE는 이름 문제를 코드 크기로 푼다. 펼침을 하드웨어로 옮긴 것이 rotating register다.</p>
@@ -470,7 +496,9 @@ g = e + f</code></pre>
         </tbody>
       </table></div>
       <p>모든 입력이 A에 있을 때, 클러스터를 무시한 하한 2는 실제 최적 3을 설명하지 못한다. 값의 위치와 이동이 가능한 시점까지 검사해야 하기 때문이다. 한쪽으로 연산을 몰거나 이동 연산이 늘면 배정 뒤의 자원 하한 자체가 커질 수도 있다. TI 보고서의 Unpartitioned Resource Bound와 Partitioned Resource Bound는 이렇게 배정 전·후의 자원 수요를 구분한다(<a href="ch11-sota.html#diagnostics">11.1.3절</a>). 그 하한이 모든 통신 제약을 표현하거나 언제나 달성된다는 뜻은 아니다. 값의 위치는 그 값을 만든 연산의 배정에서도 정해진다. 입력 d의 위치는 d를 만든 load를 어느 쪽에서 실행했느냐로 정해졌고, 그 결정이 뒤의 덧셈이 쓸 수 있는 유닛을 바꾸었다. 그래서 배정은 연산 하나씩이 아니라 그래프 전체를 보고 해야 한다.</p>
+      <details class="impl"><summary>선택 읽기: 클러스터 배정과 스케줄을 결합하는 방법</summary>
       <p>클러스터 배정을 스케줄과 어떻게 엮느냐에 따라 방식이 둘로 나뉜다. 배정을 먼저 하고 스케줄하는 방식의 고전은 Ellis의 Bulldog 컴파일러다. BUG(bottom-up greedy) 알고리즘은 의존성 그래프를 출구에서 입구 쪽으로 훑으며 유닛과 피연산자의 준비 시각을 추정하고, 그 추정으로 연산마다 클러스터를 고른다. 이 설명은 Özer 외의 논문이 정리한 Bulldog의 배정 단계를 따른다<cite data-ref="ellis1986 ozer1998" data-loc="Özer 외 §2"></cite>. 루프에서는 Nystrom과 Eichenberger가 modulo 스케줄링 전에 배정을 정하고, 필요한 이동을 의존성 그래프에 넣어 클러스터를 모르는 modulo 스케줄러가 그대로 쓸 수 있게 했다<cite data-ref="nystrom1998"></cite>. 반대로 Özer, Banerjia, Conte의 Unified Assign and Schedule은 list 스케줄링을 하면서 연산마다 클러스터도 함께 고른다<cite data-ref="ozer1998"></cite>. 배정을 먼저 고르면 뒤의 스케줄러는 그 배정을 받아들여야 한다. 두 결정을 함께 하면 현재 자원 상태를 보며 클러스터를 고를 수 있다. 7.3절의 단계 순서 문제가 배정과 스케줄 사이에서도 나타난다.</p>
+            </details>
       <p>가속기에서는 같은 문제가 더 큰 단위로 나타난다. 8장의 엔진들이 각자의 로컬 메모리를 쓰면, 한 엔진이 만든 값을 다른 엔진이 쓰려면 DMA나 copy로 옮겨야 하고, 그 이동이 엔진 시간과 버퍼를 쓴다. 작업을 어느 엔진에 두느냐가 이동의 양을 정한다는 점에서 클러스터 배정과 같다.</p>
       <div class="practice"><span class="head">연습 문제 7.5</span>
         <p>예제 7.6의 기계에서 연산 하나가 피연산자 둘을 모두 클러스터 간 경로로 받을 수 있게 바꾸되, 경로의 용량은 방향마다 cycle당 피연산자 하나로 둔다. 입력이 모두 A에 있을 때 최적 완료 시간은 얼마인가? 용량을 2로 늘리면?</p>
@@ -480,17 +508,27 @@ g = e + f</code></pre>
             <h2 id="implementations"><span class="sec">7.6</span>실제 구현: 압력 추적과 통합 모델</h2>
       <p>지금까지의 정의는 cycle 단위 수명과 고정된 스케줄을 전제로 했다. 실제 컴파일러는 압력을 세는 일, 압력이 넘치면 스케줄을 바꾸는 일, 스케줄과 할당을 함께 푸는 일을 서로 다른 자리에 둔다. 아래 링크는 모두 고정 snapshot이다. 줄 번호는 <a href="#source-lines">장 노트의 소스 위치 표</a>에 모았다.</p>
       <h3 id="impl-llvm-sched"><span class="sec">7.6.1</span>LLVM MachineScheduler: 압력을 후보 비교의 앞쪽 기준으로</h3>
-      <p>LLVM의 register allocation 전 스케줄러는 압력 인식 list 스케줄링을 한다. <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L394"><code>RegPressureTracker</code></a>는 주석대로 basic block 하나 안에서 live 레지스터를 pressure set 단위로 센다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureTracker"></cite>. pressure set은 TableGen이 레지스터 class들의 겹침에서 만든 묶음으로, 7.2.1절의 class별 압력을 더 세밀하게 추적하는 단위다. 한 값이 여러 pressure set에 기여할 수 있고, 각 set에는 그 값의 레지스터 사용량에 해당하는 가중치를 더하므로 단순한 live 값의 개수와 항상 같지는 않다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.cpp · increaseRegPressure, L141–151"></cite>. 후보 연산마다 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L276"><code>RegPressureDelta</code></a>가 세 값을 담는다. 주석에 따르면 Excess는 target의 압력 한계를 넘는 차이, CriticalMax는 임계 한계를 넘는 최대 압력의 증가, CurrentMax는 현재 한계를 넘는 최대 압력의 증가다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureDelta"></cite>.</p>
+      <p>LLVM은 후보 연산이 레지스터 압력을 얼마나 늘리는지 비교 기준에 넣는다. 압력은 레지스터 종류의 겹침과 값의 크기를 반영한 pressure set(압력을 함께 관리하는 레지스터 집합)별로 센다. 이 비교는 할당 성공을 보장하지 않는다.</p>
+      <details class="impl"><summary>명세·소스와 정책의 세부</summary>
+      <p>LLVM의 레지스터 할당 전 스케줄러는 압력 인식 list 스케줄링을 한다. <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L394"><code>RegPressureTracker</code></a>는 주석대로 basic block 하나 안에서 live 레지스터를 pressure set 단위로 센다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureTracker"></cite>. pressure set은 TableGen이 레지스터 class들의 겹침에서 만든 묶음으로, 7.2.1절의 class별 압력을 더 세밀하게 추적하는 단위다. 한 값이 여러 pressure set에 기여할 수 있고, 각 set에는 그 값의 레지스터 사용량에 해당하는 가중치를 더하므로 단순한 live 값의 개수와 항상 같지는 않다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.cpp · increaseRegPressure, L141–151"></cite>. 후보 연산마다 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L276"><code>RegPressureDelta</code></a>가 세 값을 담는다. 주석에 따르면 Excess는 target의 압력 한계를 넘는 차이, CriticalMax는 임계 한계를 넘는 최대 압력의 증가, CurrentMax는 현재 한계를 넘는 최대 압력의 증가다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureDelta"></cite>.</p>
       <p><a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L4258"><code>GenericScheduler::tryCandidate</code></a>는 두 후보를 기준 목록의 순서대로 비교한다. 물리 레지스터 편향 다음에 RegExcess와 RegCritical이 오고, stall, cluster(나란히 두라고 표시한 명령 묶음으로, 7.5절의 클러스터와 다르다), weak edge 기준 뒤에 RegMax, 대개 그 뒤에 자원 균형과 지연이 온다(예외로, acyclic 경로가 지배하는 루프 region에서 cycle의 첫 연산을 고를 때는 지연을 stall보다 먼저 본다)<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · tryCandidate"></cite>. 한계를 넘는 압력은 지연보다 먼저 피하는 셈이다. 같은 파일의 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L3981"><code>GenericScheduler::initPolicy</code></a>는 컴파일 시간을 아끼려고 작은 region에서는 압력을 추적하지 않는다. 기준은 가장 넓은 합법 정수 타입의 레지스터 class에서 할당할 수 있는 레지스터 수의 절반이고, region의 명령 수가 이보다 많을 때만 추적한다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · initPolicy"></cite>. 교과서 모델과 다른 점은 둘이다. 수명을 cycle이 아니라 명령 순서로 세므로 EQ 재사용 같은 cycle 단위 계약은 들어가지 않고, 압력은 비교 기준의 하나일 뿐 할당 성공을 보장하지 않는다.</p>
+            </details>
       <h3 id="impl-llvm-swp"><span class="sec">7.6.2</span>LLVM MachinePipeliner: 압력이 넘치면 II를 올린다</h3>
+      <p>LLVM의 MachinePipeliner는 선택적으로 배치 뒤의 압력을 검사해, 한계를 넘으면 II를 올릴 수 있다. 이 검사는 기본으로 꺼져 있으며 타깃이 활성화할 수 있다.</p>
+      <details class="impl"><summary>명세·소스와 정책의 세부</summary>
       <p>범용 modulo 스케줄러 <code>MachinePipeliner</code>에는 스케줄을 찾은 뒤 압력을 재는 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachinePipeliner.cpp#L1712"><code>HighRegisterPressureDetector</code></a>가 있다. <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachinePipeliner.cpp#L2009"><code>detect()</code></a>는 kernel의 명령을 stage 수만큼의 반복이 겹친 순서로 훑으며 pressure set마다 최대 압력을 구하고, 최대 압력에 여유분(한계의 5%, <code>-pipeliner-register-pressure-margin</code>)을 더한 값이 한계를 넘으면 스케줄을 거부한다. <code>schedulePipeline</code>은 II를 MII부터 하나씩 올리는 루프 안에서 이 거부를 받아 다음 II로 넘어간다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · detect()"></cite>. 반복 수가 큰 루프에서 레지스터 8개에 맞추려고 II = 1을 버리고 II = 2를 고르는 것(7.3.1절)과 같은 선택이다. 이 검사는 기본으로 꺼져 있다(<code>-pipeliner-register-pressure</code>, 기본 false). target이 <code>TargetSubtargetInfo::overridePipelinerPolicy</code>로 켤 수 있다<cite data-ref="llvm-snapshot" data-loc="TargetSubtargetInfo.h L286"></cite>. pipeliner는 register allocation 전 SSA 상태에서 돌므로 prepass 쪽 선택이다.</p>
+            </details>
       <h3 id="impl-peano"><span class="sec">7.6.3</span>AMD Peano: 할당 뒤의 pipeliner</h3>
+      <p>Peano의 할당 뒤 pipeliner는 기존 물리 이름을 유지하는 모드와, 일부 이름을 가상화해 스케줄 후 다시 할당하는 모드를 시도한다. 재할당이 실패하면 그 배치도 실패로 처리한다.</p>
+      <details class="impl"><summary>명세·소스와 정책의 세부</summary>
       <p>AI Engine용 Peano의 <code>AIEPostPipeliner</code>는 헤더 주석이 "간단한 post-RA pipeliner"라고 소개하는, 할당 뒤에 도는 modulo 스케줄러다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.h 머리 주석"></cite>. 7.3.2절의 "할당 먼저"를 택하면서 그 대가를 줄이는 장치를 둔다. 모드가 셋이다(<a href="https://github.com/Xilinx/llvm-aie/blob/152bedac13ea8bc47bc1e8e5d1d0734c89fe175f/llvm/lib/Target/AIE/AIESchedulingTypes.h#L28"><code>PostPipelinerMode</code></a>). 물리 레지스터 모드는 할당이 정한 이름을 그대로 두고 스케줄하므로 거짓 의존을 그대로 진다. 가상 레지스터 모드는 열거형 주석의 말로 스케줄 자유도를 위해 레지스터를 가상화하며, 옵션 설명에 따르면 걸러 낸(filtered) 물리 레지스터를 가상 레지스터로 바꾼다. 그리고 스케줄을 찾은 뒤 <a href="https://github.com/Xilinx/llvm-aie/blob/152bedac13ea8bc47bc1e8e5d1d0734c89fe175f/llvm/lib/Target/AIE/AIEPostPipeliner.cpp#L1991"><code>tryAllocateRegisters()</code></a>가 modulo 수명(live lane)을 만들어 다시 할당한다. 할당이 실패하면 그 시도는 실패다. 고정점 루프는 한 II에서 물리 모드, 가상 모드, (기본으로 꺼진) 예약 가상 모드를 차례로 시도한 뒤에야 II를 올린다<cite data-ref="llvm-aie-snapshot" data-loc="AIESchedulingTypes.h L28"></cite> <cite data-ref="llvm-aie-snapshot" data-loc="AIEInterBlockScheduling.cpp"></cite>.</p>
       <p>가상 모드에는 ResMII, RecMII 말고 셋째 하한이 있다. <a href="https://github.com/Xilinx/llvm-aie/blob/152bedac13ea8bc47bc1e8e5d1d0734c89fe175f/llvm/lib/Target/AIE/AIEPostPipeliner.cpp#L564"><code>computeScarceRegMII()</code></a>는 쓸 수 있는 레지스터가 하나뿐인 "희소" 레지스터마다, 그 레지스터를 두고 다투는 수명들의 최소 길이를 더해 II의 하한으로 쓴다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp L564"></cite>. 성질 7.6에서 MaxLive ≤ 1이면 II ≥ Σλ가 된다는 것과 같은 계산이다.</p>
+            </details>
       <h3 id="impl-unison"><span class="sec">7.6.4</span>Unison: 하나의 constraint 모델</h3>
-      <p>Unison은 레지스터 할당과 명령 스케줄링을 constraint programming 모델 하나로 함께 푼다. LLVM toolchain과 연결되며 <a href="https://github.com/unison-code/unison">소스가 공개</a>되어 있다. 저자들은 Hexagon, ARM, MIPS에서 MediaBench와 SPEC CPU2006의 함수를 대상으로, 당시 LLVM 대비 아키텍처에 따라 평균 추정 속도 향상 1.1–10%, 평균 코드 크기 감소 1.3–3.8%를 보고했고, Hexagon에서는 생성한 코드를 실행해, 추정한 속도 향상이 실제로도 나타남을 확인했다. 정해진 시간 제한 안에 최대 946개 명령의 함수를 최적으로 풀었다고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>. 교과서 모델과 다른 점은 할당과 스케줄을 두 단계로 나누지 않는다는 것, 그리고 "최적"이 모델과 시간 제한 안의 주장이라는 것이다. 그 주장의 범위는 10장에서 따진다.</p>
+      <p>Unison은 레지스터 할당과 명령 스케줄링을 <strong>제약 프로그래밍(constraint programming)</strong> 모델 하나로 함께 푼다. 연산의 발행 시각과 레지스터 번호를 선택지로 두고, 의존·자원·간섭 조건을 제약식으로 나타내 함께 최적화한다. LLVM toolchain과 연결되며 <a href="https://github.com/unison-code/unison">소스가 공개</a>되어 있다. 저자들은 Hexagon, ARM, MIPS에서 MediaBench와 SPEC CPU2006의 함수를 대상으로, 당시 LLVM 대비 아키텍처에 따라 평균 추정 속도 향상 1.1–10%, 평균 코드 크기 감소 1.3–3.8%를 보고했고, Hexagon에서는 생성한 코드를 실행해, 추정한 속도 향상이 실제로도 나타남을 확인했다. 정해진 시간 제한 안에 최대 946개 명령의 함수를 최적으로 풀었다고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>. 교과서 모델과 다른 점은 할당과 스케줄을 두 단계로 나누지 않는다는 것, 그리고 "최적"이 모델과 시간 제한 안의 주장이라는 것이다. 그 주장의 범위는 10장에서 따진다.</p>
 
       <h2 id="toolkit">지금까지의 도구</h2>
+      <details class="impl"><summary>참고: 제2부의 정의와 결과 찾아보기</summary>
       <p>제2부는 의존성 그래프에서 시작해 레지스터까지 왔다. 표 7.8은 네 장의 문제를 한 줄씩, 그 문제를 적는 모델, 그 모델에서 얻은 하한과 알고리즘, 그리고 다룬 장으로 모은 것이다. 제3부는 같은 도구를 명령어 대신 DMA·텐서·벡터 엔진의 작업에 적용한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 7.8 제2부의 도구</caption>
@@ -503,18 +541,19 @@ g = e + f</code></pre>
         </tbody>
       </table></div>
 
+            </details>
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
         <li><span class="claim">오해: 이 스케줄에는 레지스터가 9개 필요하다.</span> 레지스터 수는 스케줄과 수명 계약의 함수다. 같은 AXPY 스케줄이 발행 계약에서 9, LEQ에서 6, EQ에서 3을 요구한다(예제 7.1). 계약 없이 말한 숫자는 비교할 수 없다.</li>
         <li><span class="claim">오해: 레지스터가 모자라면 spill하면 된다.</span> 값이 완료 cycle에 바로 읽히는 스케줄에서는 spill이 압력을 낮추지 못한다(성질 7.4). AXPY를 레지스터 8개에 맞추려면 N = 8 직선 코드에서는 반복 둘을 1 cycle 늦추는 재스케줄로(15 cycle), 반복 수가 큰 루프에서는 II = 2로 재스케줄해야 한다(7.3.1절, 성질 7.6).</li>
-        <li><span class="claim">오해: MaxLive개 레지스터면 언제나 할당할 수 있다.</span> 직선 코드에서 값마다 구간 하나이고 레지스터가 한 종류이면 이를 보장할 수 있다. 그 밖에서는 7.2.1절의 strict SSA처럼 추가 조건을 확인해야 한다. 루프의 원호 수명은 MaxLive 2에 레지스터 3을 요구할 수 있고(예제 7.5), 쌍 제약은 빈 레지스터가 있어도 배치를 막는다.</li>
+        <li><span class="claim">오해: MaxLive개 레지스터면 언제나 할당할 수 있다.</span> 직선 코드에서 값마다 구간 하나이고 레지스터가 한 종류이면 이를 보장할 수 있다. 그 밖에서는 7.2.1절에서처럼 해당 형태에 충분성 보장이 있는지 확인해야 한다. 루프의 원호 수명은 MaxLive 2에 레지스터 3을 요구할 수 있고(예제 7.5), 쌍 제약은 빈 레지스터가 있어도 배치를 막는다.</li>
         <li><span class="claim">오해: EQ 재사용은 공짜로 레지스터를 줄인다.</span> 한 레지스터에 대기 중인 쓰기 여럿, 정확한 기록 시점, 발행 cycle의 피연산자 읽기를 요구하고, drain 방식 interrupt에서 틀린 값을 읽는다(그림 7.2). 지연이 달라진 구현에서는 원래의 기록·읽기 순서를 보장하는 호환 장치도 필요하다.</li>
       </ol>
 
       <h2 id="summary">요약</h2>
       <ul>
         <li>값의 수명 [a(v), b(v))의 끝은 완료와 마지막 읽기 중 늦은 쪽의 다음 cycle이고, 시작은 수명 계약이 정한다. 발행 계약은 발행부터, LEQ는 발행 다음부터, EQ는 완료부터 센다.</li>
-        <li>같은 AXPY 스케줄의 정점은 세 계약에서 9, 6, 3이다. 3은 한 레지스터의 대기 중인 쓰기 여럿과 정확한 기록 시점을 요구하고, LEQ 또는 발행 계약의 수명으로 겹치지 않게 할당하면 단일 대입 조건에 의해 drain 뒤에도 같은 값을 읽는다(성질 7.1).</li>
+        <li>같은 AXPY 스케줄의 최대 압력은 세 계약에서 9, 6, 3이다. 3은 한 레지스터의 대기 중인 쓰기 여럿과 정확한 기록 시점을 요구하고, LEQ 또는 발행 계약의 수명으로 겹치지 않게 할당하면 단일 대입 조건에 의해 drain 뒤에도 같은 값을 읽는다(성질 7.1).</li>
         <li>MaxLive는 언제나 하한이고, 직선 코드에서 값마다 구간 하나이고 레지스터가 한 종류이면 시작 순서 할당으로 달성된다(성질 7.3).</li>
         <li>스케줄을 먼저 하면 압력과 spill·재스케줄의 순환이, 할당을 먼저 하면 거짓 의존이 생긴다. 거짓 의존의 edge 지연은 계약마다 다르다(성질 7.5).</li>
         <li>modulo 스케줄의 MaxLive는 ⌈Σλ / II⌉ 이상이며, II &gt; 1이면 그보다 클 수 있다. 펼침 없이 값마다 레지스터 하나를 쓰려면 II ≥ max λ, MVE 배수는 max⌈λ / II⌉이다.</li>
@@ -524,7 +563,7 @@ g = e + f</code></pre>
       <h2 id="notes">장 노트</h2>
       <div class="notes">
         <p>EQ와 LEQ의 정의는 HPL-PD 명세의 3.2절을 따랐다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>. modulo 스케줄의 레지스터 할당은 Rau·Lee·Tirumalai·Schlansker의 PLDI 1992 논문이 기준이고<cite data-ref="rau1992"></cite>, 7.4절의 수치와 인용은 그 전체판인 HP Labs 기술 보고서 HPL-92-48의 3–5장과 7장에서 옮겼다<cite data-ref="rau1992tr"></cite>. MVE는 Lam의 PLDI 1988 논문에서 왔다<cite data-ref="lam1988"></cite>.</p>
-        <p>단계 순서 문제는 Goodman·Hsu<cite data-ref="goodman1988"></cite>와 postpass의 대표인 Gibbons·Muchnick<cite data-ref="gibbons1986"></cite>을 따랐다. 수명을 줄이는 modulo 스케줄링은 Huff<cite data-ref="huff1993"></cite>, Llosa 외<cite data-ref="llosa1996"></cite>, Eichenberger·Davidson<cite data-ref="eichenberger1995"></cite>을 보라. strict SSA의 chordal 간섭 그래프는 Hack·Grund·Goos다<cite data-ref="hack2006"></cite>. 조합 최적화 접근의 개관은 Castañeda Lozano·Schulte의 Computing Surveys 논문이고<cite data-ref="castaneda2019"></cite>, Unison은 같은 저자들의 TOPLAS 논문이다<cite data-ref="unison2019"></cite>. 일반 그래프 색칠 할당과 spill 휴리스틱은 Cooper·Torczon의 레지스터 할당 장이 표준 설명이다<cite data-ref="cooper2023" data-loc="13장, pp. 663–712"></cite>.</p>
+        <p>단계 순서 문제는 Goodman·Hsu<cite data-ref="goodman1988"></cite>와 postpass의 대표인 Gibbons·Muchnick<cite data-ref="gibbons1986"></cite>을 따랐다. 수명을 줄이는 modulo 스케줄링은 Huff<cite data-ref="huff1993"></cite>, Llosa 외<cite data-ref="llosa1996"></cite>, Eichenberger·Davidson<cite data-ref="eichenberger1995"></cite>을 보라. strict SSA에서 MaxLive개로 할당할 수 있다는 결과는 Hack·Grund·Goos의 연구를 따른다<cite data-ref="hack2006"></cite>. 조합 최적화 접근의 개관은 Castañeda Lozano·Schulte의 Computing Surveys 논문이고<cite data-ref="castaneda2019"></cite>, Unison은 같은 저자들의 TOPLAS 논문이다<cite data-ref="unison2019"></cite>. 일반 그래프 색칠 할당과 spill 휴리스틱은 Cooper·Torczon의 레지스터 할당 장이 표준 설명이다<cite data-ref="cooper2023" data-loc="13장, pp. 663–712"></cite>.</p>
         <p>LLVM은 고정 snapshot의 <code>RegisterPressure.h</code>, <code>MachineScheduler.cpp</code>, <code>MachinePipeliner.cpp</code>에서<cite data-ref="llvm-snapshot"></cite>, Peano는 <code>AIEPostPipeliner.{h,cpp}</code>, <code>AIESchedulingTypes.h</code>, <code>AIEInterBlockScheduling.cpp</code>에서<cite data-ref="llvm-aie-snapshot"></cite> 함수 이름과 줄 번호를 확인했다.</p>
         <p>더 읽을 곳. 이전 판 <a href="06-registers.html">6장</a>에는 같은 계산의 다른 설명이 있다.</p>
         <details class="impl"><summary id="source-lines">소스 위치: 본문에서 인용한 함수와 줄 번호</summary>
@@ -558,15 +597,15 @@ g = e + f</code></pre>
       <ol class="chapter-exercises">
         <li><span class="stars">★</span>LEQ 계약에서 AXPY의 cycle 7에 살아 있는 값을 모두 적어라.
           <details><summary>답</summary><p>L<sub>i</sub> [i + 1, i + 3)에서 i ∈ {5, 6}, M<sub>i</sub> [i + 3, i + 6)에서 i ∈ {2, 3, 4}, A<sub>i</sub> [i + 6, i + 7)에서 i = 1이다. L<sub>5</sub>, L<sub>6</sub>, M<sub>2</sub>, M<sub>3</sub>, M<sub>4</sub>, A<sub>1</sub>의 6개로 표 7.1과 같다.</p></details></li>
-        <li><span class="stars">★</span>발행 계약에서 AXPY를 반복 간격 2로 놓으면 MaxLive 하한은 얼마이고, residue별로 세면 실제 정점은 얼마인가?
-          <details><summary>답</summary><p>하한은 ⌈9/2⌉ = 5다. L [2i, 2i + 3)은 residue 0에 2, 1에 1, M [2i + 2, 2i + 6)은 2와 2, A [2i + 5, 2i + 7)은 1과 1이다. 합은 5와 4이므로 정점 5로 하한과 같고, 표 7.3과도 맞다.</p></details></li>
+        <li><span class="stars">★</span>발행 계약에서 AXPY를 반복 간격 2로 놓으면 MaxLive 하한은 얼마이고, residue별로 세면 실제 최대 압력은 얼마인가?
+          <details><summary>답</summary><p>하한은 ⌈9/2⌉ = 5다. L [2i, 2i + 3)은 residue 0에 2, 1에 1, M [2i + 2, 2i + 6)은 2와 2, A [2i + 5, 2i + 7)은 1과 1이다. 합은 5와 4이므로 최대 압력 5로 하한과 같고, 표 7.3과도 맞다.</p></details></li>
         <li><span class="stars">★★</span>dot kernel(II = 2, s = {Lx: 0, Ly: 1, M: 3, A: 6}, A → A 반복 거리 1)의 LEQ와 EQ 계약 수명을 구하고, Σλ, 하한, MVE 배수를 표 7.6과 비교하라.
           <details><summary>답</summary><p>LEQ 수명은 Lx [1, 4), Ly [2, 4), M [4, 7), A [7, 9)이고 Σλ = 10, 하한 ⌈10/2⌉ = 5, MVE 배수 2다. EQ 수명은 Lx [2, 4), Ly [3, 4), M [6, 7), A [7, 9)이고 Σλ = 6, 하한 3, MVE 배수 1이다. 표 7.6의 MaxLive 5와 3은 두 하한과 같다.</p></details></li>
         <li><span class="stars">★★</span>레지스터 4개(r0–r3)가 있고 64비트 값은 (r0, r1) 또는 (r2, r3)에만 둘 수 있다. 32비트 값 a [0, 4), b [0, 4)와 64비트 값 c [2, 3)을 할당할 수 있는가? 시작 순서로 아무 빈 레지스터나 주는 방법은 항상 성공하는가?
           <details><summary>답</summary><p>cycle 2에 필요한 칸은 1 + 1 + 2 = 4라 개수는 맞고, a → r0, b → r1, c → (r2, r3)로 할당할 수 있다. 하지만 a → r1, b → r2처럼 쌍을 하나씩 깨뜨리면 c를 놓을 곳이 없다. 성질 7.3의 증명은 "개수만 맞으면 어느 빈 레지스터든 쓸 수 있다"는 전제에 기대고, 쌍 제약이 그 전제를 깨뜨린다.</p></details></li>
-        <li><span class="stars">★★</span>레지스터가 8개다. AXPY II = 1 스케줄에서 L과 M의 발행은 그대로 두고 반복마다 M 값을 spill하면 정점이 8 이하로 내려가는가? 반복당 LD 수요와 ResMII는 어떻게 되는가?
+        <li><span class="stars">★★</span>레지스터가 8개다. AXPY II = 1 스케줄에서 L과 M의 발행은 그대로 두고 반복마다 M 값을 spill하면 최대 압력이 8 이하로 내려가는가? 반복당 LD 수요와 ResMII는 어떻게 되는가?
           <details><summary>답</summary><p>내려가지 않는다. M은 완료 cycle에 읽히므로 성질 7.4에 의해 spill해도 M의 수명은 줄지 않고, reload 값의 수명이 더해진다. 반복마다 load가 L과 reload 둘이 되어 LD 수요가 2이고(spill store 때문에 ST 수요도 2다), ResMII가 2로 오르므로 II = 1 스케줄 자체가 불가능하다.</p></details></li>
-        <li><span class="stars">★★</span>표 7.3의 LEQ 열에서 간격 2의 정점은 3이고, 직선 코드 할당은 레지스터 3개로 성공한다. 그런데 예제 7.3은 LEQ에서 레지스터 셋을 먼저 정하면 간격이 3 이상이어야 한다고 했다. 두 결과는 어떻게 양립하는가?
+        <li><span class="stars">★★</span>표 7.3의 LEQ 열에서 간격 2의 최대 압력은 3이고, 직선 코드 할당은 레지스터 3개로 성공한다. 그런데 예제 7.3은 LEQ에서 레지스터 셋을 먼저 정하면 간격이 3 이상이어야 한다고 했다. 두 결과는 어떻게 양립하는가?
           <details><summary>답</summary><p>직선 코드 할당은 반복마다 같은 값에 다른 레지스터를 줄 수 있다. N = 8을 모두 펼친 코드이므로 MVE와 같은 이름 바꾸기를 이미 한 셈이다. 예제 7.3은 루프 본체의 값마다 이름 하나를 고정했으므로 성질 7.7의 K = 1 조건 II ≥ max λ = 3이 걸린다.</p></details></li>
         <li><span class="stars">★★★</span>누산값 s를 레지스터 하나에 두는 루프 <code>s += x[i]·y[i]</code>에서, 누산 덧셈 A(지연 1)의 수명 길이를 II의 함수로 세 계약에 대해 구하라. 펼치지 않고 레지스터 하나로 충분한 계약은 어느 것인가?
           <details><summary>답</summary><p>A의 값은 다음 반복의 A가 s(A) + II에 읽으므로 b = s(A) + II + 1이다(II ≥ 1이면 완료 s(A) + 1보다 늦다). 발행 계약은 a = s(A)라 λ = II + 1, LEQ는 a = s(A) + 1이라 λ = II, EQ도 a = s(A) + 1(완료)이라 λ = II다. 성질 7.7에 따라 LEQ와 EQ에서는 K = 1로 충분하고, 발행 계약에서는 어떤 II에서도 λ &gt; II라 이름이 둘 필요하다. 같은 cycle에 이전 값을 읽고 새 값을 예약하는 재사용을 발행 계약이 막기 때문이다.</p></details></li>
