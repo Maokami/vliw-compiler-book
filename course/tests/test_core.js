@@ -851,5 +851,157 @@ test("ch10 table 10.5: MaxLive per cluster (EQ / issue contract): one cluster 3/
   assert.deepStrictEqual(ml(C.dotUnrolled2(false), DOT_SPLIT2), [[3, 3], [5, 5]]);
 });
 
+/* ---- chapter 10, independent review: counterexamples and search robustness ---- */
+test("ch10 the bank flag is new: no spec of a pre-chapter-10 machine declares memory, so the old load/store rule applies to all of them", function () {
+  [C.tinyMachine(), C.tinyMachine({ shared: true }), C.tinyMachine({ mulInterval: 3 }), C.tinyMachine({ ldLat: 3, mulLat: 4 }),
+   C.regionMachine()].forEach(function (m) {
+    Object.keys(m.specs).forEach(function (k) { assert.ok(!Object.prototype.hasOwnProperty.call(m.specs[k], "memory"), k); });
+  });
+});
+test("ch10 definition 10.1 connects every pair directly: a path of capacity 0 is rejected", function () {
+  assert.throws(function () { C.clusterMachine({ pathCap: 0 }); }, /path capacity/);
+});
+test("ch10 (P): two path reads from one cluster over a path of capacity 1 are a violation even when m_x = 2 (no II can schedule them); a copy is not a path read (m_x = 0 still allows the copy load split, II 1)", function () {
+  var a = C.assignLoop(C.dotLoop(), C.clusterMachine({ perOp: 2 }), { Lx: 1, Ly: 1, M: 0, A: 0 }, { transfer: "path" });
+  assert.deepStrictEqual(C.clusterOperands(a), ["M: 2 path operands from cluster 1 > capacity 1 of X1>0"]);
+  assert.strictEqual(C.clusterModulo(a).status, "operand_violation");
+  var b = C.assignLoop(C.dotLoop(), C.clusterMachine({ perOp: 0 }), { Lx: 0, Ly: 1, M: 0, A: 0 });
+  assert.deepStrictEqual(C.clusterOperands(b), []);
+  assert.strictEqual(C.clusterModulo(b).ii, 1);
+});
+test("ch10 algorithm 10.1 with path reads (review counterexample): bottom-up on the twice-unrolled dot no longer returns Lx and Ly on cluster 1 (M would read two operands over one path); that candidate costs infinity, the result is (P)-legal, II 3", function () {
+  var up = ["A'", "A", "M'", "M", "Ly'", "Lx'", "Ly", "Lx"], d2 = C.dotUnrolled2(false);
+  var g = C.greedyAssign(d2, CM, { order: up, transfer: "path" }), last = g.steps[7].tried;
+  assert.deepStrictEqual([last[0].bound, last[1].bound, last[1].violations], [3, Infinity, ["M: 2 path operands > 1", "M: 2 path operands from cluster 1 > capacity 1 of X1>0"]]);
+  assert.deepStrictEqual(g.kappa, { "A'": 0, A: 0, "M'": 0, M: 0, "Ly'": 0, "Lx'": 0, Ly: 1, Lx: 0 });
+  var r = clusterRun(d2, g.kappa, { transfer: "path" });
+  assert.deepStrictEqual([g.bound, r.r.resMII, r.r.recMII, r.r.ii], [3, 3, 2, 3]);
+});
+test("ch10 example 10.4 step table: per step and cluster (ResMII, RecMII, moves) of the bottom-up run with the bound cost", function () {
+  var up = ["A'", "A", "M'", "M", "Ly'", "Lx'", "Ly", "Lx"];
+  var g = C.greedyAssign(C.dotUnrolled2(false), CM, { order: up });
+  assert.deepStrictEqual(g.steps.map(function (st) {
+    return [st.op, st.tried.map(function (t) { return [t.res, t.rec, t.moves]; }), st.chosen];
+  }), [["A'", [[1, 0, 0], [1, 0, 0]], 0], ["A", [[2, 2, 0], [1, 4, 2]], 0], ["M'", [[2, 2, 0], [2, 2, 1]], 0],
+       ["M", [[2, 2, 0], [2, 2, 1]], 0], ["Ly'", [[2, 2, 0], [2, 2, 1]], 0], ["Lx'", [[2, 2, 0], [2, 2, 1]], 0],
+       ["Ly", [[3, 2, 0], [2, 2, 1]], 1], ["Lx", [[3, 2, 1], [2, 2, 2]], 1]]);
+});
+function allAssignments(loop, m, o, f) {
+  var ids = loop.ops.map(function (op) { return op.id; });
+  for (var b = 0; b < (1 << ids.length); b++) {
+    var k = {};
+    ids.forEach(function (id, i) { k[id] = (b >> i) & 1; });
+    var a = C.assignLoop(loop, m, k, o);
+    if (C.clusterOperands(a).length === 0) f(a, k);
+  }
+}
+test("ch10 clusterModulo finds II = MII for every (P)-legal assignment of dot, dot2, dot2split, axpy2 under copy, path 0 and path 1 (before the review fix, 154/122/158 of the 256 copy assignments of dot2/dot2split/axpy2 ran out of budget); every schedule is legal and equals moduloSchedule's first answer whenever that one is found", function () {
+  var kernels = [C.dotLoop(), C.dotUnrolled2(false), C.dotUnrolled2(true), C.axpyUnrolled2()], n = 0, same = 0;
+  [[{}, {}], [{}, { transfer: "path" }], [{ pathLat: 1 }, { transfer: "path" }]].forEach(function (mode) {
+    var m = C.clusterMachine(mode[0]);
+    kernels.forEach(function (loop) {
+      allAssignments(loop, m, mode[1], function (a) {
+        var r = C.clusterModulo(a);
+        assert.strictEqual(r.status, "found");
+        assert.strictEqual(r.ii, r.mii);
+        assert.deepStrictEqual(C.clusterLegal(a, r.starts, r.ii), []);
+        n++;
+        var plain = C.moduloSchedule(a.loop, a.machine, { budget: 20000 });
+        if (plain.status === "found") { assert.deepStrictEqual([plain.ii, plain.starts], [r.ii, r.starts]); same++; }
+      });
+    });
+  });
+  assert.strictEqual(n, 1788);
+  assert.ok(same > 1000);
+});
+test("ch10 practice 10.1: from the accumulator move, putting A' on cluster 0 leaves one copy cp(M') off the cycle, ResMII 2, RecMII 2, II 2", function () {
+  var k = Object.assign({}, DOT_SPLIT2, { "A'": 0 }), r = clusterRun(C.dotUnrolled2(false), k);
+  assert.deepStrictEqual(r.a.loop.ops.filter(function (op) { return op.base === "copy"; }).map(function (op) { return op.id; }), ["cp(M')"]);
+  assert.deepStrictEqual([r.r.resMII, r.r.recMII, r.r.ii], [2, 2, 2]);
+});
+test("ch10 widget's first move (dot2, all on 0, then M on cluster 1) now schedules: ResMII 4, RecMII 2, II 4", function () {
+  var k = allOn(C.dotUnrolled2(false), 0); k.M = 1;
+  var r = clusterRun(C.dotUnrolled2(false), k);
+  assert.deepStrictEqual([r.r.resMII, r.r.recMII, r.r.ii], [4, 2, 4]);
+});
+/* The reviewer's random loops (rigor review, random_props.js): 2-7 ops, forward edges of distance 0 and back edges
+ * of distance 1-2, 2-3 clusters, random kappa and per-edge transfer, copy latency 1-3, path latency 0-2, path
+ * capacity 1-3, m_x 1-3. */
+function reviewRandom(seed0, N, f) {
+  var seed = seed0;
+  function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
+  function ri(a, b) { return a + Math.floor(rnd() * (b - a + 1)); }
+  function pick(xs) { return xs[ri(0, xs.length - 1)]; }
+  var LAT = { load: 2, mul: 3, add: 1, store: 1 };
+  for (var it = 0; it < N; it++) {
+    var n = ri(2, 7), ops = [], edges = [], seen = {}, i, j;
+    for (i = 0; i < n; i++) {
+      var opc = pick(["load", "mul", "add", "add", "mul", "store"]), op = { id: "v" + i, opcode: opc };
+      if (opc === "load") op.array = pick(["x", "y"]);
+      if (opc === "store") op.array = "y";
+      ops.push(op);
+    }
+    for (i = 0; i < n; i++) for (j = 0; j < n; j++) {
+      if (ops[i].opcode === "store" || ops[j].opcode === "load" || seen[i + ">" + j]) continue;
+      if (i < j && rnd() < 0.45) { edges.push({ src: "v" + i, dst: "v" + j, latency: LAT[ops[i].opcode], distance: 0, reason: "data" }); seen[i + ">" + j] = 1; }
+      else if (i >= j && rnd() < 0.2) { edges.push({ src: "v" + i, dst: "v" + j, latency: LAT[ops[i].opcode], distance: ri(1, 2), reason: "data" }); seen[i + ">" + j] = 1; }
+    }
+    var nC = pick([2, 2, 2, 3]);
+    var mo = { clusters: nC, copyLat: ri(1, 3), pathLat: ri(0, 2), pathCap: ri(1, 3), perOp: ri(1, 3), mulInterval: pick([1, 1, 3]), shared: rnd() < 0.3 };
+    var kappa = {}, via = {};
+    ops.forEach(function (op) { kappa[op.id] = ri(0, nC - 1); });
+    edges.forEach(function (e) { via[e.src + ">" + e.dst] = pick(["copy", "path"]); });
+    f({ ops: ops, edges: edges }, C.clusterMachine(mo), kappa, via);
+  }
+}
+test("ch10 clusterModulo on the reviewer's random loops (seeds 7, 11, 23, 99, 600 each): every (P)-legal assignment gets an II (none exhausts the budget) and every schedule is legal; algorithm 10.1 with path reads never returns a (P) violation unless its cost is infinite", function () {
+  var cases = 0, legal = 0, found = 0, greedy = 0;
+  [7, 11, 23, 99].forEach(function (sd) {
+    reviewRandom(sd, 600, function (loop, m, kappa, via) {
+      cases++;
+      var a = C.assignLoop(loop, m, kappa, { via: via });
+      if (C.clusterOperands(a).length === 0) {
+        legal++;
+        var r = C.clusterModulo(a, { maxII: 40, budget: 300000 });
+        assert.strictEqual(r.status, "found");
+        assert.deepStrictEqual(C.clusterLegal(a, r.starts, r.ii), []);
+        found++;
+      }
+      var g = C.greedyAssign(loop, m, { transfer: "path" });
+      if (g.bound !== Infinity) { assert.deepStrictEqual(C.clusterOperands(C.assignLoop(loop, m, g.kappa, { transfer: "path" })), []); greedy++; }
+    });
+  });
+  assert.strictEqual(cases, 2400);
+  assert.strictEqual(found, legal);
+  assert.ok(legal > 2200 && greedy > 2300);
+});
+test("ch10 a loop whose merged bound no assignment reaches: adds A1, A2 and mul M with A1->M <1,0>, M->A1 <3,1>, M->A2 <3,0>, A2->M <1,1>; all on cluster 0 ResMII 2, RecMII 4, II 5 (A1 and A2 would share ADD0's row at II 4); best II over all 8 assignments 5; merged machine MII 4 and II 4; algorithm 10.1 ends with cost 4", function () {
+  function e(s, d, l, k) { return { src: s, dst: d, latency: l, distance: k || 0, reason: "data" }; }
+  var L = { ops: [{ id: "A1", opcode: "add" }, { id: "M", opcode: "mul" }, { id: "A2", opcode: "add" }],
+            edges: [e("A1", "M", 1), e("M", "A1", 3, 1), e("M", "A2", 3), e("A2", "M", 1, 1)] };
+  var r = clusterRun(L, allOn(L, 0));
+  assert.deepStrictEqual([r.r.resMII, r.r.recMII, r.r.ii], [2, 4, 5]);
+  var best = Infinity;
+  allAssignments(L, CM, {}, function (a) { best = Math.min(best, C.clusterModulo(a).ii); });
+  assert.strictEqual(best, 5);
+  var mm = C.moduloSchedule(L, C.mergedMachine());
+  assert.deepStrictEqual([Math.max(mm.resMII, mm.recMII), mm.ii], [4, 4]);
+  var g = C.greedyAssign(L, CM);
+  assert.deepStrictEqual([g.kappa, g.bound], [allOn(L, 0), 4]);
+});
+test("ch10 numbers the review found unpinned: table 10.2 all-on-0 demands; exercise 10.1 demands; exercise 10.2 MUL0/MUL1 3/1; table 10.3 path rows ResMII 2 and path demand 1 each way (chapter exercise 5); chapter exercise 2 ResMII 2", function () {
+  function dem(r) { var d = {}; r.r.demand.forEach(function (x) { d[x.resource] = x.demand + "/" + x.capacity; }); return d; }
+  var z = dem(clusterRun(C.axpyUnrolled2(), allOn(C.axpyUnrolled2(), 0)));
+  assert.deepStrictEqual([z.LD0, z.MUL0, z.ADD0, z.ST0, z.bank0, z.bank1, z.issue, z.LD1], ["2/1", "2/1", "2/1", "2/1", "2/1", "2/1", "8/8", undefined]);
+  var e1 = dem(clusterRun(C.dotLoop(), { Lx: 0, Ly: 1, M: 1, A: 1 }));
+  assert.deepStrictEqual([e1.LD0, e1.LD1, e1.MUL1, e1.ADD1, e1["X0>1"], e1.bank0, e1.bank1, e1.issue], ["1/1", "1/1", "1/1", "1/1", "1/1", "1/1", "1/1", "5/8"]);
+  var e2 = dem(clusterRun(C.axpyUnrolled2(), SPLIT2, null, C.clusterMachine({ mulInterval: 3 })));
+  assert.deepStrictEqual([e2.MUL0, e2.MUL1], ["3/1", "3/1"]);
+  var p0 = clusterRun(C.dotUnrolled2(false), DOT_SPLIT2, { transfer: "path" }), d0 = dem(p0);
+  var p1 = clusterRun(C.dotUnrolled2(false), DOT_SPLIT2, { transfer: "path" }, C.clusterMachine({ pathLat: 1 }));
+  assert.deepStrictEqual([p0.r.resMII, p1.r.resMII, d0["X0>1"], d0["X1>0"]], [2, 2, "1/1", "1/1"]);
+  assert.strictEqual(clusterRun(C.dotUnrolled2(false), DOT_SPLIT2, null, C.clusterMachine({ copyLat: 2 })).r.resMII, 2);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

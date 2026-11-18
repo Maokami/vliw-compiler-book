@@ -584,11 +584,11 @@
     "dot": { label: "내적 (펼치지 않음)", unroll: 1, make: function (C) { return C.dotLoop(); },
              presets: [["one", "모두 0"], ["loads", "load 나누기"]] },
     "dot2": { label: "내적 2회 펼침, 누산기 하나", unroll: 2, make: function (C) { return C.dotUnrolled2(false); },
-              presets: [["one", "모두 0"], ["iter", "반복 나누기"], ["loads", "load 나누기"]] },
+              presets: [["one", "모두 0"], ["iter", "원소 하나씩"], ["loads", "load 나누기"]] },
     "dot2split": { label: "내적 2회 펼침, 누산기 둘", unroll: 2, make: function (C) { return C.dotUnrolled2(true); },
-                   presets: [["one", "모두 0"], ["iter", "반복 나누기"]] },
+                   presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] },
     "axpy2": { label: "AXPY 2회 펼침", unroll: 2, make: function (C) { return C.axpyUnrolled2(); },
-               presets: [["one", "모두 0"], ["iter", "반복 나누기"]] }
+               presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] }
   };
   var CLUSTER_TRANSFER = [["copy", "이동 연산 (지연 1)"], ["path0", "경로로 읽기 (더하는 지연 0)"], ["path1", "경로로 읽기 (더하는 지연 1)"]];
   function clusterPreset(loop, name) {
@@ -637,6 +637,8 @@
         f.stats.appendChild(stat("II", r.ii == null ? "—" : r.ii));
         f.stats.appendChild(stat("원소당 cycle", r.ii == null ? "—" : String(r.ii / K.unroll)));
         if (r.status !== "found") f.stats.appendChild(h("span", { class: "msg-bad" }, r.status));
+        if (r.operands.length) f.out.appendChild(h("p", { class: "msg-bad" },
+          "피연산자 위치 (P) 위반이라 어떤 II로도 합법 스케줄이 없습니다: " + r.operands.join("; ")));
         f.out.appendChild(sub("배정된 그래프의 edge ⟨지연, 거리⟩"));
         f.out.appendChild(h("p", { class: "vl-edges" }, a.loop.edges.map(function (e, i) {
           return [i ? ", " : "", e.src + "→" + e.dst + " ⟨" + e.latency + ", " + (e.distance || 0) + "⟩" + (e.via ? " (" + (e.via === "copy" ? "copy" : "경로") + ")" : "")];
@@ -657,7 +659,7 @@
           f.out.appendChild(h("p", { class: bad.length ? "msg-bad" : "msg-ok" },
             bad.length ? "합법성 위반: " + bad.join("; ") : "검사: (D_II), (R_II), 피연산자 위치 모두 통과"));
         }
-        f.note.textContent = "공유 자원은 issue(8)와 bank0·bank1(포트 1)입니다. 유닛은 클러스터마다 LD·MUL·ADD·ST 하나씩이고, 경로 X0>1·X1>0은 cycle당 하나를 옮깁니다. 경로 읽기는 연산 하나가 피연산자 하나만 받습니다.";
+        f.note.textContent = "공유 자원은 issue(8)와 bank0·bank1(포트 1)입니다. 유닛은 클러스터마다 LD·MUL·ADD·ST 하나씩이고, 경로 X0>1·X1>0(본문의 x0→1, x1→0)은 cycle당 하나를 옮깁니다. 경로 읽기는 연산 하나가 피연산자 하나만 받습니다. 프라임은 Lx'처럼 적습니다.";
       } catch (err) { f.out.appendChild(errorBox(err)); }
     }
     rebuildControls();

@@ -1751,7 +1751,8 @@
    * renamed); load/store opcodes declare memory: true so reservations() attaches the bank of op.array.
    * "copy.a>b" moves a value from cluster a to b: it takes Xa>b at issue, no unit, latency copyLat.
    * A consumer on b may instead read an operand of a over Xa>b at its own issue (path read): the edge
-   * latency grows by pathLat and one op reads at most perOp operands over paths. */
+   * latency grows by pathLat and one op reads at most perOp operands over paths (copies do not count).
+   * pathCap >= 1: every ordered pair is connected directly (definition 10.1). */
   var CLUSTER_BASE = ["load", "mul", "add", "store"];
   function clusterMachine(o) {
     o = o || {};
@@ -1760,8 +1761,10 @@
                 pathCap: o.pathCap == null ? 1 : o.pathCap, perOp: o.perOp == null ? 1 : o.perOp };
     if (!isInt(n) || n < 1) fail("cluster count must be a positive integer");
     if (!isInt(cfg.copyLat) || cfg.copyLat < 1) fail("copy latency must be a positive integer");
-    if (!isInt(cfg.pathLat) || cfg.pathLat < 0 || !isInt(cfg.pathCap) || cfg.pathCap < 0 ||
-        !isInt(cfg.perOp) || cfg.perOp < 0) fail("path latency, capacity and per-op limit must be nonnegative integers");
+    if (!isInt(cfg.pathLat) || cfg.pathLat < 0 || !isInt(cfg.perOp) || cfg.perOp < 0)
+      fail("path latency and per-op limit must be nonnegative integers");
+    // Definition 10.1 connects every ordered pair directly: a path of capacity 0 would need multi-hop moves.
+    if (!isInt(cfg.pathCap) || cfg.pathCap < 1) fail("path capacity must be a positive integer");
     var base = tinyMachine({ shared: o.shared, mulInterval: o.mulInterval, ldLat: o.ldLat, mulLat: o.mulLat });
     var m = { issueWidth: 4 * n, specs: {}, capacities: { bank0: 1, bank1: 1 }, banks: copy(base.banks),
               clusters: n, copyLat: cfg.copyLat, pathLat: cfg.pathLat, pathCap: cfg.pathCap, perOp: cfg.perOp };
@@ -1816,7 +1819,7 @@
     return { ops: ops, edges: e };
   }
 
-  /* G^{kappa,tau} (definition 10.3). kappa: {opId: cluster}. Transfer of a cross edge u -> v:
+  /* G^{kappa,mu} (definition 10.3). kappa: {opId: cluster}. Transfer of a cross edge u -> v:
    * o.via["u>v"] if given, else o.transfer: "copy" (default), "path", or "none" (left as a bad cross read
    * for clusterOperands to report). One copy per (value, destination cluster), shared by its consumers.
    * Returns {loop, machine, kappa, copies, paths, cross}; machine is a copy with path-read opcode variants. */
@@ -1875,13 +1878,21 @@
 
   /* Operand-location legality (definition 10.4, the part beyond (D_II) and (R_II)): every value is read in
    * the cluster where it lives, over a declared path read, or after a copy into the reader's cluster;
-   * path reads per op <= perOp; copies start from the producer's cluster. Returns violation strings. */
+   * path reads per op <= perOp, and per source cluster a <= c(Xa>b) (an op's own table would break (R_II)
+   * otherwise); copies are not path reads; copies start from the producer's cluster. Returns violations. */
   function clusterOperands(assigned) {
     var out = [], m = assigned.machine, byId = indexBy(assigned.loop.ops);
     assigned.loop.ops.forEach(function (op) {
       var s = m.specs[op.opcode];
       if (!s || s.cluster !== op.cluster) out.push(op.id + ": opcode " + op.opcode + " is not on cluster " + op.cluster);
       if (op.path.length > m.perOp) out.push(op.id + ": " + op.path.length + " path operands > " + m.perOp);
+      var fromCount = {};
+      op.path.forEach(function (p) { fromCount[p.from] = (fromCount[p.from] || 0) + 1; });
+      Object.keys(fromCount).forEach(function (a) {
+        var x = "X" + a + ">" + op.cluster, cap = m.capacities[x];
+        if (has(m.capacities, x) && fromCount[a] > cap)
+          out.push(op.id + ": " + fromCount[a] + " path operands from cluster " + a + " > capacity " + cap + " of " + x);
+      });
       op.path.forEach(function (p) {
         if (p.from === op.cluster) out.push(op.id + ": path read from its own cluster");
         if (!assigned.loop.edges.some(function (e) { return e.src === p.value && e.dst === op.id; }))
@@ -1904,12 +1915,102 @@
   function clusterLegal(assigned, starts, ii) {
     return validateModulo(assigned.loop, assigned.machine, starts, ii).concat(clusterOperands(assigned));
   }
-  /* Property 10.1 on G^{kappa,tau}: ResMII (all resources: units, paths, banks, issue), RecMII, and the
-   * modulo schedule found by moduloSchedule. */
+  /* Property 10.1 on G^{kappa,mu}: ResMII (all resources: units, paths, banks, issue), RecMII, and a modulo
+   * schedule. The search is moduloSchedule's (ops in list order, start times ascending, window [0, maxStages*II-1],
+   * same budget), with three sound prunings that keep its first answer and only cut subtrees without one:
+   *   - windows from longest paths of latency - distance*II (Floyd-Warshall), not only from direct edges;
+   *   - forward check: every unplaced op must still have a start in its window that fits the MRT;
+   *   - shift symmetry: a legal schedule moved earlier by its minimum start is legal and earlier in the search
+   *     order, so the first answer has an op at 0; a subtree that cannot put any op at 0 is cut.
+   * assignLoop appends copies after the original ops, so without these the plain search often ran out of budget.
+   * A (P) violation (clusterOperands) has no legal schedule: status "operand_violation", no search. */
   function clusterModulo(assigned, o) {
-    var r = moduloSchedule(assigned.loop, assigned.machine, o);
-    r.copies = assigned.copies; r.paths = assigned.paths; r.operands = clusterOperands(assigned);
-    return r;
+    o = o || {};
+    var loop = assigned.loop, machine = assigned.machine;
+    var maxII = o.maxII == null ? 12 : o.maxII, maxStages = o.maxStages == null ? 8 : o.maxStages;
+    var budget = o.budget == null ? 200000 : o.budget;
+    loopCheck(loop, machine);
+    if (!(maxII >= 1) || !(maxStages >= 1) || !(budget >= 0)) fail("invalid modulo search limits");
+    var demand = resourceDemand(loop.ops, machine);
+    var res = demand.reduce(function (m, x) { return Math.max(m, x.bound); }, 0);
+    var rec = recurrenceBound(loop), mii = Math.max(1, res, rec), operands = clusterOperands(assigned);
+    var n = loop.ops.length, at = {}, nodes = 0, tries = [], NONE = -Infinity, EXHAUSTED = { exhausted: true };
+    loop.ops.forEach(function (op, i) { at[op.id] = i; });
+    function result(starts, ii, status) {
+      return { starts: starts, ii: ii, resMII: res, recMII: rec, mii: mii, status: status, nodes: nodes,
+               maxStages: maxStages, maxII: maxII, budget: budget, demand: demand, tries: tries,
+               rateOptimal: ii != null && ii === mii, copies: assigned.copies, paths: assigned.paths, operands: operands };
+    }
+    if (operands.length) return result(null, null, "operand_violation");
+    for (var ii = mii; ii <= maxII; ii++) {
+      var limit = maxStages * ii - 1, before = nodes, D = [], s = [], starts = {}, used = {}, i, j, k;
+      for (i = 0; i < n; i++) { D.push([]); for (j = 0; j < n; j++) D[i].push(NONE); }
+      loop.edges.forEach(function (e) {
+        var w = e.latency - e.distance * ii, a = at[e.src], b = at[e.dst];
+        if (w > D[a][b]) D[a][b] = w;
+      });
+      for (k = 0; k < n; k++) for (i = 0; i < n; i++) if (D[i][k] > NONE) for (j = 0; j < n; j++)
+        if (D[k][j] > NONE && D[i][k] + D[k][j] > D[i][j]) D[i][j] = D[i][k] + D[k][j];
+      // An op that does not fit an empty MRT on its own can never be placed at this II.
+      if (loop.ops.some(function (op) { return !fits(op, 0, {}, machine, ii); })) {
+        tries.push({ ii: ii, window: limit, nodes: 0, result: "none" }); continue;
+      }
+      var windowOf = (function (II, LIMIT, Dm) {
+        return function (v) {
+          var lo = 0, hi = LIMIT;
+          for (var u = 0; u < n; u++) {
+            if (Dm[u][v] > NONE) lo = Math.max(lo, s[u] != null ? s[u] + Dm[u][v] : Dm[u][v]);
+            if (Dm[v][u] > NONE) hi = Math.min(hi, s[u] != null ? s[u] - Dm[v][u] : LIMIT - Dm[v][u]);
+          }
+          return [lo, hi];
+        };
+      })(ii, limit, D);
+      var alive = (function (II) {
+        return function (index) {
+          var zero = false, x, w, t;
+          for (x = 0; x <= index; x++) if (s[x] === 0) zero = true;
+          for (x = index + 1; x < n; x++) {
+            w = windowOf(x);
+            if (w[0] > w[1]) return false;
+            if (w[0] === 0) zero = true;
+            var any = false;
+            for (t = w[0]; t <= w[1] && t < w[0] + II; t++) if (fits(loop.ops[x], t, used, machine, II)) { any = true; break; }
+            if (!any) return false;
+          }
+          return zero;
+        };
+      })(ii);
+      var search = (function (II) {
+        return function search(index) {
+          if (index === n) return copy(starts);
+          var op = loop.ops[index], w = windowOf(index);
+          for (var t = w[0]; t <= w[1]; t++) {
+            if (nodes >= budget) throw EXHAUSTED;
+            nodes += 1;
+            if (!fits(op, t, used, machine, II)) continue;
+            s[index] = t; starts[op.id] = t; reserve(op, t, used, machine, 1, II);
+            if (alive(index)) { var r = search(index + 1); if (r) return r; }
+            reserve(op, t, used, machine, -1, II); s[index] = null; delete starts[op.id];
+          }
+          return null;
+        };
+      })(ii);
+      var found;
+      try { found = search(0); }
+      catch (x) {
+        if (x !== EXHAUSTED) throw x;
+        tries.push({ ii: ii, window: limit, nodes: nodes - before, result: "budget_exhausted" });
+        return result(null, null, "budget_exhausted");
+      }
+      if (found) {
+        tries.push({ ii: ii, window: limit, nodes: nodes - before, result: "found" });
+        var bad = clusterLegal(assigned, found, ii);
+        if (bad.length) fail("internal: cluster schedule failed check: " + bad[0]);
+        return result(found, ii, "found");
+      }
+      tries.push({ ii: ii, window: limit, nodes: nodes - before, result: "none" });
+    }
+    return result(null, null, "no_solution_in_window");
   }
 
   /* MaxLive per register file (definition 7.7 counted by value location): a value lives in its op's cluster
@@ -1923,9 +2024,12 @@
   }
 
   /* Algorithm 10.1: greedy assignment in a given order. For each op and each cluster, assign tentatively,
-   * build G^{kappa,tau} of the ops assigned so far and take cost (bound, copies + paths, cluster), lexicographic.
-   * bound = max(ResMII, RecMII) (o.cost "bound", default) or ResMII alone (o.cost "resource").
-   * Returns {kappa, steps:[{op, tried:[{cluster, res, rec, bound, moves}], chosen}]}. */
+   * build G^{kappa,mu} of the ops assigned so far and take cost (bound, copies + paths, cluster), lexicographic.
+   * bound = max(ResMII, RecMII) (o.cost "bound", default) or ResMII alone (o.cost "resource"); a candidate whose
+   * graph breaks the limits of (P) (clusterOperands: path reads per op or per source path) costs Infinity.
+   * With copies (P) always holds; with path reads a step may have only Infinity candidates (bound Infinity:
+   * no legal schedule extends that partial assignment, property 10.3).
+   * Returns {kappa, bound, steps:[{op, tried:[{cluster, res, rec, bound, moves, violations}], chosen}]}. */
   function greedyAssign(loop, machine, o) {
     o = o || {};
     var order = o.order || loop.ops.map(function (op) { return op.id; });
@@ -1941,14 +2045,16 @@
         kappa[id] = k;
         var a = assignLoop(sub, machine, kappa, o);
         var res = resourceBound(a.loop.ops, a.machine), rec = mode === "bound" ? recurrenceBound(a.loop) : 0;
-        var t = { cluster: k, res: res, rec: rec, bound: Math.max(res, rec), moves: a.copies + a.paths };
+        var viol = clusterOperands(a);
+        var t = { cluster: k, res: res, rec: rec, bound: viol.length ? Infinity : Math.max(res, rec),
+                  moves: a.copies + a.paths, violations: viol };
         tried.push(t);
         if (!best || t.bound < best.bound || (t.bound === best.bound && t.moves < best.moves)) best = t;
       }
       kappa[id] = best.cluster;
       steps.push({ op: id, tried: tried, chosen: best.cluster });
     });
-    return { kappa: kappa, steps: steps };
+    return { kappa: kappa, steps: steps, bound: steps.length ? steps[steps.length - 1].tried[steps[steps.length - 1].chosen].bound : 0 };
   }
 
   /* ------------------------------------------------------------------ exports */
