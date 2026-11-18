@@ -50,7 +50,7 @@
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "4479c8d3ed610231ac05a0220e1f7c7fe8daec5c35008fa37718f9ced783e7e3",
+    "content_hash": "111474323fa46439472fb54b175cab741c64858955eb4ea3e671767112b169e9",
     "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 부록의 두 ISA 비교를 옮기고 분기·hardware loop·저장 비용·값 및 시간 호환을 같은 예제로 설명한다. ISA 비용과 세대 교체 재생 위젯을 추가했다.",
     "feedback": []
   },

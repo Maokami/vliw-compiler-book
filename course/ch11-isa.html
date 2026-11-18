@@ -127,7 +127,7 @@ LE를 발행할 때:
       <li><span class="stars">★★</span>확장형의 MUL 지연이 4일 때 N = 100의 재배치 시간표 길이를 구하고, 실제 전체 함수 시간과 다른 항목을 적어라.<details><summary>답</summary><p>II = 1, len = 8이므로 99 + 8 = 107이다. 진입·루프 설정·반환, 실제 분기·인코딩·메모리 대기는 이 수에 포함하지 않았다.</p></details></li>
       </ol>
       <h2 id="solutions">연습 문제 풀이</h2><div class="solutions"><h3>연습 문제 11.1</h3><p>후위 주소 갱신만 더하면 PX와 PY가 사라져 L·M·A·S·C·B의 6개가 남는다. ADD 수요가 A와 C의 2개, 발행 폭 하한이 ⌈6/4⌉ = 2이므로 ResMII는 2다. 이 하한은 분기 위치·설정 비용까지 정한 실행 시간이 아니다.</p></div>
-      <details class="formal-notes" id="formal-notes"><summary>선택 읽기 · 검증 범위</summary><p>성질 11.2는 3장의 단일 대입·인터록 논증을 같은 동적 연산열에 적용한 것이다. 이 장에 새 Lean 정리를 추가했다고 주장하지 않는다. 실행 가능한 확인은 <code>course/tests/test_core.js</code>의 ISA 선택·분기 경계·세대 교체 재생 검사다. 분기의 PC·예외·특권 상태를 포함한 전체 바이너리 호환은 이 실행 모델과 검사 범위 밖이다.</p></details>
+      <details class="formal-notes" id="formal-notes"><summary>선택 읽기 · 검증 범위</summary><p>성질 11.2는 3장의 단일 대입·인터록 논증을 같은 동적 연산열에 적용한 것이다. 정의 11.3과 성질 11.1의 taken 분기 반례는 Lean의 <code>Vliw/ISA/Branch.lean</code>에서도 확인한다. 이는 이 절의 작은 분기 모델이며, 성질 11.2 전체를 새로 형식화한 것은 아니다. 실행 가능한 확인은 <code>course/tests/test_core.js</code>의 ISA 선택·분기 경계·세대 교체 재생 검사다. 분기의 PC·예외·특권 상태를 포함한 전체 바이너리 호환은 이 실행 모델과 검사 범위 밖이다.</p></details>
     </article>
   </main>
 </div>
