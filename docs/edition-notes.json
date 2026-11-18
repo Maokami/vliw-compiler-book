@@ -45,8 +45,8 @@
     "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "b4296f4963c4ad8e1cc04f7220dd6f9602c4f7f8fbd8320c469016a733239ad8",
-    "summary": "5장의 makespan 반례를 인용할 때 horizon과 혼동하지 않도록 기호를 바로잡았다.",
+    "content_hash": "28af518f0d79b6a7b5c879f36223465f6140b8058d3c7e3272384024d71aa73b",
+    "summary": "makespan 인용 기호와 정수 계획의 자원 제약 범위를 바로잡았다. 값 수명 검사의 직접 생산자 전제와 화면의 타일별 표시를 구별했다.",
     "feedback": []
   },
   "ch11-sota.html": {
