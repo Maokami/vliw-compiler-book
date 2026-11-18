@@ -27,12 +27,12 @@
   function pct(a, b) { return b ? Math.round(100 * a / b) + "%" : "—"; }
 
   /* lifetime contracts: key -> UI label (engine-core.js CONTRACTS) */
-  var CONTRACT_OPTS = [["issue", "발행 cycle부터 (발행 계약)"], ["leq", "발행 다음 cycle부터 (LEQ)"], ["eq", "완료부터 (EQ)"]];
+  var CONTRACT_OPTS = [["issue", "발행 cycle부터 (발행 계약)"], ["leq", "발행 다음 cycle부터 (LEQ)"], ["eq", "기록 cycle부터 (EQ)"]];
   var CONTRACT_LABEL = { issue: CONTRACT_OPTS[0][1], leq: CONTRACT_OPTS[1][1], eq: CONTRACT_OPTS[2][1] };
   var CONTRACT_NOTE = {
     issue: "발행 cycle부터 (발행 계약): 목적지를 발행 cycle부터 완료와 마지막 사용 중 늦은 cycle까지 잡습니다.",
-    leq: "발행 다음 cycle부터 (LEQ): 결과가 발행 다음 cycle부터 완료 cycle 사이 어느 cycle에든 기록될 수 있다고 보고, 발행 다음 cycle부터 잡습니다.",
-    eq: "완료부터 (EQ): 결과가 정확히 latency 뒤에 기록된다고 보고, 완료 cycle부터 마지막 사용 cycle까지 잡습니다."
+    leq: "발행 다음 cycle부터 (LEQ): 결과가 발행 후 1~latency cycle 사이에 기록될 수 있다고 보고, 발행 다음 cycle부터 잡습니다.",
+    eq: "기록 cycle부터 (EQ): 결과가 정확히 latency 뒤에 기록된다고 보고, 기록 cycle부터 마지막 사용 cycle까지 잡습니다."
   };
   function contractOpt(v) { return v === "leq" || v === "eq" ? v : "issue"; }
 
@@ -168,12 +168,12 @@
     }
   }
 
-  /* issue→commit bars with a thin occupancy band per op */
+  /* issue-to-writeback bars with a thin occupancy band per op */
   function barsSvg(ops, machine, starts, length) {
     var cw = length > 60 ? 12 : 22, rh = 18, lw = 48, top = 20;
     var W = lw + length * cw + 10, H = top + ops.length * rh + 6;
     var svg = h("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, role: "img",
-      "aria-label": "op별 issue에서 commit까지의 막대와 자원 점유" });
+      "aria-label": "연산별 발행에서 기록까지의 막대와 자원 점유" });
     cycleAxis(svg, lw, top, cw, length, H - 4);
     ops.forEach(function (op, i) {
       var y = top + i * rh, s = starts[op.id], sp = machine.specs[op.opcode], col = cssVar(OPCOLOR[op.opcode]);
@@ -184,7 +184,7 @@
       });
       svg.appendChild(h("rect", { x: lw + s * cw + 1, y: y + 3, width: Math.max(1, sp.latency * cw - 2), height: rh - 9, rx: 3,
         style: "fill:" + col },
-        h("title", null, op.id + " (" + op.opcode + "): issue " + s + " → commit " + (s + sp.latency) + ", " +
+        h("title", null, op.id + " (" + op.opcode + "): 발행(issue) " + s + " → 기록(writeback) " + (s + sp.latency) + ", " +
           sp.uses.map(function (u) { return u.resource + " 점유 " + u.duration; }).join(", "))));
     });
     return svg;
@@ -296,7 +296,7 @@
     f.controls.appendChild(numField("MUL 점유", st.mulocc, 1, 8, set("mulocc")));
     f.controls.appendChild(checkField("x·y 같은 bank", st.shared, set("shared")));
     f.controls.appendChild(selectField("알고리즘", [["list", "list"], ["serial", "serial"]], st.algo, set("algo")));
-    f.controls.appendChild(selectField("보기", [["bundle", "bundle 표"], ["bars", "issue→commit 막대"]], st.view, set("view")));
+    f.controls.appendChild(selectField("보기", [["bundle", "bundle 표"], ["bars", "발행→기록 막대"]], st.view, set("view")));
 
     function render() {
       clear(f.stats); clear(f.out); clear(f.note);
@@ -318,7 +318,7 @@
         if (!p.ops.length) { f.out.appendChild(h("p", null, "N = 0: op가 없습니다.")); return; }
         if (st.view === "bars") {
           f.out.appendChild(legend([[cssVar("--c-ld"), "load"], [cssVar("--c-mul"), "mul"], [cssVar("--c-add"), "add"], [cssVar("--c-st"), "store"],
-            [null, "굵은 막대 = issue→commit(latency), 아래 얇은 띠 = 자원 점유", "vl-sw-none"]]));
+            [null, "굵은 막대 = 발행→기록(지연), 아래 얇은 띠 = 자원 점유", "vl-sw-none"]]));
           f.out.appendChild(h("div", { class: "vl-scroll" }, barsSvg(p.ops, m, s, ms)));
         } else {
           f.out.appendChild(schedTable(p.ops, m, s, ms, st.shared ? ["bank0"] : null));
@@ -564,7 +564,7 @@
         f.stats.appendChild(stat("MaxLive", ml.max));
         f.stats.appendChild(stat("MVE 배수", mve));
         f.out.appendChild(sub("값별 lifetime (" + CONTRACT_LABEL[st.contract] + ", 반복 0 기준)"));
-        f.out.appendChild(miniTable(["값", "issue", "commit", "마지막 사용", "구간", "길이", "⌈길이/II⌉"], lts.map(function (l) {
+        f.out.appendChild(miniTable(["값", "발행", "기록", "마지막 사용", "구간", "길이", "⌈길이/II⌉"], lts.map(function (l) {
           return { cls: l.copies === mve && mve > 1 ? "vl-hot" : null,
             cells: [{ td: c(l.value) }, String(l.issue), String(l.commit), l.lastUse == null ? "—" : String(l.lastUse),
               "[" + l.start + ", " + l.end + ")", String(l.length), String(l.copies)] };

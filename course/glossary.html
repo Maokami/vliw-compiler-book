@@ -21,6 +21,8 @@
       <div class="tbl-wrap"><table class="glossary">
         <thead><tr><th>용어</th><th>뜻</th><th>처음 나오는 곳</th></tr></thead>
         <tbody>
+          <tr><td><strong>소스 레지스터(src), 타깃 레지스터(dst)</strong></td><td>연산이 값을 읽는 레지스터와 결과를 쓰는 레지스터. src는 source, dst는 destination의 약자다. 한국어 명칭은 소스·타깃으로 통일한다.</td><td><a href="ch02-machine.html#latency">2.1절</a></td></tr>
+          <tr><td><strong>기록(writeback)</strong></td><td>연산의 결과를 레지스터나 메모리에 쓰는 사건. 발행은 시작 사건이고 지연은 시간 간격이다. 기록은 내부 계산의 종료와 구별한다.</td><td><a href="ch02-machine.html#latency">2.1절</a></td></tr>
           <tr><td><strong>연산 (operation)</strong></td><td>실행 유닛 하나가 한 번에 수행하는 일의 단위.</td><td><a href="ch01-ilp.html#example">정의 1.1</a></td></tr>
           <tr><td><strong>명령어 (instruction), bundle, packet</strong></td><td>같은 cycle에 함께 발행되는 연산들의 묶음. VLIW에서는 컴파일러가 묶음을 정한다. IA-64의 bundle은 이 뜻이 아니다(3.5절).</td><td><a href="ch01-ilp.html#instruction">정의 1.3</a></td></tr>
           <tr><td><strong>slot, issue width</strong></td><td>slot은 명령어 안에서 연산 하나가 들어가는 칸이고, issue width는 한 명령어에 담을 수 있는 연산의 최대 수다. slot마다 실을 수 있는 연산 종류가 정해져 있다.</td><td><a href="ch01-ilp.html#instruction">정의 1.3</a></td></tr>
@@ -43,6 +45,7 @@
           <tr><td><strong>hazard</strong></td><td>앞선 명령어의 연산 u와 뒤 명령어의 연산 v가 같은 위치에 접근할 때, v가 u의 아직 기록되지 않은 결과를 읽으려 하거나(RAW), u가 읽어야 할 값을 v가 먼저 덮어쓰려 하거나(WAR), v의 쓰기가 u의 쓰기보다 먼저 또는 같은 cycle에 기록되려 하는(WAW) 상황이 데이터 hazard다. 어느 cycle에 자원 사용이 용량을 넘는 상황은 구조 hazard다.</td><td><a href="ch03-contract.html#exposed">정의 3.3</a></td></tr>
           <tr><td><strong>노출 파이프라인(exposed pipeline), 인터록(interlock)</strong></td><td>노출 파이프라인에서는 컴파일러가 해당 hazard를 피하도록 연산을 배치한다. 인터록은 하드웨어가 해당 hazard를 감지해 발행을 늦추는 기능이다. 책임 분담은 hazard 종류마다 다르다.</td><td><a href="ch03-contract.html#exposed">정의 3.4</a></td></tr>
           <tr><td><strong>stall, 기계 전체 동결, 발행만 멈춤</strong></td><td>시간표에 없던 대기로 발행이 늦어지는 것이 stall이다. 실행 중인 연산도 함께 멈추면 기계 전체 동결, 새 발행만 멈추면 발행만 멈춤이다.</td><td><a href="ch03-contract.html#stall">정의 3.5</a></td></tr>
+          <tr><td><strong>HPL-PD</strong></td><td>HP Labs가 ILP 연구를 위해 정한 아키텍처. 이 책이 쓰는 지연 기술자와 EQ·LEQ 계약의 근거 명세다.</td><td><a href="ch03-contract.html#what-contract">3.1절</a></td></tr>
           <tr><td><strong>EQ 모델, LEQ 모델</strong></td><td>EQ는 결과가 정확히 지연만큼 뒤에, LEQ는 늦어도 지연까지 기록되는 계약. 이 책의 LEQ는 빨라야 발행 다음 cycle에 기록된다.</td><td><a href="ch03-contract.html#eq-leq">정의 3.6</a></td></tr>
           <tr><td><strong>단일 대입, 다중 대입</strong></td><td>레지스터에 대기 중인 쓰기가 있는 동안 그 레지스터를 읽거나 다른 쓰기를 발행하지 않는 코드가 단일 대입 코드다. SSA와는 다른 뜻이다. 다중 대입 코드는 interrupt와 발행만 멈춤에서 틀릴 수 있다.</td><td><a href="ch03-contract.html#eq-leq">정의 3.7</a></td></tr>
           <tr><td><strong>고정 폭 인코딩, IMEM, p-bit, parse bit, template</strong></td><td>명령어를 비트로 적는 방식들. 고정 폭은 빈 slot까지 모두 저장하고, p-bit·parse bit·template은 명령어의 경계나 slot 조합을 표시해 nop을 줄인다.</td><td><a href="ch03-contract.html#encoding">정의 3.8</a></td></tr>
@@ -90,7 +93,7 @@
         <thead><tr><th>용어</th><th>뜻</th><th>처음 나오는 곳</th></tr></thead>
         <tbody>
           <tr><td><strong>값의 수명 (lifetime) [a, b), λ</strong></td><td>값이 레지스터 하나를 붙잡아 다른 값이 쓸 수 없는 cycle들. 끝은 완료와 마지막 읽기 가운데 늦은 쪽의 다음 cycle이다.</td><td><a href="ch07-registers.html#lifetime">정의 7.1</a></td></tr>
-          <tr><td><strong>수명 계약: 발행·LEQ·EQ</strong></td><td>수명의 시작을 정하는 규칙. 발행 계약은 발행 cycle부터, LEQ 계약은 발행 다음 cycle부터, EQ 계약은 완료 cycle부터 센다. 같은 스케줄의 레지스터 수가 계약마다 다르다.</td><td><a href="ch07-registers.html#lifetime">정의 7.2</a></td></tr>
+          <tr><td><strong>수명 계약: 발행·LEQ·EQ</strong></td><td>수명의 시작을 정하는 규칙. 발행 계약은 발행 cycle부터, LEQ 계약은 발행 다음 cycle부터, EQ 계약은 기록 cycle부터 센다. 같은 스케줄의 레지스터 수가 계약마다 다르다.</td><td><a href="ch07-registers.html#lifetime">정의 7.2</a></td></tr>
           <tr><td><strong>대기 중인 쓰기 (pending write)</strong></td><td>발행되었지만 아직 기록되지 않은 쓰기.</td><td><a href="ch07-registers.html#eq-cost">정의 7.3</a></td></tr>
           <tr><td><strong>간섭, 레지스터 압력, MaxLive</strong></td><td>수명이 겹치는 두 값은 간섭한다. 한 cycle에 살아 있는 값의 수가 압력이고, 그 최댓값이 MaxLive다. MaxLive는 필요한 레지스터 수의 하한이다.</td><td><a href="ch07-registers.html#maxlive">정의 7.4</a></td></tr>
           <tr><td><strong>spill, reload</strong></td><td>값을 메모리로 내보냈다가 다시 읽어 레지스터 압력을 낮추는 것. 값이 완료 cycle에 바로 읽히면 효과가 없다.</td><td><a href="ch07-registers.html#phase">7.3.1절</a></td></tr>
@@ -115,7 +118,7 @@
           <tr><td><strong>edge에서 살아 있음</strong></td><td>그 edge 뒤의 어떤 경로에서 레지스터를 쓰기 전에 읽는 연산이 있다는 것. 프로그램 순서 위의 말로, 7장의 cycle 위의 수명과 다르다.</td><td><a href="ch08-regions.html#motion">정의 8.6</a></td></tr>
           <tr><td><strong>영역, trace, 측면 출구·입구, 보정 코드</strong></td><td>한 번에 스케줄하는 블록 집합, 서로 다른 블록의 경로를 이루는 영역, 그 중간에서 나가거나 들어오는 edge, 그리고 trace를 한 블록처럼 스케줄한 뒤 trace 밖 실행의 관찰 결과를 되돌리려 그 edge 위에 넣는 연산.</td><td><a href="ch08-regions.html#trace">정의 8.7, 8.8, 8.9</a></td></tr>
           <tr><td><strong>superblock, tail duplication</strong></td><td>측면 입구가 없는 trace와, 첫 측면 입구부터 trace 끝까지(꼬리 부분)를 복사해 측면 입구를 사본으로 돌리는 변환. trace는 양쪽 블록에서 가장 굵은 흐름인 edge만 잇는 mutual most likely 규칙(Lowney 외)으로 고른다.</td><td><a href="ch08-regions.html#superblock">정의 8.10, 8.11</a></td></tr>
-          <tr><td><strong>술어 연산, 무효화 범위, if-conversion, hyperblock</strong></td><td>술어가 거짓이면 무효화 범위(목적지 쓰기, 메모리 접근, 예외, 자원 점유 가운데 명세가 정한 것)의 효과를 내지 않는 연산, 분기를 술어 생성 연산으로 바꾸어 블록들을 합치는 변환(술어 생성 연산은 자기 술어가 거짓이면 목적지에 거짓을 쓴다), 그리고 그렇게 합친, 입구가 한 블록뿐인 술어 블록.</td><td><a href="ch08-regions.html#predication">정의 8.12, 8.13, 8.14</a></td></tr>
+          <tr><td><strong>술어 연산, 무효화 범위, if-conversion, hyperblock</strong></td><td>술어가 거짓이면 무효화 범위(타깃 레지스터 쓰기, 메모리 접근, 예외, 자원 점유 가운데 명세가 정한 것)의 효과를 내지 않는 연산, 분기를 술어 생성 연산으로 바꾸어 블록들을 합치는 변환(술어 생성 연산은 자기 술어가 거짓이면 타깃 레지스터에 거짓을 쓴다), 그리고 그렇게 합친, 입구가 한 블록뿐인 술어 블록.</td><td><a href="ch08-regions.html#predication">정의 8.12, 8.13, 8.14</a></td></tr>
           <tr><td><strong>제어 투기, 데이터 투기</strong></td><td>원래 실행될지 정해지기 전에 연산을 실행하는 것과, may-alias인 store보다 load를 먼저 실행한 뒤 주소 겹침을 검사해 겹쳤으면 load와 그 값에 기대어 먼저 실행한 연산을 다시 실행하는 것.</td><td><a href="ch08-regions.html#speculation">정의 8.15, 8.16</a></td></tr>
           <tr><td><strong>인스턴스열 (instance sequence)</strong></td><td>루프의 반복 수를 고정하고 모든 반복의 연산 실행(인스턴스)을 원래 순서로 늘어놓은 직선 코드. 루프의 의존과 변환의 합법성을 이 위에서 정한다.</td><td><a href="ch09-loops.html#instances">정의 9.1, 9.3</a></td></tr>
           <tr><td><strong>loop versioning, 버전 조건</strong></td><td>루프 앞에서 계산하는 조건 φ가 참이면 일부 의존 edge를 지우거나 거리를 늘린 그래프로 스케줄한 빠른 판을, 거짓이면 안전한 판을 실행하는 변환과 그 조건.</td><td><a href="ch09-loops.html#versioning">정의 9.5</a></td></tr>

@@ -32,7 +32,7 @@
 cycle 0: 발행 — r2, r3 읽기
 cycle 1–2: 곱셈 실행 중
 cycle 3: 기록 — r1에 결과 쓰기</code></pre>
-      <p>값을 읽는 r2와 r3를 <strong>소스 레지스터(source register, src)</strong>, 결과를 쓰는 r1을 <strong>목적지 레지스터(destination register, dst)</strong>라 한다. 즉 <strong>기록(writeback)</strong>은 계산한 결과를 목적지 레지스터에 쓰는 사건이다. 내부 계산이 끝나는 시점과는 구별한다.</p>
+      <p>값을 읽는 r2와 r3를 <strong>소스 레지스터(source register, src)</strong>, 결과를 쓰는 r1을 <strong>타깃 레지스터(destination register, dst)</strong>라 한다. dst는 destination의 약자다. 즉 <strong>기록(writeback)</strong>은 계산한 결과를 타깃 레지스터에 쓰는 사건이다. 내부 계산이 끝나는 시점과는 구별한다.</p>
       <p>발행과 기록은 사건이고, 지연은 시간 간격이다. 시간은 음이 아닌 정수 cycle, ℕ₀ = {0, 1, 2, …}로 나타내며, 발행 시점부터 센 상대 시간은 offset이라 부른다.</p>
       <div class="def"><span class="head">정의 2.1 (발행, issue)</span>
         <p>연산 v가 실행 유닛에 들어가 실행을 시작하는 cycle을 v의 발행 cycle이라 하고 σ(v)로 쓴다.</p>
@@ -49,7 +49,9 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
         <p>예제 기계에서 ℓ(L) = 2, ℓ(M) = 3, ℓ(A) = 1, ℓ(S) = 1이다. σ(L<sub>0</sub>) = 0이면 L<sub>0</sub>는 cycle 2에 완료되고, 정의 2.3에 따라 M<sub>0</sub>는 cycle 2에 발행할 수 있다. 같은 식으로 σ(A<sub>0</sub>) ≥ 2 + 3 = 5, σ(S<sub>0</sub>) ≥ 5 + 1 = 6이다.</p>
       </div>
       <details class="impl" id="read-first"><summary>곁가지: 읽기가 먼저인 기계에서는</summary>
-      <p>같은 cycle에서 읽기가 먼저 일어나면, cycle t에 기록되는 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다. 그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80). 규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다.</p>
+      <p>같은 cycle에서 읽기가 먼저 일어나면, cycle t에 기록되는 결과는 t + 1에 발행하는 연산부터 읽을 수 있다. 이 경우 같은 하드웨어를 이 책의 규칙으로 적으려면, 다른 연산이 결과를 읽는 연산의 지연에 1을 더해야 한다. 예제 기계에서는 load, 곱셈, 덧셈의 지연이 2, 3, 1에서 3, 4, 2가 되고, 읽을 결과가 없는 store는 1 그대로다.</p>
+      <p>그러면 반복 하나의 사슬이 7에서 10이 되고, N = 8의 완료 시간이 14에서 17이 된다. 반복을 겹쳐 실행하면 이 차이는 사슬 하나의 길이로 한 번만 나타나지만, 반복을 하나씩 실행하면 반복마다 3 cycle씩 쌓인다(N = 8이면 56에서 80).</p>
+      <p>규칙 하나가 이만큼을 바꾸므로, 같은 cycle의 쓰기·읽기 순서는 하드웨어 명세에서 가장 먼저 확인해야 할 항목 가운데 하나다.</p>
       </details>
 
 
@@ -265,7 +267,9 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <h3 id="impl-llvm"><span class="sec">2.6.1</span>LLVM</h3>
       <p>LLVM은 TableGen에 결과의 지연과 자원 점유 구간을 적는다. <code>ReadAdvance</code>는 특정 피연산자가 우회 전달 경로(bypass)로 결과를 더 일찍 읽는 경우를 표현한다.</p>
       <details class="impl"><summary>소스 읽기: machine model, itinerary, Hexagon</summary>
-      <p>LLVM은 TableGen으로 두 가지 형식을 지원한다. 새 형식인 machine model은 <code>SchedMachineModel</code>에 issue width 등을 두고, 실행 자원을 <code>ProcResource</code>로 선언하며, 연산 종류마다 <code>WriteRes</code>(또는 <code>SchedWriteRes</code>)로 지연과 사용 자원을 적는다. 자원을 놓는 cycle은 <code>ReleaseAtCycles</code>로 적는데, <code>TargetSchedule.td</code>의 주석은 이를 "명령이 발행된 cycle을 기준으로 자원을 놓는 cycle"로 설명한다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetSchedule.td"></cite>. 붙잡기 시작하는 cycle은 <code>AcquireAtCycles</code>로 따로 적을 수 있으며, 두 값 모두 발행 cycle을 기준으로 센다. <code>AcquireAtCycles</code>부터 <code>ReleaseAtCycles</code> 직전까지의 cycle이 이 장의 점유다. 피연산자마다 결과를 일찍 받을 수 있는 경로(bypass)는 <code>ReadAdvance</code>로 지연을 줄여 적는다. 예전 형식인 itinerary는 <code>FuncUnit</code>, <code>InstrStage</code>, <code>InstrItinData</code>, <code>Bypass</code>로 cycle별 단계를 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetItinerary.td"></cite>. 이는 정의 2.5의 예약표에 더 가깝다.</p>
+      <p>LLVM은 TableGen으로 두 가지 형식을 지원한다. 새 형식인 machine model은 <code>SchedMachineModel</code>에 issue width 등을 두고, 실행 자원을 <code>ProcResource</code>로 선언하며, 연산 종류마다 <code>WriteRes</code>(또는 <code>SchedWriteRes</code>)로 지연과 사용 자원을 적는다.</p>
+      <p>자원을 놓는 cycle은 <code>ReleaseAtCycles</code>로 적는데, <code>TargetSchedule.td</code>의 주석은 이를 "명령이 발행된 cycle을 기준으로 자원을 놓는 cycle"로 설명한다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetSchedule.td"></cite>. 붙잡기 시작하는 cycle은 <code>AcquireAtCycles</code>로 따로 적을 수 있으며, 두 값 모두 발행 cycle을 기준으로 센다. <code>AcquireAtCycles</code>부터 <code>ReleaseAtCycles</code> 직전까지의 cycle이 이 장의 점유다. 피연산자마다 결과를 일찍 받을 수 있는 경로(bypass)는 <code>ReadAdvance</code>로 지연을 줄여 적는다.</p>
+      <p>예전 형식인 itinerary는 <code>FuncUnit</code>, <code>InstrStage</code>, <code>InstrItinData</code>, <code>Bypass</code>로 cycle별 단계를 적는다<cite data-ref="llvm-snapshot" data-loc="llvm/include/llvm/Target/TargetItinerary.td"></cite>. 이는 정의 2.5의 예약표에 더 가깝다.</p>
       <p>Hexagon backend는 <code>HexagonSchedule.td</code>에 slot과 기능 유닛을 선언하고, 연산 종류마다 쓸 수 있는 slot은 이 파일이 include하는 itinerary 파일(<code>HexagonDepIICScalar.td</code> 등)에 적는다. LLVM은 build 때 <code>DFAPacketizerEmitter</code>로 이 선언들에서 자동기계 표를 만든다<cite data-ref="llvm-snapshot" data-loc="llvm/utils/TableGen/DFAPacketizerEmitter.cpp"></cite>. 이 표는 한 packet에 넣으려는 연산들이 slot과 유닛에 함께 들어가는지, 곧 한 cycle의 조건 (R)을 미리 계산해 둔 것이다.</p>
       </details>
       <h3 id="impl-gcc"><span class="sec">2.6.2</span>GCC</h3>
@@ -286,7 +290,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
 
       <h2 id="summary">요약</h2>
       <ul>
-        <li>발행은 연산을 시작하는 사건, 기록은 결과를 목적지에 쓰는 사건이다. 지연 ℓ(v)는 발행부터 결과를 읽을 수 있다고 보장하는 첫 cycle까지의 간격이다. 예제 기계는 그 cycle에 기록하고, 같은 cycle의 읽기는 기록 뒤에 한다.</li>
+        <li>발행은 연산을 시작하는 사건, 기록은 결과를 타깃 레지스터나 메모리에 쓰는 사건이다. 지연 ℓ(v)는 발행부터 결과를 읽을 수 있다고 보장하는 첫 cycle까지의 간격이다. 예제 기계는 그 cycle에 기록하고, 같은 cycle의 읽기는 기록 뒤에 한다.</li>
         <li>점유는 연산이 자원을 붙잡는 cycle들이다. 지연과 독립이며, 반복 사이에 의존이 없는 루프에서는 점유가 처리량을, 지연이 사슬의 길이를 정한다.</li>
         <li>예약표 ρ<sub>v</sub>(r, k)는 연산의 cycle별 자원 사용을 적는다. 두 예약표를 겹치면 금지 거리가 나온다.</li>
         <li>스케줄 σ는 의존 조건 (D)와 자원 조건 (R)을 만족할 때 합법이다. 합법성은 시간과 자원만 말한다.</li>

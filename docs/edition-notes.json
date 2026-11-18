@@ -1,77 +1,77 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "84d0d9ec9a4e688855aaca195959c4e7ec413f2b22899e673c38ed1e23b3cd75",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "ad0265d5067f625e58645eb829d5d2345d3a30c6d8df4b87c8a6c8dd28b62203",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "9359fde94e285db6adc6bb7d6cf2e394d794f24529d2f0064747757480c0652a",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "be90a12930b86c0decf9f0af1a6f8ead32a80768049164cef8be964a7cc6b71f",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "39028ac72127245274581c1d6d4a0796346c15080053a459690723ff0e0b9cf3",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "c6ec55fb7d202cbda4f3f3cfda4dbb16cb4b01bc14bce655b9055ba104b3e0d5",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "22cd9b3013f58c73c768671d6d35f57cb07b535f07bd32cbe0c1dd97494c6af4",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "7b747b9b39e8023a422f74a5095da14cddbb956194110fe2d6586e60053c817f",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "b5ff298c30cb9d741c3c351502617efbbcb1542a4d6face0cea0eaf0f7c21960",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "919ddde06d56a72c890c01096c60836dbe4dcc7e344658002551be087fb54e56",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "7b7c93f164a66fbbb5e6198fe5e84325d6d44d2ec6c91099985bbc9285179627",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "da1760597861fc4c5be125953848ef99485219f777bf0df01db4a88c2a3e60e3",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "6fd4cffd63bb31e8c8a7bb98bcfad1cf6c8ab4bf72c6082d1d89b2830bbe5826",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "d3ba0e19ef889ca4f63299a850e7715ce8b7ef23209315b90ac051338089b5bc",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch08-regions.html": {
-    "content_hash": "471caa3e75800113494ce26f18009c536f15f9326099bba48ca1cc24237bbda0",
-    "summary": "부록의 영역 스케줄링을 본문 장으로 재구성하고, 코드 이동·경로·투기의 정의와 검토된 예제·위젯을 통합했다.",
+    "content_hash": "1674b20420fa16c1a2e17697f9616af3ac7b32860c45873811fc2d437f5aa6db",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch09-loops.html": {
-    "content_hash": "2fdb747b6abbb3e3744dff86087ad3306a21ce8bd614f663135696e7b7c1746f",
-    "summary": "루프 변환·alias·versioning·데이터 투기·중복 load 제거를 검토된 계산과 위젯으로 연결했다. 조건과 복구 설명을 보완했다.",
+    "content_hash": "50878135d299ff5b99add1fd0f461861bc8495398db953640576e7a2a8ccc6d1",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch10-clusters.html": {
-    "content_hash": "b1d66659e2b07246fa818811bee4b674cad3a83c3a78b39dcec9a4c26a41cddd",
-    "summary": "클러스터의 값 위치·이동·경로가 하한과 배정에 미치는 영향을 검토된 예제로 설명하고 도입부를 간결하게 고쳤다.",
+    "content_hash": "f9cdf4e0423079168ea2fa4472e9f2feeb2cfefe69a800a0bcb8fa7f75ed66f2",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "111474323fa46439472fb54b175cab741c64858955eb4ea3e671767112b169e9",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 부록의 두 ISA 비교를 옮기고 분기·hardware loop·저장 비용·값 및 시간 호환을 같은 예제로 설명한다. ISA 비용과 세대 교체 재생 위젯을 추가했다.",
+    "content_hash": "b6aa207accf4f58fbac77af9090c3a85ed8e953dfe3f0dbb2a8675252f7ba37c",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch12-tiles.html": {
-    "content_hash": "27c4817dd210c6993dbbd0a160bde8f037c7c31efb1a8a54845b4dda1455863a",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "26779ace25f9b8e63d06add055a335b33508ba8eb4e07479992970340ed33d37",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch13-async.html": {
-    "content_hash": "a178c290e28447815e9a7d7788548adc71f18213282537f6e7625274e736dd27",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "80d957974ae6d4cb204bfbbd5052fc7b96c1b9c9ab63461a1b4c0c4f5b72f064",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch14-trust.html": {
-    "content_hash": "7617e8bc9b6680a22c3be26b8dc45819228706e4422e5df82acf22dcb14838d7",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "81bcdac3945f0f62782603879a132a1741085b382ce846990c8a6561a1c62474",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "ch15-sota.html": {
-    "content_hash": "dc01c764db0639867b629a92a005064bec7c91eec6f7cc1ec552ebba4411d0d5",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. Hexagon 실습을 부록 B로 분리하고 앞 장과 반복되는 구현 설명을 압축했다. 새 장의 구현 색인을 연결했다.",
+    "content_hash": "aa3e33010acae754e480ad36f2b0723ba0d309c9c0e2677c0fcd01fdfb7b1937",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "index.html": {
@@ -80,23 +80,23 @@
     "feedback": []
   },
   "apA-walkthrough.html": {
-    "content_hash": "cd58f78a2952be439c4980f681cf50067b2750888aa023343e2c906e666cc074",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. ISA 선택의 상세 설명은 11장으로 옮기고, 결과에서 레지스터 예산·MVE·종단간 코드로 이어지도록 정리했다.",
+    "content_hash": "11fed5d764c5c835fb97b5f83d770f8b281437dfd07f02612d4b45570d16d322",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "apB-hexagon.html": {
-    "content_hash": "ae966ead825acfa9db562e63fd392e147d57c836792929613d4718b87fe36c96",
-    "summary": "기존 종합 실습을 부록으로 분리하고 새 번호와 교차 참조를 연결했다.",
+    "content_hash": "c452ea215531044aa5d0155f80e22d9eeb5ad555118673ae237a612bad024c56",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "glossary.html": {
-    "content_hash": "ffb57285e46eb948661ab7e2a4a8b69ef0e189e44138f2d4874dbeb55393051c",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "e5fc166d8b1349a9683b0b352acb9b8133b7a41c5854421e38ac136a342c27a0",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
   "cheatsheet.html": {
-    "content_hash": "83ec88e536142ab195c22473b57bfca9b70a4d8081e8701a6920d5efc0eea8d8",
-    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "9aeb71f85936d9896800bc5329d1e4d12e55527ea3908ed154e4f6a48aa0d8d4",
+    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   }
 }
