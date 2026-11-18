@@ -1028,5 +1028,32 @@ test("ch11 a slower exposed MUL invalidates the old time table; rescheduling res
   }
 });
 
+test("ch11 register-safe issue order does not by itself preserve memory inputs across generations", function () {
+  var store = {id:"S",opcode:"store",src:["a"],array:"x",index:"p"};
+  var load = {id:"L",opcode:"load",dst:"r",src:[],array:"x",index:"p"};
+  var use = {id:"U",opcode:"add",dst:"out",src:["r",0]};
+  var input = {regs:{a:1,p:0},mem:{x:[0]}};
+  var code = {entry:"B",blocks:{B:{cycles:[[store],[load],[],[use]],length:4,next:"exit"}}};
+  var original = C.regionMachine(), next = C.regionMachine(); next.specs.store.latency = 3;
+  assert.deepStrictEqual(C.validate([store,load,use],C.regionDeps([store,load,use],original),original,{S:0,L:1,U:3}),[]);
+  // S has no register destination; L reads p, then U reads r only after its cycle-3 write.
+  // Neither execution needs a register-hazard stall, but there is no memory interlock in this trace.
+  var a = C.regionRun(code,original,input,{liveOut:["out"]});
+  var b = C.regionRun(code,next,input,{liveOut:["out"]});
+  assert.deepStrictEqual(a.conflicts,[]); assert.deepStrictEqual(b.conflicts,[]);
+  assert.deepStrictEqual(a.mem,b.mem);
+  assert.deepStrictEqual(a.live,{out:1}); assert.deepStrictEqual(b.live,{out:0});
+});
+
+test("ch11 separate address and loop-control support have resource lower bounds 2 and 3", function () {
+  var k=C.isaKernel(false);
+  function demands(removed) { return C.resourceDemand(k.loop.ops.filter(function (op) {return removed.indexOf(op.id)<0;}),k.machine); }
+  var addressOnly=demands(["PX","PY"]), loopOnly=demands(["C","B"]);
+  assert.deepStrictEqual([addressOnly.find(function (d) {return d.resource==="ADD";}).demand,
+    Math.max.apply(null,addressOnly.map(function (d) {return d.bound;}))],[2,2]);
+  assert.deepStrictEqual([loopOnly.find(function (d) {return d.resource==="ADD";}).demand,
+    Math.max.apply(null,loopOnly.map(function (d) {return d.bound;}))],[3,3]);
+});
+
 console.log("\n" + passed + " passed, " + failed + " failed");
 process.exit(failed ? 1 : 0);

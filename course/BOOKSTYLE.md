@@ -13,7 +13,7 @@ VLIW 기계(DSP·임베디드 VLIW, EPIC, DMA·벡터·텐서 엔진을 가진 �
 - 일반 VLIW 컴파일러: 1–11장 → 14장 → 15장.
 - 가속기 컴파일러: 1–7장 → 12–14장 → 15장. 8–11장은 선택이다.
 - 아키텍처 검토: 1 → 2 → 3 → 6 → 10 → 11 → 12 → 13 → 14장.
-- 부록 A는 7장 뒤에, 부록 B는 15.1절 뒤에 읽는다(6·7장, 14.2절, 15.1절을 쓴다).
+- 부록 A는 7장 뒤에 결과 표에서 계산을 시작할 수 있다. ISA 선택·제어의 근거는 11장으로 연결하는 선택 읽기다. 부록 B는 6·7장, 14.2절, 15.1절을 쓰므로 15.1절 뒤에 읽는다.
 
 이 경로를 지키는 집필 규칙 둘을 둔다.
 
@@ -41,7 +41,7 @@ C안 구성(15장과 부록 둘)의 기준이다. 8–11장 행은 집필 계획
 | 13 | 가변 지연·완료 flag·정적 블록 | VTA dependency queue; TPU v2/v3 sync flag; Piezo(정적·동적 제어 결합) | MLIR-AIE lock, TPU |
 | 14 | 검증과 최적성 | Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux OOPSLA 2020; CPP 2022 | Unison, Peano solver 경로, CompCert KVX |
 | 15 | 공개 구현과 연구 지도 | 앞 장 종합; Exo 2, Halide, Filament, TauLang, Isaria, Diospyros | 2주 읽기 계획 |
-| 부록 A | 커널 하나를 끝까지 | 3.5절·4·6·7장의 정의(예제 ISA의 계산) | — |
+| 부록 A | 커널 하나를 끝까지 | 3.5절·4·6·7장의 정의; ISA 선택의 상세 근거는 11.1절(선택 읽기) | — |
 | 부록 B | 종합 실습: C에서 Hexagon packet까지 | 15.1절의 읽는 법; 6·7·14장 | LLVM 21.1.8 Hexagon v60의 실제 출력(`course/labs/hexagon21`) |
 
 FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다.

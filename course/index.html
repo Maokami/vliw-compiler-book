@@ -302,12 +302,12 @@
           <tr><td>8</td><td>Fisher 1981; Chang·Hwu 1988; Hwu 외 1993; Mahlke 외 1992; Ferrante 외 1987; <em>Compilers</em> 10.4절·10.2절; Fisher·Faraboschi·Young 8장; Hennessy·Patterson 부록 H</td><td>GCC <code>tracer</code>·<code>sched-rgn</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>TailDuplication</code>·<code>MachineBlockPlacement</code>, CompCert superblock 검사기</td></tr>
           <tr><td>9</td><td>Allan 외 1995 개관; Rau·Fisher 1993; Hennessy·Patterson 부록 H</td><td>LLVM <code>LoopUnrollAndJam</code>·<code>LoopVersioning</code>·<code>LoopAccessAnalysis</code>·<code>MachinePipeliner</code>, GCC ia64 투기</td></tr>
           <tr><td>10</td><td>Fisher·Faraboschi·Young 4장·8장·부록 A; Ellis 1986; Özer 외 1998; Nystrom·Eichenberger 1998</td><td>GCC c6x의 side 배정, TI C6000 cross path, VEX</td></tr>
-          <tr><td>11</td><td>Fisher·Faraboschi·Young 3장·4장·8장·9장; Rau 1993(DSVLIW); HPL-PD</td><td>Hexagon new-value jump·hardware loop·duplex, GCC c6x delayed branch·hardware loop, ia64 bundling</td></tr>
+          <tr><td>11</td><td>3·6·7장의 계약과 HPL-PD §3.2·§11</td><td>LLVM HardwareLoops·HexagonHardwareLoops, Hexagon V73, TI SPLOOP, TPU 세대 호환</td></tr>
           <tr><td>12</td><td>Smith 1982(decoupled access/execute); Moreau 외 VTA</td><td>MLIR-AIR·MLIR-AIE, TPU DMA, Groq TSP</td></tr>
           <tr><td>13</td><td>VTA dependency queue; TPU sync flag; Piezo</td><td>MLIR-AIE lock, MLIR-AIR token</td></tr>
           <tr><td>14</td><td>Castañeda Lozano·Schulte 2019; Wilken 외 2000; Ruttenberg 외 1996; Six·Boulmé·Monniaux 2020</td><td>Unison, Peano solver, CompCert KVX</td></tr>
           <tr><td>15</td><td>앞 장 종합; Halide·Exo 2·Filament·TauLang 등</td><td>읽기 계획</td></tr>
-          <tr><td>부록 A</td><td>4·6·7장과 3.5절의 정의(예제 ISA의 계산)</td><td>없음(예제 ISA로 구성한 계산)</td></tr>
+          <tr><td>부록 A</td><td>4·6·7장과 3.5절의 정의; ISA 선택의 상세 근거는 11.1절(선택 읽기)</td><td>없음(예제 ISA로 구성한 계산)</td></tr>
           <tr><td>부록 B</td><td>15.1절의 읽는 법, 6·7·14장</td><td>LLVM 21.1.8 Hexagon v60의 실제 출력</td></tr>
         </tbody>
       </table></div>
@@ -319,7 +319,7 @@
         <li>일반 VLIW 컴파일러가 목적이면 1–11장을 순서대로 읽고 14장, 15장으로 간다. 14장의 예제 14.3과 14.6절은 12–13장의 타일 예제를 쓰므로 건너뛰어도 된다.</li>
         <li>가속기 컴파일러가 목적이면 1–7장 뒤에 12–14장과 15장을 읽는다. 12–13장은 1–7장만 전제하며, 8–11장은 필요한 주제만 골라 읽는다.</li>
         <li>아키텍처를 검토하는 목적이면 1 → 2 → 3 → 6 → 10 → 11 → 12 → 13 → 14장, 연구 동향이 목적이면 2 → 6 → 7 → 14 → 15장을 권한다.</li>
-        <li><a href="apA-walkthrough.html">부록 A</a>는 예제 기계에서 한 커널의 결정을 끝까지 계산하며 7장까지 읽은 뒤에 본다. <a href="apB-hexagon.html">부록 B</a>는 공개 LLVM toolchain의 실제 출력으로 같은 종류의 결정을 따라가며, 6·7장과 14.2절, 15.1절을 쓰므로 15.1절까지 읽은 뒤에 본다. <a href="glossary.html">용어집</a>은 English 용어와 본문의 정의 위치를 함께 찾는 데 쓴다.</li>
+        <li><a href="apA-walkthrough.html">부록 A</a>는 예제 기계에서 한 커널의 결정을 끝까지 계산한다. 7장까지 읽으면 A.2절의 결과 표에서 계산을 시작할 수 있고, ISA 선택과 분기 제어의 근거는 11장의 선택 읽기로 연결한다. <a href="apB-hexagon.html">부록 B</a>는 공개 LLVM toolchain의 실제 출력으로 같은 종류의 결정을 따라가며, 6·7장과 14.2절, 15.1절을 쓰므로 15.1절까지 읽은 뒤에 본다. <a href="glossary.html">용어집</a>은 English 용어와 본문의 정의 위치를 함께 찾는 데 쓴다.</li>
         <li>컴파일러 개발자는 4장의 <a href="ch04-deps.html#ir-contract">IR과 패스의 계약</a>, 7장의 <a href="ch07-registers.html#operand-constraints">피연산자 제약</a>, 14장의 <a href="ch14-trust.html#regression-workflow">실패 조건과 검사 선택</a>를 연결해 읽는다. <a href="apB-hexagon.html">부록 B의 종합 실습</a>에서 C부터 최종 packet까지 값을 추적하고, MIR을 의도적으로 손상해 검사기가 거부하는지 확인한다.</li>
         <li>각 장은 개요와 핵심 질문으로 시작해, 번호 붙은 정의·성질·예제·그림으로 진행한다. "곁가지"는 건너뛰어도 흐름이 끊기지 않는다.</li>
         <li>본문 중간의 연습 문제는 장 끝에 풀이가 있다. 장 끝 연습문제는 ★부터 ★★★까지 난이도를 표시했다.</li>

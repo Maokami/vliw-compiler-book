@@ -146,9 +146,9 @@
           <tr><td><a href="ch06-modulo.html#implementations">6.8</a></td><td>Modulo scheduling</td><td>LLVM <code>MachinePipeliner</code>·<code>ModuloScheduleExpander</code>, GCC SMS, Peano <code>AIEPostPipeliner</code></td></tr>
           <tr><td><a href="ch07-registers.html#implementations">7.6</a></td><td>레지스터와 수명</td><td>LLVM MachineScheduler·MachinePipeliner의 압력 추적, Peano post-RA pipeliner, Unison</td></tr>
           <tr><td><a href="ch08-regions.html#implementations">8.7</a></td><td>분기를 넘는 스케줄링</td><td>GCC <code>tracer</code>·<code>sched-rgn</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>TailDuplication</code>·<code>MachineBlockPlacement</code>, Chamois CompCert superblock 검사기</td></tr>
-          <tr><td>9.6</td><td>루프 변환과 메모리 의존</td><td>LLVM LoopAccessAnalysis·LoopVersioning·UnrollAndJam, GCC ia64 투기, TI 반복 수 계약</td></tr>
-          <tr><td><a href="ch10-clusters.html#implementations">10.5</a></td><td>클러스터 배정과 이동</td><td>LLVM 타깃별 자원 모델, BUG·UAS·modulo 배정의 비교</td></tr>
-          <tr><td>11.6</td><td>분기·루프·세대 호환</td><td>LLVM HardwareLoops·HexagonHardwareLoops, Hexagon loop 끝, TI SPLOOP</td></tr>
+          <tr><td><a href="ch09-loops.html#implementations">9.6</a></td><td>루프 변환과 메모리 의존</td><td>LLVM LoopAccessAnalysis·LoopVersioning·UnrollAndJam, GCC ia64 투기, TI 반복 수 계약</td></tr>
+          <tr><td><a href="ch10-clusters.html#implementations">10.5</a></td><td>클러스터 배정과 이동</td><td>GCC c6x의 side 배정·reshuffle, TI C6000 cross path, VEX</td></tr>
+          <tr><td><a href="ch11-isa.html#implementations">11.6</a></td><td>분기·루프·세대 호환</td><td>LLVM HardwareLoops·HexagonHardwareLoops, Hexagon loop 끝, TI SPLOOP</td></tr>
           <tr><td><a href="ch12-tiles.html#implementations">12.8</a></td><td>타일 파이프라인과 버퍼</td><td>MLIR-AIR async token과 ping-pong, MLIR-AIE buffer descriptor와 lock, TPU v2·v3, Groq TSP</td></tr>
           <tr><td><a href="ch13-async.html#implementations">13.6</a></td><td>완료 flag와 정적 블록</td><td>VTA dependency queue, TPU sync flag, MLIR-AIE lock과 MLIR-AIR token, Piezo</td></tr>
           <tr><td><a href="ch14-trust.html#implementations">14.7</a></td><td>검증과 최적성</td><td>CompCert KVX, Unison, Peano solver 경로, 상용 컴파일러의 최적·휴리스틱 비교</td></tr>

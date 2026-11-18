@@ -46,7 +46,7 @@
           <tr><td><strong>EQ 모델, LEQ 모델</strong></td><td>EQ는 결과가 정확히 지연만큼 뒤에, LEQ는 늦어도 지연까지 기록되는 계약. 이 책의 LEQ는 빨라야 발행 다음 cycle에 기록된다.</td><td><a href="ch03-contract.html#eq-leq">정의 3.6</a></td></tr>
           <tr><td><strong>단일 대입, 다중 대입</strong></td><td>레지스터에 대기 중인 쓰기가 있는 동안 그 레지스터를 읽거나 다른 쓰기를 발행하지 않는 코드가 단일 대입 코드다. SSA와는 다른 뜻이다. 다중 대입 코드는 interrupt와 발행만 멈춤에서 틀릴 수 있다.</td><td><a href="ch03-contract.html#eq-leq">정의 3.7</a></td></tr>
           <tr><td><strong>고정 폭 인코딩, IMEM, p-bit, parse bit, template</strong></td><td>명령어를 비트로 적는 방식들. 고정 폭은 빈 slot까지 모두 저장하고, p-bit·parse bit·template은 명령어의 경계나 slot 조합을 표시해 nop을 줄인다.</td><td><a href="ch03-contract.html#encoding">정의 3.8</a></td></tr>
-        <tr><td><strong>후위 주소 갱신, post-increment</strong></td><td>기존 포인터로 메모리에 접근하고 증가한 포인터를 결과로 남기는 주소 방식.</td><td><a href="ch11-isa.html#isel">정의 11.2</a></td></tr><tr><td><strong>분기 지연, delay slot</strong></td><td>분기 발행과 목적지 발행 사이의 간격. 이 장의 지연 슬롯 수는 분기 지연보다 1 작다.</td><td><a href="ch11-isa.html#branch">정의 11.3</a></td></tr><tr><td><strong>hardware loop</strong></td><td>전용 계수·시작 주소로 루프 끝의 반복 제어를 맡는 장치. 설정과 0회 우회는 따로 확인한다.</td><td><a href="ch11-isa.html#hardware-loop">정의 11.4</a></td></tr><tr><td><strong>값 호환, 시간 호환</strong></td><td>같은 동적 연산열에서 레지스터 읽기를 보존하는가와 추가 stall도 없는가를 구분한다. 전체 바이너리 호환보다 좁은 정의다.</td><td><a href="ch11-isa.html#compatibility">정의 11.6</a></td></tr></tbody>
+        <tr><td><strong>후위 주소 갱신, post-increment</strong></td><td>기존 포인터로 메모리에 접근하고 증가한 포인터를 결과로 남기는 주소 방식.</td><td><a href="ch11-isa.html#isel">정의 11.2</a></td></tr><tr><td><strong>분기 지연, delay slot</strong></td><td>분기 발행과 목적지 발행 사이의 간격. 이 책의 지연 슬롯 수는 분기 지연보다 1 작다.</td><td><a href="ch11-isa.html#branch">정의 11.3</a></td></tr><tr><td><strong>hardware loop</strong></td><td>전용 계수·시작 주소로 루프 끝의 반복 제어를 맡는 장치. 설정과 0회 우회는 따로 확인한다.</td><td><a href="ch11-isa.html#hardware-loop">정의 11.4</a></td></tr><tr><td><strong>값 호환, 시간 호환</strong></td><td>같은 동적 연산열에서 레지스터 읽기를 보존하는가와 추가 stall도 없는가를 구분한다. 전체 바이너리 호환보다 좁은 정의다.</td><td><a href="ch11-isa.html#compatibility">정의 11.6</a></td></tr></tbody>
       </table></div>
       <h2 id="g-sched">의존과 스케줄</h2>
       <div class="tbl-wrap"><table class="glossary">
@@ -82,7 +82,7 @@
           <tr><td><strong>Swing modulo scheduling (SMS)</strong></td><td>순환을 먼저 놓고 이웃 쪽으로 배치하는 순서를 정해 수명을 줄이는 방법.</td><td><a href="ch06-modulo.html#sms">6.5절</a></td></tr>
           <tr><td><strong>prologue, kernel, epilogue</strong></td><td>pipelined 루프의 세 구간. stage가 하나씩 켜지는 시작, 모든 stage가 겹치는 반복 본문, stage가 하나씩 꺼지는 끝.</td><td><a href="ch06-modulo.html#codegen">6.6절</a></td></tr>
           <tr><td><strong>kernel-only 코드</strong></td><td>stage마다 술어를 붙여 kernel 한 벌로 루프 전체를 실행하는 코드. 회전하는 술어 같은 하드웨어 지원이 필요하다.</td><td><a href="ch06-modulo.html#kernel-only">6.6.2절</a></td></tr>
-          <tr><td><strong>hardware loop, SPLOOP</strong></td><td>반복 계수와 루프 분기를 하드웨어가 맡는 장치. TI C64x+의 SPLOOP는 루프의 execute packet들을 버퍼에 담아 반복 발행한다.</td><td><a href="ch06-modulo.html#kernel-only">6.6.2절</a></td></tr>
+          <tr><td><strong>hardware loop, SPLOOP</strong></td><td>기본 반복 제어와 kernel-only 지원의 차이는 <a href="ch11-isa.html#hardware-loop">11.3절</a>에서 구분한다. TI C64x+의 SPLOOP는 루프의 execute packet들을 버퍼에 담아 반복 발행한다.</td><td><a href="ch06-modulo.html#kernel-only">6.6.2절</a></td></tr>
         </tbody>
       </table></div>
       <h2 id="g-reg">레지스터</h2>

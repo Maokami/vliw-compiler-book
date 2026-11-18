@@ -10,8 +10,8 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "271450de0bed4b5a87ff306353cef19bdc68aeed82adc16f4c9874f56f090916",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "39028ac72127245274581c1d6d4a0796346c15080053a459690723ff0e0b9cf3",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch04-deps.html": {
@@ -25,8 +25,8 @@
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "6f2f3d2f4effb2948aafe0ce83612121f2016df65dd48a217db824d377d8c25c",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "7b7c93f164a66fbbb5e6198fe5e84325d6d44d2ec6c91099985bbc9285179627",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "ch07-registers.html": {
@@ -50,8 +50,8 @@
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "c19c9911f6a682382b8f531067a1df44ff520600b57f3d5c9894efb9a4487251",
-    "summary": "부록의 두 ISA 비교를 옮기고 분기·hardware loop·저장 비용·값 및 시간 호환을 같은 예제로 설명한다. ISA 비용과 세대 교체 재생 위젯을 추가했다.",
+    "content_hash": "4479c8d3ed610231ac05a0220e1f7c7fe8daec5c35008fa37718f9ced783e7e3",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 부록의 두 ISA 비교를 옮기고 분기·hardware loop·저장 비용·값 및 시간 호환을 같은 예제로 설명한다. ISA 비용과 세대 교체 재생 위젯을 추가했다.",
     "feedback": []
   },
   "ch12-tiles.html": {
@@ -70,18 +70,18 @@
     "feedback": []
   },
   "ch15-sota.html": {
-    "content_hash": "b91f1650f84d0d1022bd2af90f015f4a6457391c828f842920f94f4bf815e6af",
-    "summary": "Hexagon 실습을 부록 B로 분리하고 앞 장과 반복되는 구현 설명을 압축했다. 새 장의 구현 색인을 연결했다.",
+    "content_hash": "dc01c764db0639867b629a92a005064bec7c91eec6f7cc1ec552ebba4411d0d5",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. Hexagon 실습을 부록 B로 분리하고 앞 장과 반복되는 구현 설명을 압축했다. 새 장의 구현 색인을 연결했다.",
     "feedback": []
   },
   "index.html": {
-    "content_hash": "be5c0130e13e3aff6ba73ce75402fa3b7958583b4f4430947a555959e7e83c29",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "276415270a8c804db3d26855727ef9d069a65448baabcfac24e0707f1245849c",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "apA-walkthrough.html": {
-    "content_hash": "7db012fc0a2950f317944ad30447bf309af309bf874b6e0a76dc41681498a70e",
-    "summary": "ISA 선택의 상세 설명은 11장으로 옮기고, 결과에서 레지스터 예산·MVE·종단간 코드로 이어지도록 정리했다.",
+    "content_hash": "cd58f78a2952be439c4980f681cf50067b2750888aa023343e2c906e666cc074",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. ISA 선택의 상세 설명은 11장으로 옮기고, 결과에서 레지스터 예산·MVE·종단간 코드로 이어지도록 정리했다.",
     "feedback": []
   },
   "apB-hexagon.html": {
@@ -90,13 +90,13 @@
     "feedback": []
   },
   "glossary.html": {
-    "content_hash": "88b4c58296d2ca61fa42a35f20b6e575e696c81a658bb60c3932cb0c46200cfc",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "ffb57285e46eb948661ab7e2a4a8b69ef0e189e44138f2d4874dbeb55393051c",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   },
   "cheatsheet.html": {
-    "content_hash": "292cfc466ca8f3f928ac75127f7d2a7cc81b139b84bb78c8d41b7487b5275d96",
-    "summary": "최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
+    "content_hash": "83ec88e536142ab195c22473b57bfca9b70a4d8081e8701a6920d5efc0eea8d8",
+    "summary": "독립 검토를 반영해 실행 전제·용어·참조와 읽기 흐름을 보완했다. 최신 게시본의 설명·정확성 개선을 유지하며 15장 구성에 맞게 참조와 읽기 흐름을 통합했다.",
     "feedback": []
   }
 }

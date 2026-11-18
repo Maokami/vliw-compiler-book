@@ -111,7 +111,7 @@ MVE 배수 = max_v ⌈λ(v) / II⌉</div></div>
       </div>
 
       <h2 id="general-vliw">일반 VLIW 확장 · 8–11장</h2>
-      <div class="cs-grid cs-wide"><div class="cs-card"><h3>분기·루프 변환</h3><ul><li>코드 이동은 경로별 부작용까지 보존한다(8장).</li><li>버전 조건·투기 검사·펼친 반복 순서가 의존을 보존해야 한다(9장).</li></ul></div><div class="cs-card"><h3>클러스터·ISA</h3><ul><li>피연산자 위치와 이동을 그래프·자원에 포함한다(10장).</li><li>분기 지연 − 1 = 지연 슬롯 수. hardware loop와 kernel-only는 구분한다(11장).</li><li>인코딩·데이터 지연·자원 계약은 별도로 확인한다.</li></ul></div></div>
+      <div class="cs-grid cs-wide"><div class="cs-card"><h3>분기·루프 변환 <a href="ch08-regions.html">8장</a> · <a href="ch09-loops.html">9장</a></h3><ul><li>코드 이동은 경로별 부작용까지 보존한다(8장).</li><li>버전 조건·투기 검사·펼친 반복 순서가 의존을 보존해야 한다(9장).</li></ul></div><div class="cs-card"><h3>클러스터·ISA <a href="ch10-clusters.html">10장</a> · <a href="ch11-isa.html">11장</a></h3><ul><li>피연산자 위치와 이동을 그래프·자원에 포함한다(10장).</li><li>분기 지연 − 1 = 지연 슬롯 수. hardware loop와 kernel-only는 구분한다(11장).</li><li>인코딩·데이터 지연·자원 계약은 별도로 확인한다.</li></ul></div></div>
       <h2 id="async">가변 지연과 진행성</h2>
       <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>정적 블록 + 완료 flag <a href="ch13-async.html">13장</a></h3>
@@ -135,6 +135,7 @@ T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫
           <tr><td>AXPY N=8</td><td>순차 / 겹침</td><td class="num">56 / 14</td><td>1</td></tr>
           <tr><td>AXPY N=8</td><td>곱셈 지연 5 / 점유 3</td><td class="num">16 / 28</td><td>2</td></tr>
           <tr><td>AXPY N=12</td><td>x·y 같은 bank</td><td class="num">24</td><td>2</td></tr>
+          <tr><td>ISA 선택, AXPY N=8</td><td>기본형 연산 8·II 4 / 확장형 연산 4·II 1</td><td class="num">35 / 14</td><td>11</td></tr>
           <tr><td>greedy-trap</td><td>하한 / list / 최적</td><td class="num">6 / 8 / 7</td><td>5, 14</td></tr>
           <tr><td>AXPY 루프</td><td>II: 기본 / 같은 bank / 곱셈 점유 3</td><td class="num">1 / 2 / 3</td><td>6</td></tr>
           <tr><td>반복 의존 루프</td><td>R(k) → R(k+1), 지연 3, 거리 1의 RecMII</td><td class="num">3</td><td>6</td></tr>
