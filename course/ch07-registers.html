@@ -18,7 +18,7 @@
       <h1>7장. 레지스터와 값의 수명</h1>
 
       <p>스케줄은 값마다 언제부터 언제까지 레지스터가 필요한지를 정한다. 한 cycle에 함께 필요한 값의 수를 <strong>레지스터 압력(register pressure)</strong>이라 하고, 그 최댓값은 필요한 레지스터 수의 하한이다. 실제로 그 수만으로 할당할 수 있는지는 레지스터의 종류와 재사용 제약에 달려 있다.</p>
-      <p>3장의 같은 AXPY 시간표도 발행 계약에서는 레지스터 9개, LEQ에서는 6개, EQ에서는 3개를 요구했다. 차이는 목적지를 언제부터 확보하느냐였다. 이 장은 그 확보 구간을 계산하고, 같은 레지스터를 나누어 줄 수 있는 조건과 스케줄을 바꿔야 하는 경우를 다룬다.</p>
+      <p>3장의 같은 AXPY 시간표도 발행 계약에서는 레지스터 9개, LEQ에서는 6개, EQ에서는 3개를 요구했다. 차이는 타깃 레지스터를 언제부터 확보하느냐였다. 이 장은 그 확보 구간을 계산하고, 같은 레지스터를 나누어 줄 수 있는 조건과 스케줄을 바꿔야 하는 경우를 다룬다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>고정된 스케줄에 레지스터는 몇 개 필요하고, 그 수는 스케줄과 하드웨어 계약에 따라 어떻게 달라지는가?</p>
@@ -38,14 +38,14 @@
         <p>값 v의 수명은 v가 레지스터 하나를 붙잡아 다른 값이 그 레지스터를 쓸 수 없는 cycle들의 반열린 구간 [a(v), b(v))다. 끝은 b(v) = max(σ(v) + ℓ(v), u(v)) + 1이다. 읽는 연산이 없으면 u(v) = σ(v)로 둔다. 수명의 길이를 λ(v) = b(v) − a(v)로 쓴다. a(v) ≤ t &lt; b(v)인 cycle t에 값 v가 살아 있다(live)고 한다.</p>
       </div>
       <p>끝 b(v)는 완료 cycle과 마지막 읽기 cycle 중 늦은 쪽의 다음 cycle이다. 읽는 연산이 없는 결과도 완료까지 확보하고, 루프 밖에서 읽히는 값은 그 마지막 읽기까지 포함한다. 따라서 여기서 수명은 값을 실제로 담고 있는 시간과 결과를 위해 미리 확보하는 시간을 함께 센다. 수명 길이 λ와 연산 지연 ℓ는 다른 기호다.</p>
-      <p>수명의 시작 a(v)는 결과가 레지스터에 기록될 수 있는 가장 이른 시점에 맞춘다. 가장 보수적인 규칙은 발행할 때부터 목적지를 확보하는 것이다.</p>
+      <p>수명의 시작 a(v)는 결과가 레지스터에 기록될 수 있는 가장 이른 시점에 맞춘다. 가장 보수적인 규칙은 발행할 때부터 타깃 레지스터를 확보하는 것이다.</p>
       <div class="def"><span class="head">정의 7.2 (수명 계약, lifetime contract)</span>
         <p>수명 계약은 수명의 시작 a(v)를 정하는 규칙이다. 이 책은 세 가지를 쓴다.</p>
         <div class="math">발행 계약(발행 cycle부터)     a(v) = σ(v)
 LEQ 계약(발행 다음 cycle부터)  a(v) = σ(v) + 1
-EQ 계약(완료부터)             a(v) = σ(v) + ℓ(v)</div>
+EQ 계약(기록부터)             a(v) = σ(v) + ℓ(v)</div>
       </div>
-      <p>수명의 시작은 <a href="ch03-contract.html#eq-leq">정의 3.6의 기록 시각</a>에 맞춘다. 발행 계약은 목적지를 발행부터 예약하는 보수적인 규칙이다. LEQ는 가장 이른 기록 시점인 발행 다음 cycle부터, EQ는 정확한 기록 cycle부터 확보한다. 발행 계약은 이전 값을 읽는 cycle에 새 목적지로 예약하는 재사용도 막는다.</p>
+      <p>수명의 시작은 <a href="ch03-contract.html#eq-leq">정의 3.6의 기록 시각</a>에 맞춘다. 발행 계약은 타깃 레지스터를 발행부터 예약하는 보수적인 규칙이다. LEQ는 가장 이른 기록 시점인 발행 다음 cycle부터, EQ는 정확한 기록 cycle부터 확보한다. 발행 계약은 이전 값을 읽는 cycle에 새 타깃 레지스터로 예약하는 재사용도 막는다.</p>
 
       <details class="impl"><summary>문헌과의 대응: Rau 외의 수명 정의와 interrupt</summary>
         <p>Rau 외는 수명을 생산자의 발행부터 소비자가 모두 끝날 때까지로 정의한다. 각주는 발행된 연산을 interrupt 처리 전에 모두 완료시키는 기계에서 중단했다 재개하려면 이 정의가 필요하다고 설명한다. 그렇지 않다면 생산자가 끝날 때부터 마지막 소비자가 시작할 때까지로 잡을 수 있다고 적었다<cite data-ref="rau1992tr" data-loc="§1.3 각주"></cite>. 시작점은 각각 발행 계약과 EQ 쪽이지만, 소비자가 끝날 때까지 세는 끝점은 이 책보다 길다. 이 책의 읽기 시점과 수명 규칙에서 interrupt에 필요한 보장은 7.1.1절의 성질 7.1이 다룬다.</p>
@@ -76,7 +76,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
           <rect x="300" y="144" width="180" height="18" rx="3" fill="var(--c-mul)"/><text x="390" y="158" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">M 3</text>
           <rect x="480" y="166" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="180" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">A 1</text>
           <text x="560" y="158" font-size="13" font-weight="700">합 6</text>
-          <text x="8" y="230" font-size="13" font-weight="700">EQ</text><text x="8" y="248" font-size="12" class="muted">완료부터</text>
+          <text x="8" y="230" font-size="13" font-weight="700">EQ</text><text x="8" y="248" font-size="12" class="muted">기록부터</text>
           <rect x="240" y="206" width="60" height="18" rx="3" fill="var(--c-ld)"/><text x="270" y="220" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">L 1</text>
           <rect x="420" y="228" width="60" height="18" rx="3" fill="var(--c-mul)"/><text x="450" y="242" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">M 1</text>
           <rect x="480" y="250" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="264" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">A 1</text>
@@ -117,7 +117,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 7.2 레지스터 3개짜리 AXPY가 하드웨어에 요구하는 것</caption>
         <thead><tr><th>cycle</th><th>일어나는 일</th><th>필요한 보장</th></tr></thead>
         <tbody>
-          <tr><td>k</td><td>L<sub>k</sub>가 rL을 목적지로 발행된다. L<sub>k−1</sub>의 결과는 아직 기록되지 않았다. 정상 상태의 rM에는 M 결과 셋이 기록을 기다린다.</td><td>한 레지스터에 대기 중인 쓰기 여러 개를 허용한다. 발행 때 목적지를 잠그는 scoreboard(목적지 레지스터별 대기 표)가 있으면 이 코드는 멈춘다.</td></tr>
+          <tr><td>k</td><td>L<sub>k</sub>가 rL을 타깃 레지스터로 발행된다. L<sub>k−1</sub>의 결과는 아직 기록되지 않았다. 정상 상태의 rM에는 M 결과 셋이 기록을 기다린다.</td><td>한 레지스터에 대기 중인 쓰기 여러 개를 허용한다. 발행 때 타깃 레지스터를 잠그는 scoreboard(타깃 레지스터별 대기 표)가 있으면 이 코드는 멈춘다.</td></tr>
           <tr><td>k + 2</td><td>L<sub>k</sub>가 rL에 완료되고, 같은 cycle에 발행된 M<sub>k</sub>가 rL을 읽는다.</td><td>같은 cycle에 기록이 읽기보다 먼저다(정의 2.3).</td></tr>
           <tr><td>k + 2</td><td>M<sub>k</sub>는 다음 cycle에 rL이 덮이기 전에 피연산자를 확보해야 한다.</td><td>피연산자를 발행 cycle에 읽는다. 둘째 단계에서 읽으면 L<sub>k+1</sub>을 읽는다.</td></tr>
           <tr><td>k + 3</td><td>L<sub>k+1</sub>이 rL을 덮어쓴다.</td><td>결과가 정확히 지연 뒤에 기록된다(EQ). L<sub>k+1</sub>이 한 cycle 일찍 기록되면 L<sub>k</sub>와 같은 cycle에 rL에 기록되어 값이 정의되지 않는다(예제 3.5).</td></tr>
@@ -133,9 +133,10 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
 
         <details class="impl"><summary>성질 7.1의 증명</summary>
 <p><strong>성질 7.1의 증명.</strong> 수명이 겹치지 않는다는 조건으로 정의 3.7의 두 단일 대입 조건을 확인한다.</p>
-        <p class="proof">값 p가 레지스터 r에 쓴다고 하자. 첫째, p의 대기 구간(정의 3.7)의 cycle c ∈ [σ(p) + 1, σ(p) + ℓ(p) − 1]에 r을 읽는 연산이 있다면, 조건 (D)에 의해 p의 소비자는 σ(p) + ℓ(p) 전에 읽지 않으므로 그 연산은 다른 값 q를 읽는다. q는 c에 살아 있어야 하는데(c는 q의 완료 이후이고 q의 마지막 읽기 이하다), c ∈ [σ(p) + 1, b(p)) ⊆ [a(p), b(p))이므로 같은 레지스터의 두 수명이 겹친다. 둘째, r에 쓰는 다른 연산 q가 σ(q) ∈ [σ(p), σ(p) + ℓ(p) − 1]에 발행되면, q의 수명은 cycle σ(q) + 1 ∈ [σ(p) + 1, σ(p) + ℓ(p)]를 포함하고 이 cycle은 p의 수명 안이므로 역시 겹친다. 두 경우 모두 할당과 모순이므로 정의 3.7의 두 조건이 성립한다. 끝으로 지연이 1 이상이면 EQ 계약의 수명 [σ(v) + ℓ(v), b(v))는 LEQ 계약의 수명 안에 있으므로 이 할당은 EQ 수명으로도 겹치지 않는다. 그래서 계획대로 실행하면 각 연산이 읽기로 한 값을 읽고, 결론의 "계획과 같은 값"이 곧 그 값이다.</p>
+        <p class="proof">값 p가 레지스터 r에 쓴다고 하자. 첫째, p의 대기 구간(정의 3.7)의 cycle c ∈ [σ(p) + 1, σ(p) + ℓ(p) − 1]에 r을 읽는 연산이 있다면, 조건 (D)에 의해 p의 소비자는 σ(p) + ℓ(p) 전에 읽지 않으므로 그 연산은 다른 값 q를 읽는다. q는 c에 살아 있어야 하는데(c는 q의 완료 이후이고 q의 마지막 읽기 이하다), c ∈ [σ(p) + 1, b(p)) ⊆ [a(p), b(p))이므로 같은 레지스터의 두 수명이 겹친다.</p>
+      <p>둘째, r에 쓰는 다른 연산 q가 σ(q) ∈ [σ(p), σ(p) + ℓ(p) − 1]에 발행되면, q의 수명은 cycle σ(q) + 1 ∈ [σ(p) + 1, σ(p) + ℓ(p)]를 포함하고 이 cycle은 p의 수명 안이므로 역시 겹친다. 두 경우 모두 할당과 모순이므로 정의 3.7의 두 조건이 성립한다. 끝으로 지연이 1 이상이면 EQ 계약의 수명 [σ(v) + ℓ(v), b(v))는 LEQ 계약의 수명 안에 있으므로 이 할당은 EQ 수명으로도 겹치지 않는다. 그래서 계획대로 실행하면 각 연산이 읽기로 한 값을 읽고, 결론의 "계획과 같은 값"이 곧 그 값이다.</p>
       </details>
-      <p>성질 7.1은 Rau 외가 수명을 발행부터 잡은 이유(7.1절의 「문헌과의 대응」)도 설명한다. 그들이 말한 하드웨어, 곧 발행된 연산을 끝낸 뒤 interrupt를 처리하는 기계가 성질 3.3의 모델이고, 수명을 발행 무렵부터 잡으면 코드가 단일 대입이 되어 그런 기계에서 중단했다 재개할 수 있다. EQ 계약으로 할당한 3개짜리 코드는 다중 대입이다. rL에는 L<sub>k</sub>의 쓰기가 대기 중인 cycle k + 1에 L<sub>k+1</sub>이 같은 목적지로 발행되고, 정상 상태의 rM에는 대기 중인 쓰기가 셋 있다. 3장의 예제 3.6이 네 줄짜리 코드에서 보인 일을, 그림 7.2는 AXPY에서 한 단계씩 보여 준다.</p>
+      <p>성질 7.1은 Rau 외가 수명을 발행부터 잡은 이유(7.1절의 「문헌과의 대응」)도 설명한다. 그들이 말한 하드웨어, 곧 발행된 연산을 끝낸 뒤 interrupt를 처리하는 기계가 성질 3.3의 모델이고, 수명을 발행 무렵부터 잡으면 코드가 단일 대입이 되어 그런 기계에서 중단했다 재개할 수 있다. EQ 계약으로 할당한 3개짜리 코드는 다중 대입이다. rL에는 L<sub>k</sub>의 쓰기가 대기 중인 cycle k + 1에 L<sub>k+1</sub>이 같은 타깃 레지스터로 발행되고, 정상 상태의 rM에는 대기 중인 쓰기가 셋 있다. 3장의 예제 3.6이 네 줄짜리 코드에서 보인 일을, 그림 7.2는 AXPY에서 한 단계씩 보여 준다.</p>
       <figure class="frames diagram">
         <div class="frame" data-caption="1/4 · cycle 7의 bundle(L7, M5, A2, S1)을 발행한 직후. 회색 칸은 레지스터에 지금 있는 값, 점선 칸은 대기 중인 쓰기와 그 완료 cycle이다. rL에 둘, rM에 셋이 기다린다.">
           <svg viewBox="0 0 640 190" role="img" aria-label="cycle 7 직후 rL, rM, rA의 현재 값과 대기 중인 쓰기">
@@ -196,7 +197,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
 
       <div class="widget" data-widget="lifetimes" data-n="8" data-contract="issue" data-regs="8"></div>
       <div class="practice"><span class="head">실습 7.1</span>
-        <p>위 위젯은 레지스터 8개, 수명 계약 "발행 cycle부터 (발행 계약)"로 열려 있으며 cycle 6에서 9개가 필요하다며 할당에 실패한다. <strong>수명 계약</strong>을 "발행 다음 cycle부터 (LEQ)"와 "완료부터 (EQ)"로 바꿔 최대 압력이 6과 3이 되는지 확인하라. 그다음 LEQ에서 <strong>레지스터 수</strong>를 5로 줄여 실패하는 cycle을 찾고, 표 7.1의 LEQ 열과 맞춰 보라.</p>
+        <p>위 위젯은 레지스터 8개, 수명 계약 "발행 cycle부터 (발행 계약)"로 열려 있으며 cycle 6에서 9개가 필요하다며 할당에 실패한다. <strong>수명 계약</strong>을 "발행 다음 cycle부터 (LEQ)"와 "기록 cycle부터 (EQ)"로 바꿔 최대 압력이 6과 3이 되는지 확인하라. 그다음 LEQ에서 <strong>레지스터 수</strong>를 5로 줄여 실패하는 cycle을 찾고, 표 7.1의 LEQ 열과 맞춰 보라.</p>
       </div>
 
 
@@ -249,15 +250,15 @@ for v in I를 (a(v), 이름) 순으로 정렬:
 
 
       <h3 id="operand-constraints"><span class="sec">7.2.2</span>같은 레지스터를 요구하는 피연산자</h3>
-      <p>명령어가 소스와 목적지에 같은 물리 레지스터를 요구하거나, 출력이 일부 입력의 읽기보다 먼저 기록될 수 있으면 추가 제약이 생긴다. 아래 예는 복사 연산과 겹침 금지가 필요한 이유를 보인다.</p>
+      <p>명령어가 소스 레지스터와 타깃 레지스터에 같은 물리 레지스터를 요구하거나, 출력이 일부 입력의 읽기보다 먼저 기록될 수 있으면 추가 제약이 생긴다. 아래 예는 복사 연산과 겹침 금지가 필요한 이유를 보인다.</p>
       <details class="impl"><summary>선택 읽기: 묶인 피연산자·조기 덮어쓰기·호출 경계</summary>
-      <p>레지스터가 충분해도 명령 하나가 요구하는 배치를 만족하지 못할 수 있다. 어떤 타깃의 누산 명령이 <code>rD = rD + rX</code> 형태만 지원한다고 하자. SSA의 <code>z = a + x</code>에서 a가 뒤에서도 사용된다면, z의 목적지를 a와 같게 배정해 a를 덮어쓸 수 없다. a의 값을 새 목적지에 복사한 뒤 누산해야 한다.</p>
+      <p>레지스터가 충분해도 명령 하나가 요구하는 배치를 만족하지 못할 수 있다. 어떤 타깃의 누산 명령이 <code>rD = rD + rX</code> 형태만 지원한다고 하자. SSA의 <code>z = a + x</code>에서 a가 뒤에서도 사용된다면, z의 타깃 레지스터를 a와 같게 배정해 a를 덮어쓸 수 없다. a의 값을 새 타깃 레지스터에 복사한 뒤 누산해야 한다.</p>
 <pre><code>; 변환 전: 두 입력과 별도 출력
 z = add a, x
 use a
 use z
 
-; 변환 후: 목적지와 첫 입력을 묶음
+; 변환 후: 타깃 레지스터와 첫 입력을 묶음
 t = copy a
 t = add t, x
 use a
@@ -312,7 +313,7 @@ LEQ 계약   σ(q) ≥ u(p)
 EQ 계약    σ(q) ≥ u(p) + 1 − ℓ(q)</div>
         <p class="proof">a(q)에 정의 7.2의 세 식을 넣고 b(p) = u(p) + 1을 쓰면 된다.</p>
       </div>
-      <p>지연이 1 이상이면 LEQ와 EQ 계약의 식은 4장 성질 4.3의 WAR edge 지연(표 4.1)을 수명으로 다시 센 것이고, 이 식을 지키면 p와 q 사이의 WAW edge 지연도 함께 지켜진다. 발행 계약의 +1은 목적지를 발행 cycle부터 잡는 데서 나온다. 4장의 보수 규칙은 WAR edge에 값을 읽는 연산의 지연을 쓰므로 이 식과 다르다. 두 규칙을 섞어 쓰지 않는다. LEQ 계약에서 WAR edge 지연이 0이라는 것은, 새 결과가 발행 다음 cycle부터에야 기록될 수 있으므로 이전 값의 마지막 읽기와 같은 cycle에 q를 발행해도 된다는 뜻이다. EQ 계약에서는 이 지연이 음수가 될 수 있다. q의 결과가 늦게 기록되므로 p를 아직 읽는 중에 q를 발행해도 된다.</p>
+      <p>지연이 1 이상이면 LEQ와 EQ 계약의 식은 4장 성질 4.3의 WAR edge 지연(표 4.1)을 수명으로 다시 센 것이고, 이 식을 지키면 p와 q 사이의 WAW edge 지연도 함께 지켜진다. 발행 계약의 +1은 타깃 레지스터를 발행 cycle부터 잡는 데서 나온다. 4장의 보수 규칙은 WAR edge에 값을 읽는 연산의 지연을 쓰므로 이 식과 다르다. 두 규칙을 섞어 쓰지 않는다. LEQ 계약에서 WAR edge 지연이 0이라는 것은, 새 결과가 발행 다음 cycle부터에야 기록될 수 있으므로 이전 값의 마지막 읽기와 같은 cycle에 q를 발행해도 된다는 뜻이다. EQ 계약에서는 이 지연이 음수가 될 수 있다. q의 결과가 늦게 기록되므로 p를 아직 읽는 중에 q를 발행해도 된다.</p>
       <div class="example"><span class="head">예제 7.3 (레지스터 셋을 먼저 정한 AXPY)</span>
         <p>루프 본체에 rL, rM, rA를 먼저 정하면, 반복 i + 1의 값은 반복 i의 같은 값의 레지스터를 이어받는다. 같은 값의 이웃한 두 반복이 발행되는 cycle의 차를 그 값의 발행 간격이라 하자. 성질 7.5를 세 쌍에 적용하면 L, M, A의 발행 간격의 하한이 나온다.</p>
         <div class="math">발행:  σ(L<sub>i+1</sub>) ≥ σ(M<sub>i</sub>) + 1 = σ(L<sub>i</sub>) + 3,  σ(M<sub>i+1</sub>) ≥ σ(A<sub>i</sub>) + 1 = σ(M<sub>i</sub>) + 4,  σ(A<sub>i+1</sub>) ≥ σ(A<sub>i</sub>) + 2
@@ -427,7 +428,7 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
       </figure>
 
       <h3 id="mve"><span class="sec">7.4.1</span>이름이 모자라는 문제: MVE와 rotating register</h3>
-      <p>레지스터가 MaxLive개 있어도 아직 끝나지 않는다. kernel은 모든 반복이 같은 명령어를 실행하므로 값 v에는 반복마다 같은 레지스터 이름이 붙는다. II = 1인 AXPY에서 발행 계약의 M은 수명이 4이므로, M<sub>k</sub>가 A<sub>k</sub>에게 읽히기 전에 M<sub>k+1</sub>, M<sub>k+2</sub>, M<sub>k+3</sub>이 같은 이름을 목적지로 발행된다.</p>
+      <p>레지스터가 MaxLive개 있어도 아직 끝나지 않는다. kernel은 모든 반복이 같은 명령어를 실행하므로 값 v에는 반복마다 같은 레지스터 이름이 붙는다. II = 1인 AXPY에서 발행 계약의 M은 수명이 4이므로, M<sub>k</sub>가 A<sub>k</sub>에게 읽히기 전에 M<sub>k+1</sub>, M<sub>k+2</sub>, M<sub>k+3</sub>이 같은 이름을 타깃 레지스터로 발행된다.</p>
       <div class="def"><span class="head">정의 7.8 (modulo variable expansion, MVE)</span>
         <p>kernel을 K번 펼치고, 펼친 사본 j(0 ≤ j &lt; K)에서 값 v에 서로 다른 레지스터 이름 v<sub>j</sub>를 주는 변환을 modulo variable expansion이라고 한다<cite data-ref="lam1988"></cite>. 반복 k의 v는 이름 v<sub>k mod K</sub>를 쓴다.</p>
       </div>
@@ -498,7 +499,9 @@ g = e + f</code></pre>
       </table></div>
       <p>모든 입력이 A에 있을 때, 클러스터를 무시한 하한 2는 실제 최적 3을 설명하지 못한다. 값의 위치와 이동이 가능한 시점까지 검사해야 하기 때문이다. 한쪽으로 연산을 몰거나 이동 연산이 늘면 배정 뒤의 자원 하한 자체가 커질 수도 있다. TI 보고서의 Unpartitioned Resource Bound와 Partitioned Resource Bound는 이렇게 배정 전·후의 자원 수요를 구분한다(<a href="ch15-sota.html#diagnostics">15.1.3절</a>). 그 하한이 모든 통신 제약을 표현하거나 언제나 달성된다는 뜻은 아니다. 값의 위치는 그 값을 만든 연산의 배정에서도 정해진다. 입력 d의 위치는 d를 만든 load를 어느 쪽에서 실행했느냐로 정해졌고, 그 결정이 뒤의 덧셈이 쓸 수 있는 유닛을 바꾸었다. 그래서 배정은 연산 하나씩이 아니라 그래프 전체를 보고 해야 한다.</p>
       <details class="impl"><summary>선택 읽기: 클러스터 배정과 스케줄을 결합하는 방법</summary>
-      <p>클러스터 배정을 스케줄과 어떻게 엮느냐에 따라 방식이 둘로 나뉜다. 배정을 먼저 하고 스케줄하는 방식의 고전은 Ellis의 Bulldog 컴파일러다. BUG(bottom-up greedy) 알고리즘은 의존성 그래프를 출구에서 입구 쪽으로 훑으며 유닛과 피연산자의 준비 시각을 추정하고, 그 추정으로 연산마다 클러스터를 고른다. 이 설명은 Özer 외의 논문이 정리한 Bulldog의 배정 단계를 따른다<cite data-ref="ellis1986 ozer1998" data-loc="Özer 외 §2"></cite>. 루프에서는 Nystrom과 Eichenberger가 modulo 스케줄링 전에 배정을 정하고, 필요한 이동을 의존성 그래프에 넣어 클러스터를 모르는 modulo 스케줄러가 그대로 쓸 수 있게 했다<cite data-ref="nystrom1998"></cite>. 반대로 Özer, Banerjia, Conte의 Unified Assign and Schedule은 list 스케줄링을 하면서 연산마다 클러스터도 함께 고른다<cite data-ref="ozer1998"></cite>. 배정을 먼저 고르면 뒤의 스케줄러는 그 배정을 받아들여야 한다. 두 결정을 함께 하면 현재 자원 상태를 보며 클러스터를 고를 수 있다. 7.3절의 단계 순서 문제가 배정과 스케줄 사이에서도 나타난다. 배정과 이동이 루프의 II 하한을 어떻게 바꾸는지와 배정 알고리즘은 <a href="ch10-clusters.html">10장</a>에서 다룬다.</p>
+      <p>클러스터 배정을 스케줄과 어떻게 엮느냐에 따라 방식이 둘로 나뉜다. 배정을 먼저 하고 스케줄하는 방식의 고전은 Ellis의 Bulldog 컴파일러다. BUG(bottom-up greedy) 알고리즘은 의존성 그래프를 출구에서 입구 쪽으로 훑으며 유닛과 피연산자의 준비 시각을 추정하고, 그 추정으로 연산마다 클러스터를 고른다. 이 설명은 Özer 외의 논문이 정리한 Bulldog의 배정 단계를 따른다<cite data-ref="ellis1986 ozer1998" data-loc="Özer 외 §2"></cite>. 루프에서는 Nystrom과 Eichenberger가 modulo 스케줄링 전에 배정을 정하고, 필요한 이동을 의존성 그래프에 넣어 클러스터를 모르는 modulo 스케줄러가 그대로 쓸 수 있게 했다<cite data-ref="nystrom1998"></cite>.</p>
+      <p>반대로 Özer, Banerjia, Conte의 Unified Assign and Schedule은 list 스케줄링을 하면서 연산마다 클러스터도 함께 고른다<cite data-ref="ozer1998"></cite>.</p>
+      <p>배정을 먼저 고르면 뒤의 스케줄러는 그 배정을 받아들여야 한다. 두 결정을 함께 하면 현재 자원 상태를 보며 클러스터를 고를 수 있다. 7.3절의 단계 순서 문제가 배정과 스케줄 사이에서도 나타난다. 배정과 이동이 루프의 II 하한을 어떻게 바꾸는지와 배정 알고리즘은 <a href="ch10-clusters.html">10장</a>에서 다룬다.</p>
       </details>
       <p>가속기에서는 같은 문제가 더 큰 단위로 나타난다. 12장의 엔진들이 각자의 로컬 메모리를 쓰면, 한 엔진이 만든 값을 다른 엔진이 쓰려면 DMA나 copy로 옮겨야 하고, 그 이동이 엔진 시간과 버퍼를 쓴다. 작업을 어느 엔진에 두느냐가 이동의 양을 정한다는 점에서 클러스터 배정과 같다.</p>
       <div class="practice"><span class="head">연습 문제 7.5</span>
@@ -512,7 +515,9 @@ g = e + f</code></pre>
       <p>LLVM은 후보 연산이 레지스터 압력을 얼마나 늘리는지 비교 기준에 넣는다. 압력은 레지스터 종류의 겹침과 값의 크기를 반영한 pressure set(압력을 함께 관리하는 레지스터 집합)별로 센다. 이 비교는 할당 성공을 보장하지 않는다.</p>
       <details class="impl"><summary>명세·소스와 정책의 세부</summary>
       <p>LLVM의 레지스터 할당 전 스케줄러는 압력 인식 list 스케줄링을 한다. <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L394"><code>RegPressureTracker</code></a>는 주석대로 basic block 하나 안에서 live 레지스터를 pressure set 단위로 센다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureTracker"></cite>. pressure set은 TableGen이 레지스터 class들의 겹침에서 만든 묶음으로, 7.2.1절의 class별 압력을 더 세밀하게 추적하는 단위다. 한 값이 여러 pressure set에 기여할 수 있고, 각 set에는 그 값의 레지스터 사용량에 해당하는 가중치를 더하므로 단순한 live 값의 개수와 항상 같지는 않다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.cpp · increaseRegPressure, L141–151"></cite>. 후보 연산마다 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/include/llvm/CodeGen/RegisterPressure.h#L276"><code>RegPressureDelta</code></a>가 세 값을 담는다. 주석에 따르면 Excess는 target의 압력 한계를 넘는 차이, CriticalMax는 임계 한계를 넘는 최대 압력의 증가, CurrentMax는 현재 한계를 넘는 최대 압력의 증가다<cite data-ref="llvm-snapshot" data-loc="RegisterPressure.h · RegPressureDelta"></cite>.</p>
-      <p><a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L4258"><code>GenericScheduler::tryCandidate</code></a>는 두 후보를 기준 목록의 순서대로 비교한다. 물리 레지스터 편향 다음에 RegExcess와 RegCritical이 오고, stall, cluster(나란히 두라고 표시한 명령 묶음으로, 7.5절의 클러스터와 다르다), weak edge 기준 뒤에 RegMax, 대개 그 뒤에 자원 균형과 지연이 온다(예외로, acyclic 경로가 지배하는 루프 region에서 cycle의 첫 연산을 고를 때는 지연을 stall보다 먼저 본다)<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · tryCandidate"></cite>. 한계를 넘는 압력은 지연보다 먼저 피하는 셈이다. 같은 파일의 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L3981"><code>GenericScheduler::initPolicy</code></a>는 컴파일 시간을 아끼려고 작은 region에서는 압력을 추적하지 않는다. 기준은 가장 넓은 합법 정수 타입의 레지스터 class에서 할당할 수 있는 레지스터 수의 절반이고, region의 명령 수가 이보다 많을 때만 추적한다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · initPolicy"></cite>. 교과서 모델과 다른 점은 둘이다. 수명을 cycle이 아니라 명령 순서로 세므로 EQ 재사용 같은 cycle 단위 계약은 들어가지 않고, 압력은 비교 기준의 하나일 뿐 할당 성공을 보장하지 않는다.</p>
+      <p><a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L4258"><code>GenericScheduler::tryCandidate</code></a>는 두 후보를 기준 목록의 순서대로 비교한다. 물리 레지스터 편향 다음에 RegExcess와 RegCritical이 오고, stall, cluster(나란히 두라고 표시한 명령 묶음으로, 7.5절의 클러스터와 다르다), weak edge 기준 뒤에 RegMax, 대개 그 뒤에 자원 균형과 지연이 온다(예외로, acyclic 경로가 지배하는 루프 region에서 cycle의 첫 연산을 고를 때는 지연을 stall보다 먼저 본다)<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · tryCandidate"></cite>. 한계를 넘는 압력은 지연보다 먼저 피하는 셈이다.</p>
+      <p>같은 파일의 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L3981"><code>GenericScheduler::initPolicy</code></a>는 컴파일 시간을 아끼려고 작은 region에서는 압력을 추적하지 않는다. 기준은 가장 넓은 합법 정수 타입의 레지스터 class에서 할당할 수 있는 레지스터 수의 절반이고, region의 명령 수가 이보다 많을 때만 추적한다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · initPolicy"></cite>.</p>
+      <p>교과서 모델과 다른 점은 둘이다. 수명을 cycle이 아니라 명령 순서로 세므로 EQ 재사용 같은 cycle 단위 계약은 들어가지 않고, 압력은 비교 기준의 하나일 뿐 할당 성공을 보장하지 않는다.</p>
             </details>
       <h3 id="impl-llvm-swp"><span class="sec">7.6.2</span>LLVM MachinePipeliner: 압력이 넘치면 II를 올린다</h3>
       <p>LLVM의 MachinePipeliner는 선택적으로 배치 뒤의 압력을 검사해, 한계를 넘으면 II를 올릴 수 있다. 이 검사는 기본으로 꺼져 있으며 타깃이 활성화할 수 있다.</p>
@@ -554,7 +559,7 @@ g = e + f</code></pre>
       <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apA-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="ch08-regions.html">8장</a>에서 다룬다.</p>
       <h2 id="summary">요약</h2>
       <ul>
-        <li>값의 수명 [a(v), b(v))의 끝은 완료와 마지막 읽기 중 늦은 쪽의 다음 cycle이고, 시작은 수명 계약이 정한다. 발행 계약은 발행부터, LEQ는 발행 다음부터, EQ는 완료부터 센다.</li>
+        <li>값의 수명 [a(v), b(v))의 끝은 완료와 마지막 읽기 중 늦은 쪽의 다음 cycle이고, 시작은 수명 계약이 정한다. 발행 계약은 발행부터, LEQ는 발행 다음부터, EQ는 기록 cycle부터 센다.</li>
         <li>같은 AXPY 스케줄의 최대 압력은 세 계약에서 9, 6, 3이다. 3은 한 레지스터의 대기 중인 쓰기 여럿과 정확한 기록 시점을 요구하고, LEQ 또는 발행 계약의 수명으로 겹치지 않게 할당하면 단일 대입 조건에 의해 drain 뒤에도 같은 값을 읽는다(성질 7.1).</li>
         <li>MaxLive는 언제나 하한이고, 직선 코드에서 값마다 구간 하나이고 레지스터가 한 종류이면 시작 순서 할당으로 달성된다(성질 7.3).</li>
         <li>스케줄을 먼저 하면 압력과 spill·재스케줄의 순환이, 할당을 먼저 하면 거짓 의존이 생긴다. 거짓 의존의 edge 지연은 계약마다 다르다(성질 7.5).</li>

@@ -49,13 +49,13 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       </table></div>
       <p>곱셈 M을 cycle 2에 발행하고 결과를 cycle 5에 기록한다고 하자.</p>
       <pre><code>r1 = mul r2, r3</code></pre>
-      <p>2.1절의 용어로 소스 레지스터(src)는 r2와 r3, 목적지 레지스터(dst)는 r1이다. 두 src는 발행 즉시 읽고 dst에는 3 cycle 뒤에 기록한다. 따라서 읽기 offset은 0, 기록 offset은 3이다.</p>
-      <p>소스 피연산자마다 읽는 시점과 목적지 피연산자마다 기록될 수 있는 시점을 적은 것이 <strong>지연 기술자(latency descriptor)</strong>다. HP Labs의 ILP 연구용 아키텍처인 HPL-PD도 연산마다 이 정보를 둔다<cite data-ref="hplpd2000" data-loc="§2.2"></cite>. src r2와 r3에 번호 1과 2, dst r1에 번호 1을 붙이면 다음과 같다.</p>
+      <p>2.1절의 용어로 소스 레지스터(src)는 r2와 r3, 타깃 레지스터(dst)는 r1이다. 두 src는 발행 즉시 읽고 dst에는 3 cycle 뒤에 기록한다. 따라서 읽기 offset은 0, 기록 offset은 3이다.</p>
+      <p>소스 피연산자마다 읽는 시점과 타깃 피연산자마다 기록될 수 있는 시점을 적은 것이 <strong>지연 기술자(latency descriptor)</strong>다. HP Labs의 ILP 연구용 아키텍처인 HPL-PD도 연산마다 이 정보를 둔다<cite data-ref="hplpd2000" data-loc="§2.2"></cite>. src r2와 r3에 번호 1과 2, dst r1에 번호 1을 붙이면 다음과 같다.</p>
       <div class="math">R<sub>M</sub>(1) = R<sub>M</sub>(2) = {0},   W<sub>M</sub>(1) = {3}</div>
       <div class="def"><span class="head">정의 3.2 (지연 기술자, latency descriptor)</span>
-        <p>연산 v의 지연 기술자는 소스 피연산자 i마다 <strong>실제로 읽는 offset들의 집합</strong> R<sub>v</sub>(i)와, 목적지 피연산자 j마다 <strong>기록 시점의 후보 offset들의 집합</strong> W<sub>v</sub>(j)로 이루어진다. offset은 발행 시점부터 센다.</p>
+        <p>연산 v의 지연 기술자는 소스 피연산자 i마다 <strong>실제로 읽는 offset들의 집합</strong> R<sub>v</sub>(i)와, 타깃 피연산자 j마다 <strong>기록 시점의 후보 offset들의 집합</strong> W<sub>v</sub>(j)로 이루어진다. offset은 발행 시점부터 센다.</p>
       </div>
-      <p>곱셈 M은 실제 cycle 2 + 0 = 2에 읽고, 2 + 3 = 5에 기록한다. 목적지 피연산자가 하나뿐이면 W<sub>v</sub>로 줄여 쓴다. 예약표 ρ가 자원 사용을 적는 반면, R과 W는 값의 읽기와 기록을 적는다.</p>
+      <p>곱셈 M은 실제 cycle 2 + 0 = 2에 읽고, 2 + 3 = 5에 기록한다. 타깃 피연산자가 하나뿐이면 W<sub>v</sub>로 줄여 쓴다. 예약표 ρ가 자원 사용을 적는 반면, R과 W는 값의 읽기와 기록을 적는다.</p>
       <details class="impl" id="multi-cycle-read"><summary>곁가지: 입력을 여러 cycle에 걸쳐 읽는 곱셈</summary>
       <p>R에 offset이 여럿이면 각 시점에서 모두 읽으므로 마지막 읽기까지 src의 값을 유지해야 한다. W에 offset이 여럿이면 기록 가능한 시점이 여러 개라는 뜻이며, 한 실행에서 모두 기록하지는 않는다.</p>
       <p>TI C67x의 32-bit 정수 곱셈 MPYI는 발행 cycle부터 4 cycle에 걸쳐 소스 피연산자를 읽으므로 R = {0, 1, 2, 3}이다. 컴파일러는 그동안 소스 레지스터를 바꾸면 안 된다<cite data-ref="ti-spru733" data-loc="표 3-8"></cite>.</p>
@@ -121,7 +121,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <p>표 1.2의 시간표로 두 설계의 차이를 계산한다. L<sub>3</sub>은 cycle 3에 발행되고, 그 결과를 cycle 5에 M<sub>3</sub>가 읽는다.</p>
       <div class="example"><span class="head">예제 3.2 (늦게 도착한 load)</span>
         <p>메모리가 늦어 L<sub>3</sub>의 결과가 k cycle 늦게, 곧 cycle 5 + k에 기록된다고 하자. 그림 3.1은 k = 4인 경우다.</p>
-        <p><strong>노출 기계.</strong> M<sub>3</sub>는 계획대로 cycle 5에 발행되어, L<sub>3</sub>의 목적지 레지스터에 남아 있던 이전 값을 읽는다. y[3]이 틀리고, 하드웨어는 아무것도 알리지 않는다.</p>
+        <p><strong>노출 기계.</strong> M<sub>3</sub>는 계획대로 cycle 5에 발행되어, L<sub>3</sub>의 타깃 레지스터에 남아 있던 이전 값을 읽는다. y[3]이 틀리고, 하드웨어는 아무것도 알리지 않는다.</p>
         <p><strong>레지스터 인터록 기계.</strong> 새 명령어의 발행은 늦추되, 실행 중인 연산은 계속 진행한다고 하자. cycle 5의 명령어 {L<sub>5</sub>, M<sub>3</sub>, A<sub>0</sub>}는 M<sub>3</sub>의 피연산자가 준비될 때까지 발행되지 않는다. 이 명령어는 5 + k에 발행되고, 뒤의 명령어도 모두 k cycle씩 밀린다. 결과는 맞고(성질 3.1) 완료 시간은 14 + k다.</p>
 
       </div>
@@ -186,7 +186,9 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
       <p>IA-64는 독립인 연산의 묶음을 컴파일러가 표시하고, 앞선 묶음의 결과를 기다리는 일은 하드웨어가 맡는다<cite data-ref="schlansker2000"></cite>. 연산의 독립성을 누가 확인하는지와 결과가 준비될 때까지 누가 기다리는지를 나누어 정한 사례다.</p>
       <h3>IA-64의 instruction group</h3>
         <p>IA-64에서 stop은 instruction group의 끝을 표시한다. 컴파일러는 같은 group 안에서 앞선 연산의 결과를 읽는 관계(RAW)나 같은 레지스터에 쓰는 관계(WAW)를 두지 않아야 한다. 명세가 허용하는 특수한 경우를 제외하고 이 규칙을 어기면 동작이 정의되지 않는다. group 사이에서는 앞 group의 쓰기가 끝난 뒤에 읽는 것처럼 동작하며, 명세는 이때 명령어의 지연을 1로 본다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §3.4, pp.1:39–1:40"></cite><cite data-ref="kaestner2003" data-loc="pp.8–9"></cite>. RAW·WAW는 정의 3.3의 hazard를 가리킨다.</p>
-      <p>노출 파이프라인의 생각은 오래되었다. Hennessy와 Gross는 피연산자가 준비되기 전의 실행을 막는 인터록 하드웨어 대신 컴파일 시간에 명령을 재배치해 hazard를 피하는 방법을 연구했고, VLSI 프로세서 MIPS의 데이터로 그 효과를 보였다<cite data-ref="hennessy1983" data-loc="초록"></cite>. MIPS I을 구현한 R3000은 load 뒤에 1 cycle의 architectural load delay를 노출한다<cite data-ref="killian1991" data-loc="슬라이드 17"></cite>. R4000에서는 바로 다음 명령이 load 결과를 쓸 수 있으며, 필요하면 하드웨어 인터록이 실제 cycle을 더 넣는다<cite data-ref="mips-r4000" data-loc="p. 37, Scheduling a Load Delay Slot"></cite>. TI C6000은 지금도 레지스터 지연을 노출한다. load의 delay slot은 4, 16-bit 곱셈은 1, 분기는 5이고, 컴파일러는 이 자리를 독립인 연산이나 NOP으로 채운다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. delay slot은 이 책의 지연에서 1을 뺀 값이다(2.1절 곁가지).</p>
+      <p>노출 파이프라인의 생각은 오래되었다. Hennessy와 Gross는 피연산자가 준비되기 전의 실행을 막는 인터록 하드웨어 대신 컴파일 시간에 명령을 재배치해 hazard를 피하는 방법을 연구했고, VLSI 프로세서 MIPS의 데이터로 그 효과를 보였다<cite data-ref="hennessy1983" data-loc="초록"></cite>.</p>
+      <p>MIPS I을 구현한 R3000은 load 뒤에 1 cycle의 architectural load delay를 노출한다<cite data-ref="killian1991" data-loc="슬라이드 17"></cite>. R4000에서는 바로 다음 명령이 load 결과를 쓸 수 있으며, 필요하면 하드웨어 인터록이 실제 cycle을 더 넣는다<cite data-ref="mips-r4000" data-loc="p. 37, Scheduling a Load Delay Slot"></cite>.</p>
+      <p>TI C6000은 지금도 레지스터 지연을 노출한다. load의 delay slot은 4, 16-bit 곱셈은 1, 분기는 5이고, 컴파일러는 이 자리를 독립인 연산이나 NOP으로 채운다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. delay slot은 이 책의 지연에서 1을 뺀 값이다(2.1절 곁가지).</p>
       </details>
       <div class="practice"><span class="head">연습 문제 3.2</span>
         <p>예제 3.2의 노출 기계에서 L<sub>3</sub>의 결과가 1 cycle 늦어 cycle 6에 기록된다면, 레지스터에서 계획과 다른 값을 읽는 연산은 무엇이고 그 연산이 읽는 값은 무엇인가?</p>
@@ -276,7 +278,7 @@ cycle 1:  store [y0], r2      ; r2의 이전 값을 저장하려는 코드</code
         <p>EQ 모델은 발행에서 기록까지의 간격이 <strong>정확히 지연 ℓ</strong>인 기계이고, LEQ 모델은 그 간격이 <strong>지연 ℓ 이하</strong>인 기계다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.</p>
       </div>
       <p>EQ는 equals, LEQ는 less-than-or-equals에서 온 이름이다. 지연이 3이면 EQ는 발행 3 cycle 뒤에 기록하고, 이 책의 LEQ는 1·2·3 cycle 뒤 중 어느 때나 기록할 수 있다.</p>
-      <p>목적지가 하나인 연산 v가 결과를 실제로 기록한 시각을 w(v)라 하자. 기계 전체 동결이 없는 실행에서는 실제 발행 시각 σ′(v)를 기준으로 두 계약을 다음처럼 적는다. 지연 ℓ(v)는 1 이상으로 둔다.</p>
+      <p>타깃 레지스터가 하나인 연산 v가 결과를 실제로 기록한 시각을 w(v)라 하자. 기계 전체 동결이 없는 실행에서는 실제 발행 시각 σ′(v)를 기준으로 두 계약을 다음처럼 적는다. 지연 ℓ(v)는 1 이상으로 둔다.</p>
       <div class="math">EQ:   w(v) = σ′(v) + ℓ(v)
 LEQ:  σ′(v) + 1 ≤ w(v) ≤ σ′(v) + ℓ(v)</div>
       <p>σ는 컴파일러의 계획, σ′는 실제 발행, w는 실제 기록을 나타낸다. 전체 동결이 있으면 실제 발행부터 기록까지의 시간에 동결 시간이 포함된다. 이때 지연의 보장은 동결 cycle을 제외한 논리적 시간에 적용한다. 실제 clock으로 센 σ′와 w에는 위 관계가 그대로 성립한다고 보장할 수 없다.</p>
@@ -297,15 +299,15 @@ cycle 3:  r5 = add r1, 7      ; mul의 값을 읽으려 함</code></pre>
         <p>LEQ에서 맞게 하려면 cycle 1의 add에 다른 레지스터 r6를 주고 store가 r6를 읽게 해야 한다. 레지스터가 하나 더 든다.</p>
       </div>
       <details class="impl" id="result-timing"><summary>하드웨어 구현: 계산 완료와 결과 기록을 구분하기</summary>
-      <p>이 계약에서 결과를 기록하는 시점은 내부 계산이 끝난 시점과 구별된다. stall이 없는 EQ 기계가 발행 3 cycle 뒤의 기록을 보장한다면, 내부 계산이 1 cycle 만에 끝나도 결과를 임시 레지스터에 보관했다가 cycle 3에 목적지에 기록할 수 있다.</p>
+      <p>이 계약에서 결과를 기록하는 시점은 내부 계산이 끝난 시점과 구별된다. stall이 없는 EQ 기계가 발행 3 cycle 뒤의 기록을 보장한다면, 내부 계산이 1 cycle 만에 끝나도 결과를 임시 레지스터에 보관했다가 cycle 3에 타깃 레지스터에 기록할 수 있다.</p>
 <pre><code>cycle 0:  곱셈 발행
 cycle 1:  내부 계산 완료 → 결과를 임시 레지스터에 보관
 cycle 2:  보관
-cycle 3:  목적지 레지스터에 기록</code></pre>
+cycle 3:  타깃 레지스터에 기록</code></pre>
       <p>고정된 파이프라인 단계나 지연용 레지스터로 출력 시각을 맞출 수 있다. 전달 경로(forwarding)를 통해 결과를 읽게 하는 경우에는 그 경로의 가시성도 명세에 정해야 한다.</p>
       <p>늦게 나온 결과는 보관만으로 제시간에 만들 수 없다. 고정 시간표를 유지하려면 늦은 결과가 필요한 시점에서 논리적 시간을 멈추거나, 완료 신호를 기다린 뒤 다음 작업을 시작해야 한다. 인터록은 보호하는 의존에 대해 잘못된 읽기를 막지만, 정확한 기록 시각을 전제로 한 모든 레지스터 재사용까지 자동으로 보장하지는 않는다. 감지하는 hazard와 stall의 범위를 함께 확인해야 한다.</p>
       </details>
-      <p>LEQ에서는 결과가 일찍 기록될 수 있는 기간까지 목적지 레지스터를 확보하면 된다. EQ의 정확한 기록 시각을 이용해 그 기간에도 레지스터를 재사용하려면, 발행만 멈추는 stall이나 interrupt가 그 사용을 깨뜨리지 않는지 확인해야 한다.</p>
+      <p>LEQ에서는 결과가 일찍 기록될 수 있는 기간까지 타깃 레지스터를 확보하면 된다. EQ의 정확한 기록 시각을 이용해 그 기간에도 레지스터를 재사용하려면, 발행만 멈추는 stall이나 interrupt가 그 사용을 깨뜨리지 않는지 확인해야 한다.</p>
       <h3 id="single-assignment"><span class="sec">3.4.2</span>기록 시각이 달라도 같은 값을 읽는 코드</h3>
       <p>예제 3.5는 곱셈의 기록을 기다리는 동안 r1을 다른 값에 쓰는 코드다. TI C6000 문서는 이런 사용을 다중 대입이라 부른다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. 이를 피한 단일 대입은 <strong>정적 단일 대입 형태(SSA)</strong>와 뜻이 다르다. 레지스터를 프로그램 전체에서 한 번만 쓴다는 뜻이 아니라, 앞선 쓰기를 기다리는 동안의 재사용을 제한한다. 기록과 사용을 마친 뒤에는 다시 쓸 수 있다.</p>
       <p>add와 store에 r1 대신 r6를 주면, 덧셈 결과가 곱셈 결과와 섞이지 않는다. 이런 코드에서는 기록이 일찍 끝나거나 뒤의 발행이 늦어져도 레지스터에서 읽는 값이 유지된다. 이 보장에는 같은 레지스터를 읽거나 다시 쓰는 시점을 제한하는 조건이 필요하다.</p>
@@ -318,7 +320,7 @@ cycle 3:  목적지 레지스터에 기록</code></pre>
         </ol>
         <p>두 조건은 시작 cycle이 다르다. u와 같은 cycle의 읽기는 허용되지만 다른 쓰기의 발행은 허용되지 않는다. ℓ(u) = 1이면 읽기를 금지하는 대기 구간은 비어 있다.</p>
       </div>
-      <p>예제 3.5는 두 조건을 모두 어긴다. mul의 결과를 기다리는 cycle 2에 store가 r1을 읽고, cycle 1에는 add가 r1을 목적지로 삼아 발행된다. add와 store에 r6를 쓰도록 고치면 이 두 사용이 사라져 단일 대입 조건을 만족한다. 이때 r1은 곱셈 결과에만, r6는 덧셈 결과에만 쓰인다.</p>
+      <p>예제 3.5는 두 조건을 모두 어긴다. mul의 결과를 기다리는 cycle 2에 store가 r1을 읽고, cycle 1에는 add가 r1을 타깃 레지스터로 삼아 발행된다. add와 store에 r6를 쓰도록 고치면 이 두 사용이 사라져 단일 대입 조건을 만족한다. 이때 r1은 곱셈 결과에만, r6는 덧셈 결과에만 쓰인다.</p>
       <div class="prop"><span class="head">성질 3.3 (단일 대입 코드는 기록 시각과 발행만 멈춤에 영향받지 않는다)</span>
         <p>같은 초기 레지스터 값과 같은 외부 입력을 두고 비교한다. 메모리에서 읽는 값도 같게 공급된다고 전제한다. 계획된 코드가 정의 3.7의 단일 대입 조건을 만족하고, 기계가 다음 규칙을 따른다고 하자.</p>
         <ul>
@@ -357,16 +359,18 @@ cycle 3:  목적지 레지스터에 기록</code></pre>
       </div>
       </details>
       <details class="impl"><summary>더 읽기: TI 컴파일러의 선택과 정밀한 예외</summary>
-      <p>TI 문서는 interrupt될 수 있는 코드에 단일 대입을 쓰라고 한다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. TI 컴파일러는 기본으로 software pipelined loop 주위에서만 interrupt를 끈다. <code>--interrupt_threshold=n</code>을 주면, loop가 n cycle 안에 끝난다고 증명하지 못하는 경우 interrupt를 받을 수 있는 단일 대입 코드로 만든다<cite data-ref="ti-sprui04-interrupt" data-loc="§3.12"></cite>. 컴파일러가 이 규칙을 어긴 공개 버그 기록도 있다. 제목은 "Compiler generates software pipelined loop that has multiple assignment code, and is not interrupt safe"다<cite data-ref="ti-sir-ep8130"></cite>. EQ가 주는 레지스터 이득을 interrupt 응답 시간과 바꾸는 셈이다. Merten과 Hwu는 EQ 모델에서 interrupt 지연을 루프 전체가 아니라 반복 하나로 줄이는 하드웨어를 제안했다<cite data-ref="merten2001"></cite>.</p>
+      <p>TI 문서는 interrupt될 수 있는 코드에 단일 대입을 쓰라고 한다<cite data-ref="ti-spru733" data-loc="§5.6.1"></cite>. TI 컴파일러는 기본으로 software pipelined loop 주위에서만 interrupt를 끈다. <code>--interrupt_threshold=n</code>을 주면, loop가 n cycle 안에 끝난다고 증명하지 못하는 경우 interrupt를 받을 수 있는 단일 대입 코드로 만든다<cite data-ref="ti-sprui04-interrupt" data-loc="§3.12"></cite>.</p>
+      <p>컴파일러가 이 규칙을 어긴 공개 버그 기록도 있다. 제목은 "Compiler generates software pipelined loop that has multiple assignment code, and is not interrupt safe"다<cite data-ref="ti-sir-ep8130"></cite>.</p>
+      <p>EQ가 주는 레지스터 이득을 interrupt 응답 시간과 바꾸는 셈이다. Merten과 Hwu는 EQ 모델에서 interrupt 지연을 루프 전체가 아니라 반복 하나로 줄이는 하드웨어를 제안했다<cite data-ref="merten2001"></cite>.</p>
       <p>예외도 같은 질문을 낳는다. Hennessy와 Patterson은 예외를 낸 명령보다 앞선 명령은 모두 끝나고 뒤의 명령은 처음부터 다시 시작할 수 있게 파이프라인을 멈출 수 있을 때 예외가 정밀하다(precise)고 한다<cite data-ref="hennessy2017" data-loc="부록 C"></cite>. 노출 VLIW에서는 예외를 낸 명령어보다 앞서 발행된 긴 연산이 아직 실행 중이고, 뒤에 발행된 짧은 연산이 이미 끝났을 수 있다. 계약은 예외가 무엇에 대해 정밀한지, 곧 어느 연산까지 끝내고 복귀할 때 무엇을 다시 실행하는지를 밝혀야 한다. 앞서 설명한 것처럼 실행 중인 연산을 끝내고 레지스터를 보존했다가 복귀하는 경우에는, 레지스터 값에 대한 단일 대입의 보장이 적용된다. 메모리 부작용이나 예외 명령어의 재실행까지 이 성질만으로 보장되는 것은 아니다.</p>
       </details>
-      <p>레지스터 재사용의 이득은 표 1.2의 시간표에서도 나타난다. 목적지 레지스터를 발행 cycle부터 확보하는 보수적인 규칙(발행 계약)에서는 9개, LEQ에서는 6개, EQ에서는 3개가 필요하다. EQ의 3개를 실현하는 다중 대입 코드는 발행만 멈춤이나 interrupt에 안전하지 않을 수 있다.</p>
+      <p>레지스터 재사용의 이득은 표 1.2의 시간표에서도 나타난다. 타깃 레지스터를 발행 cycle부터 확보하는 보수적인 규칙(발행 계약)에서는 9개, LEQ에서는 6개, EQ에서는 3개가 필요하다. EQ의 3개를 실현하는 다중 대입 코드는 발행만 멈춤이나 interrupt에 안전하지 않을 수 있다.</p>
       <details class="impl"><summary>계산: 표 1.2의 시간표와 레지스터 9·6·3개 (예제 3.7)</summary>
-      <p>결과를 기록할 수 있는 시점이 달라지면 레지스터를 미리 확보해야 하는 기간도 달라진다. 표 1.2의 시간표를 그대로 두고, 값마다 레지스터를 언제부터 잡아야 하는지만 바꾸어 센다. 가장 보수적인 계약은 목적지를 발행 cycle부터 잡는 발행 계약이다.</p>
+      <p>결과를 기록할 수 있는 시점이 달라지면 레지스터를 미리 확보해야 하는 기간도 달라진다. 표 1.2의 시간표를 그대로 두고, 값마다 레지스터를 언제부터 잡아야 하는지만 바꾸어 센다. 가장 보수적인 계약은 타깃 레지스터를 발행 cycle부터 잡는 발행 계약이다.</p>
       <div class="example"><span class="head">예제 3.7 (같은 시간표, 세 가지 레지스터 수)</span>
         <p>표 1.2에서는 매 cycle 반복 하나가 시작되므로, 시간표의 가운데 구간에서 동시에 살아 있는 값의 수는 반복 하나의 값들이 레지스터를 잡는 cycle 수의 합과 같다. 반복 i의 세 값 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>는 각각 i + 2, i + 5, i + 6에 마지막으로 읽힌다.</p>
-        <p>발행 계약은 목적지 레지스터를 발행 cycle부터 확보한다. 세 값의 구간은 [i, i + 3), [i + 2, i + 6), [i + 5, i + 7)이므로 길이의 합은 3 + 4 + 2 = 9다. 이 책의 LEQ 모델에서는 발행 다음 cycle부터 기록될 수 있으므로 그때부터 확보하면 2 + 3 + 1 = 6이다. EQ에서는 정확한 기록 cycle부터 확보하면 되어 1 + 1 + 1 = 3이다.
-        </p>
+        <p>발행 계약은 타깃 레지스터를 발행 cycle부터 확보한다. 세 값의 구간은 [i, i + 3), [i + 2, i + 6), [i + 5, i + 7)이므로 길이의 합은 3 + 4 + 2 = 9다. 이 책의 LEQ 모델에서는 발행 다음 cycle부터 기록될 수 있으므로 그때부터 확보하면 2 + 3 + 1 = 6이다. EQ에서는 정확한 기록 cycle부터 확보하면 되어 1 + 1 + 1 = 3이다.
+</p>
         <p>이 계산은 발행 시각을 바꾸지 않고 레지스터 확보 기간만 바꾼 것이다. EQ의 3개를 실현하려면 결과가 아직 기록되지 않은 레지스터도 다른 값에 쓸 수 있어야 하므로 다중 대입 코드가 필요하다.</p>
       </div>
       </details>
@@ -513,7 +517,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
           <tr><td>점유</td><td>자원별 사용 offset과 사용량</td><td>예약표·자원 검사</td><td>해제 시점의 상한까지 계속 점유한다고 봄. 상한은 확인 필요</td></tr>
           <tr><td>같은 cycle 순서</td><td>cycle t의 쓰기를 같은 cycle t의 읽기가 보는가?</td><td>RAW·WAR edge 지연</td><td>RAW는 지연 + 1, WAR은 쓰기가 읽기보다 1 cycle 뒤</td></tr>
           <tr><td>같은 명령어 안 전달</td><td>같은 명령어에서 만든 값을 읽을 수 있는 연산과 피연산자는 무엇인가?</td><td>지연 0인 RAW edge</td><td>전달 없음</td></tr>
-          <tr><td>EQ/LEQ</td><td>결과는 정확히 지연에 기록되는가, 늦어도 지연까지인가? 연산마다 다른가?</td><td>레지스터 수명과 재사용(7장)</td><td>LEQ로 보고, 목적지를 발행 cycle부터 잡음(7장의 발행 계약)</td></tr>
+          <tr><td>EQ/LEQ</td><td>결과는 정확히 지연에 기록되는가, 늦어도 지연까지인가? 연산마다 다른가?</td><td>레지스터 수명과 재사용(7장)</td><td>LEQ로 보고, 타깃 레지스터를 발행 cycle부터 잡음(7장의 발행 계약)</td></tr>
           <tr><td>hazard 검사</td><td>보호하는 hazard 종류와 위반 시 동작</td><td>정확성과 성능 제약의 구분</td><td>컴파일러가 피함. 가변 지연은 별도 동기화 필요</td></tr>
           <tr><td>stall 의미</td><td>발생 원인, 동결인가, 발행만 멈춤인가</td><td>레지스터 재사용·정적 블록</td><td>발행만 멈춤을 가정하고 단일 대입 사용(성질 3.3)</td></tr>
           <tr><td>interrupt와 예외</td><td>실행 중 연산의 처리, 복귀·재실행 규칙</td><td>재사용 허용 범위·응답 시간</td><td>레지스터는 단일 대입. 보존·메모리 부작용은 별도 확인</td></tr>
@@ -564,7 +568,8 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
       <h2 id="notes">장 노트</h2>
       <div class="notes">
         <p>지연 기술자와 EQ·LEQ의 정의, 명령어 안의 의미(MultiOp-P와 MultiOp-S)는 HPL-PD 명세를 따랐다<cite data-ref="hplpd2000" data-loc="§2.2, §3.2"></cite>. 이 명세는 같은 레지스터에 서로 다른 값을 동시에 쓰면 결과를 정의하지 않고, 분기는 LEQ 기계에서도 정확히 지연만큼 뒤에 효과를 낸다고 정한다. EPIC 설계에서 컴파일러가 병렬성을 표시하고 하드웨어가 인터록을 유지하는 분담은 Schlansker와 Rau의 개관에 있다<cite data-ref="schlansker2000"></cite>. 정밀한 예외의 정의는 Hennessy·Patterson의 부록 C를, VLIW와 EPIC의 하드웨어 쪽 논의는 같은 책의 부록 H를 보라<cite data-ref="hennessy2017" data-loc="부록 C, 부록 H"></cite>. Fisher·Faraboschi·Young은 VLIW ISA 설계와 인코딩을 3–5장에서 다룬다<cite data-ref="fisher2005" data-loc="3–5장"></cite>.</p>
-        <p>TI C6000의 사실(delay slot, <code>NOP n</code>의 최대 9, p-bit와 execute packet, memory stall, bank 충돌의 1 cycle 정지, 단일 대입과 interrupt)의 출처는 C67x 명령어 집합 문서의 §4.2 표 4-2, 표 3-8, §3.5, §4.4.3, §5.6.1이다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2, 표 3-8, §3.5, §4.4.3, §5.6.1"></cite>. IA-64의 bundle 형식과 instruction group의 규칙은 Itanium 구조 명세의 1권 §3.3–3.4가 원전이고<cite data-ref="itanium-sdm" data-loc="Vol. 1 §3.3–3.4"></cite>, Kästner의 강의 노트와 Raymond Chen의 연재가 읽기 쉬운 해설이다<cite data-ref="kaestner2003"></cite><cite data-ref="chen2015" data-loc="part 2"></cite>. 역사. 노출 파이프라인은 MIPS I의 load delay slot처럼 하드웨어를 단순하게 하려는 선택에서 나왔고, R4000에서는 하드웨어 인터록이 load 결과를 기다린다<cite data-ref="mips-r4000" data-loc="p. 37"></cite>. 다시 컴파일하는 것이 전제인 가속기에서는 이 선택이 다시 살아난다(1.5절).</p>
+        <p>TI C6000의 사실(delay slot, <code>NOP n</code>의 최대 9, p-bit와 execute packet, memory stall, bank 충돌의 1 cycle 정지, 단일 대입과 interrupt)의 출처는 C67x 명령어 집합 문서의 §4.2 표 4-2, 표 3-8, §3.5, §4.4.3, §5.6.1이다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2, 표 3-8, §3.5, §4.4.3, §5.6.1"></cite>.</p>
+      <p>IA-64의 bundle 형식과 instruction group의 규칙은 Itanium 구조 명세의 1권 §3.3–3.4가 원전이고<cite data-ref="itanium-sdm" data-loc="Vol. 1 §3.3–3.4"></cite>, Kästner의 강의 노트와 Raymond Chen의 연재가 읽기 쉬운 해설이다<cite data-ref="kaestner2003"></cite><cite data-ref="chen2015" data-loc="part 2"></cite>. 역사. 노출 파이프라인은 MIPS I의 load delay slot처럼 하드웨어를 단순하게 하려는 선택에서 나왔고, R4000에서는 하드웨어 인터록이 load 결과를 기다린다<cite data-ref="mips-r4000" data-loc="p. 37"></cite>. 다시 컴파일하는 것이 전제인 가속기에서는 이 선택이 다시 살아난다(1.5절).</p>
         <p>더 읽을 곳. 이전 판 <a href="02-contract.html#eq-leq">2장의 EQ·LEQ 절</a>과 <a href="02-contract.html#encoding">인코딩 절</a>에는 같은 예제의 다른 설명이 있다. 표 3.6과 실습 3.2의 칸 수는 <code>engine-core.js</code>의 <code>encodingCost</code>로 재현된다.</p>
       </div>
 
@@ -592,7 +597,7 @@ return fixed, waitN, mask, stop, tmpl</code></pre>
         <h3>연습 문제 3.1</h3>
         <p>점유는 1이 되고 지연은 여전히 3, 4, 2다. 반복 하나의 사슬은 3 + 4 + 2 = 9이고 store의 extent 1을 더해 10 cycle이다. 반복을 매 cycle 시작할 수 있으므로 T = (N − 1) + 10 = N + 9, N = 8에서 17이다.</p>
         <h3>연습 문제 3.2</h3>
-        <p>M<sub>3</sub>다. M<sub>3</sub>는 cycle 5에 발행되어 L<sub>3</sub>의 목적지에 남아 있던 이전 값을 읽는다. L<sub>3</sub>의 결과는 6에야 기록되므로, 늦은 양이 1 cycle이어도 노출 기계에서는 결과가 틀린다. A<sub>3</sub>와 S<sub>3</sub>는 계획대로 M<sub>3</sub>와 A<sub>3</sub>의 결과를 읽지만, 그 값이 틀린 입력으로 계산되었으므로 y[3]도 틀린다.</p>
+        <p>M<sub>3</sub>다. M<sub>3</sub>는 cycle 5에 발행되어 L<sub>3</sub>의 타깃 레지스터에 남아 있던 이전 값을 읽는다. L<sub>3</sub>의 결과는 6에야 기록되므로, 늦은 양이 1 cycle이어도 노출 기계에서는 결과가 틀린다. A<sub>3</sub>와 S<sub>3</sub>는 계획대로 M<sub>3</sub>와 A<sub>3</sub>의 결과를 읽지만, 그 값이 틀린 입력으로 계산되었으므로 y[3]도 틀린다.</p>
         <h3>연습 문제 3.3</h3>
         <p>새 값을 저장한다. 발행만 멈추면 load는 실제 cycle 2에 기록하고, store도 2에 발행된다. 정의 2.3에 따라 같은 cycle에서는 쓰기가 먼저이므로 store는 새 값을 읽는다. 1 cycle의 stall로도 이 코드는 틀린다.</p>
         <h3>연습 문제 3.4</h3>

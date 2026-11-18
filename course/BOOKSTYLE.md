@@ -90,7 +90,9 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 | 연산 (operation) | 스케줄의 단위. 유닛 하나가 실행하는 일 하나. L0, M0 등 |
 | 명령어 (instruction) = bundle | 한 cycle에 발행되는 연산들의 묶음. VLIW에서 명령어 하나 = bundle 하나 (Rau·Fisher의 용법) |
 | slot | 명령어 안의 칸. 보통 칸마다 실을 수 있는 연산 종류가 정해짐 |
-| 발행 (issue) | 연산이 유닛에 들어가는 cycle |
+| 소스 레지스터(src) / 타깃 레지스터(dst) | 읽는 레지스터 / 결과를 쓰는 레지스터. 약자는 source/destination에서 온 src/dst를 유지한다. 분기 목적지·전송 목적지와 구분한다 |
+| 발행 (issue) | 연산이 유닛에 들어가 실행을 시작하는 사건. 그 시각이 발행 cycle이다 |
+| 기록 (writeback) | 결과를 타깃 레지스터나 메모리에 쓰는 사건. 내부 계산 종료·retirement와 구분한다. UI도 발행/기록으로 표기하며 내부 코드의 필드 이름은 바꾸지 않는다 |
 | 지연 (latency) | 발행부터 결과를 읽을 수 있는 첫 cycle까지의 cycle 수 |
 | 점유 (occupancy) | 연산이 자원을 붙잡는 cycle 구간 |
 | 예약표 (reservation table) | 연산이 발행 후 몇 번째 cycle에 어떤 자원을 얼마나 쓰는지의 표 |
@@ -159,10 +161,10 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 
 1–7장: `y[i] = 3·x[i] + 7`, 기계는 본문의 예제 기계 (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 본문에 정의한 greedy-trap 그래프도 쓴다.
 8장: 조건 루프 `val = x[i]; k = i + 1; if (val > 0) res = val·a; else res = val + b; y[i] = res;`(프로파일 90 : 10). 레지스터 이름은 일반 기호 v, u, w와 겹치지 않게 여러 글자로 쓰고, 이름 바꾸기와 predicate promotion의 새 레지스터는 prod, sum이다. 기계는 위 예제 기계에 BR slot 하나(issue width 5), 비교는 ADD slot·지연 1, 분기는 다음 cycle부터 목적지(delay slot 없음), 기록은 3장의 EQ 모델. 루프 제어는 세지 않는다.
-9장: 예제 기계로 예제 4.5의 포인터 AXPY(dst = src + g, may-alias edge S → L ⟨1, 1⟩), GEMV `y[i] += a[i][j] · x[j]`(unroll-and-jam), 예제 4.9 `y[i] = y[i−2] · 3`(중복 load 제거), 표 6.1의 점화식 `acc = acc * a`(back-substitution)를 쓴다. versioning과 데이터 투기는 분기가 필요하므로 8장의 기계를 쓰고, 검사 Ck는 BR slot·지연 1이며 실패하면 안전한 판으로 분기한다. 연산 이름은 L, M, A, S, Ck, Lx, La<sub>u</sub>, Ly, Ld, St, R이고 일반 기호 v, u, w, C와 겹치지 않는다. versioning 검사의 레지스터는 g, t, p다(반복 거리 d와 겹치지 않게).
+9장: 예제 기계로 예제 4.5의 포인터 AXPY(dst = src + g, may-alias edge S → L ⟨1, 1⟩), GEMV `y[i] += a[i][j] · x[j]`(unroll-and-jam), 예제 4.9 `y[i] = y[i−2] · 3`(중복 load 제거), 표 6.1의 점화식 `acc = acc * a`(back-substitution)를 쓴다. 여기서 acc는 점화식의 값이고 a는 루프 밖의 상수다. 이 a는 GEMV의 배열 a와 문맥이 다르다. versioning과 데이터 투기는 분기가 필요하므로 8장의 기계를 쓰고, 검사 Ck는 BR slot·지연 1이며 실패하면 안전한 판으로 분기한다. 연산 이름은 L, M, A, S, Ck, Lx, La<sub>u</sub>, Ly, Ld, St, R이고 일반 기호 v, u, w, C와 겹치지 않는다. versioning 검사의 레지스터는 g, t, p다(반복 거리 d와 겹치지 않게).
 10장: 예제 기계를 두 벌 둔 두 클러스터 기계(클러스터 0·1, 유닛 LD0 … ST1, 공유 issue 8과 bank0·bank1, 방향마다 경로 용량 1, 이동 연산은 경로와 issue만 쓰고 지연 1, 경로 읽기는 연산당 하나). 루프는 AXPY와 내적 `sum += x[i]·y[i]`(연산 Lx, Ly, M, A. 누산 변수를 s(v)와 겹치지 않게 sum으로 쓴다)이고, 두 번 펼친 둘째 원소의 연산은 프라임(L′, A′)으로 적는다. 클러스터 이름을 숫자로 써서 연산 이름과 겹치지 않게 한다. 수치는 `CONTRACT.md` §4의 10장 행이다.
 12–14장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개.
-숫자는 `CONTRACT.md` §4의 예제 조건과 각 장의 계산·시간표에 있는 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: 발행 계약(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(완료부터) 3.
+숫자는 `CONTRACT.md` §4의 예제 조건과 각 장의 계산·시간표에 있는 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: 발행 계약(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(기록 cycle부터) 3.
 
 ## 8. HTML
 

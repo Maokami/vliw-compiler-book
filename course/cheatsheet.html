@@ -57,7 +57,7 @@
       <h2 id="model">기계 모델과 합법성</h2>
       <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>지연과 점유 <a href="ch02-machine.html">2장</a></h3>
-          <ul><li><b>지연</b> ℓ(v): 발행부터 결과를 읽을 수 있는 첫 cycle까지.</li><li><b>점유</b>: 자원을 붙잡는 cycle. 처리량을 정한다.</li><li>같은 cycle에서는 쓰기 뒤 읽기(이 책의 규칙).</li></ul></div>
+          <ul><li>소스 레지스터(src)의 값을 읽고 타깃 레지스터(dst)에 결과를 기록한다. 발행·기록은 사건, 지연은 간격이다.</li><li><b>지연</b> ℓ(v): 발행부터 결과를 읽을 수 있는 첫 cycle까지.</li><li><b>점유</b>: 자원을 붙잡는 cycle. 처리량을 정한다.</li><li>같은 cycle에서는 쓰기 뒤 읽기(이 책의 규칙).</li></ul></div>
         <div class="cs-card"><h3>예약표와 합법성 <a href="ch02-machine.html">2장</a></h3>
           <div class="f">(D) σ(v) ≥ σ(u) + ℓ(u,v)      모든 (u,v) ∈ E
 (R) Σ_v ρ_v(r, t − σ(v)) ≤ c(r)  모든 r, t

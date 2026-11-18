@@ -272,7 +272,9 @@
         <div class="math">(D<sub>II</sub>) 모든 (u, v) ∈ E에 대해   s(v) − s(u) ≥ ℓ(u, v) − d(u, v)·II
 (R<sub>II</sub>) 모든 자원 r과 residue q에 대해   MRT(r, q) ≤ c(r)</div>
         <details class="impl"><summary>증명</summary>
-        <p class="proof">(D) edge (u, v)는 반복 k의 u와 반복 k + d의 v 사이에 σ(v, k + d) ≥ σ(u, k) + ℓ(u, v)를 요구한다(정의 4.9). 대입하면 s(v) + (k + d)·II ≥ s(u) + k·II + ℓ(u, v)이고, k가 양변에서 지워져 (D<sub>II</sub>)가 된다. 조건이 k와 무관하므로 모든 반복에서 성립하거나 모두에서 깨진다.<br>(R) cycle t에 자원 r을 쓰는 것은 s(v) + k·II + j = t, ρ<sub>v</sub>(r, j) &gt; 0인 쌍 (v, k)다. 연산 v와 offset j를 고정하면 이런 반복 k는 많아야 하나이고, 있으면 s(v) + j ≡ t (mod II)다. 그러므로 cycle t의 사용량은 MRT(r, t mod II)의 항들 가운데 일부의 합이고, (R<sub>II</sub>)가 성립하면 모든 N, 모든 t에서 (R)이 성립한다. 반대로 어떤 MRT(r, q)가 c(r)를 넘는다고 하자. m을 모든 s(v) + j보다 큰 정수로 잡고 t = q + m·II, N &gt; m이라 하면, s(v) + j ≡ q인 모든 항에 대해 k = (t − s(v) − j)/II는 0 이상 N 미만이므로 cycle t의 사용량은 MRT(r, q) 전체이고 (R)이 깨진다.</p>
+        <p class="proof">(D) edge (u, v)는 반복 k의 u와 반복 k + d의 v 사이에 σ(v, k + d) ≥ σ(u, k) + ℓ(u, v)를 요구한다(정의 4.9). 대입하면 s(v) + (k + d)·II ≥ s(u) + k·II + ℓ(u, v)이고, k가 양변에서 지워져 (D<sub>II</sub>)가 된다. 조건이 k와 무관하므로 모든 반복에서 성립하거나 모두에서 깨진다.<br></p>
+      <p>(R) cycle t에 자원 r을 쓰는 것은 s(v) + k·II + j = t, ρ<sub>v</sub>(r, j) &gt; 0인 쌍 (v, k)다. 연산 v와 offset j를 고정하면 이런 반복 k는 많아야 하나이고, 있으면 s(v) + j ≡ t (mod II)다. 그러므로 cycle t의 사용량은 MRT(r, t mod II)의 항들 가운데 일부의 합이고, (R<sub>II</sub>)가 성립하면 모든 N, 모든 t에서 (R)이 성립한다.</p>
+      <p>반대로 어떤 MRT(r, q)가 c(r)를 넘는다고 하자. m을 모든 s(v) + j보다 큰 정수로 잡고 t = q + m·II, N &gt; m이라 하면, s(v) + j ≡ q인 모든 항에 대해 k = (t − s(v) − j)/II는 0 이상 N 미만이므로 cycle t의 사용량은 MRT(r, q) 전체이고 (R)이 깨진다.</p>
         </details>
       </div>
       <p>N이 작으면 (R<sub>II</sub>)는 충분조건일 뿐이다. 겹치는 반복이 적어 접힌 항 가운데 일부만 실제로 같은 cycle에 모이기 때문이다. (D<sub>II</sub>)의 오른쪽 ℓ − d·II는 II가 커질수록 작아진다. 먼 반복으로 가는 edge일수록, 그리고 반복을 드물게 시작할수록 제약이 느슨하다. Aho 외는 반복 사이의 의존이 있는 이런 루프를 do-across 루프라 부른다<cite data-ref="aho2006" data-loc="10.5.4절"></cite>.</p>
@@ -372,7 +374,10 @@ loop:
     if 모두 배치되었으면 return (s, II)
     II ← II + 1</code></pre>
       </div>
-      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다. 여기서 단순 경로는 같은 정점을 두 번 지나지 않는 경로다. II ≥ RecMII이고 거리 0인 양의 순환이 없으면 모든 순환의 가중치가 0 이하이므로, 순환을 되풀이해도 높이가 커지지 않는다. 따라서 경로의 최댓값을 단순 경로에서 구할 수 있다. 가중치 0인 순환은 남을 수 있으므로 DAG를 전제로 한 알고리즘 4.1을 그대로 적용하지 않는다. 초기 높이를 각 연산의 extent로 두고 h(u) ← max(h(u), ℓ(u, v) − d(u, v)·II + h(v))를 모든 edge에 대해 |V| − 1회 완화해 계산할 수 있다. 둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 residue를 더 늦게 다시 시도하는 것일 뿐이기 때문이다. 셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 지난번보다 뒤에 다시 놓는 규칙은 같은 자리에서 같은 충돌을 반복하는 것을 피한다. 그래도 축출이 끝난다는 보장은 없으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
+      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다.</p>
+      <p>여기서 단순 경로는 같은 정점을 두 번 지나지 않는 경로다. II ≥ RecMII이고 거리 0인 양의 순환이 없으면 모든 순환의 가중치가 0 이하이므로, 순환을 되풀이해도 높이가 커지지 않는다. 따라서 경로의 최댓값을 단순 경로에서 구할 수 있다. 가중치 0인 순환은 남을 수 있으므로 DAG를 전제로 한 알고리즘 4.1을 그대로 적용하지 않는다. 초기 높이를 각 연산의 extent로 두고 h(u) ← max(h(u), ℓ(u, v) − d(u, v)·II + h(v))를 모든 edge에 대해 |V| − 1회 완화해 계산할 수 있다.</p>
+      <p>둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 residue를 더 늦게 다시 시도하는 것일 뿐이기 때문이다.</p>
+      <p>셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 지난번보다 뒤에 다시 놓는 규칙은 같은 자리에서 같은 충돌을 반복하는 것을 피한다. 그래도 축출이 끝난다는 보장은 없으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
       <div class="example"><span class="head">예제 6.6 (예제 6.5를 IMS로)</span>
         <p>II = 3, 높이 순서 M, X, A. (1) M: Estart 0, 0에 놓는다. (2) X: Estart 0, 0에 놓는다(ADD residue 0). (3) A: Estart = 0 + 3 = 3, 후보 3, 4, 5. 3은 residue 0이라 X와 충돌하고, 4(residue 1)가 비어 있어 A = 4. 그런데 다음 반복의 M은 4 + 0 − 3 = 1 이후여야 하는데 M = 0이므로 (D<sub>II</sub>)가 깨진다. M을 축출한다. (4) M: 배치된 선행 A에서 Estart = 4 + 0 − 3 = 1, 1에 놓는다(MUL residue 1). A는 1 + 3 = 4 이후여야 하고 A = 4이므로 성립한다. 네 번의 배치로 s = {X: 0, M: 1, A: 4}, II = 3을 얻는다.</p>
       </div>
@@ -428,7 +433,7 @@ loop:
         <p>예제 루프(II = 1, SC = 7)에서 prologue의 cycle j(0 ≤ j ≤ 5)에는 stage가 j 이하인 연산이 들어간다. stage는 L 0, M 2, A 5이므로 연산 수는 1, 1, 2, 2, 2, 3으로 모두 11개다. epilogue의 j번째 cycle(1 ≤ j ≤ 6)에는 stage가 j 이상인 연산이 들어가 3, 3, 2, 2, 2, 1로 13개다. kernel의 연산 4개를 더하면 저장할 코드는 명령어 6 + 1 + 6 = 13개, 연산 11 + 4 + 13 = 28개다. 반복 수와 무관하지만, kernel 하나(명령어 1개)에 비하면 prologue와 epilogue가 코드의 대부분이다. N = 8이면 kernel은 8 − 7 + 1 = 2번 돌고 전체는 6 + 2 + 6 = 14 cycle이다.</p>
       </div>
       <h3 id="names"><span class="sec">6.6.1</span>겹친 반복의 레지스터 이름</h3>
-      <p>kernel은 모든 반복이 같은 명령어를 실행하므로, 값 하나에는 반복마다 같은 레지스터 이름이 붙는다. 값의 수명이 II보다 길면 다음 반복이 같은 이름에 새 값을 쓰는 순간 앞 반복의 값이 아직 읽히지 않았을 수 있다. 예제 루프에서 M의 값은 발행 2부터 A가 읽는 5까지 살아 있어야 하는데, II = 1이므로 발행 계약으로 세면 그 사이에 다음 세 반복의 M이 같은 이름을 목적지로 발행된다(마지막은 A의 읽기와 같은 cycle이다).</p>
+      <p>kernel은 모든 반복이 같은 명령어를 실행하므로, 값 하나에는 반복마다 같은 레지스터 이름이 붙는다. 값의 수명이 II보다 길면 다음 반복이 같은 이름에 새 값을 쓰는 순간 앞 반복의 값이 아직 읽히지 않았을 수 있다. 예제 루프에서 M의 값은 발행 2부터 A가 읽는 5까지 살아 있어야 하는데, II = 1이므로 발행 계약으로 세면 그 사이에 다음 세 반복의 M이 같은 이름을 타깃 레지스터로 발행된다(마지막은 A의 읽기와 같은 cycle이다).</p>
       <p>Lam의 해법은 kernel을 K번 펼치고 사본마다 다른 레지스터 이름을 붙이는 것이다. 이것을 modulo variable expansion(MVE)이라 한다<cite data-ref="lam1988" data-loc="software pipelining과 modulo variable expansion 절"></cite><cite data-ref="aho2006" data-loc="10.5.10절"></cite>. 필요한 K는 값의 수명 λ를 II로 나눈 올림의 최댓값이고, 수명을 어떤 계약으로 세느냐에 따라 같은 스케줄에서도 달라진다. 예제 루프는 발행 계약에서 4, LEQ 계약에서 3, EQ 계약에서 1이다. kernel이 K배가 되고, 펼친 kernel은 K 반복 단위로 돌므로 남는 반복을 따로 처리해야 한다. GCC는 kernel을 펼치는 대신 레지스터 복사를 넣어 같은 목적을 이룬다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · 머리 주석 L77–81"></cite>.</p>
       <p>하드웨어로 이름을 바꿀 수도 있다. rotating register file(정의 7.9)은 레지스터 번호에 반복마다 바뀌는 기준을 더해 물리 레지스터를 고르므로, 같은 이름이 반복마다 다른 레지스터를 가리킨다. Cydra 5가 이 하드웨어를 넣었고<cite data-ref="dehnert1989" data-loc="초록; pp. 26–38"></cite><cite data-ref="rau1992tr" data-loc="§1.1"></cite>, IA-64가 이어받았다. Rau 외는 두 방식을 각각 MVE에 의한 정적 이름 바꾸기와 rotating register에 의한 동적 재배정이라 부르고, MVE는 언제나 kernel을 펼쳐야 한다고 적는다<cite data-ref="rau1992tr" data-loc="§2"></cite>.</p>
       <h3 id="kernel-only"><span class="sec">6.6.2</span>kernel만 있는 코드</h3>
@@ -456,7 +461,9 @@ loop:
       <p>DSP는 같은 일을 명령어 버퍼로 하기도 한다. TI C64x+의 SPLOOP는 반복 하나를 전용 버퍼에 담고, 하드웨어가 그 반복의 사본들을 ii 간격으로 겹쳐 실행한다. 버퍼에는 execute packet을 14개까지 담을 수 있다<cite data-ref="ti-spru732" data-loc="§7.2, §7.4.1"></cite>. TI 컴파일러 문서는 이 방식에서 반복 하나만 program memory에 두므로 코드가 작고 루프가 interrupt를 받을 수 있다고 적으며, ii가 14 cycle을 넘거나 반복 하나의 동적 길이가 48 cycle을 넘으면 이 버퍼를 쓰지 않는다고 적는다<cite data-ref="ti-sprui04" data-loc="4.8절"></cite>. 하드웨어 버퍼의 크기가 II와 stage 수의 상한이 되는 실제 예다. 3장 3.5절에서 본 IMEM 비용을 하드웨어로 줄이는 방법이기도 하다.</p>
             </details>
       <h3 id="tripcount"><span class="sec">6.6.3</span>짧은 반복 수</h3>
-      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. N = SC − 1이면 kernel이 0번 돌아 prologue 바로 뒤에 epilogue가 와야 하고, N &lt; SC − 1이면 prologue부터 존재하지 않는 반복의 연산을 발행한다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다. N = 0이면 루프 전체를 건너뛴다. N ≥ 1인 짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 새 반복의 시작과 남은 stage의 실행을 제어하면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다.</p>
+      <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. N = SC − 1이면 kernel이 0번 돌아 prologue 바로 뒤에 epilogue가 와야 하고, N &lt; SC − 1이면 prologue부터 존재하지 않는 반복의 연산을 발행한다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다.</p>
+      <p>N = 0이면 루프 전체를 건너뛴다. N ≥ 1인</p>
+      <p>짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 새 반복의 시작과 남은 stage의 실행을 제어하면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다.</p>
       <div class="widget" data-widget="modulo" data-kernel="axpy" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.2</span>
         <p>위 위젯의 펼친 실행표를 그림 6.1과 맞추어 보라. stage 수 SC = 7이고 kernel 구간이 cycle 6–7이다. <strong>펼칠 반복</strong>을 6으로 줄이면 kernel 구간이 사라지고 경고가 나온다. 반복 수가 SC − 1 이하이면 모든 stage가 함께 차는 cycle이 없기 때문이다. <strong>수명 계약</strong>을 세 가지로 바꾸어 MVE 배수가 4, 3, 1로 바뀌는 것도 확인하라(7.4절).</p>
