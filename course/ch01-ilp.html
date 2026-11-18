@@ -198,11 +198,11 @@
         <li><strong>대상 기계의 slot 구성과 지연에 맞춘다.</strong> 시간표는 그것을 만든 기계에서만 맞다. 새 기계가 slot 구성이나 지연을 바꾸면 다시 컴파일해야 한다. 지연 차이를 하드웨어가 기다려 맞추는 설계에서는 같은 코드를 실행할 수도 있다.</li>
       </ol>
       <p>두 전제는 시간표가 옳기 위한 조건이다. 시간표가 빨라지려면 조건이 하나 더 있다. 컴파일러가 겹칠 연산을 충분히 찾을 수 있어야 한다. basic block 하나 안에서도 합법인 시간표는 만들 수 있지만 독립인 연산이 적어 빈 slot이 많다. 루프 전체나 여러 블록을 함께 보아야 더 많은 연산을 겹칠 수 있다.</p>
-      <p>두 전제에는 대가가 따른다. 첫째는 코드 크기다. 표 1.2는 14 × 4 = 56개 slot 가운데 32개만 쓰고 24개를 nop으로 채운다. 명령어 메모리가 작은 가속기에서는 이것이 실제 제약이 되며, nop을 압축하는 인코딩이 필요하다(3.5절). 둘째는 컴파일러의 부담이다. 가장 짧은 시간표를 찾는 문제는 일반적으로 NP-hard이고(성질 5.1), 레지스터 할당과도 얽힌다(7장). 셋째는 지연을 미리 알 수 없는 연산의 처리다. 캐시 미스나 DMA(direct memory access) 전송처럼 지연이 실행마다 다른 연산을 고정된 시간표에 넣으면 시간표가 깨진다(3장, 9장).</p>
+      <p>두 전제에는 대가가 따른다. 첫째는 코드 크기다. 표 1.2는 14 × 4 = 56개 slot 가운데 32개만 쓰고 24개를 nop으로 채운다. 명령어 메모리가 작은 가속기에서는 이것이 실제 제약이 되며, nop을 압축하는 인코딩이 필요하다(3.5절). 둘째는 컴파일러의 부담이다. 가장 짧은 시간표를 찾는 문제는 일반적으로 NP-hard이고(성질 5.1), 레지스터 할당과도 얽힌다(7장). 셋째는 지연을 미리 알 수 없는 연산의 처리다. 캐시 미스나 DMA(direct memory access) 전송처럼 지연이 실행마다 다른 연산을 고정된 시간표에 넣으면 시간표가 깨진다(3장, 13장).</p>
       <details class="impl"><summary>곁가지: 범용 CPU와 Itanium</summary>
       <p>범용 CPU에서는 캐시 때문에 메모리 지연이 달라지고, 새 칩에서도 옛 바이너리를 실행해야 하며, 분기가 많은 코드에서 겹칠 연산을 찾기 어렵다. EPIC을 택한 Itanium도 널리 쓰이지 못했다. TPU 설계자들은 그 원인이 컴파일러 문제였을 것이라고 추정한다<cite data-ref="jouppi2021"></cite>.</p>
       </details>
-      <p>가속기는 예측 가능한 지연과 반복적인 계산을 이용한다. 데이터가 칩 안의 SRAM(scratchpad)에 있으면 접근 지연을 예측하기 쉽다. TPU는 바이너리 호환 대신 컴파일러 호환을 택해 칩 세대가 바뀌면 다시 컴파일한다<cite data-ref="jouppi2021"></cite>. 행렬 곱이나 attention 같은 큰 루프는 전체를 분석해 최적화할 수 있다. 지연을 미리 알 수 없는 DRAM 접근은 비동기 DMA로 분리하고 완료 신호로 동기화한다(9장).</p>
+      <p>가속기는 예측 가능한 지연과 반복적인 계산을 이용한다. 데이터가 칩 안의 SRAM(scratchpad)에 있으면 접근 지연을 예측하기 쉽다. TPU는 바이너리 호환 대신 컴파일러 호환을 택해 칩 세대가 바뀌면 다시 컴파일한다<cite data-ref="jouppi2021"></cite>. 행렬 곱이나 attention 같은 큰 루프는 전체를 분석해 최적화할 수 있다. 지연을 미리 알 수 없는 DRAM 접근은 비동기 DMA로 분리하고 완료 신호로 동기화한다(13장).</p>
 
       <h2 id="today"><span class="sec">1.6</span>실제 구현: 오늘의 VLIW</h2>
       <p>표 1.4는 현재 쓰이는 프로세서 가운데 컴파일러가 연산의 발행 시각을 미리 정하고, 공개 자료로 구조를 확인할 수 있는 것들이다. 앞의 넷은 VLIW 명령어를 쓴다. Groq TSP는 VLIW 명령어 형식 때문이 아니라, 모든 연산의 시각을 컴파일러가 정한다는 점 때문에 함께 적었다.</p>
@@ -211,10 +211,10 @@
         <thead><tr><th>구현</th><th>특징</th><th>공개 자료</th><th>다시 보는 곳</th></tr></thead>
         <tbody>
           <tr><td>TI C6000 DSP</td><td>fetch packet에서 p-bit로 함께 실행할 연산을 표시. 지연이 노출된 파이프라인<cite data-ref="ti-spru733"></cite></td><td>TI 명령어 집합 문서, 컴파일러 최적화 가이드</td><td>3장, 6장</td></tr>
-          <tr><td>Qualcomm Hexagon</td><td>slot 4개(SLOT0–SLOT3)로 된 packet<cite data-ref="llvm-snapshot" data-loc="HexagonSchedule.td"></cite></td><td>LLVM Hexagon backend(<code>HexagonVLIWPacketizer.cpp</code>)</td><td>5장, 11장</td></tr>
-          <tr><td>AMD AI Engine</td><td>VLIW + SIMD 코어<cite data-ref="amd-aie"></cite></td><td>오픈소스 컴파일러 Peano(llvm-aie), MLIR-AIE/AIR</td><td>6장, 8장, 11장</td></tr>
-          <tr><td>Google TPU v2·v3 코어</td><td>scalar·vector·matrix slot의 322 bit 명령어<cite data-ref="norrie2020"></cite></td><td>Hot Chips 2020 발표, ISCA 2021 논문</td><td>9장</td></tr>
-          <tr><td>Groq TSP</td><td>컴파일러가 정한 시각에 결정적으로 실행<cite data-ref="abts2020"></cite></td><td>ISCA 2020 논문</td><td>8장, 11장</td></tr>
+          <tr><td>Qualcomm Hexagon</td><td>slot 4개(SLOT0–SLOT3)로 된 packet<cite data-ref="llvm-snapshot" data-loc="HexagonSchedule.td"></cite></td><td>LLVM Hexagon backend(<code>HexagonVLIWPacketizer.cpp</code>)</td><td>5장, 15장</td></tr>
+          <tr><td>AMD AI Engine</td><td>VLIW + SIMD 코어<cite data-ref="amd-aie"></cite></td><td>오픈소스 컴파일러 Peano(llvm-aie), MLIR-AIE/AIR</td><td>6장, 12장, 15장</td></tr>
+          <tr><td>Google TPU v2·v3 코어</td><td>scalar·vector·matrix slot의 322 bit 명령어<cite data-ref="norrie2020"></cite></td><td>Hot Chips 2020 발표, ISCA 2021 논문</td><td>13장</td></tr>
+          <tr><td>Groq TSP</td><td>컴파일러가 정한 시각에 결정적으로 실행<cite data-ref="abts2020"></cite></td><td>ISCA 2020 논문</td><td>12장, 15장</td></tr>
         </tbody>
       </table></div>
       <p>이 가운데 컴파일러 소스를 읽을 수 있는 것은 LLVM의 Hexagon backend와 AMD의 Peano다. 둘 다 LLVM의 공통 스케줄링 기반 위에 VLIW 전용 단계를 얹는다.</p>

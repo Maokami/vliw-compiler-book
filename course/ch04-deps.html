@@ -37,7 +37,7 @@ FMA:        a, x, b ──────────→ FMA → y</pre>
       <p>설명을 위해 입력은 cycle 0부터 준비되어 있고, MUL·ADD·FMA의 지연을 각각 3·1·3으로 가정한다. 앞의 구현은 MUL을 0에, ADD를 3에 발행하여 y를 4부터 읽는다. 뒤의 구현은 FMA를 0에 발행하여 y를 3부터 읽는다. 앞에서는 MUL·ADD 자원을 따로 예약하고 p를 담을 중간 레지스터가 필요하다. 뒤에서는 FMA 자원을 예약하고 p가 사라진다. 이 숫자는 명령어 선택이 지연·예약표·레지스터 요구량을 함께 바꾼다는 것을 보이는 예제 가정이다. FMA가 있는 모든 기계에서 이만큼 빨라진다는 뜻은 아니다.</p>
       <details class="aside"><summary>보충: FMA의 반올림과 연산 결합</summary><p>부동소수점에서는 두 구현의 결과도 따져야 한다. 분리된 연산은 곱셈 결과와 덧셈 결과를 각각 반올림하지만 FMA는 곱과 합을 구한 뒤 한 번 반올림한다. binary32와 최근접·동률 짝수 반올림(round to nearest, ties to even)을 가정하면, a = 1 + 2<sup>−23</sup>, x = 1 − 2<sup>−23</sup>, b = −1에서 분리된 계산은 0, FMA는 −2<sup>−46</sup>이다. 컴파일러는 언어와 옵션이 연산 결합(contraction)을 허용할 때만 이 변환을 한다. Clang의 <code>-ffp-contract=off</code>는 결합을 막고, <code>on</code>은 허용되는 식 안에서 결합을 허용한다. 소스에서 FMA의 한 번 반올림을 요구하는 것과, 원래 식을 결합해도 된다고 허용하는 것은 다르다<cite data-ref="clang-fp-contract"></cite>.</p></details>
       <p>지원하지 않는 타입이나 연산을 지원되는 조합으로 바꾸는 것이 <strong>합법화(legalization)</strong>다. 주소 계산과 상수 준비가 추가되거나, 주소 갱신 기능이 있는 load를 골라 별도 덧셈이 사라질 수 있다. 스케줄러가 다룰 node는 이런 변환의 결과로 정해진다<cite data-ref="llvm-codegen" data-loc="Code generator structure · SelectionDAG instruction selection process"></cite>.</p>
-      <p>흐름을 요약하면 <code>소스/IR → 타깃 연산 선택·합법화 → 스케줄링 → 레지스터 할당</code>이다. 다만 실제 패스 순서는 타깃과 명령어 선택 방식에 따라 다르고, 선택 중의 스케줄링이나 할당 뒤의 재스케줄링도 있다. 이 장에서는 주어진 연산들 사이에 필요한 edge를 만드는 문제에 집중한다. 실제 C 코드에서 최종 packet까지 이어 보는 예는 <a href="ch11-sota.html#hexagon-lab">종합 실습</a>에 있다.</p>
+      <p>흐름을 요약하면 <code>소스/IR → 타깃 연산 선택·합법화 → 스케줄링 → 레지스터 할당</code>이다. 다만 실제 패스 순서는 타깃과 명령어 선택 방식에 따라 다르고, 선택 중의 스케줄링이나 할당 뒤의 재스케줄링도 있다. 이 장에서는 주어진 연산들 사이에 필요한 edge를 만드는 문제에 집중한다. 실제 C 코드에서 최종 packet까지 이어 보는 예는 <a href="ch15-sota.html#hexagon-lab">종합 실습</a>에 있다.</p>
 
 
 
@@ -247,7 +247,7 @@ z: store x[0] ← s   ; 1 + 7 = 8</code></pre>
       <tr><td>호출·타깃 부작용 연산</td><td>메모리 효과, 예외·복귀 조건, 암묵적 읽기·쓰기</td><td>명시적 출력 레지스터가 없으므로 옮기거나 없애도 된다</td></tr>
       </tbody></table></div>
       <p>이 표의 volatile·atomic 구분은 LLVM IR의 의미를 따른다. LLVM의 volatile은 volatile끼리의 순서를 보존하지만 일반 접근과의 모든 재배치를 금지하는 장벽은 아니다. atomic의 허용 이동은 지정한 ordering별로 다르다<cite data-ref="llvm23-langref" data-loc="Volatile Memory Accesses · Memory Model for Concurrent Operations"></cite>. 호출이 <code>memory(none)</code>이라고 해도 그것만으로 항상 실행하거나 삭제해도 된다는 결론은 나오지 않는다. 메모리 효과와 투기 실행 가능성은 별개의 계약이다.</p>
-      <p><code>if (p != 0) x = *p;</code>의 load를 조건 검사 앞으로 옮기면, 원래는 읽지 않던 주소를 읽을 수 있다. 이 문제는 load와 다른 접근의 alias 여부로 해결되지 않는다. <a href="apC-regions.html#speculation">부록 B의 투기</a>에서는 실행 경로를 바꾸는 이동을 따로 다룬다. 이 장의 직선 코드 정리를 실제 패스에 적용할 때는 그 정리가 가정한 접근 모델에 입력 연산이 들어가는지부터 확인해야 한다.</p>
+      <p><code>if (p != 0) x = *p;</code>의 load를 조건 검사 앞으로 옮기면, 원래는 읽지 않던 주소를 읽을 수 있다. 이 문제는 load와 다른 접근의 alias 여부로 해결되지 않는다. <a href="ch08-regions.html#speculation">8장의 투기</a>에서는 실행 경로를 바꾸는 이동을 따로 다룬다. 이 장의 직선 코드 정리를 실제 패스에 적용할 때는 그 정리가 가정한 접근 모델에 입력 연산이 들어가는지부터 확인해야 한다.</p>
 
 
       <h2 id="resources"><span class="sec">4.4</span>자원 충돌은 의존이 아니다</h2>
@@ -268,7 +268,7 @@ z: store x[0] ← s   ; 1 + 7 = 8</code></pre>
         <p>x와 y가 같은 bank에 있고 N = 2라 하자. 스케줄 L<sub>0</sub> = 0, L<sub>1</sub> = 1, M<sub>0</sub> = 2, M<sub>1</sub> = 3, A<sub>0</sub> = 5, A<sub>1</sub> = 6, S<sub>0</sub> = 6, S<sub>1</sub> = 7은 8 cycle에 끝난다. bank를 쓰는 연산이 cycle 0, 1, 6, 7에 하나씩 있어 충돌이 없다.</p>
         <p>bank 충돌을 프로그램 순서의 edge로 바꾸어, 예컨대 S<sub>0</sub>→L<sub>1</sub>(지연 1)을 더하면 L<sub>1</sub>은 S<sub>0</sub>가 발행된 뒤인 cycle 7에야 시작할 수 있고, 완료 시간은 7 + 7 = 14 cycle로 반복이 하나도 겹치지 않는다. 두 접근은 어느 순서로든 실행할 수 있었는데, edge가 좋은 순서를 지웠다.</p>
       </div>
-      <p>8장의 공유 DMA에서도 같은 일이 일어난다. DMA 엔진의 충돌을 소스 순서의 edge로 바꾸면 엔진이 노는 구간이 생긴다. 의존과 자원은 해결하는 방법도 다르다. 의존은 분석과 약속(이름 바꾸기, <code>restrict</code>)으로 줄이고, 자원 충돌은 배치와 순서 선택으로 피한다.</p>
+      <p>12장의 공유 DMA에서도 같은 일이 일어난다. DMA 엔진의 충돌을 소스 순서의 edge로 바꾸면 엔진이 노는 구간이 생긴다. 의존과 자원은 해결하는 방법도 다르다. 의존은 분석과 약속(이름 바꾸기, <code>restrict</code>)으로 줄이고, 자원 충돌은 배치와 순서 선택으로 피한다.</p>
 
 
       <h2 id="bounds"><span class="sec">4.5</span>경로 길이와 하한</h2>
@@ -413,7 +413,7 @@ h(n0) = max(1, 1 + h(n1), 1 + h(n5)) = max(1, 6, 5) = 6</div>
 
       <details class="aside"><summary>보충: FMA로 합치면 반복을 건너는 의존도 바뀐다</summary>
         <p>4.1.1절의 <code>y = a * x + b</code>와 달리 내적 <code>s += x[i] * y[i]</code>는 앞 반복의 s를 다음 반복이 읽는다. 곱셈과 덧셈을 분리하면 반복을 건너는 순환에는 덧셈만 남지만, FMA로 합치면 FMA 전체가 순환에 들어간다. 4.1.1절처럼 덧셈의 지연이 1, FMA의 지연이 3이면 이 순환에서 <a href="ch06-modulo.html#bounds">6.3절</a>의 의존 하한 RecMII는 각각 1과 3이다. 반복마다 load가 둘이고 LD가 하나라면 자원 하한은 2이므로, 두 선택의 MII는 각각 2와 3이다. 이 값은 하한이며, 실제 II는 나머지 의존·자원 제약까지 검사해 정한다. 연산 수를 줄이는 선택이 시작 간격의 하한을 늘릴 수도 있다.</p>
-        <p>주소 갱신과 루프 제어를 어떤 명령으로 고르느냐도 자원 수요를 바꾼다. <a href="apB-walkthrough.html#isel">A.2절</a>은 같은 C 루프를 연산 8개인 기본형과 연산 4개인 확장형으로 옮겨 ADD 자원 하한이 4와 1로 갈리는 과정을 보인다.</p>
+        <p>주소 갱신과 루프 제어를 어떤 명령으로 고르느냐도 자원 수요를 바꾼다. <a href="apA-walkthrough.html#isel">A.2절</a>은 같은 C 루프를 연산 8개인 기본형과 연산 4개인 확장형으로 옮겨 ADD 자원 하한이 4와 1로 갈리는 과정을 보인다.</p>
       </details>
 
       <h3 id="loop-phi"><span class="sec">4.6.1</span>반복을 건너는 값을 IR에서 찾기</h3>
@@ -443,7 +443,7 @@ loop:   i = phi [0, entry], [next, loop]
       <details class="impl"><summary>명세·소스에서 확인할 곳</summary>
       <p><strong>무엇을.</strong> 고정 snapshot의 <a href="https://github.com/gcc-mirror/gcc/blob/a2a11abfad353f3e39c3a46abf278ad6258e5547/gcc/sched-deps.cc#L3969"><code>sched_analyze</code></a>가 영역의 insn마다 <code>deps_analyze_insn</code>을 거쳐 <code>sched_analyze_insn</code>을 부른다. 쓰기는 <code>sched_analyze_1</code>, 읽기는 <code>sched_analyze_2</code>가 처리한다. 레지스터는 레지스터마다 마지막 쓰기와 읽기 목록을, 메모리는 대기 중인 읽기·쓰기 목록(<code>pending_read_insns</code>, <code>pending_write_insns</code>)을 두고, 새 접근을 목록의 접근과 alias 질의 <code>true_dependence</code>, <code>anti_dependence</code>, <code>output_dependence</code>로 비교한다. edge는 <code>add_dependence</code>가 <code>REG_DEP_TRUE</code>, <code>REG_DEP_ANTI</code>, <code>REG_DEP_OUTPUT</code> 같은 종류를 붙여 단다<cite data-ref="gcc-snapshot" data-loc="gcc/sched-deps.cc"></cite>.</p>
             </details>
-      <p><strong>교과서 모델과 다른 점.</strong> 대기 목록의 길이가 <code>--param max-pending-list-length</code>(기본 32, <code>params.opt</code>)에 이르면 <code>flush_pending_lists</code>가 목록을 비우고 새 insn이 앞의 모든 접근에 의존하게 만든다. LLVM의 장벽과 같은 타협이다. predication을 하는 스케줄러를 위해 제어 의존(<code>REG_DEP_CONTROL</code>)이라는 종류도 따로 둔다. 이것은 부록 B의 주제와 닿는다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 대기 목록의 길이가 <code>--param max-pending-list-length</code>(기본 32, <code>params.opt</code>)에 이르면 <code>flush_pending_lists</code>가 목록을 비우고 새 insn이 앞의 모든 접근에 의존하게 만든다. LLVM의 장벽과 같은 타협이다. predication을 하는 스케줄러를 위해 제어 의존(<code>REG_DEP_CONTROL</code>)이라는 종류도 따로 둔다. 이것은 8장의 주제와 닿는다.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">

@@ -47,12 +47,12 @@
       "note": "HP Labs 보고서 HPL-92-48의 장"
     },
     {
-      "page": "apC-regions.html",
+      "page": "ch08-regions.html",
       "text": "Aho 외의 10.4절",
       "note": "Aho 외 Compilers 2판 10.4절"
     },
     {
-      "page": "apC-regions.html",
+      "page": "ch08-regions.html",
       "text": "Cooper·Torczon의 12장",
       "note": "Cooper·Torczon Engineering a Compiler 12장"
     },
@@ -77,37 +77,37 @@
       "note": "Cooper·Torczon 2판 12.5절"
     },
     {
-      "page": "ch08-tiles.html",
+      "page": "ch12-tiles.html",
       "text": "이전 판 8장",
       "note": "이전 판(08-tiles.html)의 장 번호"
     },
     {
-      "page": "ch09-async.html",
+      "page": "ch13-async.html",
       "text": "이전 판 9장",
       "note": "이전 판(09-async.html)의 장 번호"
     },
     {
-      "page": "ch11-sota.html",
+      "page": "ch15-sota.html",
       "text": "3판 12장",
       "note": "Cooper·Torczon 3판 12장"
     },
     {
-      "page": "ch11-sota.html",
+      "page": "ch15-sota.html",
       "text": "외의 10장",
       "note": "Aho 외 Compilers 10장"
     },
     {
-      "page": "ch11-sota.html",
+      "page": "ch15-sota.html",
       "text": "Cooper·Torczon의 12장",
       "note": "Cooper·Torczon Engineering a Compiler 12장"
     },
     {
-      "page": "ch11-sota.html",
+      "page": "ch15-sota.html",
       "text": "이전 판 12장",
       "note": "이전 판(12-implementations.html)의 장 번호"
     },
     {
-      "page": "ch11-sota.html",
+      "page": "ch15-sota.html",
       "text": "이전 판 13장",
       "note": "이전 판(13-research.html)의 장 번호"
     },

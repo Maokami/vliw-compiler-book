@@ -37,8 +37,8 @@
             <rect class="box" x="175" y="20" width="140" height="62" rx="8"/><text x="245" y="45" text-anchor="middle" font-weight="700">의존성 그래프</text><text x="245" y="66" text-anchor="middle" class="muted" font-size="12">G, ℓ(u,v), d · 4장</text>
             <rect class="box" x="340" y="20" width="150" height="62" rx="8"/><text x="415" y="45" text-anchor="middle" font-weight="700">스케줄</text><text x="415" y="66" text-anchor="middle" class="muted" font-size="12">블록 5장 · 루프 6장</text>
             <rect class="box" x="515" y="20" width="140" height="62" rx="8"/><text x="585" y="45" text-anchor="middle" font-weight="700">저장 공간</text><text x="585" y="66" text-anchor="middle" class="muted" font-size="12">수명·MaxLive · 7장</text>
-            <rect class="box" x="680" y="20" width="140" height="62" rx="8"/><text x="750" y="45" text-anchor="middle" font-weight="700">가속기</text><text x="750" y="66" text-anchor="middle" class="muted" font-size="12">타일·flag · 8–9장</text>
-            <rect class="box" x="845" y="20" width="125" height="62" rx="8"/><text x="907" y="45" text-anchor="middle" font-weight="700">검증</text><text x="907" y="66" text-anchor="middle" class="muted" font-size="12">검사·최적 · 10장</text>
+            <rect class="box" x="680" y="20" width="140" height="62" rx="8"/><text x="750" y="45" text-anchor="middle" font-weight="700">가속기</text><text x="750" y="66" text-anchor="middle" class="muted" font-size="12">타일·flag · 12–13장</text>
+            <rect class="box" x="845" y="20" width="125" height="62" rx="8"/><text x="907" y="45" text-anchor="middle" font-weight="700">검증</text><text x="907" y="66" text-anchor="middle" class="muted" font-size="12">검사·최적 · 14장</text>
           </g>
           <g class="arrow" stroke-width="1.5"><path d="M150 51 L171 51" marker-end="url(#cs-ah)"/><path d="M315 51 L336 51" marker-end="url(#cs-ah)"/><path d="M490 51 L511 51" marker-end="url(#cs-ah)"/><path d="M655 51 L676 51" marker-end="url(#cs-ah)"/><path d="M820 51 L841 51" marker-end="url(#cs-ah)"/></g>
           <g font-size="12.5" class="muted">
@@ -72,14 +72,14 @@ T = max_v (σ(v) + ε(v))</div>
         <div class="cs-card"><h3>블록의 하한 <a href="ch04-deps.html">4장</a></h3>
           <div class="f">경로:  T ≥ max_v h(v)          (h = extent를 포함한 높이)
 자원:  T ≥ max_r ⌈D(r) / c(r)⌉</div>
-          <ul><li>두 하한의 최댓값(성질 4.5)이 최적에 못 미칠 수 있다. 경로와 자원을 한 자원 위에서 섞은 하한은 더 강할 수 있다(greedy-trap: 6 → 7, 성질 10.2).</li></ul></div>
+          <ul><li>두 하한의 최댓값(성질 4.5)이 최적에 못 미칠 수 있다. 경로와 자원을 한 자원 위에서 섞은 하한은 더 강할 수 있다(greedy-trap: 6 → 7, 성질 14.2).</li></ul></div>
         <div class="cs-card"><h3>루프의 하한 <a href="ch06-modulo.html">6장</a></h3>
           <div class="f">σ(v, k) = s(v) + k·II
 s(v) − s(u) ≥ ℓ(u,v) − d(u,v)·II
 ResMII = max_r ⌈수요(r) / c(r)⌉
 RecMII = max_C ⌈L(C) / D(C)⌉
 II ≥ MII = max(ResMII, RecMII)</div></div>
-        <div class="cs-card"><h3>타일 파이프라인 <a href="ch08-tiles.html">8장</a></h3>
+        <div class="cs-card"><h3>타일 파이프라인 <a href="ch12-tiles.html">12장</a></h3>
           <div class="f">II_tile ≥ max_엔진 (타일당 점유의 합)
 B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
           <ul><li>공유 자원은 점유를 더한다: L/S가 DMA 하나를 쓰면 4 + 3 = 7.</li></ul></div>
@@ -91,7 +91,7 @@ B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
           <ul><li>매 cycle, 준비된 연산(선행 연산 발행 + 지연 경과)을 우선순위 순으로 자원이 허락하는 만큼 배치.</li><li>non-delay 스케줄만 만든다. 최적이 아닐 수 있다(greedy-trap: 8 vs 최적 7).</li><li>자원 검사는 예약표 또는 미리 만든 자동기계(DFA).</li></ul></div>
         <div class="cs-card"><h3>Modulo scheduling <a href="ch06-modulo.html">6장</a></h3>
           <ul><li>II = max(1, MII)부터 시작해, 실패하면 II를 늘린다(Rau의 IMS: 예산과 축출).</li><li>MRT: 자원 × (cycle mod II).</li><li>코드 생성: prologue · kernel · epilogue, MVE 또는 회전 레지스터.</li></ul></div>
-        <div class="cs-card"><h3>정확한 탐색 <a href="ch10-trust.html">10장</a></h3>
+        <div class="cs-card"><h3>정확한 탐색 <a href="ch14-trust.html">14장</a></h3>
           <ul><li>하한에서 horizon을 하나씩 늘리며 가능성 판정, 또는 time-indexed 정수 계획(ILP)·CP·SAT.</li><li>결과 상태를 구분: optimal / feasible / infeasible / unknown. 예산이 바닥나도 해가 있으면 feasible, 해도 불가능 증명도 없으면 unknown.</li></ul></div>
       </div>
 
@@ -106,23 +106,23 @@ EQ   [σ(v)+ℓ(v),  max(완료, 마지막 사용)+1)</div>
           <div class="f">직선 코드: 필요한 레지스터 = 최대 동시 생존 수
 루프: MaxLive ≥ ⌈Σ_v λ(v) / II⌉
 MVE 배수 = max_v ⌈λ(v) / II⌉</div></div>
-        <div class="cs-card"><h3>버퍼 = 한 층 위의 레지스터 <a href="ch08-tiles.html">8장</a></h3>
+        <div class="cs-card"><h3>버퍼 = 한 층 위의 레지스터 <a href="ch12-tiles.html">12장</a></h3>
           <ul><li>데이터 준비 edge: L(k) → T(k) → V(k) → S(k).</li><li>버퍼 재사용 edge: T(k) → L(k+B), S(k) → T(k+B). 빠지면 값을 덮어쓴다.</li></ul></div>
       </div>
 
       <h2 id="async">가변 지연과 진행성</h2>
       <div class="cs-grid cs-wide">
-        <div class="cs-card"><h3>정적 블록 + 완료 flag <a href="ch09-async.html">9장</a></h3>
+        <div class="cs-card"><h3>정적 블록 + 완료 flag <a href="ch13-async.html">13장</a></h3>
           <div class="f">start(v) = T_B + δ(v)
 T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫 cycle)</div>
           <ul><li>지연이 바뀌면 T_B만 움직이고 δ는 그대로. 블록 안의 stall은 기계 전체 동결이어야 한다.</li></ul></div>
-        <div class="cs-card"><h3>유한 큐와 교착 <a href="ch09-async.html">9장</a></h3>
+        <div class="cs-card"><h3>유한 큐와 교착 <a href="ch13-async.html">13장</a></h3>
           <ul><li>의존 그래프에 cycle이 없어도 FIFO 깊이와 투입 순서 때문에 멈출 수 있다(A0 waits B0, A1, B0, 깊이 1).</li><li>안전성(틀린 값을 읽지 않음)과 진행성(언젠가 끝남)은 따로 증명한다.</li></ul></div>
       </div>
 
       <h2 id="trust">검증과 최적성</h2>
       <div class="cs-grid cs-wide">
-        <div class="cs-card"><h3>검사기의 책임 <a href="ch10-trust.html">10장</a></h3>
+        <div class="cs-card"><h3>검사기의 책임 <a href="ch14-trust.html">14장</a></h3>
           <ul><li>스케줄러와 검사기를 분리한다. 검사기는 결과로부터 점유를 다시 만든다.</li><li>실행 구간 겹침 검사 ≠ 값 수명 검사(버퍼를 덮어쓰는 gap 예).</li><li>translation validation: 신뢰하지 않는 최적화의 결과를 번역마다 검사. 검사기의 정확성까지 증명하면 검증된 검사기.</li></ul></div>
       </div>
 
@@ -133,16 +133,16 @@ T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫
           <tr><td>AXPY N=8</td><td>순차 / 겹침</td><td class="num">56 / 14</td><td>1</td></tr>
           <tr><td>AXPY N=8</td><td>곱셈 지연 5 / 점유 3</td><td class="num">16 / 28</td><td>2</td></tr>
           <tr><td>AXPY N=12</td><td>x·y 같은 bank</td><td class="num">24</td><td>2</td></tr>
-          <tr><td>greedy-trap</td><td>하한 / list / 최적</td><td class="num">6 / 8 / 7</td><td>5, 10</td></tr>
+          <tr><td>greedy-trap</td><td>하한 / list / 최적</td><td class="num">6 / 8 / 7</td><td>5, 14</td></tr>
           <tr><td>AXPY 루프</td><td>II: 기본 / 같은 bank / 곱셈 점유 3</td><td class="num">1 / 2 / 3</td><td>6</td></tr>
           <tr><td>반복 의존 루프</td><td>R(k) → R(k+1), 지연 3, 거리 1의 RecMII</td><td class="num">3</td><td>6</td></tr>
           <tr><td>AXPY 레지스터</td><td>발행 / LEQ / EQ</td><td class="num">9 / 6 / 3</td><td>7</td></tr>
-          <tr><td>타일 6개</td><td>기본 / DMA 공유 / 버퍼 1개</td><td class="num">45 / 49 / 70</td><td>8</td></tr>
-          <tr><td>타일 6개</td><td>DMA 지연 흔들림, 완료 토큰 (표 9.1의 지연 표본)</td><td class="num">64</td><td>9</td></tr>
-          <tr><td>admission 큐</td><td>깊이 1 / 깊이 2</td><td class="num">교착 / 3</td><td>9</td></tr>
+          <tr><td>타일 6개</td><td>기본 / DMA 공유 / 버퍼 1개</td><td class="num">45 / 49 / 70</td><td>12</td></tr>
+          <tr><td>타일 6개</td><td>DMA 지연 흔들림, 완료 토큰 (표 13.1의 지연 표본)</td><td class="num">64</td><td>13</td></tr>
+          <tr><td>admission 큐</td><td>깊이 1 / 깊이 2</td><td class="num">교착 / 3</td><td>13</td></tr>
         </tbody>
       </table></div>
-      <p>고정 지연 예제의 숫자는 각 장의 계산과 시간표를 따른다. 지연이 흔들리는 예의 64 cycle은 9장 표 9.1의 지연 표본에 대한 결과이며, 9장 위젯의 표 9.1 고정 표본으로 재현된다. 위젯의 난수 모드는 별도의 난수 생성기를 사용하며 seed 7에서 토큰 실행이 58이다.</p>
+      <p>고정 지연 예제의 숫자는 각 장의 계산과 시간표를 따른다. 지연이 흔들리는 예의 64 cycle은 13장 표 13.1의 지연 표본에 대한 결과이며, 13장 위젯의 표 13.1 고정 표본으로 재현된다. 위젯의 난수 모드는 별도의 난수 생성기를 사용하며 seed 7에서 토큰 실행이 58이다.</p>
     </article>
   </main>
 </div>

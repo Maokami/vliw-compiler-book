@@ -18,14 +18,14 @@
       ["ch06-modulo.html", "6", "Modulo scheduling"],
       ["ch07-registers.html", "7", "레지스터와 값의 수명"]] },
     { part: "제3부 · 가속기", items: [
-      ["ch08-tiles.html", "8", "타일 파이프라인과 버퍼"],
-      ["ch09-async.html", "9", "가변 지연·완료 flag·정적 블록"],
-      ["ch10-trust.html", "10", "검증과 최적성"]] },
+      ["ch12-tiles.html", "12", "타일 파이프라인과 버퍼"],
+      ["ch13-async.html", "13", "가변 지연·완료 flag·정적 블록"],
+      ["ch14-trust.html", "14", "검증과 최적성"]] },
     { part: "제4부 · 현재와 다음", items: [
-      ["ch11-sota.html", "11", "공개 구현과 연구 지도"]] },
+      ["ch15-sota.html", "15", "공개 구현과 연구 지도"]] },
     { part: "부록", items: [
-      ["apB-walkthrough.html", "A", "커널 하나를 끝까지"],
-      ["apC-regions.html", "B", "분기를 넘는 스케줄링"]] },
+      ["apA-walkthrough.html", "A", "커널 하나를 끝까지"],
+      ["ch08-regions.html", "8", "분기를 넘는 스케줄링"]] },
     { part: "참고", items: [
       ["cheatsheet.html", "", "한 장 요약"],
       ["glossary.html", "", "용어집"],
