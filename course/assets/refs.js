@@ -601,17 +601,17 @@
       title: "TI C7000 C/C++ Optimization Guide, 4.6 Use of the restrict Keyword", venue: "Texas Instruments", year: 2026,
       url: "https://software-dl.ti.com/codegen/docs/c7000/optimization_guide/4_basic_code_opt/compopt_basic_restrict.html",
       note: "restrict 없이는 Loop Carried Dependency Bound 12로 ii = 12, restrict로 ii = 2인 예. ii는 Loop Carried Dependency Bound와 Partitioned Resource Bound보다 작을 수 없다. §4.6.3: 제한된 경우 실행 중 alias 검사와 루프 두 판을 만든다.",
-      checked: "2026-11-18 페이지 확인(요약 도구로 읽음, 인용은 짧은 문구만)" },
+      checked: "2026-11-18 페이지 HTML을 직접 받아 §4.6.1(II 2와 12), §4.6.3(실행 중 alias 검사와 두 판), §4.6.4(ii는 두 bound보다 작을 수 없다) 원문 대조" },
     "ti-c7000-iterate": { type: "doc", authors: "Texas Instruments",
       title: "TI C7000 C/C++ Optimization Guide, 4.8 MUST_ITERATE and PROB_ITERATE Pragmas and Attributes", venue: "Texas Instruments", year: 2026,
       url: "https://software-dl.ti.com/codegen/docs/c7000/optimization_guide/4_basic_code_opt/compopt_basic_iterate_pragmas.html",
       note: "반복 수 정보가 벡터화의 이득, 루프 중첩 최적화, redundant loop의 필요 여부 판단에 쓰인다.",
-      checked: "2026-11-18 페이지 확인(요약 도구로 읽음)" },
+      checked: "2026-11-18 페이지 HTML을 직접 받아 Redundant Loops 문단 원문 대조" },
     "ti-spruig8k": { type: "doc", authors: "Texas Instruments",
       title: "C7000 Optimizing C/C++ Compiler v5.0.0.LTS User's Guide (SPRUIG8K)", venue: "Texas Instruments", year: 2025,
       url: "https://www.ti.com/lit/ug/spruig8k/spruig8k.pdf",
-      note: "§5.8.23 MUST_ITERATE(min, max, multiple): 반복 수의 범위와 배수를 프로그래머가 보장하며 어기면 결과가 정의되지 않는다. pragma가 없으면 0번 반복을 대비한 우회 코드를 만들고, multiple이 펼치기를 가능하게 한다. §4.8 Redundant Loops: 반복 수를 모르면 pipelining하지 않은 루프와 pipelined 루프 두 판을 만들어 최소 안전 반복 수보다 작으면 앞의 것을 쓴다. §5.5.4 restrict.",
-      checked: "2026-11-18 PDF 본문 §4.8(p. 65), §5.8.23(p. 113), §5.5.4 대조" }
+      note: "§5.8.23 MUST_ITERATE(min, max, multiple): 반복 수의 범위와 배수를 프로그래머가 보장하며 어기면 결과가 정의되지 않는다. pragma가 없으면 0번 반복을 대비한 우회 코드를 만들고, min과 multiple을 주어야 펼칠 수 있는 경우가 있다. §4.8 Redundant Loops: 반복 수를 모르면 pipelining하지 않은 루프와 pipelined 루프 두 판을 만들어 최소 안전 반복 수보다 작으면 앞의 것을 쓴다. §5.5.4 restrict.",
+      checked: "2026-11-18 PDF(Rev. March 2025)를 직접 받아 §4.8(p. 65), §5.8.23(pp. 113–114), §5.5.4 원문 대조" }
   };
   root.VL = root.VL || {};
   root.VL.REFS = R;

@@ -1940,14 +1940,14 @@
    "9장 · 9.6실제 구현: 루프 변환과 메모리 의존을 다루는 pass"
   ]
  ],
- "carr1994": [
+ "callahan1990": [
   [
    "ch09-loops.html",
    "notes",
    "9장 · 장 노트"
   ]
  ],
- "callahan1990": [
+ "carr1994": [
   [
    "ch09-loops.html",
    "notes",

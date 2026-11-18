@@ -137,16 +137,16 @@ FFY는 Fisher·Faraboschi·Young 2005, H&P는 Hennessy·Patterson의 부록 H다
 | BSV(b), char(b), K | 8장 선택 읽기: Mahlke 외의 블록 선택값, 블록의 연산 성질 값(≤ 1), issue width를 나타내는 기계 상수. 원문의 표기를 따른 것이고 K는 이 식에서만 쓴다 |
 | D(r), L(C), D(C) | 6·9장: 반복 하나의 자원 r 수요(정리 6.1), 순환 C의 지연 합과 거리 합(정리 6.2). D는 괄호 안이 자원인지 순환인지로 구분한다. 9장은 셋을 MII의 세 항(자원 수요, 지연 합, 거리 합)이라 부른다 |
 | N₁, N₂, (i, j), (d₁, d₂) | 9장: 2중 루프의 바깥·안쪽 반복 수(ℕ₀), 반복 벡터, 거리 벡터(정의 9.1, 9.2). 깊이 1인 루프는 N과 i. 곱셈 연산 M과 겹치지 않도록 반복 수에 M을 쓰지 않는다 |
-| v<sub>I</sub>, U | 9장: 반복 I에서 실행한 연산 v의 인스턴스, unroll-and-jam·펼침·back-substitution의 배수(≥ 1) |
+| v<sub>I</sub>, U | 9장: 반복 I에서 실행한 연산 v의 인스턴스, unroll-and-jam·펼치기·back-substitution의 배수(≥ 1) |
 | g, φ, φ<sub>m</sub>, G<sub>φ</sub> | 9장: 포인터 AXPY의 겹침 거리 dst − src(원소 단위, 정수), 버전 조건과 그 예 g ≤ 0 ∨ g ≥ m, 빠른 판의 그래프(정의 9.5) |
-| Ck, (V1)–(V3) | 9장: 데이터 투기의 검사 연산(순환 C와 구분하려고 두 글자로 쓴다), 정의 9.6의 세 조건 |
-| d, v′, ⊕, a<sup>(U)</sup> | 9장: 중복 load 제거의 거리(정의 9.8, 반복 거리 d(u, v)와 같은 뜻)와 지운 load의 값을 읽던 연산(성질 9.7), back-substitution의 연산과 루프 밖의 값 a를 U번 ⊕한 값(정의 9.9) |
+| Ck, (V1)–(V3) | 9장: 데이터 투기의 검사 연산(순환 C와 구분하려고 두 글자로 쓴다), 정의 9.6의 세 조건. 정의 9.6과 성질 9.4에서 투기하는 load는 v, 그 앞 반복의 store는 w다 |
+| d, w, v′, ⊕, acc<sub>i</sub>, a<sup>(U)</sup> | 9장: 중복 load 제거의 거리(정의 9.8, 반복 거리 d(u, v)와 같은 뜻), 값을 넘겨주는 연산(store나 load), 지운 load의 값을 읽던 연산(성질 9.7), back-substitution의 연산, 점화식의 i번째 값, 루프 밖의 값 a를 왼쪽부터 U번 ⊕한 값(정의 9.9). 배열 이름 x, a와 겹치지 않게 점화식의 값은 acc로 쓴다 |
 
 ## 7. 실행 예제
 
 1–7장: `y[i] = 3·x[i] + 7`, 기계는 본문의 예제 기계 (LD/MUL/ADD/ST 각 1, 지연 2/3/1/1, issue width 4, x·y는 다른 bank, 같은 cycle에서는 쓰기 뒤 읽기). 5장은 본문에 정의한 greedy-trap 그래프도 쓴다.
 8장: 조건 루프 `val = x[i]; k = i + 1; if (val > 0) res = val·a; else res = val + b; y[i] = res;`(프로파일 90 : 10). 레지스터 이름은 일반 기호 v, u, w와 겹치지 않게 여러 글자로 쓰고, 이름 바꾸기와 predicate promotion의 새 레지스터는 prod, sum이다. 기계는 위 예제 기계에 BR slot 하나(issue width 5), 비교는 ADD slot·지연 1, 분기는 다음 cycle부터 목적지(delay slot 없음), 기록은 3장의 EQ 모델. 루프 제어는 세지 않는다.
-9장: 예제 기계로 예제 4.5의 포인터 AXPY(dst = src + g, may-alias edge S → L ⟨1, 1⟩), GEMV `y[i] += a[i][j] · x[j]`(unroll-and-jam), 예제 4.9 `y[i] = y[i−2] · 3`(중복 load 제거), 표 6.1의 점화식 `acc = acc * a`(back-substitution)를 쓴다. versioning과 데이터 투기는 분기가 필요하므로 8장의 기계를 쓰고, 검사 Ck는 BR slot·지연 1이며 실패하면 안전한 판으로 분기한다. 연산 이름은 L, M, A, S, Ck, Lx, La<sub>u</sub>, Ly, Ld, St, R이고 일반 기호 v, u, w, C와 겹치지 않는다.
+9장: 예제 기계로 예제 4.5의 포인터 AXPY(dst = src + g, may-alias edge S → L ⟨1, 1⟩), GEMV `y[i] += a[i][j] · x[j]`(unroll-and-jam), 예제 4.9 `y[i] = y[i−2] · 3`(중복 load 제거), 표 6.1의 점화식 `acc = acc * a`(back-substitution)를 쓴다. versioning과 데이터 투기는 분기가 필요하므로 8장의 기계를 쓰고, 검사 Ck는 BR slot·지연 1이며 실패하면 안전한 판으로 분기한다. 연산 이름은 L, M, A, S, Ck, Lx, La<sub>u</sub>, Ly, Ld, St, R이고 일반 기호 v, u, w, C와 겹치지 않는다. versioning 검사의 레지스터는 g, t, p다(반복 거리 d와 겹치지 않게).
 12–14장: 타일 k마다 L(DMA load 4) → T(tensor 6) → V(vector 2) → S(DMA store 3), 버퍼 2개.
 숫자는 `CONTRACT.md` §4의 예제 조건과 각 장의 계산·시간표에 있는 값만 쓴다. 7장의 레지스터 수는 세 계약을 구분한다: 발행 계약(발행 cycle부터) 9, LEQ(발행 다음 cycle부터) 6, EQ(완료부터) 3.
 

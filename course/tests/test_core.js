@@ -479,7 +479,7 @@ test("ch9 speculative AXPY: the check Ck on the BR slot, S -> Ck <1,1> and Ck ->
   assert.deepStrictEqual([r.resMII, r.recMII, r.ii, r.starts], [1, 2, 2, { L: 0, M: 2, A: 5, Ck: 5, S: 6 }]);
   assert.strictEqual(len9(l, LM9, r.starts), 7);
 });
-test("ch9 versioning guard: d, e, p on ADD and the branch in a chain, so the loop's first bundle issues at cycle 4", function () {
+test("ch9 versioning guard: g, t, p on ADD and the branch in a chain, so the loop's first bundle issues at cycle 4", function () {
   assert.strictEqual(C.versionGuardCycles(LM9), 4);
 });
 test("ch9 pointer AXPY, N = 8, dst = src + k for k = -3..9: restrict loop is wrong exactly for 1 <= k <= 6; versioning (phi: k <= 0 or k >= 7) 18 or 60; speculation 21, or 57/52/47 after recovery for k = 1/2/3", function () {
@@ -503,6 +503,27 @@ test("ch9 executor sensitivity: a check placed before the previous store lands m
   var r = C.axpyTimed(LM9, { n: 8, loop: l, starts: { L: 0, M: 2, A: 5, Ck: 4, S: 6 }, ii: 2, alat: true }, st);
   assert.strictEqual(r.failed, null);
   assert.notDeepStrictEqual(r.mem, ref);
+  assert.ok(r.errors.some(function (e) { return /\(V1\)/.test(e); }), "the executor reports the (V1) violation");
+});
+test("ch9 speculation: at most 3 ALAT entries are alive at once (L to Ck is 5 cycles, II 2), for every g = -3..9", function () {
+  var m = [];
+  for (var k = -3; k <= 9; k++) m.push(C.axpyWays("speculate", 8, k).alatMax);
+  assert.deepStrictEqual(m, [3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3]);
+});
+test("ch9 pointer AXPY on random memory, N = 0..14, g = -16..16: sequential, versioning and speculation always match; the restrict loop is wrong exactly when 1 <= g <= 6 and N > g", function () {
+  var seed = 9091;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+  var bad = [], cases = 0;
+  for (var n = 0; n <= 14; n++) for (var g = -16; g <= 16; g++) {
+    var vals = [], fill = function (t) { while (vals.length <= t) vals.push(rnd(1 << 20)); return vals[t]; };
+    var o = { fill: fill };
+    ["sequential", "version", "speculate"].forEach(function (w) { if (!C.axpyWays(w, n, g, o).ok) bad.push([w, n, g]); });
+    var wrong = !C.axpyWays("restrict", n, g, o).ok;
+    if (wrong !== (g >= 1 && g <= 6 && n > g)) bad.push(["restrict", n, g]);
+    cases++;
+  }
+  assert.deepStrictEqual(bad, []);
+  assert.strictEqual(cases, 15 * 33);
 });
 test("ch9 GEMV unroll-and-jam U = 1..4 with x[j] shared: II = U + 1, cycles per MAC 2, 1.5, 4/3, 1.25; MaxLive issue/LEQ/EQ 7/5/3, 10/7/5, 11/8/6, 13/10/7", function () {
   var got = [];
@@ -592,6 +613,73 @@ test("ch9 exercises: distance (3,-2) is legal for U = 2, 3 and illegal for U = 4
 test("ch9 exercise: N1 = 5, N2 = 2, U = 2 runs (0,0) (1,0) (0,1) (1,1) (2,0) (3,0) (2,1) (3,1) (4,0) (4,1); distance (1,-1) reverses (0,1)->(1,0) and (2,1)->(3,0) only", function () {
   assert.deepStrictEqual(C.jamOrder(5, 2, 2), [[0, 0], [1, 0], [0, 1], [1, 1], [2, 0], [3, 0], [2, 1], [3, 1], [4, 0], [4, 1]]);
   assert.deepStrictEqual(C.jamViolations(5, 2, 2, [[1, -1]]).map(function (v) { return [v.from, v.to]; }), [[[0, 1], [1, 0]], [[2, 1], [3, 0]]]);
+});
+test("ch9 definition 9.8, i < d: a store earlier in the same iteration counts. Counterexample S1: q[0] = 100 + i; v: t = q[i]; w: q[i+1] = t + 1 (d = 1, N = 3)", function () {
+  var ops = [{ id: "S1", kind: "store", addr: function () { return 0; }, val: function (r, i) { return 100 + i; } },
+             { id: "v", kind: "load", addr: function (i) { return i; } },
+             { id: "w", kind: "store", addr: function (i) { return i + 1; }, val: function (r) { return r("v") + 1; } }];
+  var run = C.scalarReplaceRun(ops, 3, [5, 6, 7, 8, 9], "v", "w", 1);
+  assert.deepStrictEqual([run.original, run.replaced], [[102, 101, 102, 103, 9], [102, 6, 7, 8, 9]]);
+  // S1 of iteration 0 writes q[0] before v_0 reads it; the condition of definition 9.8 must reject the replacement.
+  assert.deepStrictEqual(C.scalarReplaceCheck(ops, 3, "v", "w", 1), { ok: false, why: "store between", iter: 0, store: ["S1", 0] });
+  // without S1 the same replacement is allowed and keeps the result
+  var ops2 = ops.slice(1);
+  assert.ok(C.scalarReplaceCheck(ops2, 3, "v", "w", 1).ok);
+  assert.ok(C.scalarReplaceRun(ops2, 3, [5, 6, 7, 8, 9], "v", "w", 1).same);
+});
+test("ch9 property 9.7 (a) on random bodies: whenever the conditions of definition 9.8 hold, the loop with v removed leaves the same memory", function () {
+  var seed = 777;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+  var accepted = 0, rejectedDiffer = 0, broken = [];
+  for (var t = 0; t < 6000; t++) {
+    var n = rnd(7), len = 2 + rnd(4), ops = [], loads = [];
+    for (var k = 0; k < len; k++) {
+      var a = rnd(2), b = rnd(4), kind = ["load", "store", "calc"][rnd(3)], prev = ops.map(function (o) { return o.id; });
+      if (kind === "calc" && !prev.length) kind = "load";
+      var src = prev.length ? prev[rnd(prev.length)] : null, c = 1 + rnd(5);
+      var op = { id: "o" + k, kind: kind };
+      if (kind !== "calc") op.addr = (function (a, b) { return function (i) { return a * i + b; }; })(a, b);
+      if (kind !== "load") op.val = (function (src, c, k) { return function (r, i) { return src ? Math.imul(r(src), c) + i : 100 * k + i; }; })(src, c, k);
+      ops.push(op);
+      if (kind === "load") loads.push(op.id);
+    }
+    if (!loads.length) continue;
+    var v = loads[rnd(loads.length)], others = ops.filter(function (o) { return o.kind !== "calc" && o.id !== v; });
+    if (!others.length) continue;
+    var w = others[rnd(others.length)].id, d = rnd(3), mem0 = [];
+    for (var q = 0; q < 2 * n + 12; q++) mem0.push(rnd(1000));
+    var chk = C.scalarReplaceCheck(ops, n, v, w, d);
+    if (chk.why === "shape") continue;   // d = 0 needs w before v in the body
+    var run = C.scalarReplaceRun(ops, n, mem0, v, w, d);
+    if (chk.ok) { accepted++; if (!run.same) broken.push(t); }
+    else if (!run.same) rejectedDiffer++;
+  }
+  assert.deepStrictEqual(broken, []);
+  assert.ok(accepted >= 300 && rejectedDiffer >= 300, "non-vacuous: " + accepted + " accepted, " + rejectedDiffer + " rejected with a different result");
+});
+test("ch9 example 9.5 values: y[i+2] = 3*y[i] with the load of y[i] replaced by the product of iteration i - 2 (d = 2) keeps the array for N = 0..12 on random data", function () {
+  var seed = 4242;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+  var ops = [{ id: "Ld", kind: "load", addr: function (i) { return i; } },
+             { id: "M", kind: "calc", val: function (r) { return Math.imul(r("Ld"), 3); } },
+             { id: "St", kind: "store", addr: function (i) { return i + 2; }, val: function (r) { return r("M"); } }];
+  for (var t = 0; t < 400; t++) {
+    var n = t % 13, mem0 = [];
+    for (var q = 0; q < n + 2; q++) mem0.push(rnd(1 << 30));
+    assert.ok(C.scalarReplaceCheck(ops, n, "Ld", "St", 2).ok);
+    assert.ok(C.scalarReplaceRun(ops, n, mem0, "Ld", "St", 2).same, "N = " + n);
+  }
+});
+test("ch9 property 9.8 (a): back-substitution of acc = acc * a keeps every acc_i with 32-bit wrap-around multiplication (U = 1..4, N = 0..13); with doubles the values can differ", function () {
+  var seed = 31337;
+  function rnd(n) { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; }
+  var differ = 0;
+  for (var t = 0; t < 2000; t++) {
+    var U = 1 + rnd(4), n = rnd(14);
+    assert.ok(C.backSubstValues(n, U, rnd(1 << 30) | 1, rnd(1 << 30) | 1, Math.imul).same, "int32 U = " + U + ", N = " + n);
+    if (!C.backSubstValues(6, 3, 1 + rnd(1000) / 997, 1 + rnd(1000) / 991, function (x, y) { return x * y; }).same) differ++;
+  }
+  assert.ok(differ > 0, "double multiplication is not associative on some inputs");
 });
 test("ch9 GCD test: x[2i+3] and x[2i] never meet (gcd 2 does not divide -3); x[2i] and x[2i+4] may", function () {
   assert.deepStrictEqual([C.gcdTest(2, 3, 2, 0), C.gcdTest(2, 0, 2, 4)], [false, true]);

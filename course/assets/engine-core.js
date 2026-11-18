@@ -1373,7 +1373,8 @@
    * Loop bodies for the chapter on loop transformations and memory dependences, a brute-force check of
    * unroll-and-jam legality on a 2-deep nest, and a timed executor for the pointer AXPY of example 4.5
    * (dst = src + k) that runs a modulo schedule cycle by cycle, with an optional ALAT-style check of
-   * data-speculative loads and the recovery of section 9.4.
+   * data-speculative loads and the recovery of section 9.3, plus value checks for scalar replacement (definition 9.8)
+ * and back-substitution (definition 9.9).
    *
    * loopMachine: the chapter 8 machine (example machine + BR slot, issue width 5) plus `chk`, the check of a
    * data-speculative load, on the BR slot with latency 1. A store writes memory one cycle after issue; a
@@ -1428,8 +1429,8 @@
     return { ops: [{ id: "Ld", opcode: "load", array: "y" }, { id: "M", opcode: "mul" }, { id: "St", opcode: "store", array: "y" }],
              edges: [edge("Ld", "M", 2), edge("M", "St", 3), { src: "St", dst: "Ld", latency: 1, distance: 2, reason: "memory" }] };
   }
-  /* Back-substitution of the multiply recurrence p = p*a (table 6.1's recurrence R -> R <3,1>):
-   * p_i = p_{i-U} * a^U gives R -> R <3, U>. */
+  /* Back-substitution of the multiply recurrence acc = acc*a (table 6.1's recurrence R -> R <3,1>):
+   * acc_i = acc_{i-U} * a^(U) gives R -> R <3, U>. */
   function backSubstLoop(U) {
     if (!isInt(U) || U < 1) fail("back-substitution depth must be a positive integer");
     return { ops: [{ id: "R", opcode: "mul" }], edges: [edge("R", "R", 3, U)] };
@@ -1475,6 +1476,71 @@
   function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = a % b; a = b; b = t; } return a; }
   function gcdTest(a, b, c, d) { var g = gcd(a, c); return g === 0 ? d === b : (d - b) % g === 0; }
 
+  /* Value checks for definitions 9.8 and 9.9. A depth-1 loop body over one memory is a list of ops:
+   *   {id, kind: "load", addr: f(i)}                 reads mem[addr(i)]
+   *   {id, kind: "store", addr: f(i), val: f(r, i)}  writes val(r, i) to mem[addr(i)]; its value is the value written
+   *   {id, kind: "calc", val: f(r, i)}               a register value
+   * r(id) is the value op id produced earlier in the same iteration, r(id, k) the value of iteration i - k (k >= 1).
+   * Every value has its own name per iteration (definition 9.1). Addresses depend on i only, so the accesses of the
+   * instance sequence are known before the run. */
+  function bodyRun(ops, n, mem0, repl) {
+    var mem = mem0.slice(), vals = {}, pre = [];
+    ops.forEach(function (op) { vals[op.id] = []; });
+    if (repl) for (var p = 0; p < Math.min(repl.d, n); p++) pre.push(mem[byId(ops, repl.v).addr(p)]);   // loads before the loop
+    function value(id, j) {
+      if (j < 0) fail("value of " + id + " read before iteration 0");
+      if (repl && id === repl.v) return j < repl.d ? pre[j] : value(repl.w, j - repl.d);
+      if (!(j in vals[id])) fail("value of " + id + j + " read before it is produced");
+      return vals[id][j];
+    }
+    for (var i = 0; i < n; i++) {
+      var r = function (id, k) { return value(id, i - (k || 0)); };
+      ops.forEach(function (op) {
+        if (repl && op.id === repl.v) return;
+        if (op.kind === "load") vals[op.id][i] = mem[op.addr(i)];
+        else if (op.kind === "store") { var x = op.val(r, i); mem[op.addr(i)] = x; vals[op.id][i] = x; }
+        else vals[op.id][i] = op.val(r, i);
+      });
+    }
+    return mem;
+  }
+  function byId(ops, id) { for (var k = 0; k < ops.length; k++) if (ops[k].id === id) return ops[k]; fail("no op " + id); }
+  /* The conditions of definition 9.8 on the instance sequence of n iterations: v is a load, w a load or a store,
+   * d >= 0 (w before v in the body when d = 0); for i >= d, v_i reads the address w_{i-d} accessed and no store
+   * between them in the instance sequence writes it; for i < d, no store before v_i in the instance sequence
+   * (of any iteration, the same one included) writes the address v_i reads. */
+  function scalarReplaceCheck(ops, n, v, w, d) {
+    var V = byId(ops, v), W = byId(ops, w), kv = ops.indexOf(V), kw = ops.indexOf(W);
+    if (V.kind !== "load" || W.kind === "calc" || v === w || !isInt(d) || d < 0 || (d === 0 && kw > kv)) return { ok: false, why: "shape" };
+    var seq = [];
+    for (var i = 0; i < n; i++) ops.forEach(function (op, k) { seq.push({ i: i, k: k, op: op }); });
+    function pos(i, k) { return i * ops.length + k; }
+    for (var i2 = 0; i2 < n; i2++) {
+      var a = V.addr(i2), from;
+      if (i2 >= d) {
+        if (W.addr(i2 - d) !== a) return { ok: false, why: "address", iter: i2 };
+        from = pos(i2 - d, kw) + 1;
+      } else from = 0;
+      for (var q = from; q < pos(i2, kv); q++)
+        if (seq[q].op.kind === "store" && seq[q].op.addr(seq[q].i) === a) return { ok: false, why: "store between", iter: i2, store: [seq[q].op.id, seq[q].i] };
+    }
+    return { ok: true };
+  }
+  function scalarReplaceRun(ops, n, mem0, v, w, d) {
+    var o = bodyRun(ops, n, mem0), t = bodyRun(ops, n, mem0, { v: v, w: w, d: d });
+    return { original: o, replaced: t, same: JSON.stringify(o) === JSON.stringify(t) };
+  }
+  /* Definition 9.9: acc_i = acc_{i-1} (+) a for i = 1..n, and the back-substitution of factor U, which computes
+   * a^(U) = ((a (+) a) (+) ...) (+) a (U copies, left to right) and acc_1..acc_min(U-1,n) before the loop, then
+   * acc_i = acc_{i-U} (+) a^(U) for i >= U. */
+  function backSubstValues(n, U, acc0, a, op) {
+    if (!isInt(U) || U < 1 || !isInt(n) || n < 0) fail("invalid back-substitution");
+    var orig = [acc0], sub = [acc0], aU = a;
+    for (var k = 1; k < U; k++) aU = op(aU, a);
+    for (var i = 1; i <= n; i++) { orig.push(op(orig[i - 1], a)); sub.push(i < U ? op(sub[i - 1], a) : op(sub[i - U], aU)); }
+    return { original: orig, substituted: sub, same: orig.every(function (x, t) { return Object.is(x, sub[t]); }) };
+  }
+
   /* Timed executor for the pointer AXPY dst[i] = 3*src[i] + 7 over one flat memory, dst = src + k.
    * mem[t] = t + 1 initially; src starts at `base` (default 16). o = {n, k, loop, starts, ii, start (first
    * cycle, default 0), first (first iteration, default 0), alat (bool)}. Ops L, M, A, S (and Ck when alat) of
@@ -1483,15 +1549,17 @@
    * removes the entries with its address; Ck passes iff its iteration's entry is present. At the first failed
    * check of iteration j (cycle tf) no later operation of iterations >= j issues; the run reports
    * {failed: {iter: j, cycle: tf}} so that the caller can resume the original loop from j at tf + 1.
-   * Returns {mem, cycles (last write landed + ... = max issue + extent), failed, errors}. */
-  function axpyMemory(n, k, base) {
+   * Every check also verifies (V1): the stores of all earlier iterations have written memory; a violation is an
+   * error. alatMax is the largest number of ALAT entries alive at the end of a cycle.
+   * Returns {mem, cycles (max issue + extent), failed, errors, alatMax}. */
+  function axpyMemory(n, k, base, fill) {   // fill(t): initial value of mem[t] (default t + 1)
     base = base == null ? 16 : base;
     var size = base + Math.abs(k) + n + 16, mem = [];
-    for (var t = 0; t < size; t++) mem.push(t + 1);
+    for (var t = 0; t < size; t++) mem.push(fill ? fill(t) : t + 1);
     return { mem: mem, src: base, dst: base + k };
   }
-  function axpyReference(n, k, base) {
-    var m = axpyMemory(n, k, base);
+  function axpyReference(n, k, base, fill) {
+    var m = axpyMemory(n, k, base, fill);
     for (var i = 0; i < n; i++) m.mem[m.dst + i] = 3 * m.mem[m.src + i] + 7;
     return m.mem;
   }
@@ -1499,7 +1567,7 @@
     var n = o.n, first = o.first || 0, start = o.start || 0, ii = o.ii, s = o.starts, loop = o.loop;
     var mem = memState.mem, src = memState.src, dst = memState.dst;
     var ops = loop.ops.slice().sort(function (p, q) { return s[p.id] - s[q.id]; });
-    var events = [], last = start, regs = {}, pendingMem = [], pendingReg = [], alat = {}, failed = null, errors = [], stored = [];
+    var events = [], last = start, regs = {}, pendingMem = [], pendingReg = [], alat = {}, failed = null, errors = [], stored = [], landed = {}, alatMax = 0;
     for (var i = first; i < n; i++) ops.forEach(function (op) { events.push({ t: start + s[op.id] + (i - first) * ii, op: op, i: i }); });
     events.sort(function (a, b) { return a.t - b.t; });
     var horizon = events.length ? events[events.length - 1].t + 8 : start;
@@ -1509,7 +1577,7 @@
       pendingReg = pendingReg.filter(function (w) { if (w.t === t) { regs[w.key] = w.val; return false; } return true; });
       pendingMem = pendingMem.filter(function (w) {
         if (w.t !== t) return true;
-        mem[w.addr] = w.val;
+        mem[w.addr] = w.val; landed[w.i] = true;
         for (var key in alat) if (has(alat, key) && alat[key] === w.addr) delete alat[key];
         return false;
       });
@@ -1522,8 +1590,9 @@
         if (op.id === "L") { pendingReg.push({ t: t + lat, key: "L@" + i2, val: mem[src + i2] }); if (o.alat) alat[i2] = src + i2; }
         else if (op.id === "M") pendingReg.push({ t: t + lat, key: "M@" + i2, val: 3 * rd("L") });
         else if (op.id === "A") pendingReg.push({ t: t + lat, key: "A@" + i2, val: rd("M") + 7 });
-        else if (op.id === "S") { pendingMem.push({ t: t + 1, addr: dst + i2, val: rd("A") }); stored.push(i2); }
+        else if (op.id === "S") { pendingMem.push({ t: t + 1, addr: dst + i2, val: rd("A"), i: i2 }); stored.push(i2); }
         else if (op.id === "Ck") {
+          for (var j0 = first; j0 < i2; j0++) if (!landed[j0]) errors.push(t + ": (V1) the check of iteration " + i2 + " runs before the store of iteration " + j0 + " has written");
           if (has(alat, i2)) delete alat[i2];
           else if (!failed) {
             failed = { iter: i2, cycle: t };
@@ -1531,9 +1600,10 @@
           }
         }
       }
+      if (o.alat) alatMax = Math.max(alatMax, Object.keys(alat).length);
     }
     if (pendingMem.length || pendingReg.length) errors.push("writes still pending after the horizon");
-    return { mem: mem, cycles: last, failed: failed, errors: errors };
+    return { mem: mem, cycles: last, failed: failed, errors: errors, alatMax: alatMax };
   }
   /* One way of running the pointer AXPY for n iterations with dst = src + k. way:
    *   "sequential"      the may-alias loop, modulo scheduled (II 7)
@@ -1542,10 +1612,11 @@
    *                     loop has no memory edge unless o.fastDistance gives it S -> L <1, fastDistance>
    *   "speculate"       the speculative loop (II 2) with checks; on a failed check of iteration j at cycle tf,
    *                     the safe loop runs iterations j..n-1 from cycle tf + 1
+   * o.fill(t) gives the initial memory (default mem[t] = t + 1).
    * Returns {mem, cycles, ok (same memory as the sequential reference), ...}. */
   function axpyWays(way, n, k, o) {
     o = o || {};
-    var M = loopMachine(), ref = axpyReference(n, k, o.base), st = axpyMemory(n, k, o.base);
+    var M = loopMachine(), ref = axpyReference(n, k, o.base, o.fill), st = axpyMemory(n, k, o.base, o.fill);
     function sched(loop) { var r = moduloSchedule(loop, M); return { loop: loop, starts: r.starts, ii: r.ii }; }
     var safe = sched(aliasAxpyLoop(1)), fast = sched(o.fastDistance ? aliasAxpyLoop(o.fastDistance) : axpyLoop()), spec2 = sched(specAxpyLoop());
     var out;
@@ -1564,7 +1635,7 @@
         var rr = axpyTimed(M, { n: n, loop: safe.loop, starts: safe.starts, ii: safe.ii, first: rs.failed.iter, start: rs.failed.cycle + 1 }, st);
         cyc = Math.max(rs.cycles, rr.cycles); errs = errs.concat(rr.errors);
       }
-      out = { mem: st.mem, cycles: cyc, ii: spec2.ii, failed: rs.failed, errors: errs };
+      out = { mem: st.mem, cycles: cyc, ii: spec2.ii, failed: rs.failed, errors: errs, alatMax: rs.alatMax };
     } else fail("unknown way " + way);
     out.ok = out.errors.length === 0 && JSON.stringify(out.mem) === JSON.stringify(ref);
     return out;
@@ -1581,8 +1652,8 @@
     "gemv4-noshare": { label: "GEMV, U = 4, x load 합치지 않음", make: function () { return { loop: gemvJamLoop(4, { share: false }), machine: tinyMachine() }; } },
     "shift": { label: "y[i] = y[i−2]·3", make: function () { return { loop: shiftLoop(), machine: tinyMachine() }; } },
     "shift-replaced": { label: "y[i] = y[i−2]·3, 중복 load 제거", make: function () { return { loop: shiftLoop({ replaced: true }), machine: tinyMachine() }; } },
-    "backsub2": { label: "p = p·a, back-substitution 2단", make: function () { return { loop: backSubstLoop(2), machine: tinyMachine() }; } },
-    "backsub3": { label: "p = p·a, back-substitution 3단", make: function () { return { loop: backSubstLoop(3), machine: tinyMachine() }; } }
+    "backsub2": { label: "acc = acc·a, back-substitution 배수 2", make: function () { return { loop: backSubstLoop(2), machine: tinyMachine() }; } },
+    "backsub3": { label: "acc = acc·a, back-substitution 배수 3", make: function () { return { loop: backSubstLoop(3), machine: tinyMachine() }; } }
   };
   function loopKernel(name) {
     var k = LOOP_KERNELS[name];
@@ -1590,11 +1661,11 @@
     var made = k.make();
     return { name: name, label: k.label, toy: null, loop: made.loop, machine: made.machine };
   }
-  /* The versioning guard before the loop: d = dst - src; e = d - 1; p = (e <u m - 1); br p -> safe loop.
+  /* The versioning guard before the loop: g = dst - src; t = g - 1; p = (t <u m - 1); br p -> safe loop.
    * Three ADD-slot operations in a chain and a branch; the first loop bundle issues the cycle after the branch. */
   function versionGuardCycles(machine) {
-    var ops = [{ id: "d", opcode: "add", args: [] }, { id: "e", opcode: "add", args: ["d"] },
-               { id: "p", opcode: "cmp", args: ["e"] }, { id: "b", opcode: "br", args: ["p"] }];
+    var ops = [{ id: "g", opcode: "add", args: [] }, { id: "t", opcode: "add", args: ["g"] },
+               { id: "p", opcode: "cmp", args: ["t"] }, { id: "b", opcode: "br", args: ["p"] }];
     var prog = { ops: ops.map(function (op) { return { id: op.id, opcode: op.opcode, args: op.args, array: null, index: null }; }), memory: {} };
     var e = dependencies(prog, machine), s = listSchedule(prog.ops, e, machine);
     return makespan(prog.ops, machine, s);
@@ -1697,6 +1768,7 @@
     // loops (ch. 9)
     loopMachine: loopMachine, aliasAxpyLoop: aliasAxpyLoop, specAxpyLoop: specAxpyLoop, gemvJamLoop: gemvJamLoop,
     shiftLoop: shiftLoop, backSubstLoop: backSubstLoop, jamOrder: jamOrder, jamViolations: jamViolations,
+    scalarReplaceCheck: scalarReplaceCheck, scalarReplaceRun: scalarReplaceRun, backSubstValues: backSubstValues,
     runNest: runNest, gcdTest: gcdTest, axpyReference: axpyReference, axpyTimed: axpyTimed, axpyMemory: axpyMemory,
     axpyWays: axpyWays, versionGuardCycles: versionGuardCycles,
     LOOP_KERNELS: Object.keys(LOOP_KERNELS), loopKernelLabels: Object.keys(LOOP_KERNELS).map(function (k) { return [k, LOOP_KERNELS[k].label]; }),
