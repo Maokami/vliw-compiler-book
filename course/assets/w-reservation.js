@@ -64,8 +64,8 @@
       out.replaceChildren(table);
     }
 
-    mul.addEventListener("change", render);
-    add.addEventListener("change", render);
+    mul.addEventListener("input", render);
+    add.addEventListener("input", render);
     render();
   }
 

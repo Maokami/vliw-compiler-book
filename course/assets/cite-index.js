@@ -85,11 +85,6 @@
   ],
   [
    "ch06-modulo.html",
-   "swp",
-   "6장 · 6.1software pipelining"
-  ],
-  [
-   "ch06-modulo.html",
    "definition",
    "6장 · 6.2modulo 스케줄과 그 합법성"
   ],
@@ -218,17 +213,12 @@
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ],
   [
    "ch03-contract.html",
    "notes",
    "3장 · 장 노트"
-  ],
-  [
-   "ch07-registers.html",
-   "lifetime",
-   "7장 · 7.1값의 수명과 세 가지 계약"
   ],
   [
    "ch07-registers.html",
@@ -533,7 +523,7 @@
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ],
   [
    "ch03-contract.html",
@@ -691,7 +681,7 @@
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ],
   [
    "ch03-contract.html",
@@ -999,7 +989,7 @@
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ],
   [
    "ch03-contract.html",
@@ -1011,14 +1001,14 @@
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ]
  ],
  "merten2001": [
   [
    "ch03-contract.html",
    "eq-leq",
-   "3장 · 3.4레지스터는 언제 쓰이는가: EQ 모델과 LEQ 모델"
+   "3장 · 3.4결과 기록 시각과 레지스터 재사용: EQ·LEQ"
   ]
  ],
  "ti-sprui04": [
@@ -1383,87 +1373,6 @@
    "11장 · 장 노트"
   ]
  ],
- "rau1981": [
-  [
-   "ch06-modulo.html",
-   "swp",
-   "6장 · 6.1software pipelining"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ]
- ],
- "ruttenberg1996": [
-  [
-   "ch06-modulo.html",
-   "swp",
-   "6장 · 6.1software pipelining"
-  ],
-  [
-   "ch06-modulo.html",
-   "implementations",
-   "6장 · 6.8실제 구현: pipeliner를 읽는 법"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ],
-  [
-   "ch10-trust.html",
-   "implementations",
-   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
-  ],
-  [
-   "ch10-trust.html",
-   "notes",
-   "10장 · 장 노트"
-  ]
- ],
- "lam1988": [
-  [
-   "ch06-modulo.html",
-   "swp",
-   "6장 · 6.1software pipelining"
-  ],
-  [
-   "ch06-modulo.html",
-   "codegen",
-   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
-  ],
-  [
-   "ch06-modulo.html",
-   "notes",
-   "6장 · 장 노트"
-  ],
-  [
-   "ch07-registers.html",
-   "modulo",
-   "7장 · 7.4Modulo 스케줄의 레지스터"
-  ],
-  [
-   "ch07-registers.html",
-   "notes",
-   "7장 · 장 노트"
-  ],
-  [
-   "ch08-tiles.html",
-   "registers-view",
-   "8장 · 8.7한 단계 위의 레지스터"
-  ],
-  [
-   "ch08-tiles.html",
-   "notes",
-   "8장 · 장 노트"
-  ],
-  [
-   "ch11-sota.html",
-   "plan",
-   "11장 · 11.5두 주 읽기 계획"
-  ]
- ],
  "rau1994": [
   [
    "ch06-modulo.html",
@@ -1540,6 +1449,43 @@
    "7장 · 장 노트"
   ]
  ],
+ "lam1988": [
+  [
+   "ch06-modulo.html",
+   "codegen",
+   "6장 · 6.6코드 생성: prologue, kernel, epilogue"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ],
+  [
+   "ch07-registers.html",
+   "modulo",
+   "7장 · 7.4Modulo 스케줄의 레지스터"
+  ],
+  [
+   "ch07-registers.html",
+   "notes",
+   "7장 · 장 노트"
+  ],
+  [
+   "ch08-tiles.html",
+   "registers-view",
+   "8장 · 8.7한 단계 위의 레지스터"
+  ],
+  [
+   "ch08-tiles.html",
+   "notes",
+   "8장 · 장 노트"
+  ],
+  [
+   "ch11-sota.html",
+   "plan",
+   "11장 · 11.5두 주 읽기 계획"
+  ]
+ ],
  "rau1992tr": [
   [
    "ch06-modulo.html",
@@ -1613,6 +1559,35 @@
    "ch06-modulo.html",
    "recurrences",
    "6장 · 6.7하한을 낮추는 변환"
+  ]
+ ],
+ "ruttenberg1996": [
+  [
+   "ch06-modulo.html",
+   "implementations",
+   "6장 · 6.8실제 구현: pipeliner를 읽는 법"
+  ],
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
+  ],
+  [
+   "ch10-trust.html",
+   "implementations",
+   "10장 · 10.7실제 구현: 검증된 스케줄러와 최적 스케줄러"
+  ],
+  [
+   "ch10-trust.html",
+   "notes",
+   "10장 · 장 노트"
+  ]
+ ],
+ "rau1981": [
+  [
+   "ch06-modulo.html",
+   "notes",
+   "6장 · 장 노트"
   ]
  ],
  "rau1992": [

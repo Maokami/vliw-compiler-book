@@ -257,7 +257,7 @@
       <p>반복 k의 시각은 첫 반복의 시각에 2k를 더한 값이다. 이 규칙을 일반화한 것이 modulo 스케줄이다.</p>
       <div class="def"><span class="head">정의 6.2 (modulo 스케줄, 시작 간격, stage)</span>
         <p>루프 본체의 연산 집합 V에 대한 modulo 스케줄은 함수 s : V → ℕ₀와 양의 정수 II의 쌍이며, 반복 k(k = 0, 1, …, N − 1)의 연산 v를 cycle σ(v, k) = s(v) + k·II에 발행한다. II를 시작 간격(initiation interval)이라 한다.</p>
-        <p>발행 시각 s(v)를 II로 나눌 때의 몫 ⌊s(v)/II⌋를 v의 <strong>소프트웨어 stage</strong>, 나머지 s(v) mod II를 <strong>나머지(residue)</strong>이라 한다. stage 수 SC는 가장 큰 stage에 1을 더한 값이다. ℕ₀는 0 이상의 정수 집합이다.</p>
+        <p>발행 시각 s(v)를 II로 나눌 때의 몫 ⌊s(v)/II⌋를 v의 <strong>소프트웨어 stage</strong>, s(v) mod II를 <strong>나머지(residue)</strong>라 한다. stage 수 SC는 가장 큰 stage에 1을 더한 값이다. ℕ₀는 0 이상의 정수 집합이다.</p>
       </div>
       <p>위 표에서 II = 2이므로 cycle을 [0, 2), [2, 4), [4, 6), [6, 8)로 나누어 차례로 stage 0, 1, 2, 3이라 한다. L은 stage 0의 첫 cycle, M은 stage 1의 첫 cycle, A와 S는 각각 stage 2와 3의 둘째 cycle에 놓인다. 곧 네 연산의 stage는 0, 1, 2, 3이고, residue는 0, 0, 1, 1이다. 여기서 stage는 하드웨어 파이프라인의 단계가 아니라 시간표를 나눈 구간이다. stage는 <em>몇 번째 구간인가</em>를, residue는 <em>구간 안의 몇 번째 cycle인가</em>를 나타낸다.</p>
       <p>반복이 II cycle마다 시작되므로 정상 상태의 처리량은 1/II 반복/cycle이다. 그림 6.1처럼 II = 1이면 stage는 L 0, M 2, A 5, S 6이고 SC = 7이다. 연산이 없는 stage 1, 3, 4도 결과를 기다리는 시간으로 남는다.</p>
@@ -354,7 +354,7 @@
 <pre><code>입력: 본체 G = (V, E), edge 지연 ℓ, 반복 거리 d, 기계 모델, 예산 비율 BR
 II ← max(1, MII)
 loop:
-    h_II(v) ← v에서 시작하는 경로 길이(정의 4.7)의 최댓값, edge 지연은 ℓ(u, v) − d(u, v)·II   ▷ 우선순위
+    h_II(v) ← v에서 시작하는 단순 경로 길이의 최댓값(끝 연산의 extent 포함), edge 지연은 ℓ(u, v) − d(u, v)·II   ▷ 우선순위
     s ← 빈 스케줄;  MRT ← 0;  budget ← BR · |V|
     while 배치되지 않은 연산이 있고 budget > 0:
         v ← 배치되지 않은 연산 가운데 h_II가 가장 큰 것
@@ -372,7 +372,7 @@ loop:
     if 모두 배치되었으면 return (s, II)
     II ← II + 1</code></pre>
       </div>
-      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다. 이 높이는 II ≥ RecMII일 때 양의 순환이 없어 잘 정의된다. 둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 residue를 더 늦게 다시 시도하는 것일 뿐이기 때문이다. 셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 지난번보다 뒤에 다시 놓는 규칙은 같은 자리에서 같은 충돌을 반복하는 것을 피한다. 그래도 축출이 끝난다는 보장은 없으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
+      <p>세 가지가 5장의 list scheduling과 다르다. 첫째, 우선순위인 높이를 edge 길이 ℓ − d·II로 계산한다. II가 바뀌면 높이도 바뀐다. 여기서 단순 경로는 같은 정점을 두 번 지나지 않는 경로다. II ≥ RecMII이고 거리 0인 양의 순환이 없으면 모든 순환의 가중치가 0 이하이므로, 순환을 되풀이해도 높이가 커지지 않는다. 따라서 경로의 최댓값을 단순 경로에서 구할 수 있다. 가중치 0인 순환은 남을 수 있으므로 DAG를 전제로 한 알고리즘 4.1을 그대로 적용하지 않는다. 초기 높이를 각 연산의 extent로 두고 h(u) ← max(h(u), ℓ(u, v) − d(u, v)·II + h(v))를 모든 edge에 대해 |V| − 1회 완화해 계산할 수 있다. 둘째, 후보 cycle을 Estart부터 II개만 본다. 그보다 뒤의 cycle은 같은 residue를 더 늦게 다시 시도하는 것일 뿐이기 때문이다. 셋째, 놓을 곳이 없으면 한 자리를 골라 강제로 놓고, 그 자리와 충돌하는 연산을 빼낸다(축출). 지난번보다 뒤에 다시 놓는 규칙은 같은 자리에서 같은 충돌을 반복하는 것을 피한다. 그래도 축출이 끝난다는 보장은 없으므로 배치 횟수에 예산 BR·|V|를 두고, 예산이 바닥나면 II를 올린다<cite data-ref="rau1994" data-loc="§3, 그림 4–5 (MICRO-27 판)"></cite>.</p>
       <div class="example"><span class="head">예제 6.6 (예제 6.5를 IMS로)</span>
         <p>II = 3, 높이 순서 M, X, A. (1) M: Estart 0, 0에 놓는다. (2) X: Estart 0, 0에 놓는다(ADD residue 0). (3) A: Estart = 0 + 3 = 3, 후보 3, 4, 5. 3은 residue 0이라 X와 충돌하고, 4(residue 1)가 비어 있어 A = 4. 그런데 다음 반복의 M은 4 + 0 − 3 = 1 이후여야 하는데 M = 0이므로 (D<sub>II</sub>)가 깨진다. M을 축출한다. (4) M: 배치된 선행 A에서 Estart = 4 + 0 − 3 = 1, 1에 놓는다(MUL residue 1). A는 1 + 3 = 4 이후여야 하고 A = 4이므로 성립한다. 네 번의 배치로 s = {X: 0, M: 1, A: 4}, II = 3을 얻는다.</p>
       </div>
@@ -491,24 +491,27 @@ loop:
       <p>이 장의 세 단계, 곧 하한을 계산하고 (s, II)를 찾고 코드로 펼치는 일은 실제 구현에서도 나뉘어 있다. 아래 구현은 모두 고정 commit으로 읽었다<cite data-ref="llvm-snapshot"></cite><cite data-ref="gcc-snapshot"></cite><cite data-ref="llvm-aie-snapshot"></cite>. 줄 번호는 <a href="#source-lines">장 노트의 소스 위치 표</a>에 모았다.</p>
       <h3 id="impl-llvm"><span class="sec">6.8.1</span>LLVM MachinePipeliner</h3>
       <p>LLVM의 MachinePipeliner는 레지스터 할당 전 SSA 형태에서 SMS로 배치하고, 별도 코드 생성기가 prologue·kernel·epilogue를 만든다. stage 수 제한과 자원 모델의 선택은 타깃 설정에 달려 있다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 첫째, <code>calculateRecMII</code>의 주석은 순환마다 delay − II·distance ≤ 0을 만족하는 가장 작은 II를 구한다고 적지만, 코드는 거리를 1로 고정한다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · calculateRecMII L2072"></cite>. 둘째, 한 II 안에서 축출이 없다. 막히면 다음 II로 간다. 셋째, stage 상한 <code>-pipeliner-max-stages</code>의 기본값 3은 0부터 센 마지막 stage 번호의 상한이다(<code>getMaxStageCount</code> = (LastCycle − FirstCycle)/II). 예제 루프는 S가 L보다 6 cycle 뒤이므로 II = 1이면 6이라 실패하고 II = 2이면 3이라 통과한다. 이 장의 stage 상한(표 6.2의 창)은 stage의 개수이므로 같은 조건이 stage 상한 4다. 두 셈이 1만큼 어긋난다. 넷째, <code>useDFAforSMS()</code>가 true인 target은 itinerary에서 만든 DFA를 쓰며, 이 경우 itinerary가 없으면 루프를 pipelining하지 않는다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · runOnMachineFunction L440–446; ResourceManager L4027"></cite>. <code>useDFAforSMS()</code>를 false로 둔 target은 SchedModel 기반 자원 관리자를 쓴다.</p>
       <details class="impl"><summary>명세·소스와 탐색 정책의 세부</summary>
       <p><strong>무엇을 구현하나.</strong> <code>MachinePipeliner.cpp</code>의 머리 주석은 이 pass가 SMS의 구현이며, register allocation 직전 SSA 상태에서 돌고, 성공하면 prolog 블록, pipelined kernel, epilog 블록을 만들며, 주어진 MII에서 실패하면 1을 늘려 다시 시도하고, MII 계산과 배치 가능 여부에 <code>DFAPacketizer</code>를 쓴다고 적는다(<a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachinePipeliner.cpp#L9-L28">L9–28</a>)<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · 머리 주석"></cite>.</p>
       <p><strong>어디를 읽나.</strong> 흐름은 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachinePipeliner.cpp#L899"><code>SwingSchedulerDAG::schedule</code></a>에 있다. 의존 그래프를 만들고 순환을 찾은 뒤 <code>calculateResMII</code>와 <code>calculateRecMII</code>로 하한을 구하고, <code>computeNodeOrder</code>로 순서를 정하고, <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachinePipeliner.cpp#L2906"><code>schedulePipeline</code></a>이 II를 MII부터 올리며 배치한다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · SwingSchedulerDAG::schedule, schedulePipeline"></cite>. 배치 규칙은 6.5절의 SMS 규칙과 같다. 선행만 있으면 Early_start부터 II개를 앞으로, 후행만 있으면 Late_start부터 뒤로 훑는다. 펼치기는 별도 파일이다. <code>ModuloSchedule.h</code>는 스케줄을 "명령마다 Cycle과 Stage"로 정의하고, <code>ModuloScheduleExpander</code>, <code>PeelingModuloScheduleExpander</code>, 그리고 레지스터 수명이 겹치지 않을 만큼 kernel을 펼치는 <code>ModuloScheduleExpanderMVE</code>를 둔다<cite data-ref="llvm-snapshot" data-loc="ModuloSchedule.h · 머리 주석, L162·L297·L393–395"></cite>. 반복 수가 적은 경우는 target hook <code>createTripCountGreaterCondition</code>으로 prolog에서 epilog로 건너뛰는 분기를 만들어 처리한다<cite data-ref="llvm-snapshot" data-loc="TargetInstrInfo.h L862–875; ModuloSchedule.cpp · ModuloScheduleExpander::addBranches"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> 첫째, <code>calculateRecMII</code>의 주석은 순환마다 delay − II·distance ≤ 0을 만족하는 가장 작은 II를 구한다고 적지만, 코드는 거리를 1로 고정한다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · calculateRecMII L2072"></cite>. 둘째, 한 II 안에서 축출이 없다. 막히면 다음 II로 간다. 셋째, stage 상한 <code>-pipeliner-max-stages</code>의 기본값 3은 0부터 센 마지막 stage 번호의 상한이다(<code>getMaxStageCount</code> = (LastCycle − FirstCycle)/II). 예제 루프는 S가 L보다 6 cycle 뒤이므로 II = 1이면 6이라 실패하고 II = 2이면 3이라 통과한다. 이 장의 stage 상한(표 6.2의 창)은 stage의 개수이므로 같은 조건이 stage 상한 4다. 두 셈이 1만큼 어긋난다. 넷째, <code>useDFAforSMS()</code>가 true인 target은 itinerary에서 만든 DFA를 쓰며, 이 경우 itinerary가 없으면 루프를 pipelining하지 않는다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp · runOnMachineFunction L440–446; ResourceManager L4027"></cite>. <code>useDFAforSMS()</code>를 false로 둔 target은 SchedModel 기반 자원 관리자를 쓴다.</p>
+
             </details>
       <h3 id="impl-gcc"><span class="sec">6.8.2</span>GCC의 SMS</h3>
       <p>GCC도 SMS 계열이며, 배치와 prologue·epilogue 생성을 나눈다. 자원 하한의 근사 방식과 반복 수의 조건이 이 장의 모델과 다르다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 자원 하한 <code>res_MII</code>는 target hook이 없으면 명령 수를 issue rate로 나눈 값이다. 정리 6.1처럼 자원마다 세지 않는다. <code>get_sched_window</code>의 주석은 창이 비는 특별한 경우에 선행이나 후행을 빼내는 제한된 되돌림을 한다고 적는다. 반복 수는 엄격히 본다. stage 수가 2 미만이거나, 반복 수가 알려져 있고 stage 수 이하이면 pipelining을 포기하고, 반복 수를 모르면 "count &gt; stage_count" 검사로 루프를 두 판으로 나눈다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · sms_schedule L1660–1666, L1739"></cite>.</p>
       <details class="impl"><summary>명세·소스와 탐색 정책의 세부</summary>
       <p><strong>무엇을 구현하나.</strong> <code>modulo-sched.cc</code>의 머리 주석은 Llosa 외의 두 논문을 들고, 각 명령을 "모든 선행 뒤 <em>또는</em> 모든 후행 뒤"에 오도록 정렬하며, 실패하면 "II++ 하고 다시" 시도하고, II보다 긴 수명에는 레지스터 복사로 MVE를 한다고 적는다. 대상은 반복 수를 쉽게 조정할 수 있는 do-loop다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · 머리 주석 L50–96"></cite>.</p>
       <p><strong>어디를 읽나.</strong> <code>sms_order_nodes</code>가 순서를 정하며 recMII를 돌려주고, <code>sms_schedule_by_order</code>와 <code>get_sched_window</code>가 배치한다. 배치 창의 규칙은 <code>get_sched_window</code> 앞의 주석에 6.5절의 네 경우로 적혀 있다. 펼치기는 <code>generate_prolog_epilog</code>와 <code>schedule_reg_moves</code>다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · sms_order_nodes, get_sched_window, schedule_reg_moves"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> 자원 하한 <code>res_MII</code>는 target hook이 없으면 명령 수를 issue rate로 나눈 값이다. 정리 6.1처럼 자원마다 세지 않는다. <code>get_sched_window</code>의 주석은 창이 비는 특별한 경우에 선행이나 후행을 빼내는 제한된 되돌림을 한다고 적는다. 반복 수는 엄격히 본다. stage 수가 2 미만이거나, 반복 수가 알려져 있고 stage 수 이하이면 pipelining을 포기하고, 반복 수를 모르면 "count &gt; stage_count" 검사로 루프를 두 판으로 나눈다<cite data-ref="gcc-snapshot" data-loc="gcc/modulo-sched.cc · sms_schedule L1660–1666, L1739"></cite>.</p>
+
             </details>
       <h3 id="impl-aie"><span class="sec">6.8.3</span>AMD Peano의 post-RA pipeliner와 solver</h3>
       <p>Peano는 레지스터 할당 뒤에 여러 탐색 규칙을 시도한다. 휴리스틱(heuristic)은 최적을 보장하지 않는 탐색 규칙이고, solver는 제약식을 푸는 도구다. 사용자가 지정한 II에서만 Z3 solver를 추가로 시도하며, 얻은 배치는 생략된 자원 제약까지 별도로 검사한다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> <code>applySolver</code>의 주석은 solver 모델이 자원 hazard를 모델하지 않는다고 밝힌다. 자원 사용이 명령 cycle에서 offset만큼 떨어져 있어 modulo 제약이 어색해지기 때문이다. 그래서 solver가 답을 내면 cycle만 꺼내 <code>CheckFixedSchedule</code> 전략으로 모든 제약을 다시 확인한다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver"></cite>. solver는 의존 제약과 slot·memory bank 충돌을 모델링하지만, itinerary의 offset별 자원 hazard는 생략한다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · SWPSolver::slots, latencies, conflicts; AIEPostPipeliner.cpp · applySolver"></cite>. 생략한 제약까지 포함한 합법성은 최종 검사로 확인한다. 같은 소스와 같은 pragma라도 Z3를 넣고 빌드했는지에 따라 결과 II가 달라질 수 있다. 반복 수는 zero-overhead loop가 0번 반복을 지원하지 않으므로 pipelining 뒤에도 1 이상이어야 한다(<code>hasSufficientMinTripCount</code>)<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · hasSufficientMinTripCount L2043–2050"></cite>.</p>
       <details class="impl"><summary>명세·소스와 탐색 정책의 세부</summary>
       <p><strong>무엇을 구현하나.</strong> <code>AIEPostPipeliner</code>는 register allocation 뒤에 도는 pipeliner다. <a href="https://github.com/Xilinx/llvm-aie/blob/152bedac13ea8bc47bc1e8e5d1d0734c89fe175f/llvm/lib/Target/AIE/AIEPostPipeliner.cpp#L1942"><code>PostPipeliner::schedule</code></a>은 크기 II의 modulo scoreboard를 만들고, II가 RecMII보다 작으면 바로 실패하고, 그렇지 않으면 <code>tryApproaches</code>를 부른다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · PostPipeliner::schedule"></cite>.</p>
       <p><strong>어디를 읽나.</strong> <code>tryApproaches</code>는 우선순위 조합의 표를 차례로 시도하는 heuristic들을 먼저 돌리고, 모두 실패했을 때 II가 TargetII와 같을 때만 solver를 부른다. 주석은 TargetII를 "이 II에 닿으려고 시간을 더 써도 된다는 사용자의 허락"이라 부르며, 값은 숨은 옵션 <code>-aie-postpipeliner-target-ii</code>나 루프 metadata에서 온다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · tryApproaches L1845–1858, L205–212"></cite>. solver 목록은 <code>LLVM_WITH_Z3</code>로 빌드했을 때만 Z3 solver를 담고, 아니면 비어 있다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · getSolvers"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> <code>applySolver</code>의 주석은 solver 모델이 자원 hazard를 모델하지 않는다고 밝힌다. 자원 사용이 명령 cycle에서 offset만큼 떨어져 있어 modulo 제약이 어색해지기 때문이다. 그래서 solver가 답을 내면 cycle만 꺼내 <code>CheckFixedSchedule</code> 전략으로 모든 제약을 다시 확인한다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver"></cite>. solver는 의존 제약과 slot·memory bank 충돌을 모델링하지만, itinerary의 offset별 자원 hazard는 생략한다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · SWPSolver::slots, latencies, conflicts; AIEPostPipeliner.cpp · applySolver"></cite>. 생략한 제약까지 포함한 합법성은 최종 검사로 확인한다. 같은 소스와 같은 pragma라도 Z3를 넣고 빌드했는지에 따라 결과 II가 달라질 수 있다. 반복 수는 zero-overhead loop가 0번 반복을 지원하지 않으므로 pipelining 뒤에도 1 이상이어야 한다(<code>hasSufficientMinTripCount</code>)<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · hasSufficientMinTripCount L2043–2050"></cite>.</p>
+
             </details>
       <h3 id="impl-showdown"><span class="sec">6.8.4</span>최적과 heuristic의 비교</h3>
       <p>최적 modulo 스케줄을 정수 계획으로 구해 production heuristic과 비교한 연구가 있다. Ruttenberg 외는 SGI MIPSpro 컴파일러의 pipeliner(가지치기를 많이 한 branch-and-bound 열거)와 스케줄과 레지스터 할당을 함께 정수 계획으로 푸는 방법을 SPEC92 부동소수점 프로그램에서 비교했다. 최적 방법이 heuristic보다 나은 II를 찾는 일은 매우 드물었고, 최적 방법으로 컴파일한 벤치마크가 뚜렷이 빠르지도 않았으며, 전체 기하평균은 heuristic 쪽이 8% 좋았다고 보고했다(저자 보고)<cite data-ref="ruttenberg1996" data-loc="1절, 4.5절"></cite>.</p>
@@ -521,6 +524,7 @@ loop:
         <li><span class="claim">오해: 탐색이 어떤 II에서 해를 찾지 못하면 그 II는 불가능하다.</span> 표 6.2의 창 제한 탐색은 창 [0, stage 상한·II − 1] 안만 본다. stage 상한이 4이면 II = 1의 창은 [0, 3]인데 A는 5 이후여야 하므로 들어가지 않고, II = 2의 창 [0, 7]에서 s = {L: 0, M: 2, A: 5, S: 6}을 찾는다. 이 II = 2는 창 때문이고, 창을 넓히면 II = 1이다. stage 상한이 rotating register 수나 loop buffer 크기처럼 기계의 실제 제약이라면 II = 2가 그 기계의 답이고, 탐색을 줄이려고 둔 한도라면 II = 1을 놓친 것이다. 창 안에 해가 없다는 결과(no_solution_in_window)나 예산 소진(budget_exhausted)은 탐색의 한도에 관한 말이지 기계에 관한 말이 아니다.</li>
       </ol>
 
+      <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apB-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="apC-regions.html">부록 B</a>에서 다룬다.</p>
       <h2 id="summary">요약</h2>
       <ul>
         <li>software pipelining은 연속한 반복을 겹쳐 실행하는 변환이고, modulo scheduling은 반복 하나의 스케줄 s와 시작 간격 II를 정해 반복 k의 v를 s(v) + k·II에 발행한다.</li>
@@ -629,7 +633,7 @@ loop:
           <li>성질 6.2는 <code>bfCheck_iff</code>다. |V|번 완화하는 검사가 "양의 순환이 없다"와 정확히 같음을 양방향으로 증명한다. 가정은 edge의 양 끝이 몸체의 연산이라는 것이다.</li>
           <li><code>recMII</code>는 순환을 나열하지 않고 이 검사로 계산한다. <code>recMII_spec</code>은 그 값이 본문의 정의, 곧 순환에 대한 ⌈L/D⌉의 최댓값과 같음을 보인다.</li>
           <li><code>mii_le</code>는 합법인 모든 modulo 스케줄에서 MII ≤ II임을 보인다. 예제 6.4에서 II = 2가 어떤 s로도 불가능하다는 것은 <code>ex64_no_II2</code>다.</li>
-          <li>표 6.1의 다섯 residue는 <code>Examples.lean</code>에 있다.</li>
+          <li>표 6.1의 다섯 행은 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
         <div class="aside"><span class="head">알고리즘 6.1</span>
@@ -658,7 +662,7 @@ loop:
           <li>prologue, kernel, epilogue를 이어 붙인 코드가 cycle t에 발행하는 연산은 <code>bundleAt</code>이고, <code>mem_bundleAt</code>는 그것이 정확히 modulo 스케줄의 연산임을 증명한다. 이 정리는 N ≥ SC − 1에서 성립한다. N = SC − 1이면 kernel이 0번 돈다.</li>
           <li><code>prologueOps_add_epilogueOps</code>는 prologue와 epilogue의 연산 수가 합쳐서 (SC − 1)·|V|임을 보인다. kernel 실행 횟수 <code>kernelCount</code>는 정수로 적어 음수를 표현한다.</li>
           <li>6.6.1절의 복사본 수는 <code>mveFactor</code>다. 6.6.2절의 kernel-only 코드는 <code>ctopRuns_eq</code>와 <code>mem_kernelOnlyAt</code>가 다룬다. kernel은 N + SC − 1번 실행되고 stage j는 j ≤ e &lt; j + N일 때 켜진다.</li>
-          <li>예제 6.8의 11, 13, 28과 표 6.3의 여섯 residue는 <code>Examples.lean</code>에 있다.</li>
+          <li>예제 6.8의 11, 13, 28과 표 6.3의 여섯 행은 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
         <div class="aside"><span class="head">하한을 낮추는 변환</span>
