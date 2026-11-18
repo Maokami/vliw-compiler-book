@@ -10,28 +10,28 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "badd74a0685bc46d30519e63fd9db7785cc2e9ca25ae2502a806b96d4ce087b7",
-    "summary": "인터록·stall·EQ/LEQ의 관계를 앞에서 설명하고 HPL-PD를 첫 등장에 소개했다. 소스·목적지 용어와 단일 대입의 의미를 명확히 하고, 인코딩·기계별 비교·참고 자료를 선택 읽기로 묶었다. 계약 점검표를 간결하게 다듬었다.",
+    "content_hash": "3fe0dac5013918c04a5cbd5d8a5bd377de89fbe8ad69b2af5bc8f9a2c6db7cd1",
+    "summary": "핵심 위젯 실습을 본문에 펼치고, 인터록·발행만 멈춤의 전제와 WAR 설명을 보완했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "d647efe545ba0912255602badbcd3fd89570496f89db50428acb6fe3ed2b5b97",
-    "summary": "의존을 읽기 전의 도입을 압축했다. DAG·위상 순서·SSA·가상/물리 레지스터 등의 용어를 첫 등장에 설명하고 명령어 선택의 상세·증명·소스 탐색 경로를 선택 읽기로 분리했다.",
+    "content_hash": "b8b0a6c891a02441eec75ebd42981162e10d3c88d0ba54dca19224990e2f48b2",
+    "summary": "의존 기본 정리의 네 가정을 명확히 하고 여러 cycle에 걸친 읽기가 기록 전에 끝나야 함을 밝혔다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "5976516421e88aa448828ac8fb121483449a21be1ddd8e32436ca1c0a468698c",
-    "summary": "작은 네 연산의 실행 예제를 앞당기고 배치와 발행, ready와 자원 검사, 준비 시각과 가장 이른 시각, 동점 규칙을 명확히 했다. 자원 자동기계의 상세 구성과 구현 세부를 선택 읽기로 분리했다.",
+    "content_hash": "0a82bd8ce62209c486e6ea875c2324ea4762ed03abcffd1f62878bf70af7d340",
+    "summary": "역방향 배치의 우선순위 비교를 명확히 하고 종단간 워크스루와 전역 스케줄링 부록을 연결했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "7cd98cf05977bfd218f08ebb159d4eda125bd0027f23981b65a23df18a6797ff",
-    "summary": "MRT의 행 표기를 residue로 통일하고 소프트웨어 stage와 II·SC·len을 구분했다. RecMII 계산, SMS 배치 규칙, ISA 제어와 구현 정책을 선택 읽기로 정리했다.",
+    "content_hash": "a35dee35b3dba53e2753dabb43c77dcadc49bcad4087d4ffdc7c4350f4eab2d7",
+    "summary": "표의 행과 residue 표기를 바로잡고, 가중치 0인 순환에서도 높이를 계산하는 방법을 설명했다. 구현과 교과서 모델의 차이를 본문에 펼쳤다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "d23784e1aad20ca3c446f0b32c5b847f9d5a3e19f20d274d85934373db8be766",
-    "summary": "레지스터 최대 압력을 필요한 레지스터 수의 하한으로 명확히 했다. 수명 계약의 반복 설명과 전체 cycle 표를 정리하고 간섭 그래프·spill·할당 관련 용어 및 pending write 참조를 보완했다.",
+    "content_hash": "13435e2c245cbc9e6e386eeb10ad19e1985d9194b8b4d35c17f1142772b96e9f",
+    "summary": "EQ 재사용의 drain 예제와 그림을 본문에 펼치고 증명은 선택 읽기로 유지했다. 종단간 워크스루와 전역 스케줄링 부록을 연결했다.",
     "feedback": []
   },
   "ch08-tiles.html": {
@@ -40,13 +40,13 @@
     "feedback": []
   },
   "ch09-async.html": {
-    "content_hash": "4d3dfcc045de258974809d243a28406c3ecb5a93bdedd89c3cc1734f2a4a198a",
-    "summary": "scratchpad 고정 지연의 조건과 동결 중 논리 시각을 명시했다. 위젯에 표 9.1 고정 표본을 연결하여 본문의 64 cycle 및 버퍼별 92·64·63을 재현하도록 했다.",
+    "content_hash": "af7650f6f80eeabcb1e946675e48401ee7870c3621b657db36b773c050bb1fe2",
+    "summary": "정적 블록의 offset에 0을 포함하고 위상 순서 투입 정리에 실행 시간의 전제를 명시했다.",
     "feedback": []
   },
   "ch10-trust.html": {
-    "content_hash": "d59efe80fbe1c2810a04003cab0c0e668f01b47d2c9071cf3db5f02f1db2aa99",
-    "summary": "공유 DMA의 49 cycle 하한에 비선점성이 필요하지 않음을 8장 증명과 일치시켰다.",
+    "content_hash": "28af518f0d79b6a7b5c879f36223465f6140b8058d3c7e3272384024d71aa73b",
+    "summary": "makespan 인용 기호와 정수 계획의 자원 제약 범위를 바로잡았다. 값 수명 검사의 직접 생산자 전제와 화면의 타일별 표시를 구별했다.",
     "feedback": []
   },
   "ch11-sota.html": {

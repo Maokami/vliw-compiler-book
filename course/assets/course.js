@@ -180,7 +180,7 @@
 
   /* ---------- citations: <cite data-ref="key" data-loc="§3.2"></cite> ---------- */
   var GROUPS = [["textbook", "교과서"], ["survey", "개관 논문"], ["paper", "논문"], ["preprint", "preprint"],
-    ["spec", "명세"], ["doc", "공식 문서"], ["code", "소스 코드 (고정 revision)"], ["talk", "발표"]];
+    ["spec", "명세"], ["manual", "매뉴얼"], ["doc", "공식 문서"], ["code", "소스 코드 (고정 revision)"], ["talk", "발표"]];
   function refText(r) {
     var parts = [];
     function dot(t) { return /[.!?]$/.test(t) ? t : t + "."; }

@@ -30,7 +30,7 @@
   var CONTRACT_OPTS = [["issue", "발행 cycle부터 (발행 계약)"], ["leq", "발행 다음 cycle부터 (LEQ)"], ["eq", "완료부터 (EQ)"]];
   var CONTRACT_LABEL = { issue: CONTRACT_OPTS[0][1], leq: CONTRACT_OPTS[1][1], eq: CONTRACT_OPTS[2][1] };
   var CONTRACT_NOTE = {
-    issue: "발행 cycle부터 (발행 계약): 목적지를 발행 cycle부터 완료와 마지막 사용 중 늦은 cycle까지 잡습니다(toy registers.py와 같음).",
+    issue: "발행 cycle부터 (발행 계약): 목적지를 발행 cycle부터 완료와 마지막 사용 중 늦은 cycle까지 잡습니다.",
     leq: "발행 다음 cycle부터 (LEQ): 결과가 발행 다음 cycle부터 완료 cycle 사이 어느 cycle에든 기록될 수 있다고 보고, 발행 다음 cycle부터 잡습니다.",
     eq: "완료부터 (EQ): 결과가 정확히 latency 뒤에 기록된다고 보고, 완료 cycle부터 마지막 사용 cycle까지 잡습니다."
   };
@@ -416,7 +416,7 @@
 
         f.out.appendChild(h("p", { class: "vl-edges" }, "의존성: ", loop.edges.map(function (x, i) {
           return [i ? ", " : "", x.src + "→" + x.dst + " (ℓ " + x.latency + (x.distance ? ", d " + x.distance : "") + ")"];
-        }), K.toy ? h("small", null, " · toy: ", h("code", null, "python3 -m vliw_lab " + K.toy)) : null));
+        })));
 
         f.out.appendChild(sub("ResMII = 자원별 ⌈수요/용량⌉의 최댓값"));
         var tie = r.demand.every(function (d) { return d.bound === r.resMII; });
@@ -507,7 +507,7 @@
         var iv = C.liveIntervals(p, m, s, st.contract), peak = C.peakPressure(iv), counts = C.liveCounts(iv, ms);
         var al = C.allocate(iv, st.regs);
         f.stats.appendChild(stat("makespan", ms, "cycle"));
-        f.stats.appendChild(stat("peak", peak));
+        f.stats.appendChild(stat("최대 압력", peak));
         f.stats.appendChild(stat("레지스터", st.regs, "개"));
         f.stats.appendChild(al.ok
           ? h("span", { class: "msg-ok" }, "할당 성공 (" + al.used + "개 사용)")

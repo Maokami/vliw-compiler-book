@@ -311,9 +311,13 @@ def validate_result(result, request):
         require(address is None or address.is_global, 'Private source URL')
         require(source['checked_date'] == request['checked_date'], 'Source checked date must equal run date (UTC)')
         date = source['publication_date']
-        require(date == '' or re.fullmatch(r'\d{4}(?:-\d{2}-\d{2})?', date), 'Invalid publication date')
-        if len(date) == 10:
-            dt.date.fromisoformat(date)
+        require(date == '' or re.fullmatch(r'[0-9]{4}(?:-[0-9]{2}(?:-[0-9]{2})?)?', date),
+                'Invalid publication date')
+        if date:
+            # Validate calendar fields without inventing missing precision in the report.
+            parts = [int(part) for part in date.split('-')]
+            dt.date(parts[0], parts[1] if len(parts) >= 2 else 1,
+                    parts[2] if len(parts) == 3 else 1)
     return result
 
 

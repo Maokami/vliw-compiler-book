@@ -118,6 +118,10 @@ T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫
           <ul><li>지연이 바뀌면 T_B만 움직이고 δ는 그대로. 블록 안의 stall은 기계 전체 동결이어야 한다.</li></ul></div>
         <div class="cs-card"><h3>유한 큐와 교착 <a href="ch09-async.html">9장</a></h3>
           <ul><li>의존 그래프에 cycle이 없어도 FIFO 깊이와 투입 순서 때문에 멈출 수 있다(A0 waits B0, A1, B0, 깊이 1).</li><li>안전성(틀린 값을 읽지 않음)과 진행성(언젠가 끝남)은 따로 증명한다.</li></ul></div>
+      </div>
+
+      <h2 id="trust">검증과 최적성</h2>
+      <div class="cs-grid cs-wide">
         <div class="cs-card"><h3>검사기의 책임 <a href="ch10-trust.html">10장</a></h3>
           <ul><li>스케줄러와 검사기를 분리한다. 검사기는 결과로부터 점유를 다시 만든다.</li><li>실행 구간 겹침 검사 ≠ 값 수명 검사(버퍼를 덮어쓰는 gap 예).</li><li>translation validation: 신뢰하지 않는 최적화의 결과를 번역마다 검사. 검사기의 정확성까지 증명하면 검증된 검사기.</li></ul></div>
       </div>

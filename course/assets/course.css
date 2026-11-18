@@ -316,7 +316,7 @@ table.sched tr.hl td { background: var(--key-bg); }
 .def > :last-child, .prop > :last-child, .example > :last-child, .aside > :last-child, .practice > :last-child, .algo > :last-child { margin-bottom: 0; }
 .proof { margin: .5rem 0 0; }
 .proof::before { content: "증명. "; font-weight: 700; font-style: normal; }
-.proof:last-child::after, .prop > .proof ~ p:last-child::after { content: " ∎"; }
+.proof:last-child::after, .prop > .proof ~ p:last-child::after, .impl > .proof ~ p:last-child::after { content: " ∎"; }
 .algo pre { margin: .3rem 0 0; background: none; border: 0; padding: 0; }
 .notation { font-family: var(--mono); font-size: .95em; }
 ol.pitfalls > li { margin: .9rem 0; }

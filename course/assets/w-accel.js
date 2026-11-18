@@ -203,7 +203,7 @@
       if (gap) {
         out.appendChild(h("p", { class: "w-note" },
           "gap 시나리오: 타일 2, 버퍼 1, 재사용 의존 없음, 고정 timeline L0[0,4) L1[4,8) T0[8,14) V0[14,16) S0[16,19) T1[19,25) V1[25,27) S1[27,30). " +
-          "toy의 구간 겹침 검사는 통과하지만 L1이 tile 0 값이 아직 필요한 x0을 덮어씁니다."));
+          "구간 겹침 검사는 통과하지만 L1이 tile 0 값이 아직 필요한 x0을 덮어씁니다."));
       }
       out.appendChild(drawTiles(r, el));
       out.appendChild(h("div", { class: "acc-legend" },
@@ -214,7 +214,7 @@
       var notes = [];
       notes.push("T 시작: " + r.tensorStarts.join(", ") + (r.tensorGaps.length ? " (간격 " + r.tensorGaps.join(", ") + ")" : ""));
       if (!gap && s.jitter) {
-        notes.push("L·S 시간에 seed " + s.seed + "의 흔들림 0–7 cycle을 더했습니다. PRNG(mulberry32)가 toy의 Python random과 달라 숫자는 toy와 다릅니다.");
+        notes.push("L·S 시간에 seed " + s.seed + "의 흔들림 0–7 cycle을 더했습니다. 난수 생성기는 mulberry32이며, 같은 seed에서는 같은 실행 시간을 얻습니다.");
         if (s.mode === "static") notes.push("정적 계획: 명목 시간으로 정한 시작 시각에 흔들린 실제 시간을 그대로 적용했습니다.");
       }
       if (!gap && s.shared && s.policy === "store-first")
@@ -321,11 +321,11 @@
       h("ul", { class: "acc-checks" },
         row(c.token.ok, "token 검사", "모든 완료 token이 소비자 시작 전에 도착", c.token),
         row(c.engine.ok, "엔진 충돌", "엔진마다 한 번에 한 작업", c.engine),
-        row(c.interval.ok, "구간 겹침 검사(toy validate_timeline)", "실행 구간이 겹치는 버퍼 접근 없음", c.interval),
+        row(c.interval.ok, "구간 겹침 검사", "실행 구간이 겹치는 버퍼 접근 없음", c.interval),
         row(c.lifetime.ok, "값 수명 검사(정의→마지막 사용)", "살아 있는 값을 덮어쓰는 쓰기 없음", c.lifetime),
         h("li", null, mark(num.ok), h("b", null, "수치 실행"),
           h("span", { class: num.ok ? "acc-msg" : "acc-msg is-bad" }, num.ok ? num.message + " (2×2 행렬곱 + bias + ReLU)" : num.message))),
-      h("p", { class: "w-note" }, "toy validate_timeline 전체 판정: ",
+      h("p", { class: "w-note" }, "의존·자원·실행 구간 검사 종합: ",
         c.toy.ok ? h("span", { class: "msg-ok" }, "통과") : h("span", { class: "msg-bad" }, "거부 — " + c.toy.message)));
   }
 
@@ -544,7 +544,7 @@
       out.appendChild(log);
       log.scrollTop = log.scrollHeight;
       out.appendChild(h("p", { class: "w-note" }, s.order === "producer-first"
-        ? (s.preset === "admission" ? "producer-first: toy와 같이 B0, A0, A1 순서로 투입합니다."
+        ? (s.preset === "admission" ? "producer-first: B0, A0, A1 순서로 투입합니다."
           : "producer-first: 기다리는 명령은 그 생산자가 모두 투입된 뒤에 내보냅니다(원래 순서를 최대한 유지).")
         : "투입 순서 그대로: FIFO가 가득 차면 producer는 뒤의 모든 명령을 멈춥니다. 엔진 head는 앞 명령을 건너뛰지 못합니다."));
     }
