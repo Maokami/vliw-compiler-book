@@ -142,7 +142,7 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       <p>Six, Boulmé, Monniaux는 검증된 C 컴파일러 CompCert에 Kalray KVX VLIW 코어용 backend를 넣고, 이 구조로 명령 스케줄링을 검증했다. 초록에 따르면 이전의 CompCert는 순차 의미의 명령어 집합만 지원했고 명령 순서를 바꾸지 않았으며, 이 backend가 확장 가능하고 효율적인 명령 스케줄링을 제공한 첫 CompCert backend다<cite data-ref="six2020" data-loc="초록"></cite>.</p>
       <p>그림 14.1의 구조는 CompCert-KVX의 Coq 모듈에서 그대로 읽힌다. <code>PostpassScheduling</code> 모듈은 스케줄러를 "basic block을 받아 스케줄된 bundle 목록을 돌려주는 oracle"이라는 공리 <code>schedule</code>로만 선언한다.</p>
       <p>의미에 관한 검사는 둘이다. <code>verify_schedule</code>은 bundle들을 이어 붙인 block과 원래 block이 같은 일을 하는지 <code>bblock_simub</code>로 확인하고, <code>verify_par</code>는 bundle마다 순차 의미와 병렬 의미가 같은지 <code>bblock_para_check</code>로 확인한다<cite data-ref="compcert-kvx-doc" data-loc="PostpassScheduling 모듈"></cite>.</p>
-      <p>후속 연구는 범위를 superblock으로 넓혀 분기를 넘어 명령을 옮기며, 주</p>
+      <p>후속 연구는 검증 범위를 superblock으로 넓혀 분기를 넘어 명령을 옮긴다.</p>
       <p>검사기는 register liveness를 고려한 superblock 사이의 시뮬레이션 검사이고 hash-consing을 쓰는 기호 실행에 기반한다<cite data-ref="six2022" data-loc="초록"></cite>.</p>
       <p>Six 외의 논문은 제목에서 대상을 interlock을 가진(interlocked) VLIW 프로세서로 한정한다. 이 구조의 전제가 거기에 있다. 3장의 성질 3.1대로 interlock 기계에서는 결과가 명령어 순서로 정해지므로, 지연을 잘못 가정한 스케줄은 느려질 뿐 틀리지 않는다. 그래서 정확성 증명은 순서와 값만 다루면 되고, 지연 모델은 증명할 필요가 없는 oracle 쪽에 둘 수 있다. 노출 파이프라인 기계에서는 다르다. 결과가 정확히 몇 cycle에 기록되는지가 의미의 일부이므로(3장의 EQ 모델), 검사기가 지연과 예약표 모델까지 믿어야 한다. 그 모델이 하드웨어와 다르면 증명된 검사기도 틀린 코드를 받아들인다.</p>
       <p>증명된 검사기라도 신뢰 기반은 남는다. 증명은 Coq 안의 의미 모델에 대한 것이므로, 그 모델이 실제 KVX와 같다는 것, Coq의 증명 검사 커널과 OCaml로의 추출이 옳다는 것, 그리고 증명 밖에서 도는 도구들은 믿어야 한다. 알고리즘 14.1의 시간·자원 검사와 이 의미 보존 검사는 보장하는 성질이 다르다. 또 14.5절의 탐색이 "optimal"이라고 보고하는 것과 검사기가 건전하다는 것은 다른 보장이다. 앞의 것은 탐색 공간 안에 더 좋은 해가 없다는 주장이고, 뒤의 것은 받아들인 결과가 의미를 보존한다는 주장이다.</p>

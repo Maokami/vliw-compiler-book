@@ -487,7 +487,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <summary>선택 읽기 · 형식 증명 자료</summary>
         <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
         <div class="aside"><span class="head">코드베이스를 읽는 법</span>
-        <p>이 장은 대부분 공개 구현과 연구의 개관이어서, Lean 저장소 <code>vliw-lean</code>에는 수학적인 주장만 옮겼다. 이 절의 내용은 <code>Vliw/Ch11/Reading.lean</code>에 있다.</p>
+        <p>이 장은 대부분 공개 구현과 연구의 개관이어서, Lean 저장소 <code>vliw-lean</code>에는 수학적인 주장만 옮겼다. 이 절의 내용은 <code>Vliw/Ch11/Reading.lean</code>에 있다. 경로의 <code>Ch11</code>과 정리 이름의 <code>11</code>은 개정 전 장 번호다.</p>
         <ul>
           <li>15.1.1절의 장부와 재검사는 14장의 검사기로 적었다. <code>recheck_catches_undercount</code>는 장부가 예약을 덜 세어 통과시킨 스케줄을 독립 재검사가 거부함을 보이고, <code>recheck_passes_overcount</code>는 장부가 실제보다 더 세면 그 장부에서 합법인 스케줄이 실제 기계의 재검사도 통과함을 보인다. 그런 스케줄은 길어질 수 있지만 꼭 길어지는 것은 아니다.</li>
           <li>예제 15.2의 창 조건은 <code>InWindow</code>이고, <code>inWindow_iff_stageCount_le</code>가 stage 수의 조건과 같음을 보인다.</li>
