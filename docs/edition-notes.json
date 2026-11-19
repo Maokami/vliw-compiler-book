@@ -10,13 +10,13 @@
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "c6ec55fb7d202cbda4f3f3cfda4dbb16cb4b01bc14bce655b9055ba104b3e0d5",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "df7ffc4c13e092097c719be187e0f9f7863229de224aec281631feb3e4c3689c",
+    "summary": "원전에 맞춰 명령어 내부 실행 순서와 EQ·LEQ 계약의 관계를 명확히 했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "7b747b9b39e8023a422f74a5095da14cddbb956194110fe2d6586e60053c817f",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "aaecdc3757ee3cc9da27d08f2215d8d964e9b679e3c74ff79b75812b4284bd40",
+    "summary": "LLVM 메모리 장벽 생성의 기본 한도와 옵션 조건을 명시했다.",
     "feedback": []
   },
   "ch05-list.html": {
@@ -25,8 +25,8 @@
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "da1760597861fc4c5be125953848ef99485219f777bf0df01db4a88c2a3e60e3",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "926063b4f89a6a8128d68d5b2d79115ed968fd5a04bb6093ca4e1a6490a4c660",
+    "summary": "끊긴 문장을 복원하고 짧은 루프를 처리하는 세 방법을 나누어 설명했다.",
     "feedback": []
   },
   "ch07-registers.html": {
@@ -35,8 +35,8 @@
     "feedback": []
   },
   "ch08-regions.html": {
-    "content_hash": "1674b20420fa16c1a2e17697f9616af3ac7b32860c45873811fc2d437f5aa6db",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "b296c66951b3a7d8f24843f0311c45595cc070bab073d10b6ac8aa58bc15688a",
+    "summary": "분기 목적지 블록을 레지스터로 잘못 표기한 오류를 바로잡았다.",
     "feedback": []
   },
   "ch09-loops.html": {
@@ -65,13 +65,13 @@
     "feedback": []
   },
   "ch14-trust.html": {
-    "content_hash": "81bcdac3945f0f62782603879a132a1741085b382ce846990c8a6561a1c62474",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "e00eb4384394664070dd553c8c6ee9ce3d75d671cef35b21655b7869ada11be4",
+    "summary": "superblock 검증 연구를 설명하는 문장의 잘못된 문단 경계를 바로잡았다.",
     "feedback": []
   },
   "ch15-sota.html": {
-    "content_hash": "aa3e33010acae754e480ad36f2b0723ba0d309c9c0e2677c0fcd01fdfb7b1937",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "99d8a6f2f6fda5137d282b09dc5a97ab1ece6321a3ebe3502550654b63394a23",
+    "summary": "Lean 경로와 정리 이름의 11이 개정 전 장 번호임을 명시했다.",
     "feedback": []
   },
   "index.html": {
@@ -85,8 +85,8 @@
     "feedback": []
   },
   "apB-hexagon.html": {
-    "content_hash": "c452ea215531044aa5d0155f80e22d9eeb5ad555118673ae237a612bad024c56",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "57c374018a014a8ad17c8e6c01e2ec0bdf9c9f6df318e0d86a8fd85528dd7bc4",
+    "summary": "Lean의 Ch11 경로가 개정 전 장 번호임을 명시했다.",
     "feedback": []
   },
   "glossary.html": {

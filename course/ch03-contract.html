@@ -76,7 +76,7 @@ cycle 3:  r2 = add r1, c     ; 곱셈 결과를 읽음</code></pre>
 
       <details class="impl" id="bundle-semantics"><summary>곁가지: 한 명령어 안의 실행 순서</summary>
         <p>한 명령어 안의 두 copy <code>r1 ← r2</code>, <code>r2 ← r1</code>은 두 입력을 먼저 읽고 나중에 쓰면 값을 교환한다. 왼쪽 copy를 끝낸 뒤 오른쪽 copy를 실행하면 두 레지스터에 같은 값이 남는다. 따라서 명령어 하나를 여러 번에 나누어 발행할 수 있는지도 계약에 들어간다.</p>
-        <p>HPL-PD는 명령어 안의 연산을 동시에 발행하는 MultiOp-P와, 왼쪽부터 순서대로 발행해도 결과가 같도록 의존 방향을 제한하는 MultiOp-S를 구분한다. MultiOp-S에서는 위와 같은 값 교환을 copy 두 개로 표현할 수 없다. 이는 EQ·LEQ의 기록 시각과는 별개의 선택이다<cite data-ref="hplpd2000" data-loc="§3.2"></cite>.<!-- TODO(원문 확인): HPL-PD §3.2가 MultiOp-P/S와 EQ/LEQ를 짝짓는지 확인. 7장 장 노트에 있던 반대 서술은 삭제함. --></p>
+        <p>HPL-PD는 명령어 안의 연산을 동시에 발행하는 MultiOp-P와, 왼쪽부터 순서대로 발행해도 결과가 같도록 의존 방향을 제한하는 MultiOp-S를 구분한다. MultiOp-S에서는 위와 같은 값 교환을 copy 두 개로 표현할 수 없다. 이는 EQ·LEQ의 기록 시각과는 별개의 선택이다. 원전은 P와 EQ, S와 LEQ를 함께 쓰는 경향을 설명하지만 필수 조합으로 정하지는 않는다<cite data-ref="hplpd2000" data-loc="§3.2, pp.10–11"></cite>.</p>
       </details>
 
       <h2 id="exposed"><span class="sec">3.2</span>노출 파이프라인과 인터록</h2>

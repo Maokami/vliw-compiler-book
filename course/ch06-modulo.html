@@ -462,8 +462,12 @@ loop:
             </details>
       <h3 id="tripcount"><span class="sec">6.6.3</span>짧은 반복 수</h3>
       <p>prologue와 epilogue를 따로 만든 코드는 kernel이 적어도 한 번 돈다고 가정한다. N &lt; SC이면 이 모양이 성립하지 않는다. N = SC − 1이면 kernel이 0번 돌아 prologue 바로 뒤에 epilogue가 와야 하고, N &lt; SC − 1이면 prologue부터 존재하지 않는 반복의 연산을 발행한다. 예제 루프(SC = 7)를 N = 4로 돌리면 N − SC + 1 = −2다.</p>
-      <p>N = 0이면 루프 전체를 건너뛴다. N ≥ 1인</p>
-      <p>짧은 루프를 처리하는 방법은 세 가지다. 첫째, 실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 pipelining하지 않은 판을 실행한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>. 둘째, kernel-only 코드는 새 반복의 시작과 남은 stage의 실행을 제어하면 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다. 셋째, prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다.</p>
+      <p>N = 0이면 루프 전체를 건너뛴다. N ≥ 1인 짧은 루프는 다음 세 방법으로 처리할 수 있다.</p>
+      <ol>
+        <li>실행 시점에 N을 검사해 짧으면 pipelining하지 않은 원래 루프로 간다. TI C7000 컴파일러는 반복 수가 최소 안전 반복 수(minimum safe trip count)보다 작으면 이 경로를 택한다<cite data-ref="ti-c7000-swp" data-loc="§5.1.5.5 Minimum Safe Iteration Count"></cite>.</li>
+        <li>kernel-only 코드에서 새 반복의 시작과 남은 stage의 실행을 제어한다. 이 방식은 N ≥ 1인 모든 경우를 같은 코드로 처리한다. 예제 루프의 N = 4는 (4 + 6)·1 = 10 cycle이다.</li>
+        <li>prologue에서 epilogue로 바로 건너뛰는 분기를 넣는다.</li>
+      </ol>
       <div class="widget" data-widget="modulo" data-kernel="axpy" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.2</span>
         <p>위 위젯의 펼친 실행표를 그림 6.1과 맞추어 보라. stage 수 SC = 7이고 kernel 구간이 cycle 6–7이다. <strong>펼칠 반복</strong>을 6으로 줄이면 kernel 구간이 사라지고 경고가 나온다. 반복 수가 SC − 1 이하이면 모든 stage가 함께 차는 cycle이 없기 때문이다. <strong>수명 계약</strong>을 세 가지로 바꾸어 MVE 배수가 4, 3, 1로 바뀌는 것도 확인하라(7.4절).</p>

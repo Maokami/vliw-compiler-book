@@ -36,7 +36,7 @@
 }</code></pre>
       <p>본체는 블록 넷이 된다(그림 8.1의 왼쪽). B0는 load <code>val = x[i]</code>, 다음 index 계산 <code>k = i + 1</code>, 비교 <code>p = val &gt; 0</code>, 분기 <code>br !p</code>를 갖는다. 분기는 p가 거짓이면 B2로 가고, 참이면 B1로 이어진다. B1은 곱셈, B2는 덧셈, B3는 store 하나다. 계수 a와 b는 루프 밖에서 정해진 레지스터 값이다. 기계는 예제 기계(표 1.1)에 다음을 더한다.</p>
       <ul>
-        <li>분기 slot BR이 하나 있고 issue width는 5다. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 타깃 레지스터 블록을 실행한다. delay slot은 없다. 분기의 시간 계약은 11장에서 따로 정의한다.</li>
+        <li>분기 slot BR이 하나 있고 issue width는 5다. 분기는 발행 cycle에 조건을 읽고 다음 cycle부터 분기 목적지 블록을 실행한다. delay slot은 없다. 분기의 시간 계약은 11장에서 따로 정의한다.</li>
         <li>비교는 ADD slot을 쓰고 지연은 1이다.</li>
         <li>결과는 발행 뒤 정확히 지연만큼 지나 기록된다. 3장의 EQ 모델이다(정의 3.6). 기록되는 cycle에 발행한 연산은 그 값을 읽는다(정의 2.3).</li>
         <li>루프 종료 검사와 back-edge 분기는 cycle과 연산 수에 넣지 않는다. 블록 사이의 무조건 분기는 BR slot에 들어가므로 cycle 수를 바꾸지 않는다. <code>k = i + 1</code>은 보통 연산으로 센다.</li>

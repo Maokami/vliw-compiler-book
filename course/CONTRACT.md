@@ -178,6 +178,7 @@
 11. `clusters` — 옵션 `data-kernel`(dot|dot2|dot2split|axpy2), `data-transfer`(copy|path0|path1), `data-assign`(one|iter|loads). 컨트롤: **loop, 전달 방식, 연산마다 클러스터(0·1), 배정 예(모두 0 / 원소 하나씩 / load 나누기)**. `data-assign`의 iter가 "원소 하나씩"이다. 출력: 이동 수, ResMII, RecMII, II, 원소당 cycle, 배정된 그래프의 edge ⟨지연, 거리⟩, 자원 수요 표, s(v)와 행, 합법성 검사((D_II), (R_II), 피연산자 위치), (P) 위반이면 그 이유. 10장 실습 10.1.
 
 12. `isa` — 11장 실습. 반복 수 N(0–64)과 실행 기계의 MUL 지연(3·4)을 바꿔 ISA 비용과 기존/재배치 시간표의 기록 전 읽기를 비교한다. 실제 분기 제어·인코딩·물리 할당을 실행하는 위젯은 아니다.
+13. `data-reservation-demo` — 2장 예제 2.4의 WB 충돌 위젯. `assets/w-reservation.js`가 이 속성을 찾아 직접 초기화한다. M·A의 발행 cycle을 0–8에서 바꾸며, 기록 시각은 각각 발행 + 3, 발행 + 1이다. 같은 cycle에 기록되면 WB 수요 2가 용량 1을 넘는다고 표시한다. 연산의 값이나 의존성은 실행하지 않고 발행·기록 시각과 WB 수요만 계산한다.
 
 ## 8. 출처 (확인된 것; 새 출처는 직접 확인 후 추가)
 

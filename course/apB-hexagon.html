@@ -177,7 +177,7 @@ python3 verify_mir.py observed ./verification</code></pre>
         <summary>선택 읽기 · 형식 증명 자료</summary>
         <p>본문의 정의와 계산을 증명 보조기 Lean 4로 확인하는 자료다. VLIW를 공부하는 데 이 자료나 Lean 지식은 필요하지 않다. 형식화된 명세와 증명까지 확인하려는 독자를 위해 원본의 파일과 정리 이름을 모았다.</p>
         <div class="aside"><span class="head">종합 실습</span>
-        <p>이 부록의 내용은 <code>Vliw/Ch11/Lab.lean</code>에 있다. 컴파일러의 출력은 본문에 실린 대로 옮긴 자료이고, 다시 유도한 것이 아니다.</p>
+        <p>이 부록의 내용은 <code>Vliw/Ch11/Lab.lean</code>에 있다. <code>Ch11</code>은 이 실습이 11장에 있던 개정 전 번호다. 컴파일러의 출력은 본문에 실린 대로 옮긴 자료이고, 다시 유도한 것이 아니다.</p>
         <ul>
           <li>본문은 지연과 edge 지연을 주지 않으므로 둘을 매개변수로 두었다. 실습 기계 <code>labMachine</code>은 본문이 이름을 든 자원인 메모리 slot 둘만 적으므로 실제 target의 완화다.</li>
           <li>packet에서 읽은 본체는 load x를 0, load y를 1, MAC과 store를 2에 두는 II = 2의 스케줄 <code>labKernel</code>이다. 본문은 이 시작 cycle을 따로 적지 않는다.</li>
