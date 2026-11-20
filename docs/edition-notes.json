@@ -31,16 +31,16 @@
   },
   "ch07-registers.html": {
     "content_hash": "d3ba0e19ef889ca4f63299a850e7715ce8b7ef23209315b90ac051338089b5bc",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "summary": "AXPY의 순환과 검사 실패, GEMV의 반복 재배열을 먼저 보여 준다. 실제 포인터 검사와 메모리·부동소수점 의미를 분명히 하고, 겹치지 않는 경우의 RecMII를 바로잡았다.",
     "feedback": []
   },
   "ch08-regions.html": {
-    "content_hash": "b296c66951b3a7d8f24843f0311c45595cc070bab073d10b6ac8aa58bc15688a",
-    "summary": "분기 목적지 블록을 레지스터로 잘못 표기한 오류를 바로잡았다.",
+    "content_hash": "12b3171e5ba5cc8a1242f9a28708cd769cf4a7e6e4b0d17f51b9579b67382693",
+    "summary": "분기를 넘겨 연산을 옮기는 이유와 위험을 같은 CFG로 설명했다. 보정 코드, 꼬리 복제, 술어 실행과 투기의 조건을 구체적인 경로로 보여 준다.",
     "feedback": []
   },
   "ch09-loops.html": {
-    "content_hash": "50878135d299ff5b99add1fd0f461861bc8495398db953640576e7a2a8ccc6d1",
+    "content_hash": "3bc5b002d6c52eec3bb6cbc7c6a1670c69ac1fca8adea0a283ca464a5372a520",
     "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
     "feedback": []
   },
