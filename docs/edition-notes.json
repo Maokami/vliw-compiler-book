@@ -50,8 +50,8 @@
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "b6aa207accf4f58fbac77af9090c3a85ed8e953dfe3f0dbb2a8675252f7ba37c",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "8e2a5f15956076125948248a94d8e52ba298a79e94b5ed0eb146e9e3078e80db",
+    "summary": "분기·루프·코드 크기는 실행 예부터 설명하고 세부 계산은 접었다. FMA의 누산 의존과 ISA 변경 시 백엔드 검사 방법을 추가했다.",
     "feedback": []
   },
   "ch12-tiles.html": {
