@@ -117,6 +117,7 @@
 | 10장 하한이 달성되지 않는 루프(10.2절 끝) | 덧셈 A1, A2와 곱셈 M, edge A1→M ⟨1,0⟩, M→A1 ⟨3,1⟩, M→A2 ⟨3,0⟩, A2→M ⟨1,1⟩. 모두 클러스터 0: ResMII 2, RecMII 4, II 5. 여덟 배정 가운데 가장 좋은 II 5(섞은 배정은 RecMII 6). 합친 기계 ResMII 1, RecMII 4, II 4. 알고리즘 10.1(프로그램 순서)은 모두 0, 마지막 비용 4 |
 | 10장 탐색과 (P)의 경계(시험만) | `clusterModulo`는 dot·dot2·dot2split·axpy2의 (P)를 지키는 모든 배정(이동, 경로 0, 경로 1: 1,788개)에서 II = MII를 찾는다(고치기 전 dot2·dot2split·axpy2의 이동 방식 256개 가운데 154·122·158개가 탐색 예산 소진). 검토자 무작위 루프(seed 7·11·23·99 × 600)에서 (P)를 지키는 배정은 모두 II를 얻고 모두 합법. `perOp` 2·경로 용량 1에서 Lx·Ly를 1, M을 0에 두고 경로로 읽으면 (P) 위반. `perOp` 0에서 이동 방식 load 나누기 II 1. 실습 10.1 위젯의 dot2 모두 0에서 M만 1: ResMII 4, RecMII 2, II 4. 실습 10.1: 누산값 이동에서 A′만 0으로 옮기면 이동 cp(M′) 하나, ResMII 2, RecMII 2, II 2 |
 | 11장 ISA 선택: N ≥ 1, 설정·제어 흐름 추가 비용 제외 | 기본형 연산 8·ADD 수요 4·ResMII 4·RecMII 1, II 4, len 7, T(N)=4N+3. 확장형 연산 4·ADD 수요 1·ResMII 1·RecMII 1, II 1, len 7, T(N)=N+6. N=8은35/14, N=100은403/106. 발행 폭은4 |
+| 11장 FMA를 쓰는 누산기 하나의 내적 | 발행 폭 4, load는 서로 다른 유닛·bank에서 각각 지연 2, MUL·ADD·FMA 지연 3·1·4, 모두 발행 cycle만 예약. 주소 갱신·반복 제어 제외. MUL+ADD: s={Lx:0,Ly:0,M:2,A:5}, A → A ⟨1,1⟩, ResMII 1·RecMII 1·II 1. FMA: s={Lx:0,Ly:0,F:2}, F → F ⟨4,1⟩, ResMII 1·RecMII 4·II 4. |
 | 11장 세대 교체 재생 | MUL 지연3의 s={L0,M2,A5,S6}는 지연4에서 A가 기록 전 읽기를 하므로 거부. s={L0,M2,A6,S7}, II1로 재배치하면 len8, T(8)=15, T(100)=107. N=0은 본체 비용0. 실제 PC·예외·물리 레지스터 할당은 재생하지 않음 |
 | 11장 주소·반복 제어 지원을 따로 추가 | 기본형에서 주소 갱신만 합치면 연산6·ADD수요2·issue하한2·ResMII2. hardware loop만 추가하면 연산6·ADD수요3·issue하한2·ResMII3 |
 | 11장 분기·hardware loop 경계 | 분기지연1/3의 delay slot수0/2. LC를3으로 진입하면 본체끝의 계수열3,2,1. N=0은 별도 진입검사로 본체를0회 실행 |
