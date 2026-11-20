@@ -1,22 +1,22 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "ad0265d5067f625e58645eb829d5d2345d3a30c6d8df4b87c8a6c8dd28b62203",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "f2ea3f134959a7a2f4bdbb8c5bc6de4759b094c145663f2919f2c7cd68eaf686",
+    "summary": "예제 기계의 네 유닛을 명시하고, 실행 중인 곱셈과 다음 곱셈이 어떻게 겹치는지 설명했다.",
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "be90a12930b86c0decf9f0af1a6f8ead32a80768049164cef8be964a7cc6b71f",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "a2da93f03ff18eb92843c85a4012fa42f5e8646672fa61b737ea3d40eaac854b",
+    "summary": "결과 기록과 가용 시각을 구분하고, 파이프라인의 발행 간격과 공유 자원 예약을 예제로 설명했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "df7ffc4c13e092097c719be187e0f9f7863229de224aec281631feb3e4c3689c",
-    "summary": "원전에 맞춰 명령어 내부 실행 순서와 EQ·LEQ 계약의 관계를 명확히 했다.",
+    "content_hash": "77095e4b66e3da57ecc1b2123b30b28d61f8b247c7ef8ee462675bb09b4259f0",
+    "summary": "실행 영역의 논리적 cycle, stall 해제 경로, 결과가 보이는 시점을 구분하고 동결 성질의 가정을 명시했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "aaecdc3757ee3cc9da27d08f2215d8d964e9b679e3c74ff79b75812b4284bd40",
-    "summary": "LLVM 메모리 장벽 생성의 기본 한도와 옵션 조건을 명시했다.",
+    "content_hash": "6a7436c271ae25adfa85deb9e04f111d16e4ac7d59bf93f35638e7bbd32cd7b0",
+    "summary": "레지스터 재사용의 접근 순서와 의존 정리의 범위를 명확히 하고, 할당 전후 스케줄링과 VLIW packet 제약을 연결했다.",
     "feedback": []
   },
   "ch05-list.html": {
