@@ -20,13 +20,13 @@
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "493eab124a2f481b8106e00829081cacd03d425e598d3b44d9a1a87c1cc4638e",
-    "summary": "ready와 자원 검사, 배치와 실제 발행을 구분했다. 기존 예제로 우선순위, non-delay 스케줄, 할당 전후 판단의 차이를 설명했다.",
+    "content_hash": "46230764b13a6645ba5b26a4d1fd5b12e967b0df66d3c280c3818a91a8e923a3",
+    "summary": "각 절을 배치 선택이나 자원 충돌로 시작하도록 다듬었다. greedy-trap의 대기를 나누어 계산하고, 증명과 구현 세부를 필요한 곳에서 접었다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "cea6c848efccd5ddb62b7579770f75db6aa5bbeb34e5b26109bf13fff0f61000",
-    "summary": "같은 bank의 충돌과 시작 간격의 하한을 시간표로 설명했다. 축출과 재배치, 겹친 레지스터 수명, 짧은 반복 수 처리를 예제로 구체화했다.",
+    "content_hash": "00bbb1804e939527efdf1fa0563c522b9332e8706335a74466bbdbf0b8902234",
+    "summary": "반복 8회의 실행 비교를 앞세우고, 하한·축출·레지스터 수명·코드 생성을 실행 순서대로 설명했다. 일반식과 상세 계산은 예제 뒤에 배치했다.",
     "feedback": []
   },
   "ch07-registers.html": {
