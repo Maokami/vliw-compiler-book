@@ -439,15 +439,15 @@
       f.stats.appendChild(h("span", null, "상태 ", h("b", { class: r.status === "optimal" ? "msg-ok" : "msg-bad" }, r.status)));
       f.stats.appendChild(stat("lower", r.lower));
       f.stats.appendChild(stat("upper", r.upper));
-      f.stats.appendChild(stat("nodes", r.nodes));
+      f.stats.appendChild(stat("노드", r.nodes));
       var label = { infeasible: "불가능", found: "발견", budget_exhausted: "예산 소진" };
-      if (r.horizons.length) f.out.appendChild(miniTable(["horizon", "결과", "nodes"], r.horizons.map(function (x) {
+      if (r.horizons.length) f.out.appendChild(miniTable(["완료 시간 한도", "결과", "노드"], r.horizons.map(function (x) {
         return [String(x.horizon), { td: h("span", { class: x.result === "found" ? "msg-ok" : x.result === "infeasible" ? null : "msg-bad" }, label[x.result]) }, String(x.nodes)];
       })));
       f.out.appendChild(sub(r.status === "optimal" ? "최적 스케줄 (makespan " + C.makespan(p.ops, m, r.starts) + ")" :
         "예산 소진: list 결과를 그대로 돌려줌 (makespan " + C.makespan(p.ops, m, r.starts) + ")"));
       f.out.appendChild(schedTable(p.ops, m, r.starts, C.makespan(p.ops, m, r.starts)));
-      f.note.textContent = "horizon H마다 위상 순서로 op 시작 cycle을 [release, H − h] 안에서 시도합니다. nodes = 시도한 (op, cycle) 쌍의 수.";
+      f.note.textContent = "완료 시간 한도 H마다 위상 순서로 연산을 배치합니다. 부분 배정에서 발행 cycle 후보를 하나 시험할 때마다 노드 하나를 셉니다.";
     }
 
     function render() {

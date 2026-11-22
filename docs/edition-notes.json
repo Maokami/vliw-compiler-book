@@ -1,77 +1,77 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "b8e3d81b52594140275de56f37f6510f923939c80489c73f4c0317b66a8d605f",
-    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
+    "content_hash": "a69c291781194aecb7b8dc681f4ffb03a55c7f119d7b190c4d92a650b89e1d6e",
+    "summary": "곱셈 두 건을 겹쳐 실행하는 과정과 store의 1 cycle을 1장 안에서 설명했다.",
     "feedback": []
   },
   "ch02-machine.html": {
-    "content_hash": "a2da93f03ff18eb92843c85a4012fa42f5e8646672fa61b737ea3d40eaac854b",
-    "summary": "결과 기록과 가용 시각을 구분하고, 파이프라인의 발행 간격과 공유 자원 예약을 예제로 설명했다.",
+    "content_hash": "0302837d6126b78dcb255ac8d301ab8b905734ba2afeddf6d359dc4f06a2b3a6",
+    "summary": "곱셈 한 건의 발행·지연·기록을 구분하고 소스 레지스터(src)와 타깃 레지스터(dst)를 정의했다.",
     "feedback": []
   },
   "ch03-contract.html": {
-    "content_hash": "77095e4b66e3da57ecc1b2123b30b28d61f8b247c7ef8ee462675bb09b4259f0",
-    "summary": "실행 영역의 논리적 cycle, stall 해제 경로, 결과가 보이는 시점을 구분하고 동결 성질의 가정을 명시했다.",
+    "content_hash": "c6aabffafb963248d53c402d118a39e31c0f7428f210d138e179e9651943d10d",
+    "summary": "HPL-PD를 처음 나올 때 소개하고, 전체 동결의 실행 영역과 동결 해제를 위한 응답 경로를 구분했다.",
     "feedback": []
   },
   "ch04-deps.html": {
-    "content_hash": "6a7436c271ae25adfa85deb9e04f111d16e4ac7d59bf93f35638e7bbd32cd7b0",
-    "summary": "레지스터 재사용의 접근 순서와 의존 정리의 범위를 명확히 하고, 할당 전후 스케줄링과 VLIW packet 제약을 연결했다.",
+    "content_hash": "d23c4f272b427b6a839995f44bd54074fc8b88e3cf4e78694120033ef6bdf567",
+    "summary": "실행 예제로 의존을 설명하고, 레지스터 할당 전후의 순서 제약을 구분했다.",
     "feedback": []
   },
   "ch05-list.html": {
-    "content_hash": "46230764b13a6645ba5b26a4d1fd5b12e967b0df66d3c280c3818a91a8e923a3",
-    "summary": "각 절을 배치 선택이나 자원 충돌로 시작하도록 다듬었다. greedy-trap의 대기를 나누어 계산하고, 증명과 구현 세부를 필요한 곳에서 접었다.",
+    "content_hash": "8dd4aa232351e40dde0efa1f5d229da9a136e62a51d90463f1a53d7ab7071857",
+    "summary": "배치 선택과 자원 충돌을 예제로 보여 주고 탐욕 스케줄의 대기와 한계를 설명했다.",
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "ea6099937ad595a5ea6339fd5ac0f6c8a1fd0532ee0b493a4e7b74234bfccba0",
-    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
+    "content_hash": "4705c3391b23824935a49ecedf0d18be67aa2b22faf9615f45587d1099322d19",
+    "summary": "펼친 묶음 경계와 반복을 계속 겹치는 스케줄을 비교하고, 시작 간격과 완료 시간을 구분했다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "213034c809620485725f3a020b0a2895e91cb852ecd6abb09c94c12b3f3adc1c",
-    "summary": "타깃 레지스터 확보 시각의 차이에서 출발해 할당·재스케줄·반복 사이 이름 재사용을 설명했다. 묶인 피연산자의 변환 예를 본문에 두었다.",
+    "content_hash": "b103be8f988aee69c5bd741c4dbf7f88f0a8dbb2da42aa2a755493a87d3d7d6c",
+    "summary": "곱셈 한 건의 레지스터 수명과 재사용을 예로 들어 수명 계약과 레지스터 압력을 설명했다.",
     "feedback": []
   },
   "ch08-regions.html": {
-    "content_hash": "12b3171e5ba5cc8a1242f9a28708cd769cf4a7e6e4b0d17f51b9579b67382693",
-    "summary": "분기를 넘겨 연산을 옮기는 이유와 위험을 같은 CFG로 설명했다. 보정 코드, 꼬리 복제, 술어 실행과 투기의 조건을 구체적인 경로로 보여 준다.",
+    "content_hash": "c2cc4e174e895c4746b9663183ef84a409f9d643e81e718925a7e4bdf5e16adc",
+    "summary": "분기를 넘어 연산을 옮길 때 각 경로가 달라지는 방식을 설명하고 술어 실행의 조건을 보완했다.",
     "feedback": []
   },
   "ch09-loops.html": {
-    "content_hash": "2a0cd12a5d87bd83d06cfab9600c676600c35ea5986d965d8720ee2303fca5b1",
-    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
+    "content_hash": "50cf9b069c1dbbadc675da07696943d9d53ae8d6e4a7c92e956ef7c80ceaa737",
+    "summary": "앞 반복의 store와 다음 load의 시각을 비교하고, 중복 load 제거 뒤의 의존 거리 계산을 바로잡았다.",
     "feedback": []
   },
   "ch10-clusters.html": {
-    "content_hash": "aac4af2aa2425ff52685105a939cff08736bc95462ea83de6a8d0a4c25f18fe3",
-    "summary": "공유 bank와 누산 순환부터 클러스터 배정을 설명했다. 두 하한의 쓰임을 구분하고 증명·구현 세부는 접어서 읽게 했다.",
+    "content_hash": "6f706da6f8f43f0ece2a09ed3ca104486b87c8a3550348b8feed299375264640",
+    "summary": "클러스터 간 copy와 경로 읽기를 시간표로 비교하고, 합친 기계의 하한을 달성하는 조건을 명확히 했다.",
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "6d2b31058f9aab071b47cba1f300a6027fca3840daef42be1b8016f6ff335734",
-    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
+    "content_hash": "24c210cac7f83a1dadb934633d4b6c174c4ad654b96c8f1c6ddd334dcc4732ce",
+    "summary": "주소 갱신과 하드웨어 루프가 줄이는 자원 수요를 비교하고, 시간표 계산과 실행 가능한 루프의 제어 비용을 구분했다.",
     "feedback": []
   },
   "ch12-tiles.html": {
-    "content_hash": "92bdb71c3fa4a34b75451532ef512db1550a3a8b2eafa1061181fd0ac9dd7119",
-    "summary": "45·70·49 cycle을 중심으로 흐름을 정리하고, SRAM 포트 충돌과 입력 버퍼를 놓는 시점을 예로 설명했다.",
+    "content_hash": "00f9c0b76421a5e383626b054e7f1e3149e1eb4e78afa13b99ed4d93a4d86e30",
+    "summary": "타일의 작업 시간표에서 엔진별 하한을 구하고, 버퍼를 실제로 다시 쓰는 경우의 조건을 바로잡았다.",
     "feedback": []
   },
   "ch13-async.html": {
-    "content_hash": "4d96be94dbd38f97d71a859af51a6361f6ae98fc0459e4f85e7fa9862dab65be",
-    "summary": "발행·수락·완료·가시성과 큐 깊이를 구분하고, flag 재사용과 진행 조건을 보강했다.",
+    "content_hash": "bb10d6aa4285e262a507925e1c7f292f12774d91c1c6c44b00cce2ea8b8af393",
+    "summary": "명목 지연과 실제 완료를 구분하고, 입력의 마지막 읽기와 블록 전체 완료의 시점을 나누어 설명했다.",
     "feedback": []
   },
   "ch14-trust.html": {
-    "content_hash": "ff522a148e16ca31dd0fd950e092f017d7721c6d235a693caa9aaca1e4e9b4ea",
-    "summary": "합법성·의미 보존·최적성을 각각 설명하고, 하한 간격과 최적값의 차이를 구분했다. solver 정식화는 접어서 읽을 수 있게 했다.",
+    "content_hash": "581a32937abeb94a6c91700022d310b67a34774851d7189490256d6239ef3bb2",
+    "summary": "합법성·의미 보존·최적성의 근거를 구분하고, 값 생산자와 순서 제약을 구별하도록 검사 절차를 고쳤다.",
     "feedback": []
   },
   "ch15-sota.html": {
-    "content_hash": "6cd2e8f46092b31d3b4aceab80f90a00c61cce5d39684324c0ff11cf2c609ad5",
-    "summary": "Hexagon packet 판정에서 시작해 소스와 논문을 읽는 순서를 정리했다. LLVM·Peano의 진단 범위를 바로잡고 부록 B의 비교 실습에 연결했다.",
+    "content_hash": "2e6f4b61776c298f8f5854eccd8520f774cc7975cc1c1f423b11afecabcee136",
+    "summary": "Hexagon packet에서 출발해 스케줄러를 읽고, 컴파일러 보고서와 실제 결과의 근거를 확인하는 흐름을 정리했다.",
     "feedback": []
   },
   "index.html": {

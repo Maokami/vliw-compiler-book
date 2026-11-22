@@ -17,7 +17,7 @@
       <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>5장. List scheduling</h1>
 
-      <p>4장의 greedy-trap은 의존성 그래프로 구한 하한이 6 cycle이다. 자원까지 고려하면 가장 빠른 스케줄은 7 cycle이고, 이 장의 list scheduling은 기본 우선순위로 8 cycle을 낸다.</p>
+      <p>두 copy가 같은 ADD 유닛을 기다린다. 뒤에 더 긴 경로가 남은 n0를 먼저 고르면 8 cycle이 걸린다. 곱셈 세 개의 입력을 만드는 n2를 먼저 놓으면 7 cycle이다. 의존만 따진 하한 6 cycle에 다가가려면 어느 연산을 먼저 배치할지 결정해야 한다.</p>
       <p><strong>List scheduling</strong>은 cycle마다 의존 조건을 만족한 연산을 모은다. 같은 자원을 쓰려는 후보가 여럿이면 우선순위대로 검사해 들어갈 수 있는 연산부터 배치한다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
@@ -27,13 +27,13 @@
 
       <h2 id="problem"><span class="sec">5.1</span>basic block 스케줄링 문제</h2>
       <p>서로 독립인 load 두 개가 같은 LD 유닛을 쓴다면 cycle 0에는 하나만 배치할 수 있다. 어느 load를 미루느냐에 따라 그 결과를 읽는 곱셈의 발행 시각도 달라진다.</p>
-      <p>이 장은 분기 없이 처음부터 끝까지 실행되는 <strong>기본 블록(basic block)</strong>을 다룬다<cite data-ref="aho2006" data-loc="10.3절"></cite><cite data-ref="cooper2011" data-loc="12.2절"></cite>. <strong>배치</strong>는 스케줄러가 연산의 발행 예정 시각을 정하는 일이다.</p>
+      <p>이 장의 <strong>기본 블록(basic block)</strong>은 처음에만 진입하고, 끝까지 중간 분기 없이 실행되는 연산열이다. 끝의 분기가 차지하는 시간은 예제에서 생략한다<cite data-ref="aho2006" data-loc="10.3절"></cite><cite data-ref="cooper2011" data-loc="12.2절"></cite>. <strong>배치</strong>는 발행 예정 시각을 정하는 일이다.</p>
       <div class="def"><span class="head">정의 5.1 (basic block 스케줄링 문제)</span>
         <p>입력은 기계 모델(정의 2.7)과 직선 코드의 의존성 그래프 G = (V, E), 그리고 edge 지연 ℓ(u, v)(정의 4.3)다. 출력은 합법 스케줄 σ(정의 2.8) 가운데 완료 시간 T(σ)(정의 2.9)가 가장 작은 것이다. 판정 문제로 쓰면, 정수 K가 주어졌을 때 T(σ) ≤ K인 합법 스케줄 σ가 있는지를 묻는다.</p>
       </div>
       <p>이 장은 모든 edge 지연이 1 이상이라고 둔다. 4장의 보수 규칙은 edge마다 앞 연산의 지연을 쓰고 예제 기계의 지연은 모두 1 이상이므로 언제나 그렇다.</p>
       <p>구한 스케줄의 완료 시간은 <a href="ch04-deps.html#bounds">성질 4.5</a>의 경로 하한과 자원 하한 중 큰 값보다 작을 수 없다.</p>
-      <p>일반적인 입력에서 언제나 최적을 빠르게 구하는 알고리즘은 알려져 있지 않다. list scheduling은 합법인 스케줄을 빠르게 만드는 방법이다.</p>
+      <p>일반적인 입력에서 늘 최적을 빠르게 구하는 방법은 알려져 있지 않다. 실제 백엔드는 먼저 합법인 시간표를 만들고, 정책에 따라 더 짧은 배치를 찾는다.</p>
       <details class="impl"><summary>더 보기: NP-완전성과 특수한 경우</summary>
       <p>다항 시간은 입력 크기의 고정된 거듭제곱으로 실행 횟수의 상한을 잡을 수 있다는 뜻이다. NP는 답이 맞다는 증거를 다항 시간에 검사할 수 있는 판정 문제들의 집합이다. NP-hard는 NP의 모든 문제를 다항 시간 변환으로 이 문제에 옮길 수 있다는 뜻이고, NP에 속하면서 NP-hard이면 NP-완전이라 한다.</p>
       <div class="prop"><span class="head">성질 5.1 (문제의 어려움)</span>
@@ -48,7 +48,7 @@
 
 
       <h2 id="algorithm"><span class="sec">5.2</span>list scheduling 알고리즘</h2>
-      <p>cycle 0부터 순서대로 채우는 <strong>top-down</strong> list scheduling을 사용한다. 각 cycle에서 의존 검사를 먼저 하고, 통과한 후보만 우선순위대로 자원 검사를 한다.</p>
+      <p>cycle 0부터 시간표를 채우는 <strong>top-down</strong> 방식은 후보마다 세 가지를 확인한다. 선행 연산의 자리를 정했는가, 필요한 시각에 값이 준비되는가, 지금 발행해도 현재와 이후 cycle의 자원 용량을 지키는가이다.</p>
       <p>예제 기계에서 다음 연산 네 개를 배치한다. load는 지연 2, 곱셈은 3, 덧셈은 1이고 LD·MUL·ADD는 각각 하나다. x의 두 원소는 서로 다른 주소다.</p>
 <pre><code>L0 = load x[0]       ; 지연 2
 M0 = mul L0, 3       ; 지연 3
@@ -71,7 +71,7 @@ A1 = add L1, 7       ; 지연 1</code></pre>
       </div>
       <p>M0는 cycle 1에 L0의 결과를 기다린다. 이렇게 미배치 연산이 아직 ready가 아니면 이 장에서는 <strong>pending</strong>이라고 한다. cycle 2에 ready가 된 M0는 MUL 검사까지 통과해 <strong>배치(scheduled)</strong>된다.</p>
       <p>σ(M0)는 스케줄러가 정한 발행 예정 시각이다. 하드웨어가 M0를 <strong>발행(issue)</strong>하는 실제 시각 σ′(M0)는 <a href="ch03-contract.html#stall">3.3절의 stall 정책</a>에 따라 늦어질 수 있다.</p>
-      <p>A1은 의존만 보면 cycle 2에 발행할 수 있어 가장 이른 시각 e(A1)은 2다(정의 4.8). 실제 스케줄에서는 L1이 cycle 1에 놓이므로 A1의 준비 시각 r(A1)은 3이다.</p>
+      <p>의존만 계산한 A1의 가장 이른 시각 e(A1)은 2다. 그 계산에서는 L1도 cycle 0에 둘 수 있다고 본다. 실제 시간표에서는 LD 포트 때문에 L1을 1에 놓았으므로 A1의 준비 시각 r(A1)은 3이다.</p>
       <details class="impl"><summary>구현 예: GCC의 ready list와 대기열</summary><p>GCC는 선행이 모두 배치된 연산 중 준비 시각이 지난 것을 ready list에, 아직 지나지 않은 것을 대기열(queue)에 둔다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · 머리 주석 L46–48"></cite>. 선행의 배치 여부와 지연 경과를 따로 관리하는 것이다.</p></details>
       <div class="algo"><span class="head">알고리즘 5.1 (cycle 단위 top-down list scheduling)</span>
 <pre><code>입력: G = (V, E), edge 지연 ℓ, 기계 모델 (R, c, ρ), 우선순위 함수 prio
@@ -128,7 +128,7 @@ return σ</code></pre>
       <p><a href="ch04-deps.html#bounds">4장의 greedy-trap</a>에서는 첫 cycle에 n0와 n2가 ADD 하나를 놓고 경쟁한다. 이 선택이 첫 곱셈의 발행 시각을 바꾼다. 그림 5.1은 높이가 큰 n0를 고른 경우다.</p>
       <p>n0는 1을, n2는 2를, n1은 n0를 copy한다. 곱셈 n3 = 2 × n2, n4 = n1 × n2, n5 = n2 × n0의 결과는 s0, s1, s2가 y[0], y[1], y[2]에 기록한다. copy는 ADD, 곱셈은 MUL, store는 ST를 쓰며 각 유닛은 하나다.</p>
       <p>n0의 높이는 6, n1과 n2는 5, 곱셈은 각각 4, store는 각각 1이다(예제 4.7). 높이가 같으면 위상 순서의 번호 <strong>rank</strong>(정의 5.3)가 작은 연산을 고른다. 이 예의 rank 순서는 n0, n2, n1, n3, n5, n4, s0, s2, s1이다.</p>
-      <p>그림 5.1의 각 cycle에서 ready 집합을 먼저 보고, 같은 자원을 쓰는 후보 가운데 누가 배치되는지 따라갈 수 있다.</p>
+      <p>세 선택을 따라가면 8 cycle이 나온 이유가 보인다. cycle 0에는 높이가 큰 n0가 n2보다 먼저 놓인다. cycle 1에는 높이가 같은 n2와 n1 중 n2가 ADD를 쓰고, cycle 3에는 n5가 n4보다 먼저 MUL을 쓴다. 뒤의 두 선택은 동점일 때 쓰는 rank에서 갈린다.</p>
       <figure class="diagram frames wide">
         <div class="frame" data-caption="cycle 0: ready는 n0(h 6)와 n2(h 5)다. 높이가 큰 n0가 ADD를 가져가고, n2는 ADD가 차 있어 다음 cycle로 넘어간다. 성질 5.5(나)에 따라 이 순간 완료 시간 8 이상이 확정된다.">
           <svg viewBox="0 0 640 224" role="img" aria-label="greedy-trap list scheduling, cycle 0까지 배치한 slot 표">
@@ -219,7 +219,7 @@ return σ</code></pre>
             <rect x="450" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="477" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s2</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 6</tspan>   ready(높이): s2(1) ✓</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): s1 → 7</text></g>
           </svg></div>
-        <div class="frame" data-caption="cycle 7: s1이 발행되어 cycle 8에 끝난다. 완료 시간 8. 경로 n0 → n1 → n4 → s1의 길이 6에 막힌 cycle 2(cycle 1과 3)를 더한 값이다(성질 5.4).">
+        <div class="frame" data-caption="cycle 7: s1이 발행되어 cycle 8에 끝난다. 완료 시간 8. 경로 n0 → n1 → n4 → s1의 길이 6에 두 번의 자원 대기(cycle 1과 3)를 더한 값이다(성질 5.4).">
           <svg viewBox="0 0 640 224" role="img" aria-label="greedy-trap list scheduling, cycle 7까지 배치한 slot 표">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="105" y="26">0</text><text x="167" y="26">1</text><text x="229" y="26">2</text><text x="291" y="26">3</text><text x="353" y="26">4</text><text x="415" y="26">5</text><text x="477" y="26">6</text><text x="539" y="26">7</text></g>
             <rect x="508" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
@@ -263,7 +263,7 @@ return σ</code></pre>
       <p>알고리즘 5.1은 앞으로 가능한 조합을 모두 탐색하는 대신 그때의 ready 후보에 우선순위를 매긴다. 이렇게 현재 선택을 확정하며 진행하는 방식을 <strong>탐욕적(greedy)</strong>이라고 한다.</p>
       <div class="def"><span class="head">정의 5.3 (우선순위 함수, priority function)</span>
         <p>우선순위 함수는 ready인 두 연산 중 어느 것을 먼저 검사할지 항상 정하는 비교 규칙이다. 이 책은 각 연산의 키를 비교하고, 같으면 위상 순서의 번호 rank가 작은 쪽을 먼저 둔다. 동점까지 해소해 모든 연산을 한 줄로 세울 수 있는 순서, 곧 <strong>전순서(total order)</strong>를 정한다.</p>
-      <details class="impl"><summary>rank를 만드는 방법</summary><p>4.5절의 Kahn 방법으로 위상 순서를 만든다. 선행이 없는 연산을 프로그램 순서로 대기열에 넣고, 하나씩 꺼내며 선행이 모두 꺼내진 후행을 프로그램 순서로 뒤에 넣는다. 꺼낸 차례가 rank다.</p></details>
+      <details class="impl"><summary>위젯이 rank를 만드는 방법</summary><p>아직 번호를 붙이지 않은 연산 중 선행이 모두 처리된 연산을 한 번에 모은다. 이들을 프로그램 순서로 기록한 뒤 다음 묶음을 구한다. 이 묶음 단위의 위상 순서에서 앞에 나온 연산의 rank가 작다. 새로 준비된 연산을 즉시 대기열에 넣는 방식과 동점 결과가 달라질 수 있다.</p></details>
       </div>
       <p>널리 쓰이는 키는 네 가지다.</p>
       <ul>
@@ -324,7 +324,7 @@ return σ</code></pre>
       <p>표 5.4의 왼쪽에서 l1을 cycle 1에 두면 1 + 2 = 3에 WB를 쓴다. m이 이미 WB를 0 + 3 = 3에 예약했으므로 l1은 cycle 2로 밀린다. 이처럼 자원 검사는 예약표(정의 2.5)를 따라 미래 cycle까지 본다. 곱셈 다음 load의 금지 거리 3 − 2 = 1이 이 충돌에 해당한다(연습 문제 2.2).</p>
       <p>이 예제는 두 기계 모두 5 cycle에 끝난다. 마지막 store의 시각은 ST 하나를 나눠 쓰는 제약이 정하기 때문이다.</p>
       <p>예약표 검사를 빠르게 하려면 남은 예약을 상태로 기억하고, 연산 추가와 cycle 진행을 상태 변화로 미리 계산할 수 있다. 이 <strong>자원 자동기계(resource automaton)</strong>는 같은 합법성 질문에 표 조회로 답한다. 아래 심화는 구성 방법을 다룬다.</p>
-      <p>발행 전이는 후보 연산을 예약에 더하는 동작이고, 진행 전이는 기준 cycle을 하나 옮기는 동작이다. 발행 전이가 정의된다는 것은 그 연산을 넣어도 자원 용량을 넘지 않는다는 뜻이다.</p>
+      <p>발행 전이는 후보 연산의 예약을 더하고, 진행 전이는 기준 cycle을 하나 옮긴다. 표 5.4에서 m을 cycle 0에 발행한 뒤 cycle 1이 되면 쓰기 포트 WB의 예약은 2 cycle 뒤에 남아 있어 S(WB, 2) = 1이다. l1도 발행 2 cycle 뒤에 WB를 쓰므로 지금 l1을 넣을 수 없다. cycle을 하나 더 넘기면 m의 같은 예약이 S(WB, 1) = 1로 옮겨 l1이 발행할 수 있다.</p>
       <div class="def"><span class="head">정의 5.5 (자원 상태와 자원 자동기계)</span>
         <p>K를 모든 예약표의 가장 큰 offset에 1을 더한 수라 하자. 자원 상태는 함수 S : R × {0, …, K − 1} → ℕ₀이고, S(r, k)는 현재 cycle의 k cycle 뒤에 자원 r이 이미 예약된 양이다. 연산 종류 o의 발행 전이는 모든 r, k에 대해 S(r, k) + ρ<sub>o</sub>(r, k) ≤ c(r)일 때만 정의되며 S를 S + ρ<sub>o</sub>로 바꾼다. 진행 전이는 S를 S′(r, k) = S(r, k + 1)(k + 1 &lt; K), S′(r, K − 1) = 0인 S′로 바꾼다. 영 함수에서 시작해 두 종류의 전이로 도달할 수 있는 상태들과 그 전이를 자원 자동기계라 한다.</p>
       </div>
@@ -336,7 +336,7 @@ return σ</code></pre>
       </div>
       <details class="impl"><summary>선택 읽기: 자원 자동기계의 구성·결정화·구현 비교</summary>
       <p>검사의 비용은 예약표 칸 수에 비례하고, list scheduling은 이 검사를 ready 연산마다, cycle마다 부른다. 6장과 14장처럼 되돌아가며 탐색하는 스케줄러는 훨씬 많이 부른다. 1990년대 초에 이 검사를 표 조회 한 번으로 줄이는 방법이 나왔다<cite data-ref="muller1993"></cite><cite data-ref="proebsting1994" data-loc="p. 280"></cite>. 착상은 이렇다. cycle t에서 앞으로의 결정에 필요한 정보는 이미 발행된 연산들이 t 이후의 어느 cycle에 어떤 자원을 얼마나 잡아 두었는가뿐이다. 이 정보를 상태로 삼으면 연산의 발행과 cycle의 진행이 상태 전이가 된다.</p>
-      <p>표 5.4에서 cycle 1을 시작할 때 m의 WB 사용은 2 cycle 뒤로 예약되어 있다. 이를 S(WB, 2) = 1로 적는다. l1도 발행 2 cycle 뒤에 WB를 쓰므로 지금 발행하면 1 + 1이 되어 용량 1을 넘는다. cycle을 한 번 진행하면 같은 예약은 1 cycle 뒤로 가까워져 S(WB, 1) = 1이 된다. 상태는 이렇게 현재 cycle을 기준으로 남은 예약만 기억한다.</p>
+      <p>진행 전이를 할 때는 지나간 예약을 지우고, 남은 예약을 기준 cycle에 맞춰 한 칸 당긴다.</p>
 
 
       <p>각 S(r, k)는 c(r)를 넘지 않으므로 상태는 유한하다. 도달할 수 있는 상태와 전이표를 build 때 한 번 계산해 두면, 스케줄러의 검사는 "현재 상태에서 이 연산 종류의 전이가 있는가"라는 표 조회 하나로 끝난다. Proebsting·Fraser는 이 방법이 컴파일 시간에 파이프라인을 시뮬레이션하던 이전 방법보다 5–80배 빠르며, MIPS R3000/R3010의 자동기계(상태 6175개)를 5초 안에 만든다고 보고했다(저자 보고). 그들은 만든 자동기계가 최소임도 증명했다<cite data-ref="proebsting1994" data-loc="p. 280, 초록과 1절"></cite>.</p>
@@ -396,7 +396,7 @@ return σ</code></pre>
 
 
       <h2 id="trap"><span class="sec">5.5</span>greedy-trap의 완료 시간 분석</h2>
-      <p>greedy-trap은 n2를 cycle 1로 미루는 순간 최소 8 cycle이 걸린다. n2를 읽는 곱셈 셋이 MUL 하나에 차례로 들어가야 하기 때문이다. 이 절은 8 cycle 스케줄이 잃은 시간을 세고, 7 cycle보다 짧은 스케줄이 불가능한 이유를 보인다.</p>
+      <p>list 스케줄의 8 cycle은 경로 6 cycle과 자원 대기 2 cycle로 나뉜다. n1이 cycle 1에 ADD를 기다리고, n4가 cycle 3에 MUL을 기다린다. 최적 스케줄에서는 같은 경로에서 n0만 1 cycle 기다려 7 cycle에 끝난다.</p>
       <p>마지막 store s1부터 거슬러 올라가면 n4, n1, n0에 닿는다. 각 연산이 의존 조건을 만족한 뒤 배치되기까지 얼마나 기다렸는지 세면, 이 시간표가 왜 8 cycle인지 알 수 있다. 이렇게 고른 경로는 스케줄에 따라 달라진다.</p>
       <div class="prop"><span class="head">성질 5.4 (list 스케줄의 분해)</span>
         <p>모든 edge 지연이 1 이상이라 하자(5.1절의 가정). 합법 스케줄 σ에서 v<sub>k</sub>를 σ(v) + ε(v) = T(σ)인 연산으로 잡고, v<sub>i</sub>에 선행이 있으면 v<sub>i−1</sub>을 준비 시각 r(v<sub>i</sub>)를 정하는 선행으로 잡는다(정의 5.2). 선행이 없는 v<sub>0</sub>에서 멈추면 경로 P = v<sub>0</sub> → … → v<sub>k</sub>와 b<sub>i</sub> = σ(v<sub>i</sub>) − r(v<sub>i</sub>) ≥ 0에 대해</p>
@@ -461,7 +461,7 @@ return σ</code></pre>
 
 
       <h2 id="nondelay"><span class="sec">5.6</span>non-delay 스케줄과 스케줄링 방향</h2>
-      <p>지금 비어 있는 유닛을 다음 cycle을 위해 남겨 두는 편이 빠를 때가 있다. 예제 5.7에서는 덜 급한 곱셈 b를 cycle 0에 넣으면 MUL을 3 cycle 점유해, cycle 1에 ready가 되는 임계 경로의 곱셈 a가 밀린다. 알고리즘 5.1은 지금 배치할 수 있는 b를 일부러 미루지 않는다. 이런 시간표를 <strong>non-delay 스케줄</strong>이라 한다. 여기서 delay는 스케줄러가 미리 정한 미룸이고, stall은 실행 중에 생기는 대기다.</p>
+      <p>cycle 0에 준비된 곱셈 b를 발행하면, MUL을 3 cycle 점유해 다음 cycle에 준비되는 곱셈 a가 밀린다. b를 바로 놓으면 9 cycle, MUL을 한 cycle 비워 두고 a를 먼저 놓으면 8 cycle이다. 가능한 연산을 일부러 미루지 않는 시간표를 <strong>non-delay 스케줄</strong>이라 한다. 이 미룸은 컴파일러가 정한 배치이며, 실행 중에 생기는 stall과 구분한다.</p>
       <div class="def"><span class="head">정의 5.6 (non-delay 스케줄, delay 스케줄)</span>
         <p>합법 스케줄 σ에서 연산 v와 cycle t가 r(v) ≤ t &lt; σ(v)를 만족한다고 하자. σ(w) ≤ t인 연산 w만 σ대로 놓은 기계에 v를 cycle t에 더 놓아도 (R)이 성립하면, σ는 t에서 v를 미뤘다고 한다. 미룬 곳이 하나도 없는 스케줄을 non-delay 스케줄, 하나라도 있는 스케줄을 delay 스케줄이라 한다.</p>
       </div>
@@ -491,13 +491,13 @@ return σ</code></pre>
           <tr><td class="c">8</td><td></td><td></td><td><span class="op st">sa</span></td><td></td><td></td><td></td></tr>
         </tbody>
       </table></div>
-      <p>유닛을 일부러 비워 두면 더 느려지는 경우도 있다. 예제 12.7의 DMA는 2 cycle 비워 둔 스케줄이 51 cycle, 비워 두지 않은 스케줄이 49 cycle이다. 14장의 완전 탐색은 연산별로 가능한 발행 시각을 모두 시도해 두 선택을 비교할 수 있다.</p>
+      <p>a가 없고 b만 실행한다면, MUL을 비워 둔 cycle만큼 b의 완료가 늦어진다. 어느 쪽이 나은지는 후보를 기다려서 얻는 이득에 달려 있다. 14장의 정확 탐색에서는 두 배치를 모두 살펴볼 수 있다.</p>
       <p>지금까지는 cycle 0에서 시작해 앞으로 채웠다(top-down, forward). 반대로 끝에서부터 후행을 먼저 배치할 수도 있다(bottom-up, backward). 예제 5.7에서는 마지막 store 둘이 첫 후보가 된다. sb를 먼저 고르면 그 입력을 만드는 b 쪽 연산을 뒤에서부터 배치하고, sa를 먼저 고르면 a 쪽 사슬에 먼저 자리를 준다. 이 선택이 MUL을 언제 비워 둘 수 있는지에 영향을 준다.</p>
       <p>끝에서부터 고르면 값을 만드는 연산을 소비자 가까이에 둘 여지가 생겨 수명이 짧아지기 쉽다. 그러나 역방향에서도 후보 선택은 필요하다. 아래의 8·9 cycle 비교는 같은 입력에서 첫 store의 선택이 결과를 바꾸는 예다<cite data-ref="cooper2011" data-loc="12.3.5절"></cite>.</p>
-      <details class="impl"><summary>형식화: 시간·edge·예약표를 뒤집기</summary><p>bottom-up은 알고리즘 5.1을 시간을 뒤집은 그래프에 적용한다. 뒤집은 시각을 τ(v) = T − σ(v) − ε(v)로 두면 edge (u, v)는 뒤집은 그래프에서 v에서 u로 가고 지연은 ℓ(u, v) + ε(v) − ε(u)가 된다. 예약표는 각 연산의 extent 안에서 앞뒤를 바꾼다. 완료 시간 T는 미리 알 수 없으므로, τ를 0부터 정해 모두 배치한 뒤 T = max<sub>v</sub> (τ(v) + ε(v))로 두고 σ(v) = T − τ(v) − ε(v)로 되돌린다. 후행이 모두 배치된 연산이 ready가 되고, 우선순위는 높이 대신 시작에서의 거리, 곧 가장 이른 시각 e(v)를 쓰며 큰 것을 먼저 둔다. 성질 5.3이 가정한 발행 순서가 거꾸로 되므로, 자동기계를 쓰려면 예약표를 뒤집은 역방향 자동기계가 필요하다(5.4절).</p></details>
+      <details class="impl"><summary>형식화: 시간·edge·예약표를 뒤집기</summary><p>bottom-up은 알고리즘 5.1을 시간을 뒤집은 그래프에 적용한다. 뒤집은 시각을 τ(v) = T − σ(v) − ε(v)로 두면 edge (u, v)는 뒤집은 그래프에서 v에서 u로 가고 지연은 ℓ(u, v) + ε(v) − ε(u)가 된다. 각 자원(발행 자원 포함)의 예약 offset k는 연산의 extent 안에서 ε(v) − 1 − k로 바꾼다. 완료 시간 T는 미리 알 수 없으므로, τ를 0부터 정해 모두 배치한 뒤 T = max<sub>v</sub> (τ(v) + ε(v))로 두고 σ(v) = T − τ(v) − ε(v)로 되돌린다. 후행이 모두 배치된 연산이 ready가 되고, 우선순위는 높이 대신 시작에서의 거리, 곧 가장 이른 시각 e(v)를 쓰며 큰 것을 먼저 둔다. 성질 5.3이 가정한 발행 순서가 거꾸로 되므로, 자동기계를 쓰려면 예약표를 뒤집은 역방향 자동기계가 필요하다(5.4절).</p></details>
       <p>예제 5.7을 끝에서부터 채워도 첫 선택이 중요하다. sb를 먼저 고르면 표 5.6의 8 cycle 스케줄을 얻고, sa를 먼저 고르면 9 cycle을 얻는다. 각각 원래 그래프의 e(v)가 작은 연산을 먼저 두는 경우와 큰 연산을 먼저 두는 경우다.</p>
       <p>뒤집은 edge 지연이 모두 1 이상이면 bottom-up의 결과는 역방향 시간에서 non-delay다(성질 5.6). 정방향으로 읽으면 의도적으로 자원을 비운 스케줄일 수 있다. 각 방향에서 최적을 얻으려면 그 방향의 non-delay 스케줄 중에 최적해가 있어야 한다.</p>
-      <p>두 방향을 섞을 수도 있다(bidirectional). 위쪽 경계와 아래쪽 경계에서 각각 가장 좋은 후보를 뽑아 비교한 뒤 더 급한 쪽을 배치하고, 두 경계가 만나면 끝난다. 표 5.7은 세 방향을 비교한 것이다.</p>
+      <p>양방향 스케줄러는 처음과 끝에서 모두 후보를 고른다. 어느 경계에서 배치할지 비교하고, 각 경계의 의존과 예약을 갱신한다. 두 시간표를 합칠 때 실제 자원 사용과 발행 순서가 맞는지도 확인한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 5.7 스케줄링 방향의 비교</caption>
         <thead><tr><th>방향</th><th>ready의 뜻</th><th>우선순위의 기본 키</th><th>자원 검사</th><th>경향</th><th>기본값으로 쓰는 곳</th></tr></thead>
@@ -516,7 +516,7 @@ return σ</code></pre>
       <p>실제 구현을 읽을 때는 세 가지를 확인한다. 어떤 후보를 먼저 고르는가, 어떤 자원 상태를 검사하는가, 함께 발행할 연산을 언제 묶는가. 소스의 LLVM <code>MachineInstr</code>와 GCC <code>insn</code>은 교재의 연산, Hexagon의 packet은 명령어(bundle)에 해당한다.</p>
       <p>버전을 고정한 소스를 사용한다<cite data-ref="llvm-snapshot"></cite><cite data-ref="gcc-snapshot"></cite><cite data-ref="llvm-aie-snapshot"></cite>. 함수의 줄 번호는 <a href="#source-lines">장 노트의 소스 위치 표</a>에 있다.</p>
       <h3 id="impl-llvm"><span class="sec">5.7.1</span>LLVM MachineScheduler</h3>
-      <p>LLVM의 MachineScheduler는 할당 전에는 레지스터 압력을 고려한다. 예를 들어 결과를 만드는 연산을 늦추면 동시에 살아 있는 값이 줄 수 있다. 할당 뒤에는 같은 물리 레지스터를 재사용하는 연산의 읽기·기록 순서도 지켜야 한다.</p>
+      <p>LLVM의 할당 전 스케줄러는 배치가 동시에 보관해야 할 값의 수를 늘리는지 본다. 할당 뒤의 핵심은 이미 정해진 물리 레지스터에서 읽기와 기록의 순서를 지키는 것이다. 실제 우선순위와 배치 방향은 타깃과 이 패스의 설정에 따라 달라진다.</p>
       <p>이 차이는 <a href="ch04-deps.html#ir-contract">4.1.3절</a>의 IR별 의존과 <a href="ch07-registers.html#phase">7.3절</a>의 스케줄·할당 순서로 이어진다.</p>
       <details class="impl"><summary>명세·소스에서 확인할 곳</summary>
       <p><strong>무엇을 구현하나.</strong> 블록을 영역으로 나누어 list scheduling을 한다. register allocation 전의 <code>GenericScheduler</code>는 기본이 bottom-up이다. <code>initPolicy</code>의 주석은 범용 target에서는 더 단순하고 그 방향으로 구현된 컴파일 시간 최적화가 더 많아서 bottom-up을 기본으로 한다고 적는다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · GenericScheduler::initPolicy"></cite>. allocation 뒤의 <code>PostGenericScheduler</code>는 먼저 구현되었고 기존 target이 그 동작을 기대하므로 top-down이 기본이다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · PostGenericScheduler::initPolicy"></cite>. 방향은 subtarget이 바꾸거나 <code>-misched-prera-direction</code>(topdown, bottomup, bidirectional)으로 강제할 수 있고, 양방향 선택은 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/MachineScheduler.cpp#L4395"><code>pickNodeBidirectional</code></a>이 맡는다.</p>
@@ -526,7 +526,7 @@ return σ</code></pre>
             </details>
       <p><strong>교과서 모델과 다른 점.</strong> 할당 전 우선순위는 레지스터 압력을 먼저 비교하고, 지연은 지연에 묶인 루프를 제외하면 뒤쪽에서 비교한다. 후보 검사도 타깃에 따라 다르다. <code>releaseNode</code>에서 준비 시각이 아직 오지 않았다는 이유만으로 후보를 대기시키는 조건은 <code>MicroOpBufferSize</code> = 0일 때 적용된다. 노출 파이프라인 VLIW에서는 하드웨어가 지연을 대신 맞춰 주는지 <a href="ch03-contract.html#stall">실행 계약</a>에서 확인해야 한다.</p>
       <h3 id="impl-hexagon"><span class="sec">5.7.2</span>LLVM의 VLIW 경로: VLIWMachineScheduler와 packetizer</h3>
-      <p>Hexagon에서는 양방향 스케줄러가 연산의 순서를 정하고, 뒤따르는 packetizer가 함께 발행할 연산의 묶음인 <strong>packet</strong>을 확정한다.</p>
+      <p>Hexagon의 양방향 스케줄러는 자원 모델로 packet을 추정하며 순서를 고른다. 뒤의 packetizer가 타깃의 slot·의존 규칙을 검사해 함께 발행할 묶음을 확정한다.</p>
       <details class="impl"><summary>명세·소스에서 확인할 곳</summary>
       <p><strong>무엇을 구현하나.</strong> Hexagon은 범용 <code>VLIWMachineScheduler</code>에 자기 전략을 붙인다. <code>ConvergingVLIWScheduler</code>는 위와 아래 두 경계를 함께 들고 양방향으로 채우며, 기준이 결판을 내지 못하면 아래쪽을 고른다<cite data-ref="llvm-snapshot" data-loc="VLIWMachineScheduler.cpp · ConvergingVLIWScheduler::pickNodeBidrectional L880–943"></cite>. 우선순위는 정수 점수 하나 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/VLIWMachineScheduler.cpp#L590-L757"><code>SchedulingCost</code></a>다. 지연에 묶인 영역이면 top에서는 높이, bottom에서는 시작점에서 그 연산까지의 경로 길이인 깊이(depth)에 10을 곱해 더하고, 이번 packet에 자원이 남으면 가산점을, 이 연산이 막고 있는 연산 수에 비례한 점수를 더하고, 레지스터 압력만큼 뺀다<cite data-ref="llvm-snapshot" data-loc="VLIWMachineScheduler.cpp · ConvergingVLIWScheduler::SchedulingCost"></cite>.</p>
       <p><strong>어디를 읽나.</strong> packet 안에 자원이 남는지는 <a href="https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/lib/CodeGen/VLIWMachineScheduler.cpp#L103-L142"><code>VLIWResourceModel::isResourceAvailable</code></a>이 <code>DFAPacketizer</code>에 묻는다. 그 위의 주석은 이 모델이 정확하지 않고 또 하나의 heuristic에 가깝다고 밝힌다<cite data-ref="llvm-snapshot" data-loc="VLIWMachineScheduler.cpp · VLIWResourceModel::isResourceAvailable L103–107"></cite>. packet을 확정하는 것은 스케줄 뒤의 packetizer다. <code>DFAPacketizer.h</code>의 머리 주석은 이 자동기계가 target의 <code>Schedule.td</code>에서 자동으로 만들어지고, 명령을 packet에 더할 수 있으면 해당 상태에서 전이가 있다고 설명한다<cite data-ref="llvm-snapshot" data-loc="DFAPacketizer.h · 머리 주석"></cite><cite data-ref="llvm-codegen" data-loc="VLIW Packetizer 절"></cite>.</p>
@@ -535,14 +535,14 @@ return σ</code></pre>
             </details>
       <p><strong>교과서 모델과 다른 점.</strong> 알고리즘 5.1은 순서와 packet을 한 번에 정하지만, LLVM은 순서를 정하는 스케줄러와 packet을 확정하는 packetizer를 나눈다. packetizer의 자동기계에는 정의 5.5의 진행 전이가 없다. 상태는 지금 packet에서 쓴 기능 유닛의 조합이고, packet이 끝나면 <code>clearResources</code>로 처음 상태로 돌아간다. 여러 cycle에 걸친 점유는 스케줄러 쪽의 hazard recognizer가 따로 본다. 그래서 "명령 I와 J가 한 packet에 들어가는가"의 답은 한 파일에 있지 않다(15장).</p>
       <h3 id="impl-gcc"><span class="sec">5.7.3</span>GCC haifa-sched</h3>
-      <p>GCC는 자원 자동기계로 ready 후보를 검사한다. 설정에 따라 이번 cycle에 후보를 하나씩 넣기 전에 여러 조합을 시험한다.</p>
+      <p>GCC는 자원 자동기계로 ready 후보를 검사한다. 타깃이 한 cycle 안의 조합 탐색을 켜면, 정해진 범위 안에서 어느 후보 조합을 함께 발행할 수 있는지도 시험한다.</p>
       <details class="impl"><summary>명세·소스에서 확인할 곳</summary>
       <p><strong>무엇을 구현하나.</strong> <code>haifa-sched.cc</code>의 머리 주석은 이 pass가 데이터 흐름 그래프를 끝에서부터 훑어 우선순위를 매긴 뒤 list scheduling으로 명령을 배치하고, 동점은 "bb 끝까지의 가장 긴 경로", "레지스터 압력 기여가 가장 작은 것" 등의 순서로 푼다고 적는다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · 머리 주석 L35–69"></cite>. 이 목록은 오래된 설명이고, 실제 비교 함수는 <a href="https://github.com/gcc-mirror/gcc/blob/a2a11abfad353f3e39c3a46abf278ad6258e5547/gcc/haifa-sched.cc#L2624"><code>rank_for_schedule</code></a>다. 기본 설정에서는 임계 경로 우선순위가 사실상 첫 기준이고, <code>-fsched-pressure</code>를 켜면 압력이 그 앞에 온다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · rank_for_schedule L2624–2843"></cite>.</p>
       <p><strong>어디를 읽나.</strong> 자원 검사는 <code>genautomata</code>가 기계 설명에서 만든 자동기계다(2.6.2절). cycle을 넘기는 <code>advance_state</code>는 명령 없이 <code>state_transition(state, NULL)</code>을 불러 진행 전이를 한다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · advance_state"></cite>. 정의 5.5의 두 전이가 그대로 API로 드러난 것이다. <code>genautomata.cc</code>의 머리 주석은 Makarov의 GCC Summit 2003 발표, Proebsting·Fraser, Bala·Rubin을 참고 문헌으로 들고, 역방향 자동기계는 만들지 않는다고 적는다<cite data-ref="gcc-snapshot" data-loc="gcc/genautomata.cc · 머리 주석 L22–64"></cite>.</p>
             </details>
       <p><strong>교과서 모델과 다른 점.</strong> <a href="https://github.com/gcc-mirror/gcc/blob/a2a11abfad353f3e39c3a46abf278ad6258e5547/gcc/haifa-sched.cc#L5928-L5943"><code>max_issue</code></a>는 한 cycle에 발행할 명령을 고를 때 ready 명령의 여러 조합을 자동기계 상태 위에서 시도해, 가장 순위 높은 명령을 포함하면서 가장 많은 명령을 발행하는 조합을 찾는다. target hook <code>first_cycle_multipass_dfa_lookahead</code>가 탐색 폭을 정한다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · max_issue, choose_ready"></cite>. 알고리즘 5.1은 순서대로 하나씩 넣고 들어가지 않으면 건너뛰는데, GCC는 한 cycle 안에서만 제한된 탐색을 한다. 예제 5.5처럼 넣는 순서가 packet을 바꾸는 기계에서 차이가 난다.</p>
       <h3 id="impl-aie"><span class="sec">5.7.4</span>AMD Peano의 AIE 스케줄러</h3>
-      <p>앞 블록의 연산이 아직 자원을 점유하면 다음 블록의 발행도 영향을 받는다. Peano의 AIE 스케줄러는 블록 경계의 예약을 초기 상태에 반영하고, 노출 파이프라인의 지연·유닛·bank를 검사한다.</p>
+      <p>앞 블록에서 발행한 연산이 다음 블록에서 사용할 자원을 아직 붙잡고 있을 수 있다. Peano는 블록 경계에서 알려진 앞뒤 bundle의 예약을 반영해 자원 사용을 검사한다. 이 장의 빈 기계에서 출발하는 예제와 달리, 경계에 이미 예약이 들어 있을 수 있다.</p>
       <details class="impl"><summary>명세·소스에서 확인할 곳</summary>
       <p><strong>무엇을 구현하나.</strong> <code>AIEPostRASchedStrategy</code>는 <code>PostGenericScheduler</code>를 상속한다. LLVM의 post-RA 기본은 top-down이지만, AIE는 영역마다 방향을 스스로 정한다. 옵션 <code>aie-bottomup-cycles</code>의 기본값이 사실상 무한대여서 영역은 bottom-up으로 스케줄되고, 앞 블록에서 넘어온 고정 bundle이 있을 때만 top-down으로 시작한다<cite data-ref="llvm-aie-snapshot" data-loc="AIEMachineScheduler.cpp · AIEPostRASchedStrategy::initialize, BottomUpCycles"></cite>.</p>
       <p><strong>어디를 읽나.</strong> 자원 검사는 <code>AIEHazardRecognizer</code>가 하며, 클래스 주석은 이것이 interlock이 없는 in-order VLIW 스케줄 모델을 구현하려는 것이라고 적는다<cite data-ref="llvm-aie-snapshot" data-loc="AIEHazardRecognizer.h · 클래스 주석"></cite>. 내부는 cycle별 scoreboard이며, 2장에서 본 대로 메모리 bank도 검사한다. 스케줄이 끝나면 각 cycle의 명령을 bundle로 묶고, 빈 bundle은 시간표에 계획된 빈 cycle이므로 NOP으로 채운다(<a href="https://github.com/Xilinx/llvm-aie/blob/152bedac13ea8bc47bc1e8e5d1d0734c89fe175f/llvm/lib/Target/AIE/AIEMachineScheduler.cpp#L969-L986"><code>materializeEmptyBundles</code></a>)<cite data-ref="llvm-aie-snapshot" data-loc="AIEMachineScheduler.cpp · materializeEmptyBundles"></cite>.</p>
@@ -680,7 +680,7 @@ return σ</code></pre>
           <li>성질 5.3은 <code>autoRun_isSome_iff</code>와 <code>autoCheck_iff</code>다. 자동기계가 스케줄을 받아들이는 것은 조건 (R)과 같다.</li>
           <li><code>listScheduleAuto_eq</code>는 알고리즘 5.1의 검사기를 자동기계로 바꾸어도 결과 스케줄이 같음을 증명한다. 본문의 "빨라지는 것은 검사이고 스케줄의 품질은 그대로다"가 이 정리다.</li>
           <li>예제 5.5의 부분집합 구성은 <code>mem_dfaRun</code>이 정확성을 보인다.</li>
-          <li>표 5.4, 예제 5.4의 상태 4개, 연습 문제 5.4의 16개와 4개는 <code>Examples.lean</code>에 있다.</li>
+          <li>표 5.4, 예제 5.4의 상태 4개, 연습 문제 5.4에서 WB 예약만 남겨 센 상태 4개는 <code>Examples.lean</code>에 있다.</li>
         </ul>
       </div>
         <div class="aside"><span class="head">완료 시간 분석</span>

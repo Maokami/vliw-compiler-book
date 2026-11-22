@@ -17,7 +17,7 @@
       <div class="chapter-no">제5부 · 신뢰와 현재</div>
       <h1>15장. 공개 구현과 연구 지도</h1>
 
-      <p>Hexagon의 두 연산을 한 packet에 넣어도 되는지 확인하려고 LLVM을 연다. 스케줄러는 순서를 선택한다. 예약표에서 만든 질의 코드는 slot을 검사한다. 최종 packet 구성에서는 같은 묶음 안의 새 값 전달 같은 타깃 규칙도 확인한다. 이 규칙을 찾으려면 파일 이름보다 코드가 답하는 질문을 따라가야 한다.</p>
+      <p>Hexagon에서 두 연산을 한 packet으로 발행할 수 있을까? 두 연산이 쓸 슬롯, 같은 packet 안에서 값을 넘길 수 있는지, 마지막에 어떤 packet이 생성됐는지를 차례로 확인한다. 각 답을 얻는 소스 위치가 이 장의 출발점이다.</p>
       <p>논문을 읽을 때도 먼저 무엇을 결정했는지 확인한다. 루프 변환, 버퍼 배치, 발행 cycle, 회로의 제어 시각은 서로 다른 결정이며 같은 ‘스케줄’이라는 이름을 쓴다. 어떤 결정과 실행 계약에 근거해 결과를 얻었는지 읽으면 성능과 정확성 주장의 범위를 판단할 수 있다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
@@ -27,7 +27,7 @@
 
       <h2 id="reading"><span class="sec">15.1</span>스케줄러 코드베이스를 읽는 법</h2>
       <p>대표적인 백엔드는 연산 선택에서 시작해 의존 그래프를 만들고 순서를 정한다. 레지스터 할당을 마치면 실제 명령으로 packet을 만들고 인코딩한다. 루프 파이프라이닝과 할당 후 스케줄링의 위치는 타깃별로 확인한다. <a href="#pass-boundaries">표 15.2</a>는 각 단계에서 바뀌는 정보를 보여 준다.</p>
-      <h3 id="roles"><span class="sec">15.1.1</span>이름으로 찾기와 그 실패</h3>
+      <h3 id="roles"><span class="sec">15.1.1</span>한 packet을 만드는 소스 따라가기</h3>
       <p>Hexagon에서 같은 packet에 두 연산을 넣으려면 함께 쓸 수 있는 slot이 있는지, 서로 읽고 쓰는 값이 있는지, 타깃이 그 조합을 허용하는지 찾아야 한다.</p>
       <div class="example"><span class="head">예제 15.1 (packet 판정은 네 곳에 있고, 그중 하나는 저장소에 없다)</span>
         <p><code>VLIWMachineScheduler.cpp</code>는 packet을 추정하며 순서를 고른다<cite data-ref="llvm-snapshot" data-loc="lib/CodeGen/VLIWMachineScheduler.cpp"></cite>. <code>HexagonVLIWPacketizer.cpp</code>의 <code>isLegalToPacketizeTogether</code>는 packet에 넣으려는 두 연산의 의존과 같은 packet 안의 새 값 전달 규칙을 검사한다<cite data-ref="llvm-snapshot" data-loc="HexagonVLIWPacketizer.cpp L1314"></cite>.</p>
@@ -105,7 +105,7 @@
 
       <p>스케줄러 안의 증분 검사는 지금까지의 예약을 바탕으로 다음 발행을 판정한다. 독립 검사기는 완성된 시간표와 예약표로 점유를 처음부터 계산한다(<a href="ch14-trust.html#separate">14.1절</a>). 예약을 빠뜨려 충돌을 허용했다면 독립 검사가 잡을 수 있다. 예약을 과하게 세어 시간이 늘었다면 최적성이나 성능 실험으로 확인한다.</p>
       <h3 id="contracts"><span class="sec">15.1.2</span>계약을 먼저 적는다</h3>
-      <p>같은 지연 3을 두 타깃에서 같은 뜻으로 쓰는지 확인한다. 발행에서 언제까지 재는지, 같은 cycle의 기록과 읽기 순서, 같은 packet 안의 값 전달을 적는다. 유닛이 비는 시점과 기록 시점도 따로 적는다. 마지막으로 기다림이 발행만 막는지 코어를 동결하는지, packet 형식에 어떤 제한이 있는지 확인한다(<a href="ch03-contract.html#what-contract">정의 3.1</a>).</p>
+      <p>기계 기술에 지연 3이 보이면 먼저 무엇을 재는지 확인한다. 발행 뒤 3 cycle에 값이 보이더라도, 유닛은 cycle마다 새 연산을 받을 수 있다. 같은 cycle에 기록이 읽기보다 먼저인지, 같은 packet에서 새 값을 받는 예외가 있는지, 대기 중 어느 실행 영역이 멈추는지도 따로 적는다(<a href="ch03-contract.html#what-contract">정의 3.1</a>).</p>
       <p>같은 형식으로 적힌 ①이라도 오류의 결과는 계약에 따라 다르다. LLVM의 <code>ScheduleHazardRecognizer</code>는 발행하면 기계가 멈추는 <code>Hazard</code>와 발행하면 프로그램이 깨지는 <code>NoopHazard</code>를 구분한다<cite data-ref="llvm-snapshot" data-loc="ScheduleHazardRecognizer.h L39–64"></cite>. Peano의 <code>AIE2Schedule.td</code> 머리 주석은 AI Engine이 노출 파이프라인 구조이므로 이 파일이 올바른 코드를 만들려면 프로세서 파이프라인을 충분히 정밀하게 모델해야 한다고 적는다<cite data-ref="llvm-aie-snapshot" data-loc="aie2/AIE2Schedule.td 머리 주석"></cite>. 성질 3.1의 조건을 갖춘 인터록 기계에서 순차 의미로 작성한 코드라면 ①의 지연 오차는 시간만 바꾸지만, 노출 파이프라인에서는 값을 바꿀 수 있다.</p>
       <details class="impl">
         <summary>TableGen 예약 시작점을 읽는 두 경로</summary>
@@ -115,14 +115,14 @@
       <p>옵션 하나를 옮길 때도 같은 주의가 필요하다. 두 구현이 같은 이름의 양을 다르게 셀 수 있기 때문이다.</p>
       <div class="example"><span class="head">예제 15.2 (stage 상한을 옮길 때의 한 칸 차이)</span>
         <p>LLVM의 <code>-pipeliner-max-stages</code>는 기본값이 3이고, 비교 대상은 <code>getMaxStageCount() = (LastCycle − FirstCycle) / II</code>, 즉 0부터 센 마지막 stage 번호다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.h · getMaxStageCount; MachinePipeliner.cpp · SwpMaxStages"></cite>. 예제 상수 곱-덧셈 루프에서 S는 의존 때문에 L보다 적어도 2 + 3 + 1 = 6 cycle 뒤에 발행된다. II = 1이면 마지막 stage 번호가 6 이상이라 실패하고, II = 2에서 간격을 6으로 두면 ⌊6 / 2⌋ = 3이라 통과한다.</p>
-        <p>6장의 탐색 창은 stage의 개수 K로 [0, K · II − 1]을 정한다. 첫 연산 L을 cycle 0에 두므로 창의 조건이 곧 간격의 조건이다. 마지막 stage 번호가 3 이하라는 조건은 stage 4개와 같으므로 K = 4가 같은 조건이다. 이때 6 ≤ 4 · 2 − 1이므로 II = 2를 허용하지만 자원 하한 1에는 닿지 못한다. LLVM의 값 3을 개수로 그대로 옮겨 K = 3으로 두면 6 ≤ 3 · II − 1에서 II = 3이 나온다. 같은 숫자를 옮겼는데 II가 2와 3으로 갈린다.</p>
+        <p>6장의 탐색 창은 stage의 개수 K로 [0, K · II − 1]을 정한다. 첫 연산 L을 cycle 0에 두므로 창의 조건이 곧 간격의 조건이다. 마지막 stage 번호가 3 이하라는 조건은 stage 4개와 같으므로 K = 4가 같은 조건이다. 이때 6 ≤ 4 · 2 − 1이므로 II = 2를 허용하지만 자원 하한 1에는 닿지 못한다. LLVM의 값 3을 개수로 그대로 옮겨 K = 3으로 두면 6 ≤ 3 · II − 1에서 II = 3이 나온다. 책의 모델에서 두 창이 허용하는 가장 작은 II는 각각 2와 3이다. 실제 LLVM이 어떤 배치를 찾는지는 별도로 확인한다.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 15.1</span>
         <p>탐색 창의 stage 개수를 2로 제한하면 최소 II는 얼마인가? 같은 조건을 LLVM 옵션으로 적으면 <code>-pipeliner-max-stages</code>는 얼마이고, 그 조건에서 상수 곱-덧셈의 II는 얼마인가?</p>
       </div>
 
       <h3 id="diagnostics"><span class="sec">15.1.3</span>진단을 읽는다</h3>
-      <p>같은 루프를 컴파일해도 보고에서 확인할 수 있는 값은 다르다. TI 보고서에는 하한과 시도한 II가 나오고, LLVM과 Peano의 성공 remark는 주로 찾은 II와 stage 정보를 보여 준다.</p>
+      <p>TI 보고서에서 II 하한이 10이고 실제로 찾은 II가 13이라면, 10은 제약에서 계산한 하한이고 13은 컴파일러가 구성한 시간표다. 성공 remark를 읽을 때도 무엇을 찾았는지, 그 결과가 최종 코드에 들어갔는지 차례로 확인한다.</p>
       <p>TI C7000 컴파일러는 assembly에 "Software Pipeline Information" 주석 블록을 남긴다. 가이드는 <code>Loop Carried Dependency Bound</code>를 반복 사이 의존이 만드는 최소 ii(RecMII)로, <code>Unpartitioned Resource Bound</code>를 연산을 A·B 두 datapath 측에 나누기 전의 자원 하한(ResMII)으로, <code>Partitioned Resource Bound</code>를 측 배정을 고정한 뒤의 하한으로 정의한다.</p>
       <p>시도한 ii마다 실패 이유(<code>Cannot allocate machine registers</code>, <code>Register is live too long</code>)가 찍히고, 성공하면 <code>ii = 13 Schedule found with 3 iterations in parallel</code>처럼 II와 그 보고서에서 <code>iterations in parallel</code>이라 부르는 겹침 정보를 적는다<cite data-ref="ti-c7000-swp" data-loc="5.1절"></cite>. 측 배정이라는 배치 결정이 자원 하한을 올리는 것이 한 보고서 안에 보이는 셈이다.</p>
       <p>고정 LLVM revision에서 <code>MachinePipeliner</code>의 <code>Schedule found</code> remark는 II와 <code>MaxStageCount</code>를 담는다. MII는 실패 remark나 debug 출력에서 확인한다<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp L955–1041, L3019–3029"></cite>. Peano의 remark는 II, stage 수 NS, 시작·마무리 블록의 bundle 수를 담는다<cite data-ref="llvm-aie-snapshot" data-loc="AIEInterBlockScheduling.cpp · emitPipelinerRemark"></cite>. 이 보고서 중 자원 하한과 반복 의존 하한을 성공한 루프에서도 보여 주는 것은 앞의 TI 보고서다.</p>
@@ -133,7 +133,8 @@
       </details>
 
       <div class="example"><span class="head">예제 15.3 (remark에서 루프 시간을 어림하기)</span>
-        <p>Peano 가이드는 remark 예로 II = 18, NS = 2, PrologueBundles = 18, EpilogueBundles = 9를 들고, 루프 전체 cycle을 PrologueBundles + trip_count · II + EpilogueBundles로 어림한다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §14"></cite>. 그런데 소스는 pipeline이 kernel의 반복 수를 NS − 1만큼 줄인다고 적는다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · hasSufficientMinTripCount"></cite>. prologue가 첫 NS − 1개 stage를 이미 실행하기 때문이다. 원래 trip count를 N이라 하면 NS = 2인 이 루프의 kernel은 N − 1번 돌고, 전체는 18 + 18(N − 1) + 9 = 18N + 9다. trip_count를 원래 반복 수 N으로 읽으면 가이드의 식은 18N + 27이 되어, 소스에서 읽은 18N + 9보다 (NS − 1) · II = 18만큼 크다. 가이드가 kernel의 반복 수를 뜻했다면 두 식은 같다.</p>
+        <p>II = 18, stage 수 NS = 2, prologue 18 bundle, epilogue 9 bundle이라고 하자. 원래 루프가 N번 돌면 prologue가 앞부분을 이미 수행하므로 정상 상태 kernel은 N − 1번 돈다. 한 bundle을 1 cycle로 세면 18 + 18(N − 1) + 9 = 18N + 9다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §14; AIEPostPipeliner.cpp · hasSufficientMinTripCount"></cite>.</p>
+        <p>가이드의 식은 prologue + trip_count · II + epilogue다. 여기서 trip_count에 kernel 반복 수를 넣으면 위 계산과 같다. 원래 루프 횟수 N을 넣으면 18 cycle을 더 센다.</p>
         <p>pipeline한 루프가 N · II에 더해 쓰는 시간은 9 cycle이므로, N = 16이면 297 cycle 가운데 9 / 297 ≈ 3.0%, N = 4이면 81 cycle 가운데 9 / 81 ≈ 11%다. 같은 II라도 루프가 짧을수록 이 비율이 커진다. remark의 bundle 수는 prologue·epilogue 블록 전체의 길이라서 pipeline과 무관한 코드가 섞일 수 있으므로, 이 계산은 어림이다.</p>
         <p>가이드는 또 루프가 적어도 NS번 돌아야 스케줄이 유효하고, <code>AIE_LOOP_RANGE</code>로 알려 준 최소 trip count가 실제보다 크면 프로그램이 틀린다고 적는다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7"></cite>. N ≥ NS는 kernel이 적어도 한 번 돈다는 조건(N − (NS − 1) ≥ 1)이므로, 6.6절의 표준 형태가 두는 가정 N ≥ SC와 같다. 위의 18N + 9도 이 범위에서 쓴다.</p>
       </div>
@@ -143,7 +144,7 @@
 
 
       <h3 id="pass-boundaries"><span class="sec">15.1.4</span>pass의 입력·출력과 다시 확인할 성질</h3>
-      <p>할당 뒤에 spill·reload가 추가되면, 할당 전에 구한 시간표의 자원 수요가 달라진다. 각 pass를 읽을 때 입력의 불변식, 출력에서 바뀌는 항목, 다음 단계에서 다시 검사할 성질을 함께 적는다.</p>
+      <p>할당 중 레지스터가 부족해 값을 stack에 저장하고 다시 읽게 되면 load와 store가 늘어난다. 앞서 작성한 기계 IR(Machine IR, MIR)에서 확인한 자원 수요가 달라지므로, 할당 뒤에 바뀐 의존과 마지막 packet을 다시 검사한다.</p>
       <div class="tbl-wrap"><table><caption>표 15.2 백엔드의 단계 경계를 읽는 기준. 순서와 pass의 존재 여부는 target별로 확인한다</caption><thead><tr><th>단계</th><th>바뀌는 것</th><th>뒤에서 확인할 성질</th></tr></thead><tbody>
       <tr><td>합법화·명령어 선택</td><td>타입, opcode, 주소 계산, 암묵적 피연산자</td><td>선택 가능한 연산인지, 원래 계산·메모리 효과를 보존하는지</td></tr>
       <tr><td>할당 전 스케줄링·pipelining</td><td>명령 순서, 반복 배치, 경우에 따라 CFG와 값 전달</td><td>의존·자원, SSA·PHI와 생존 정보, 시작·마무리 코드</td></tr>
@@ -158,7 +159,7 @@
       <p>부록 B의 실행 실습은 LLVM 21.1.8과 Hexagon v60에 고정한다. 새 릴리스가 나올 때마다 기존 수치를 덮어쓰지 않고, 새 판을 별도 실행해 차이를 설명하는 것이 재현 기준을 보존하는 방법이다. 위의 최신 소스 조사만으로 23.1.5에서도 실습과 같은 packet이 나온다고 주장하지 않는다.</p>
       </details>
 
-      <h2 id="map"><span class="sec">15.2</span>층별 구현 지도</h2>
+      <h2 id="map"><span class="sec">15.2</span>구현을 확인할 소스와 문서</h2>
       <p>Hexagon의 명령 순서를 읽으려면 연산 층을, DMA 작업과 버퍼의 순서를 읽으려면 타일 층을 본다. 칩 전체의 위치와 시각을 함께 계획하는 구현도 있다. 먼저 어떤 층의 결정을 찾는지, 소스와 문서 중 무엇으로 확인할 수 있는지 정한다.</p>
       <details class="aside">
         <summary>앞 장의 실제 구현 색인</summary>
@@ -187,7 +188,7 @@
         <p>컴파일러 구성 요소의 층은 그 요소가 시각을 정하는 대상의 단위다. <strong>연산 층</strong>은 연산마다 발행 cycle σ(v)를 정한다. <strong>타일 층</strong>은 DMA 전송과 엔진 작업 같은 타일 작업의 순서와 동기화를 정하고, 작업 안의 cycle은 정하지 않는다. <strong>기계 층</strong>은 칩 전체 연산의 위치와 cycle을 하나의 계획으로 정한다.</p>
       </div>
       <div class="def"><span class="head">정의 15.4 (공개 수준)</span>
-        <p>공개 자료는 세 수준으로 나눈다. <strong>S</strong>는 고정 snapshot으로 읽을 수 있는 소스, <strong>D</strong>는 컴파일러의 공식 문서(사용자 가이드, 보고서 형식, pragma와 그 계약, 내부 설계 문서), <strong>P</strong>는 아키텍처 논문과 발표다. S로는 함수의 동작을, D로는 문서가 약속한 계약을, P로는 저자가 보고한 구조와 숫자를 주장할 수 있다. 어떤 주장을 그것을 뒷받침하지 않는 수준의 자료로 하면 추론이다. 같은 revision·타깃·빌드 조건을 가리킬 때 공표한 계약은 문서에서, 구현의 분기와 동작은 해당 소스에서 확인한다.</p>
+        <p><strong>S</strong>는 고정 revision의 소스, <strong>D</strong>는 공식 문서, <strong>P</strong>는 논문과 발표다. 구현이 어떤 분기를 택하는지 보려면 소스를, 사용자가 지켜야 할 계약은 공식 문서를, 저자가 보고한 구조와 실험은 논문과 발표를 본다. 특정 타깃과 옵션에서 무슨 일이 일어났는지는 그 빌드나 실행 기록으로 확인한다.</p>
       </div>
       <p>예를 들어 TPU 발표 자료(P)에서 확인할 수 있는 것은 저자가 설명한 코어 구조다. 지금 실행한 컴파일러가 그 구조에 맞춰 어떤 알고리즘을 사용했는지 확인하려면 구현이나 해당 실행의 기록이 필요하다.</p>
       <figure class="diagram">
@@ -239,16 +240,19 @@
 
       <h3 id="general"><span class="sec">15.2.1</span>범용 기반: LLVM, GCC, Hexagon</h3>
       <p>LLVM과 GCC에서는 공통 스케줄링 부품부터 찾고, 타깃이 어떤 전략을 실제로 활성화했는지 확인한다. Hexagon의 packet 형식과 <code>.new</code> 값 전달 규칙은 타깃 쪽에서 확인한다.</p>
-      <p>자료: <cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp L215–223, L841–858"></cite><cite data-ref="llvm-snapshot" data-loc="WindowScheduler.cpp 머리 주석"></cite><cite data-ref="llvm-snapshot" data-loc="WindowScheduler.cpp L59–65"></cite><cite data-ref="gcc-pipeline-doc"></cite><cite data-ref="gcc-snapshot" data-loc="haifa-sched.cc, sched-rgn.cc, config/c6x/c6x.cc · c6x_gen_bundles"></cite><cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc L235–236, L5569–5570"></cite><cite data-ref="llvm-snapshot" data-loc="HexagonTargetMachine.cpp"></cite></p>
+      <p>공통 스케줄러와 타깃별 연결 지점<cite data-ref="llvm-snapshot" data-loc="MachinePipeliner.cpp L215–223, L841–858"></cite><cite data-ref="llvm-snapshot" data-loc="WindowScheduler.cpp 머리 주석"></cite><cite data-ref="llvm-snapshot" data-loc="WindowScheduler.cpp L59–65"></cite><cite data-ref="gcc-pipeline-doc"></cite><cite data-ref="gcc-snapshot" data-loc="haifa-sched.cc, sched-rgn.cc, config/c6x/c6x.cc · c6x_gen_bundles"></cite><cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc L235–236, L5569–5570"></cite><cite data-ref="llvm-snapshot" data-loc="HexagonTargetMachine.cpp"></cite></p>
       <h3 id="accel-core"><span class="sec">15.2.2</span>가속기 코어 컴파일러: Peano, tpc_llvm, TI C7000</h3>
-      <p>Peano 코어에서 두 연산을 함께 발행하려면 예약표와 bundle 형식을 모두 검사한다. issue 수요가 같은 두 조합 가운데 하나만 인코딩될 수 있다면 용량 하나로 그 차이를 나타낼 수 없다. 또한 메모리의 읽기·기록 단계 차이가 edge 지연을 바꾸고, lock의 지연이 코어 DAG로 들어온다. 2.6절·4.7절·5.7절의 소스 위치를 함께 읽으면 이 세 층을 구분할 수 있다.</p><p>Gaudi의 <code>tpc_llvm</code>은 표에 적힌 2022년 snapshot으로 한정한다. <code>TPCLatencyResolver</code>는 필요한 간격을 맞추고, <code>TPCInstrCompress</code>는 만들어진 bundle을 압축한다. 이 순서만으로 스케줄러가 압축 결과를 목적함수로 쓴다고 판단할 수는 없다.</p><p>TI C7000은 공개된 사용자 문서로 읽는다. 최소 안전 반복 수와 짧은 루프를 위한 별도 경로가 핵심이다. Peano의 사용자 반복 수 약속과 loop versioning도 같은 질문, 곧 짧은 trip count의 비용을 누가 부담하는지로 비교할 수 있다.</p>
-      <p>자료: <cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSchedule.td"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBundle.h 머리 주석"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSubtarget.cpp · MemoryEdges"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSubtarget.cpp · LockDelays"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp L169–173"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="TPCLatencyResolver.cpp L436"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="TPCInstrCompress.cpp"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="lib/Target/TPC/latenciesGen*.cpp"></cite><cite data-ref="ti-c7000-swp" data-loc="5.1절"></cite><cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7–8"></cite></p>
+      <p><strong>Peano.</strong> 슬롯이 충분해도 두 연산을 담을 수 있는 bundle 형식이 있어야 함께 발행할 수 있다. load가 값을 읽는 시점과 store가 기록하는 시점은 메모리 의존의 지연을 정한다. AI Engine의 lock을 쓰는 명령도 의존 그래프에서 순서를 확인한다.</p>
+      <p><strong>tpc_llvm.</strong> 이 책이 읽은 2022년 Gaudi 백엔드에서는 <code>TPCLatencyResolver</code>가 필요한 명령 간격을 맞추고, <code>TPCInstrCompress</code>가 구성된 bundle을 압축한다.</p>
+      <p><strong>TI C7000.</strong> 사용자 가이드에서는 최소 안전 반복 수와, 그보다 짧게 실행할 때 선택하는 별도 루프를 확인할 수 있다. Peano의 최소 반복 수 계약과 비교할 때도 짧은 실행이 어느 코드로 가는지부터 본다.</p>
+      <p>각 타깃의 예약·bundle 코드와 루프 가이드<cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSchedule.td"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBundle.h 머리 주석"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSubtarget.cpp · MemoryEdges"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEBaseSubtarget.cpp · LockDelays"></cite><cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp L169–173"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="TPCLatencyResolver.cpp L436"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="TPCInstrCompress.cpp"></cite><cite data-ref="tpc-llvm-snapshot" data-loc="lib/Target/TPC/latenciesGen*.cpp"></cite><cite data-ref="ti-c7000-swp" data-loc="5.1절"></cite><cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7–8"></cite></p>
       <h3 id="tile-layer"><span class="sec">15.2.3</span>타일 층: MLIR-AIR와 MLIR-AIE</h3>
-      <p>MLIR-AIR에서는 DMA와 계산의 순서를 token으로 잇는다. 버퍼를 주고받는 의존을 낮출 때 MLIR-AIE의 lock과 DMA descriptor가 사용되고, lock은 다음 타일의 버퍼 재사용도 조율한다. 이 경로는 12.8절·13.6절의 실제 구현 설명을 따르고, 코어 내부의 발행 cycle은 별도 컴파일러에 맡긴다.</p>
-      <p>자료: <cite data-ref="mlir-air-snapshot" data-loc="AIROpBase.td L118"></cite><cite data-ref="mlir-air-snapshot" data-loc="Passes.td L627, AIRToAIEPass.cpp"></cite><cite data-ref="mlir-aie-snapshot" data-loc="AIEOps.td · use_lock"></cite></p>
+      <p>MLIR-AIR에서 계산에 DMA의 완료 토큰을 연결하면 입력이 도착한 뒤에 계산을 시작한다. 이전 사용이 끝나야 다음 타일이 같은 버퍼에 쓸 수 있다는 의존도 토큰으로 표현한다. AI Engine으로 낮추는 일부 경로는 DMA descriptor와 lock으로 이 순서를 구현한다. 코어 명령의 발행 cycle은 그 코어의 컴파일러가 정한다.</p>
+      <p>토큰 인터페이스와 lock으로 낮추는 코드<cite data-ref="mlir-air-snapshot" data-loc="AIROpBase.td L118"></cite><cite data-ref="mlir-air-snapshot" data-loc="Passes.td L627, AIRToAIEPass.cpp"></cite><cite data-ref="mlir-aie-snapshot" data-loc="AIEOps.td · use_lock"></cite></p>
       <h3 id="static-machines"><span class="sec">15.2.4</span>기계 층과 공개 기술 자료: Groq TSP, Google TPU</h3>
-      <p>Groq TSP의 공개 논문에서 확인할 수 있는 것은 컴파일러가 칩 전체의 위치와 시각을 계획하는 구조다. 공개 수준이 P이므로 제품 컴파일러의 탐색 알고리즘까지 알 수는 없다. 이 장의 TauLang은 제품 컴파일러가 아니라 TSP 유사 모델을 대상으로 한 연구다.</p><p>TPU 코어의 VLIW와 DMA·sync flag는 서로 다른 층이다. 완료 flag에서 기다리는 구조는 13장의 정적 블록으로 해석할 수 있지만, 이를 컴파일러 구현 소스의 확인으로 부르지 않는다. 세대 간 재컴파일과 바이너리 계약의 차이는 11.5절에서 다룬다.</p>
-      <p>자료: <cite data-ref="abts2020" data-loc="초록"></cite><cite data-ref="yang2026" data-loc="초록"></cite><cite data-ref="norrie2020" data-loc="코어·메모리 슬라이드"></cite><cite data-ref="jouppi2021" data-loc="초록"></cite></p>
+      <p>Groq TSP 논문은 컴파일러가 칩의 연산 위치와 시각을 정하는 구조를 설명한다. 15.3.4절의 TauLang은 그와 비슷한 기계 모델을 사용한 별도의 연구다.</p>
+      <p>TPU v2·v3의 발표 자료에서는 정적으로 스케줄한 VLIW 코어와, 완료 신호를 보내는 비동기 DMA를 함께 볼 수 있다. 신호가 있다는 것은 13장의 경계 동기화와 연결되지만, 코어가 stall할 때 어떤 단계가 멈추는지는 타깃의 실행 계약으로 따로 확인해야 한다.</p>
+      <p>TSP의 구조와 TPU의 코어·메모리 계약<cite data-ref="abts2020" data-loc="초록"></cite><cite data-ref="yang2026" data-loc="초록"></cite><cite data-ref="norrie2020" data-loc="코어·메모리 슬라이드"></cite><cite data-ref="jouppi2021" data-loc="초록"></cite></p>
 <div class="practice"><span class="head">연습 문제 15.3</span>
         <p>다음 주장을 뒷받침하려면 정의 15.4의 어느 수준 자료가 필요한가? 이 장이 든 자료로 뒷받침되지 않는 주장은 어느 것인가? (a) TPU v3 코어는 sync flag에서 stall할 수 있다. (b) Peano를 Z3 없이 build하면 post-RA pipeliner는 solver를 부르지 않는다. (c) TI C7000 컴파일러는 trip count가 작을 때를 대비한 루프를 따로 만들 수 있다. (d) Groq의 컴파일러는 배치와 cycle을 ILP 하나로 푼다.</p>
       </div>
@@ -259,7 +263,7 @@
       <h2 id="research"><span class="sec">15.3</span>연구 지도</h2>
       <p>같은 루프도 x와 y를 한 bank에 두면 II가 2, 다른 bank에 두면 II가 1이 될 수 있다. 예제 15.4에서는 소스 변환이 같아도 배치 결정이 달라져 발행 시간이 달라진다. 논문을 비교할 때도 무엇이 결정 변수인지 먼저 찾는다.</p>
       <h3 id="four-meanings"><span class="sec">15.3.1</span>"schedule"의 네 가지 뜻</h3>
-      <p>Halide는 루프 분할과 계산 위치를<cite data-ref="ragankelley2013"></cite>, Unison은 연산의 발행 시각과 레지스터 할당을 정한다<cite data-ref="unison2019"></cite>. TauLang은 버퍼 위치와 발행 cycle을 함께 정한다<cite data-ref="yang2026"></cite>. Filament에서는 회로 신호가 유효한 시간 구간을 적는다<cite data-ref="nigam2023"></cite>.</p>
+      <p>상수 곱-덧셈 루프를 한 번 작성해도 x와 y를 같은 bank에 놓으면 최소 II는 2, 다른 bank에 놓으면 1이다. 예제 15.4에서 루프를 변환하는 결정, bank를 고르는 결정, load와 store의 발행 cycle을 정하는 결정은 각각 다른 일을 한다. bank의 포트 수와 유닛 지연은 회로가 제공하는 조건이다.</p>
       <div class="def"><span class="head">정의 15.5 (schedule의 네 수준)</span>
         <p>이 책은 연구가 고르는 값을 기준으로 네 수준을 구분한다.</p>
         <ul>
@@ -289,13 +293,13 @@
         <figcaption>그림 15.3 상수 곱-덧셈에 대한 네 수준의 결정. 위 수준의 출력이 아래 수준의 입력이 되고, L4의 시각은 고정 ISA 컴파일러에게 아래에서 주어지는 사실이다. 빨간 화살표는 예제에서 확인되는 L2→L3 결합이다(예제 15.4). L3의 숫자는 vector화하지 않은 루프 본체의 것이다.</figcaption>
       </figure>
       <div class="example"><span class="head">예제 15.4 (L2의 결정이 L3의 숫자를 바꾼다)</span>
-        <p>x와 y를 다른 bank에 두면 II = 1, s = {L:0, M:2, A:5, S:6}이 가능하다. 같은 bank에 두면 반복마다 load와 store가 포트 하나인 bank를 나눠 쓰므로 ResMII = 2가 되고, II = 2, s = {L:0, M:2, A:5, S:7}이 나온다. 발행 시각으로 센 stage 수 SC도 ⌊6 / 1⌋ + 1 = 7에서 ⌊7 / 2⌋ + 1 = 4로 바뀐다. 배치를 먼저 고정하고 나중에 발행 cycle을 정하면, L3 단계에서는 이 손실을 되돌릴 수 없다.</p>
+        <p>x와 y를 다른 bank에 두면 II = 1, s = {L:0, M:2, A:5, S:6}이 가능하다. 같은 bank에 두면 반복마다 load와 store가 포트 하나인 bank를 나눠 쓰므로 ResMII = 2가 되고, II = 2, s = {L:0, M:2, A:5, S:7}이 나온다. 발행 시각으로 센 stage 수 SC도 ⌊6 / 1⌋ + 1 = 7에서 ⌊7 / 2⌋ + 1 = 4로 바뀐다. 배치를 먼저 고정하고 나중에 발행 cycle을 정하는 동안에는 bank 포트 용량이 그대로여서 같은 하한을 지킨다.</p>
       </div>
       <div class="prop"><span class="head">성질 15.1 (L1 출력은 II를 정하지 않는다)</span>
-        <p>L1 변환의 출력과 기계 모델 ①만으로는 일반적으로 II가 정해지지 않는다. 곧 L1 출력과 ①의 함수로서 모든 L2 결정에서 II를 맞히는 것은 없다. 따라서 L1 변환이 순차 의미를 보존한다는 보장에서 II에 관한 결론은 나오지 않는다.</p>
+        <p>L1 출력과 bank 배정을 아직 정하지 않은 기계 명세를 고정하자. L2에서 고른 배치가 달라지면 가능한 최소 II가 달라질 수 있다. L1 변환이 순차 의미를 보존하더라도, 배정 이후의 최소 II를 알려면 자원과 의존을 다시 계산해야 한다.</p>
         <details>
           <summary>증명</summary>
-          <p class="proof">같은 L1 출력(상수 곱-덧셈 루프 본체)과 같은 기계 모델에서 L2 결정 하나만 달리하면 예제 15.4처럼 II가 1과 2로 갈린다. 그러므로 L1 출력과 ①의 함수로 정해지는 II는 없다. L1의 보장은 L1 출력에 관한 성질이므로, 그로부터 II를 결론지을 수도 없다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 완료 시간도 같은 반례로 갈린다. N = 8일 때 bank를 나누면 N + 6 = 14(성질 1.1), 같은 bank에 두면 16이다(표 2.2).</p>
+          <p class="proof">같은 L1 출력(상수 곱-덧셈 루프 본체)과 같은 기계 사양에서 L2 결정 하나만 달리하면 예제 15.4처럼 II가 1과 2로 갈린다. 그러므로 L1 출력과 ①의 함수로 정해지는 II는 없다. L1의 보장은 L1 출력에 관한 성질이므로, 그로부터 II를 결론지을 수도 없다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 완료 시간도 같은 반례로 갈린다. N = 8일 때 bank를 나누면 N + 6 = 14(성질 1.1), 같은 bank에 두면 16이다(표 2.2).</p>
         </details>
       </div>
       <p>‘Exo로 바꾼 코드를 backend가 II = 1로 스케줄했다’고 쓰면 루프 변환과 발행 간격을 어느 단계가 결정했는지 드러난다.</p>
@@ -307,37 +311,47 @@
       <h3 id="guarantees"><span class="sec">15.3.2</span>보장의 종류</h3>
       <p>가장 짧은 시간표를 찾았다는 주장과 그 시간표가 원래와 같은 값을 계산한다는 주장은 근거가 다르다. 논문의 보장 옆에 그 모델과 검사한 대상을 적는다.</p>
       <div class="def"><span class="head">정의 15.6 (보장의 종류)</span>
-        <p>스케줄링 연구가 결과에 대해 주는 보장은 다음 가운데 하나 이상이다. <strong>모델 최적</strong>: 주어진 모델과 비용 함수에서 더 나은 해가 없음을 탐색으로 확인했다(시간 제한 안에서 풀린 경우에 한함). <strong>구성상 보존</strong>: 변환을 의미를 보존하는 규칙이나 언어 구성으로만 만들 수 있어서, 결과마다 따로 검사하지 않아도 보존이 성립한다. <strong>검사된 변환</strong>: 사용자가 고른 변환마다 의미 보존을 컴파일러가 검사한다. <strong>정적 검사</strong>: 타입 검사나 IR 검사가 시각·자원 위반을 거부한다. <strong>검증된 검사기</strong>: 신뢰하지 않는 스케줄러의 결과를, 정확성이 증명된 검사기가 실행마다 확인한다(정의 14.5의 translation validation 가운데 검사기의 정확성까지 증명한 경우). <strong>기계 검증된 컴파일러</strong>: 변환 전체의 의미 보존이 증명 보조기로 증명되어 있다. <strong>시험</strong>: simulator나 칩에서 실행해 확인했다.</p>
+        <ul>
+        <li><strong>의미 보존.</strong> 구성상 보존은 변환 규칙의 정의가 의미를 보존한다. 검사된 변환은 변환 결과마다 의미를 검사한다. 검증된 검사기는 받아들인 결과의 의미 보존을 증명하며, 기계 검증된 컴파일러는 정의한 모델 안에서 전체 변환에 대한 증명을 제공한다.</li>
+        <li><strong>최적성과 적합성.</strong> 모델 최적은 정한 비용에서 더 좋은 합법해가 없음을 증명한다. 정적 검사는 타입이나 IR 규칙을 적용해 시각과 자원 사용이 계약에 맞는지 판정한다.</li>
+        <li><strong>시험.</strong> 시뮬레이터, RTL 또는 칩을 실행해 시험한 입력과 구성에서 동작을 확인한다.</li>
+        </ul>
       </div>
       <p>이 보장들은 모두 "그 모델에서"라는 꼬리를 단다. 모델이 대상 기계와 다르면 보장은 옮겨지지 않는다. 15.3.6절의 성질 15.2가 그 한 경우다.</p>
 
       <h3 id="l1"><span class="sec">15.3.3</span>L1: 루프 변환과 ISA 명세에서 만든 vectorizer</h3>
-      <p>L1 연구의 공통 질문은 누가 최적화를 고르고 누가 그 정확성을 책임지는가다. Halide는 무엇을 계산하는가(알고리즘)와 어떤 순서·저장·재계산으로 계산하는가(schedule)를 따로 쓰게 했다<cite data-ref="ragankelley2013"></cite>. Exo는 하드웨어 명령, 특수 메모리, 가속기 설정 상태를 사용자 라이브러리에 정의하게 하고 사용자가 고른 rewrite를 컴파일러가 동등성과 메모리 안전성 관점에서 검사하며<cite data-ref="ikarashi2022"></cite>, Exo 2는 scheduling 연산 자체를 사용자가 컴파일러 밖에서 정의하게 한다<cite data-ref="ikarashi2025" data-loc="초록"></cite>. 다른 가지인 Diospyros, Isaria, Hydride는 어떤 명령으로 표현할지를 equality saturation이나 ISA 명세 기반 합성으로 정한다<cite data-ref="vanhattum2021 thomas2024 kothari2024"></cite>. 어느 쪽도 발행 cycle을 정하지 않는다. 둘째 가지가 정하는 것은 명령어 선택(<a href="ch04-deps.html#selection">4.1.1절</a>)이고, 정의 15.1의 일곱 역할보다 앞에서 ② DAG 생성이 받을 연산을 정한다.</p>
+      <p>Halide에서는 같은 계산을 두고 루프 분할이나 중간 결과를 저장할 위치를 따로 지정할 수 있다<cite data-ref="ragankelley2013"></cite>. Exo에서는 사용자가 타깃 명령과 메모리를 정의하고 변환을 고른다. 컴파일러는 선택한 변환의 의미와 메모리 안전성을 검사한다<cite data-ref="ikarashi2022"></cite>. Exo 2는 변환 연산 자체도 컴파일러 밖에서 정의할 수 있게 한다<cite data-ref="ikarashi2025" data-loc="초록"></cite>.</p>
+      <p>Diospyros, Isaria, Hydride는 계산을 어떤 타깃 명령으로 표현할지 찾는다<cite data-ref="vanhattum2021 thomas2024 kothari2024"></cite>. 이렇게 고른 명령이 의존 그래프의 입력이 되고, 발행 cycle은 그 뒤의 스케줄러가 결정한다.</p>
 
       <h3 id="l3"><span class="sec">15.3.4</span>L3: 발행 cycle을 정확히 푸는 연구</h3>
-      <p>같은 L3 모델과 비용 함수를 썼다면 증명된 최적값은 휴리스틱이 얼마나 개선될 수 있는지 판단하는 기준이 된다. Unison은 레지스터 할당과 명령 스케줄을 constraint programming 모델 하나로 푼다. 저자들은 명령 1,000개까지의 함수로 확장되고, Hexagon·ARM·MIPS에서 LLVM 대비 평균 추정 속도 향상 1.1–10%를 얻으며, 시간 제한 안에 최적으로 푼 가장 큰 함수가 명령 946개라고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>. 정의 15.6으로는 모델 최적이다. 7장의 단계 순서 문제(정의 7.5)를 두 문제를 한 모델로 풀어 피하는 방법이고, 14장의 질문, 곧 list가 낸 해가 최적에서 얼마나 먼가에 답하는 기준이다.</p>
-      <p>TauLang은 Groq TSP 같은 정적 스케줄 가속기를 위한 언어와 컴파일러다. 2026-11-04에 처음 공개되어 11-09에 v3로 개정된 preprint이며, 이 장이 인용하는 숫자는 v2와 v3에서 같다<cite data-ref="yang2026"></cite>. 중심은 stream 위의 값 전달을 적는 등식이다. 생산자 P가 t<sub>issue</sub>(P)에 발행되어 d<sub>func</sub>(P) cycle 뒤 stream에 결과를 쓰고, 값이 cycle마다 slice(15.2.4절의 "functionally sliced" 구조에서 유닛 하나가 차지하는 칸) 하나씩 이동하며, 소비자 C가 발행 후 d<sub>skew</sub>(C) cycle에 피연산자를 읽는다고 하자. P에서 C까지의 hop 수를 δ라 하면 C가 값을 받을 조건은 다음 등식이다<cite data-ref="yang2026" data-loc="식 (1)"></cite>.</p>
+      <p>TauLang의 예에서 생산자가 cycle 10에 발행되면 소비자는 cycle 15에 발행해야 한다. 소비자를 한 칸 더 멀리 두면 그 cycle은 16이다. 값이 이동하는 시간이 배치와 발행 cycle을 함께 결정한다.</p>
+      <p>같은 모델과 비용 함수를 쓰면 정확 탐색의 최적값으로 휴리스틱을 평가할 수 있다. Unison은 발행 시각과 레지스터 할당을 한 제약 모델로 풀었고, 저자들은 시간 제한 안에 명령 946개짜리 함수까지 최적해를 찾았다고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>.</p>
+      <p>TauLang은 Groq TSP 같은 정적 스케줄 가속기를 위한 언어와 컴파일러다. 2026-11-04에 처음 공개되어 11-09에 v3로 개정된 preprint이며, 이 장이 인용하는 숫자는 v2와 v3에서 같다<cite data-ref="yang2026"></cite>. 중심은 stream 위의 값 전달을 적는 등식이다. 생산자 P가 t<sub>issue</sub>(P)에 발행되어 d<sub>func</sub>(P) cycle 뒤 stream에 결과를 쓰고, 값이 cycle마다 slice(15.2.4절의 "functionally sliced" 구조에서 유닛 하나가 차지하는 칸) 하나씩 이동하며, 소비자 C가 발행 후 d<sub>skew</sub>(C) cycle에 피연산자를 읽는다고 하자. P에서 C까지의 hop 수를 δ라 하면 C가 값을 받을 조건은 다음 등식이다. 식의 +1은 논문이 정한 스트림 전달 규칙에 따른다<cite data-ref="yang2026" data-loc="식 (1)"></cite>.</p>
       <div class="math">t<sub>issue</sub>(P) + d<sub>func</sub>(P) + 1 + δ  =  t<sub>issue</sub>(C) + d<sub>skew</sub>(C)</div>
       <p>stream 위의 값은 기다려 주지 않고 cycle마다 다음 slice로 넘어가 버리므로 조건이 등식이다. 이 장은 이 등식을 rendezvous 등식이라 부른다. 값을 메모리에 쓴 경우에는 다음 쓰기 전까지 남으므로, 소비자는 값이 보인 뒤 아무 cycle에나 읽으면 되고 조건은 부등식이 된다. δ가 배치에 따라 정해지므로 배치(L2)와 발행 cycle(L3)이 서로를 묶는다. 3장의 EQ 모델이 결과가 정확히 그 cycle에 기록된다는 쓰기 쪽 등식이라면, stream rendezvous는 소비자가 정확히 그 cycle에 읽어야 한다는 읽기 쪽 등식이다.</p>
       <div class="example"><span class="head">예제 15.5 (rendezvous 등식)</span>
         <p>P가 cycle 10에 발행되고 d<sub>func</sub>(P) = 2, C가 3 slice 떨어져 있고(δ = 3) d<sub>skew</sub>(C) = 1이면 t<sub>issue</sub>(C) = 10 + 2 + 1 + 3 − 1 = 15다. C를 한 slice 더 멀리 두면(δ = 4) 16이다. 반대로 C가 다른 피연산자 때문에 cycle 15에 묶여 있으면 등식이 δ = 3을 강제하므로 C를 놓을 수 있는 slice가 정해진다. 발행 cycle을 정하는 것과 위치를 정하는 것이 같은 식의 두 변수다.</p>
       </div>
-      <p>TauLang은 MLIR 위의 timed IR에서 시간 지정을 검사한 뒤, 텐서 버퍼의 위치와 cycle 스케줄을 정수 선형 계획 하나로 CP-SAT로 풀고, 기능 slice는 규칙 기반 배치로 고정한다. 평가는 저자들의 TSP 유사 기계의 cycle 정확 simulator에서 했고, 지연은 저자들의 SystemVerilog RTL에서 가져왔으며, 작은 사례를 RTL로 돌려 simulator와 cycle 수가 같음을 확인했다. 실리콘 측정은 없다. 저자들은 10개 kernel을 세 크기씩 돌린 30개 사례에서 공동 탐색이 배치를 먼저 고정하는 흐름보다 기하평균 1.40배(1.04–2.22배) 짧은 latency를 냈고, 이를 ILP 스케줄러 효과 1.13배와 공동 배치 효과 1.24배로 나눈다고 보고한다<cite data-ref="yang2026" data-loc="평가 절"></cite>. 초록은 시간을 명시한 탐색이 GEMM 블록 1,636개까지 확장되는 반면 시간을 지정하지 않은 탐색은 32개에서 스케줄을 찾지 못한다고 적는다<cite data-ref="yang2026" data-loc="초록"></cite>. 2026-11-12 현재 arXiv 페이지에 코드 저장소 링크는 없다.</p>
+      <p>TauLang은 MLIR의 시간 지정을 검사한 뒤, 기능 유닛의 위치는 규칙으로 정하고 텐서 버퍼 위치와 발행 cycle을 CP-SAT로 함께 푼다. 일부 cycle을 <code>.at</code>으로 지정하고 나머지를 탐색한 경우 GEMM 블록 1,636개까지 스케줄을 찾았다. 시각을 지정하지 않은 경우에는 주어진 시간 안에 32개에서도 해를 찾지 못했다<cite data-ref="yang2026" data-loc="초록, §4"></cite>.</p>
+      <details class="impl"><summary>평가 조건과 기준선</summary>
+      <p>저자들은 자체 TSP 유사 시뮬레이터로 10개 kernel을 세 크기에서 비교했다. 배치 우선 흐름의 지연을 공동 탐색의 지연으로 나눈 비는 기하평균 1.40이다(1.04–2.22). 1.13과 1.24는 세 흐름을 순서대로 비교한 수다. RTL과 시뮬레이터의 cycle 대조는 작은 kernel과 residual block에 한정된다<cite data-ref="yang2026" data-loc="평가 절"></cite>.</p>
+      </details>
       <p>두 연구는 ①을 주어진 것으로 둔다. Hao 외의 연구는 L3의 입력인 ①의 해상도를 다룬다. 무선 통신용 VLIW ASIP의 융합 ALU에서 복소 곱 같은 연산이 발행 몇 cycle 뒤에 내부 덧셈기를 잠깐 쓰는데, 기능 유닛 단위로만 자원을 세면 이 충돌을 놓치거나 보수적으로 막아 NOP을 더 넣게 된다. 해법은 연산마다 파이프라인 단계별 점유를 기록하고 LLVM backend pass로 검사하는 것이다. 저자들은 cycle 정확 simulator와 실제 칩에서 생성 코드를 확인했고, 같은 컴파일러가 만든 in-order 스케줄 대비 평균 23%의 실행 시간 감소를 보고하며, backend와 RTL은 회사 소유라 공개하지 않는다<cite data-ref="hao2026" data-loc="§5.4, 데이터 가용성 진술"></cite>.</p>
       <div class="example"><span class="head">예제 15.6 (예약표의 해상도)</span>
-        <p>연산 V는 발행 후 offset 2에서만 용량 1인 유닛 U를 1 cycle 쓰고, 연산 W는 offset 0에서 U를 쓴다. 둘은 독립이고, 다른 slot을 쓰며, V를 cycle 0에 발행했다. 정의 2.5대로 적으면 ρ<sub>V</sub>(U, 2) = 1, ρ<sub>W</sub>(U, 0) = 1이므로 정의 2.6에 따라 V 다음 W의 금지 거리는 2 − 0 = 2 하나뿐이다. W는 cycle 0이나 1에 발행할 수 있고 cycle 2만 금지된다. 거친 모델이 V가 U를 [0, 3) 동안 점유한다고 적으면 금지 거리는 {0, 1, 2}가 되어 W는 cycle 3에야 발행되고, 3 cycle을 잃는다. 정의 2.5의 예약표는 offset마다 수요를 적으므로 이 차이를 표현한다.</p>
+        <p>연산 V는 발행 후 offset 2에서만 용량 1인 유닛 U를 1 cycle 쓰고, 연산 W는 offset 0에서 U를 쓴다. 둘은 독립이고, 다른 slot을 쓰며, V를 cycle 0에 발행했다. 정의 2.5대로 적으면 ρ<sub>V</sub>(U, 2) = 1, ρ<sub>W</sub>(U, 0) = 1이므로 정의 2.6에 따라 V 다음 W의 금지 거리는 2 − 0 = 2 하나뿐이다. W는 cycle 0이나 1에 발행할 수 있고 cycle 2만 금지된다. 거친 모델이 V가 U를 [0, 3) 동안 점유한다고 적으면 금지 거리는 {0, 1, 2}가 되어 W의 가장 이른 발행이 cycle 0에서 3으로 밀린다. 전체 완료 시간이 얼마나 바뀌는지는 W 뒤에 어떤 의존이 있는지에 달려 있다. 정의 2.5의 예약표는 offset마다 수요를 적으므로 이 차이를 표현한다.</p>
       </div>
 
       <h3 id="l4"><span class="sec">15.3.5</span>L4: 하드웨어 제어의 시각</h3>
-      <p>연산 스케줄러가 읽는 기계 계약을 회로 설계자는 직접 정한다. 아래 L4 연구는 시간과 자원 계약을 타입과 IR에 어떻게 적는지 보여 준다. Dahlia는 시간에 민감한 affine type으로 같은 하드웨어 구조를 동시에 두 번 쓰는 HLS 프로그램을 거부한다<cite data-ref="nigam2020"></cite>. 2장의 bank 포트 제약을 타입 오류로 바꾼 것이다. Calyx는 구조를 적는 언어와 루프·조건문이 있는 제어 흐름 표현을 짝지은 IR이다<cite data-ref="nigam2021"></cite>. Filament는 timeline type으로 신호가 유효하거나 필요한 cycle 구간을 적는다<cite data-ref="nigam2023"></cite>. 다음은 예제 기계의 곱셈을 Filament 문법으로 signature만 적은 것이다(interface port <code>go</code>는 생략했다)<cite data-ref="nigam2023" data-loc="§2의 Mult 예"></cite>.</p>
+      <p>회로가 입력을 어느 cycle에 받고 출력은 언제 보이는지 정하면, 컴파일러가 지켜야 할 시간 계약이 된다. Filament는 이 계약을 모듈의 타입에 적는다. 예를 들어 아래 필드의 [T, T + 1)은 신호가 cycle T 한 칸에서 유효하다는 뜻이다.</p>
+      <p>Dahlia는 하드웨어 자원에 동시에 두 접근이 들어가는 HLS 프로그램을 시간에 민감한 타입으로 거부한다<cite data-ref="nigam2020"></cite>.</p>
 <pre><code>comp ToyMul&lt;T: 1&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] out: 32);   // 지연 3, 점유 1
 comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] out: 32);  // 점유 3</code></pre>
       <p><code>@[T, T+1]</code>은 반열린 구간 [T, T + 1), 곧 cycle T 하나다. 출력 구간의 시작 T + 3이 지연에, 사건 T의 재발생 간격(T: 1, T: 3)은 새 입력을 받을 수 있는 최소 간격이다. 예제 기계에서는 연산이 발행부터 연속해서 자원을 점유하므로 이 간격을 점유 cycle 수로 옮길 수 있다. 출력 구간의 길이가 1이라는 것은 모듈 경계에서 값이 그 cycle에만 선 위에 있다는 뜻이며, TauLang의 stream 등식과 같은 성격이다. Piezo는 cycle 단위 시각에 기대는 정적 제어와 명시적 신호를 쓰는 동적 제어를 IR 하나에 담는다. 이 연구의 관찰은 정적 부분이 동적 부분의 refinement라는 것, 곧 정적 코드가 허용하는 실행은 같은 의미의 동적 코드가 허용하는 실행의 부분집합이라는 것이다<cite data-ref="kim2024"></cite>. 13장의 정적 블록과 완료 flag는 이 관계로 다시 읽을 수 있다. 블록 진입은 flag를 기다리는 동적 제어이고, 블록 안의 T<sub>B</sub> + δ(v)는 정적 제어다.</p>
 
       <h3 id="verified"><span class="sec">15.3.6</span>검증: CompCert KVX</h3>
-      <p>CompCert KVX에서는 스케줄러가 낸 bundle을 검사하고, 받아들인 결과가 원래 코드의 의미를 보존한다는 것을 증명한다. 이 증명이 성립하는 발행·대기 계약을 확인해야 다른 타깃에도 적용할 수 있는지 판단할 수 있다.</p>
+      <p>곱셈을 cycle 0에 발행해 cycle 3에 r1을 기록하고, 덧셈을 cycle 1에 배치한다고 하자. 인터록이 있다면 덧셈이 새 값이 올 때까지 기다릴 수 있다. 노출 EQ 기계는 cycle 1에 덧셈을 발행해 r1의 이전 값을 읽는다. 두 모델의 검사가 어디까지 적용되는지 가르는 예다.</p>
       <p>CompCert 계열 연구는 이 증명을 준다. Six·Boulmé·Monniaux는 기계 검증된 컴파일러 CompCert에 명령 스케줄링을 갖춘 VLIW backend를 넣었다. 대상은 Kalray KVX이고, 제목이 밝히듯 인터록이 있는 VLIW다<cite data-ref="six2020"></cite>. Six 외는 분기를 넘어 연산을 옮기는 superblock scheduler를 넣었고, 이전 연구보다 강한 검사기, 곧 superblock을 다루고 기호 실행 중의 rewriting과 레지스터 liveness를 고려한 시뮬레이션 검사를 쓴다고 적는다<cite data-ref="six2022" data-loc="§1"></cite>.</p>
-      <p>두 연구 모두 스케줄은 신뢰하지 않는 oracle이 제안하고 증명된 검사기가 확인하며, C에서 assembly까지의 의미 보존이 기계 검증되어 있다. 2022년 연구는 Cortex-A53, Kalray KV3, SiFive U74에서 평가했다<cite data-ref="six2022" data-loc="§8"></cite>. 이 구조를 노출 파이프라인 기계로 옮길 때 무엇이 깨지는지는 다음 성질이 보여 준다.</p>
+      <p>두 연구는 증명되지 않은 스케줄러가 배치를 제안하고 증명된 검사기가 받을지 정하는 구조다. 14.3절에서 bundle의 순차·병렬 의미를 비교하는 검사 경로를 보았다. 2022년 연구의 평가 대상에는 Cortex-A53, Kalray KV3, SiFive U74가 포함된다<cite data-ref="six2022" data-loc="§8"></cite>.</p>
       <div class="prop"><span class="head">성질 15.2 (인터록 의미론의 검사기는 노출 파이프라인 EQ 기계에서 건전하지 않다)</span>
         <p>인터록 의미론, 곧 소비자가 생산자의 결과를 기다려 stall한다는 의미론에서 원 프로그램과 같은 값을 계산한다는 것은 레지스터 hazard를 검사하지 않는(노출 파이프라인) EQ 모델 기계에서 같은 값을 계산한다는 것을 함의하지 않는다. 따라서 인터록 의미론에서 원 프로그램과 동등한 스케줄을 모두 받아들이는 검사기는 노출 파이프라인 EQ 모델 기계에서 건전하지 않다.</p>
         <details>
@@ -383,17 +397,22 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       <h2 id="open"><span class="sec">15.4</span>열린 문제</h2>
       <p>타깃을 설계하거나 옮길 때는 한 단계의 결정이 다른 단계의 입력을 바꾼다. 버퍼를 다른 bank에 두면 II가 바뀌고, II를 바꾸면 겹쳐 사는 타일 수도 바뀐다. 이처럼 앞 장의 모델을 함께 써야 하는 문제를 고른다.</p>
       <h3 id="open-joint"><span class="sec">15.4.1</span>스케줄·버퍼·bank의 공동 최적화</h3>
-      <p>12장의 예제에서 DMA를 공유하면 의존 그래프는 같아도 타일 간격이 바뀐다. 버퍼 수와 bank 배정까지 바꾸면 하나씩 고른 결과가 전체 최선이라는 보장은 없다. 타일마다 보유 시간 H가 같은 주기 스케줄에서는 성질 12.3의 B ≥ ⌈H / II⌉가 성립한다(정의 12.5). bank 배정은 예제 15.4처럼 II를 바꾸고, 그러면 필요한 B도 달라질 수 있다.</p>
+      <p>12장의 타일 6개 예에서 입력과 출력 버퍼 수를 함께 바꾸면, DMA를 공유하는 비용도 달라진다.</p>
+      <div class="tbl-wrap"><table>
+      <caption>버퍼 수와 DMA 구성에 따른 타일 6개의 완료 시간(cycle)</caption>
+      <thead><tr><th>버퍼 수 B</th><th>DMA 분리</th><th>DMA 공유</th></tr></thead>
+      <tbody><tr><td>1</td><td>70</td><td>80</td></tr><tr><td>2</td><td>45</td><td>49</td></tr><tr><td>3</td><td>45</td><td>45</td></tr></tbody>
+      </table></div>
       <p>결정을 하나씩 순서대로 정하는 흐름, 예컨대 TauLang이 기준선으로 쓴 배치 우선 흐름에서는 앞 결정의 손실을 뒤 결정이 되돌리지 못한다.</p>
-      <p>12장의 정적 타일 스케줄에서 이 결합을 볼 수 있다. B = 1, 2, 3에서 load와 store가 DMA를 따로 쓰면 완료 시간이 70, 45, 45이고, 같은 DMA를 나눠 쓰면 80, 49, 45다. B = 2에서는 DMA 공유가 4 cycle을 더하지만 B = 3에서는 비용이 없다. 한 결정의 값이 다른 결정에 달려 있다.</p>
+      <p>B = 2이면 DMA 공유로 4 cycle이 늘고 B = 3이면 두 구성이 모두 45 cycle이다. 정상 상태에서는 같은 버퍼를 다시 쓰기까지 B·II cycle을 확보한다. 이보다 실제 보유 시간 H가 길면 충돌한다(성질 12.3). H는 작업 배치와 대기에 따라 달라질 수 있다.</p>
       <p>Unison이 레지스터 할당과 스케줄을, TauLang이 배치와 cycle을 한 모델로 묶었듯이 셋을 묶을 수 있지만, 무엇을 목적함수로 둘지(완료 시간, II, SRAM 사용량)부터 정해야 한다.</p>
       <h3 id="open-ir"><span class="sec">15.4.2</span>정적 블록과 flag의 IR 의미론</h3>
-      <p>DMA의 완료 시점을 모르는 상태에서도 블록 내부의 고정 간격을 표현하려면 두 종류의 시간을 구분해야 한다. 13장의 정적 블록은 실행 중에 시작 T<sub>B</sub>만 정해지고, 블록 안에 stall이 없으면 내부 연산이 T<sub>B</sub> + δ(v)에 발행되는 단위다. 기계 전체 동결이 끼면 δ를 동결 cycle을 뺀 논리 시각으로 읽는다. 진입 조건은 블록이 실제로 실행되는 구간 전체에서 성립해야 하고, 그 가운데 입력 준비와 출력 공간은 완료 flag로 확인한다(정의 13.4, 13.5, 성질 13.3).</p>
-      <p>이 단위를 IR에서 어떻게 정의하는가는 열려 있다. MLIR-AIR의 token은 순서만, MLIR-AIE의 lock은 동기화만 적고, 두 IR 어느 쪽도 블록 안의 cycle을 적지 않는다(15.2.3절). Peano의 post-RA pipeliner가 lock 연산이 든 루프를 pipeline하지 않는다는 것(15.2.2절)은 적어도 Peano에서는 flag와 modulo 스케줄의 합성이 아직 구현되지 않았음을 보여 준다.</p>
+      <p>DMA 완료는 블록이 시작할 수 있는 시점을 알려 준다. 블록 안의 발행은 시작 시각 T<sub>B</sub>에 논리 offset δ를 더해 계획한다. IR에서는 입력이 처음 읽을 때 보이는지, 마지막 읽기 전에 외부가 그 값을 덮는지, 출력 공간과 내부 자원이 비는지 표현해야 한다. 동결이 있으면 δ는 동결 cycle을 빼고 센다(정의 13.4, 13.5).</p>
+      <p>MLIR-AIR의 token과 MLIR-AIE의 lock은 작업 사이의 순서를 표현한다(15.2.3절). 살펴본 Peano post-RA pipeliner 경로에서는 lock이 든 루프를 변환 후보에서 제외한다. 다음 질문은 고정 offset과 완료 신호를 함께 적었을 때 어떤 규칙으로 블록을 옮기거나 합칠 수 있느냐는 것이다.</p>
       <p>Piezo의 refinement 관계를 빌리면 "정적 블록의 실행이 flag를 기다리는 동적 버전이 허용하는 실행 안에 든다"는 것을 검사 조건으로 쓸 수 있다<cite data-ref="kim2024"></cite>.</p>
       <p>13장의 예제 13.1에서 12장의 45 계획을 표 13.1의 지연으로 실행하면, load 작업 L<sub>0</sub>가 cycle 9에 끝나는데 계획은 tensor 작업 T<sub>0</sub>를 cycle 4에 시작한다. 이 포함 관계가 깨진 사례다. 완료를 기다리는 실행은 이 위반을 피하고, 같은 지연에서 64 cycle에 끝난다(예제 13.3).</p>
       <h3 id="open-checker"><span class="sec">15.4.3</span>노출 파이프라인 EQ 기계를 위한 검증된 검사기</h3>
-      <p>성질 15.2의 검사기를 노출 파이프라인에 쓰면 값이 준비되기 전 읽기를 놓칠 수 있다. 의미론에 지연, 같은 cycle의 쓰기·읽기 순서(정의 2.3), multi-cycle nop, stall의 방식(정의 3.5), 값의 수명이 들어가야 한다. 14장에서 본 구간 겹침 검사의 허점, 곧 작업 구간의 겹침만 보고 버퍼 값의 수명을 보지 않는 문제가 같은 문제의 타일 층 판이다. 값 의미의 동등성과 시각 계약을 한 번에 검사하는 translation validator에 필요한 최소 의미론은 이 책의 열린 문제로 둔다.</p>
+      <p>노출 EQ 기계에서는 덧셈이 곱셈의 기록보다 먼저 읽으면 이전 레지스터 값을 받는다(성질 15.2). 타일에서는 다음 DMA가 먼저 덮어쓰면 소비자가 뒤 타일의 값을 받는다(14.6절). 두 경우를 검사하려면 각 읽기가 받아야 할 값과 그 값이 보이는 시점, 보유 구간을 표현해야 한다. 이 조건과 자원 예약을 함께 다루는 검사에는 어떤 타깃 의미 모델이 필요한가?</p>
       <h3 id="open-encoding"><span class="sec">15.4.4</span>압축 encoding을 스케줄 목적함수로</h3>
       <p>두 시간표의 완료 시간이 같아도 nop과 packet 경계의 배치에 따라 저장 크기는 달라질 수 있다. nop 압축, wait-N, mask header, template 방식의 계산은 3장에 있다. 15.2.2절에서 본 것처럼 tpc_llvm에서 압축은 이미 만든 bundle을 입력으로 받는 별도 pass이고, Peano에서는 bundle의 유효성이 형식 존재 여부로 정해진다. Peano의 post-RA pipeliner는 stage 수를 통해 코드 크기를 간접적으로 고려하는 휴리스틱 설정을 두고<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp L1526–1527"></cite>, 가이드는 최소 trip count를 낮게 주면 pipeliner가 stage를 줄이고 II를 올려 prologue와 epilogue를 줄인다고 적는다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7"></cite>.</p>
       <p>프로그램 메모리와 II를 맞바꾸는 축이 사용자 계약과 휴리스틱에 이미 드러나 있지만, bundle 형식의 비트 수를 스케줄러의 목적함수로 쓰는 구현은 표 15.4에서 소스를 읽을 수 있는 구현 가운데 이 장이 읽은 범위에서는 찾지 못했다. 공개 수준이 D나 P인 구현에 대해서는 정의 15.4에 따라 이것을 주장할 수 없다.</p>
@@ -403,17 +422,20 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <p>demo는 20칸에 연산 7개, nop 13칸이며 방식별 칸 수가 wait-N 13, mask 11, stop bit 8, template 8이다(3.5절). 연산 하나를 같은 slot의 다른 cycle로 옮겨 nop이 한 cycle에 모이게 하고 각 방식의 칸 수가 어떻게 바뀌는지 보라. demo의 연산 사이에는 의존이 없다고 보고 slot 제약만 지키는 이동 가운데, 각 방식의 칸 수를 가장 많이 줄이는 이동을 찾아라. 방식마다 고르는 이동이 같은가?</p>
       </div>
       <h3 id="open-yardstick"><span class="sec">15.4.5</span>ISA 제안의 잣대로서의 정확 탐색</h3>
-      <p>새 slot을 넣었더니 휴리스틱 스케줄이 짧아졌다고 하자. 기존 ISA에서도 같은 길이가 가능한지 확인하면 ISA 변경이 개선에 필요했는지 판단할 수 있다. <a href="ch14-trust.html#implementations">14.7절</a>은 ADD 유닛을 늘린 greedy-trap에서 list 결과의 개선이 모두 휴리스틱이 덫에서 빠져나온 효과임을 정확 탐색으로 보였다. 정확 탐색이 잣대가 되려면 탐색이 푸는 모델과 결과의 상태를 함께 적어야 한다. 다음 성질이 그 기준이다.</p>
+      <p>기존 기계의 최적이 7이고 새 기계의 탐색 결과가 [6, 8]이라면, 확인된 것은 새 기계의 최적값 범위다. 슬롯 하나를 추가해 기존 배치를 모두 허용한다면 범위를 [6, 7]로 좁힐 수 있다. 어떤 제약을 더하거나 뺐는지 확인하면 제한된 예산의 결과도 비교에 쓸 수 있다.</p>
       <div class="prop"><span class="head">성질 15.3 (완화와 제한의 결론)</span>
         <p>원 문제의 합법 스케줄 집합을 F, 다른 모델의 합법 스케줄 집합을 F′라 하고, 빈 집합의 최소 완료 시간은 ∞로 둔다. 두 집합의 완료 시간은 모두 원 기계의 T(σ)(정의 2.9)로 잰다. F ⊆ F′(F′는 F의 완화)이면 F′ = ∅에서 F = ∅이 나오고, F′의 원소는 F의 원소라는 보장이 없으며, F′ 위의 최소 완료 시간은 F 위의 최소 완료 시간의 하한이다. F′ ⊆ F(F′는 F의 제한)이면 F′의 원소는 F의 원소이고, F′ 위의 최소 완료 시간은 F 위의 최소 완료 시간의 상한이며, F′ = ∅에서는 F에 관해 아무것도 나오지 않는다.</p>
         <p class="proof">F ⊆ F′이고 F′ = ∅이면 F도 비어 있다. F′에만 있는 원소가 있을 수 있으므로 F′의 원소가 F의 원소라는 보장은 없다. F의 모든 원소가 F′에 있으므로 F′ 위의 최솟값은 F 위의 최솟값보다 크지 않다. F′ ⊆ F이면 F′의 원소는 정의상 F의 원소이므로 F′ 위의 최솟값은 F 위의 최솟값보다 작지 않다. F′가 비어 있어도 F \ F′에 원소가 있을 수 있다.</p>
       </div>
-      <p>Peano의 post-RA pipeliner solver는 두 방향이 섞인 모델을 푼다. slot과 메모리 bank 충돌은 담지만 offset이 있는 자원 hazard(itinerary)는 빼므로 완화이고, II와 stage 수 NS를 고정하므로 제한이다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver; AIESWPSolver.cpp · slots, conflicts"></cite>. 그래서 solver가 낸 해는 <code>CheckFixedSchedule</code>로 다시 검사한다. 이 함수의 실패 반환값에는 unsat, unknown, 실행 전 예산 초과가 모두 들어간다. 2000 ms는 예산 옵션의 기본값이다. 기본 결정적 모드에서는 추정 시간이 예산을 넘을 때 호출을 생략하고, 실제 Z3 시간 제한은 결정적 모드를 끈 경우 적용한다<cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · Z3Solver::solveModel"></cite>. 진짜 unsat이라면 성질 15.3에 따라 그 II와 그 NS에서는 원 문제에도 해가 없지만, 다른 NS나 더 큰 II에 관해서는 아무것도 말하지 않는다. 14장의 예제에서도 같다. 탐색을 마쳐 optimal, lower = 7, upper = 7을 얻으면 7을 잣대로 쓸 수 있지만, 예산 0에서 budget_exhausted, lower = 6, upper = 8이면 6과 8 사이라는 것까지만 말할 수 있다.</p>
+      <details class="impl"><summary>Peano solver의 범위와 실패 기록</summary>
+      <p>Peano는 II와 허용 stage 수를 고정한 뒤 slot과 메모리 bank를 검사하고, 추가 자원 hazard를 뺀 완화 모델을 푼다. 그 모델이 unsat이면 같은 II와 stage 범위에는 원래 모델의 해도 없다. 후보가 나오면 <code>CheckFixedSchedule</code>로 자원까지 다시 검사한다. 그 재검사에서 후보 하나가 실패해도 이 범위 전체가 불가능하다고 결론 내릴 수 없다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver, CheckFixedSchedule; AIESWPSolver.cpp · solveModel"></cite>.</p>
+      </details>
       <div class="practice"><span class="head">연습 문제 15.7</span>
         <p>동료가 ISA 변경 X를 넣은 기계에서 greedy-trap을 탐색 예산 0으로 돌려 "list는 8, 하한은 6이므로 X는 최대 2 cycle을 줄인다"고 보고했다. 성질 15.3에 비추어 이 문장에서 고칠 곳은 무엇인가?</p>
       </div>
-      <h3 id="open-shape"><span class="sec">15.4.6</span>shape 매개변수에 걸친 스케줄 재생성</h3>
-      <p>루프가 한 번 돌 때 안전한 코드와 충분히 길 때 유리한 코드는 달라질 수 있다. 실행 전에는 반복 횟수를 모른다면 각각 어느 경로를 탈지 정하는 조건이 필요하다. 정적 스케줄은 이 값마다 달라질 수 있다. Peano 가이드는 루프가 적어도 NS번 돌아야 스케줄이 유효하고, 최소 trip count가 높을수록 더 많은 stage와 더 낮은 II를 허용하며, trip count가 실행 중에야 정해지면 런타임 guard로 루프를 나누어 한쪽에 최소 trip count를 주는 versioning 방법을 적는다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7–8"></cite>. TI의 redundant loop도 같은 문제의 답이다(15.2.2절). 예제 15.3의 계산은 같은 II라도 trip count가 4와 16일 때 N · II를 넘는 시간의 비율이 11%와 3.0%로 다르다는 것을 보였다. 열린 질문은 shape마다 스케줄을 다시 만들지, 매개변수화된 스케줄 하나를 만들지, 그 사이에서 versioning의 경계를 어디에 둘지를 컴파일러가 어떻게 정하는가다. 명령어 메모리가 작은 가속기에서는 versioning이 15.4.4절의 encoding 비용과 바로 부딪힌다.</p>
+      <h3 id="open-shape"><span class="sec">15.4.6</span>입력 크기에 따른 스케줄 선택</h3>
+      <p>입력 배열의 크기(shape)에 따라 루프가 한 번만 돌 수도, 길게 돌 수도 있다. Peano의 정상 상태 kernel을 적어도 한 번 실행하려면 원래 반복 수가 stage 수 NS 이상이어야 한다. 크기를 실행 중에 알 때는 그 조건을 검사해 짧은 루프와 파이프라이닝한 루프 중 하나를 고를 수 있다<cite data-ref="llvm-aie-snapshot" data-loc="PERF_OPT_GUIDE.md §7–8"></cite>.</p>
+      <p>크기 구간마다 다른 시간표를 두면 짧은 입력과 긴 입력에 각각 맞출 수 있다. 대신 코드 여러 벌과 검사 분기를 저장한다. 여기서 비교할 값은 실행 시간, 코드 크기, 컴파일 비용이다.</p>
 
 
       <h2 id="plan"><span class="sec">15.5</span>두 주 읽기 계획</h2>
@@ -454,7 +476,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
           <tr><td>기계·의미 모델</td><td>정의 3.1의 계약(시간, 가시성, 정지, 인코딩), 예약표의 해상도</td><td>고정 지연, stream 등식, 저장 의존은 부등식, 하드웨어가 위반을 감지하지 않음</td></tr>
           <tr><td>보장</td><td>정의 15.6의 어느 것인가, 어느 모델에 대해서인가</td><td>시간 지정의 정적 검사. 최적성은 CP-SAT의 예산과 상태에 따름</td></tr>
           <tr><td>평가 대상</td><td>simulator, RTL, 실리콘, 기준선</td><td>자체 simulator, 작은 사례 RTL 대조, 기준선은 같은 컴파일러의 배치 우선 흐름</td></tr>
-          <tr><td>숫자</td><td>저자 보고, 조건</td><td>기하평균 1.40배(10 kernel × 3 크기), 저자 보고</td></tr>
+          <tr><td>숫자</td><td>저자 보고, 조건</td><td>배치 우선 지연 / 공동 탐색 지연의 기하평균 1.40(10 kernel × 3 크기, 저자 보고)</td></tr>
           <tr><td>artifact</td><td>저장소와 확인 날짜</td><td>arXiv 페이지에 링크 없음(2026-11-12)</td></tr>
           <tr><td>이 책과의 연결</td><td>장과 예제 조건</td><td>12–14장, 같은 bank를 쓰는 상수 곱-덧셈</td></tr>
           <tr><td>깨지는 전제</td><td>우리 기계로 옮길 때 성립하지 않는 가정</td><td>DMA처럼 지연이 변하는 엔진이 있으면 등식이 성립하지 않음</td></tr>
@@ -488,7 +510,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <li>연구의 "schedule"은 루프 변환, 공간 배치, 발행 cycle, 하드웨어 제어 시각의 네 수준 가운데 하나 이상이다(정의 15.5). L1 출력은 II를 정하지 않는다(성질 15.1).</li>
         <li>보장은 모델 최적, 구성상 보존, 검사된 변환, 정적 검사, 검증된 검사기, 기계 검증된 컴파일러, 시험으로 나누며 모두 모델에 상대적이다(정의 15.6). 인터록 의미론의 검사기는 노출 파이프라인 EQ 기계에서 건전하지 않다(성질 15.2).</li>
         <li>완화 모델의 해 없음은 원 문제의 해 없음을, 제한 모델의 해는 원 문제의 해를 함의한다. 그 반대는 성립하지 않는다(성질 15.3). 정확 탐색을 잣대로 쓸 때는 모델과 결과 상태를 함께 적는다.</li>
-        <li>열린 문제는 스케줄·버퍼·bank의 공동 최적화, 정적 블록과 flag의 IR 의미론, 노출 파이프라인 EQ 기계의 검증된 검사기, encoding을 목적함수로 둔 스케줄, ISA 제안의 잣대, shape 매개변수에 걸친 재생성이다.</li>
+        <li>열린 문제는 스케줄·버퍼·bank의 공동 최적화, 정적 블록과 flag의 IR 의미론, 노출 파이프라인 EQ 기계의 검증된 검사기, encoding을 목적함수로 둔 스케줄, ISA 제안의 잣대, 입력 크기에 따른 스케줄 선택이다.</li>
       </ul>
       <p>자기 타깃에 적용할 때는 15.4절의 문제 하나를 고른다. 바꿀 제약과 비교 조건을 정하고, 합법성 검사와 성능 측정에서 각각 어떤 결과가 나와야 제안을 지지할지 적는다.</p>
 
@@ -502,23 +524,23 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       <h2 id="references">참고문헌</h2>
       <div class="bibliography"></div>
 
-      <h2 id="exercises">연습문제</h2>
+      <h2 id="exercises">추가 연습문제</h2>
       <ol class="chapter-exercises">
         <li><span class="stars">★</span>다음을 ① 기계 모델과 ③ hazard 검사로 나누어라: <code>ReleaseAtCycles</code>, <code>DFAPacketizer::canReserveResources</code>, <code>define_insn_reservation</code>, <code>HexagonHazardRecognizer::getHazardType</code>, 점유 3인 예약표, 자원 적합성 검사.
           <details><summary>답</summary><p>①: <code>ReleaseAtCycles</code>, <code>define_insn_reservation</code>, 점유 3인 예약표. 모두 사실의 선언이다. ③: <code>canReserveResources</code>, <code>getHazardType</code>, 자원 적합성 검사. 모두 부분 스케줄에 대한 질의다. LLVM에서는 TableGen의 <code>DFAPacketizerEmitter</code>가, GCC에서는 <code>genautomata</code>가 build 때 ①에서 ③의 자동기계를 생성한다.</p></details></li>
-        <li><span class="stars">★</span>상수 곱-덧셈의 bank 분리·공유 modulo 스케줄을 TI 보고서 형식으로 옮기면 Loop Carried Dependency Bound, Unpartitioned Resource Bound, iterations in parallel은 각각 얼마인가?
-          <details><summary>답</summary><p>이 장의 발행 stage로 대응시키면 bank 분리의 RecMII는 0, 자원 하한은 1, II는 1, SC는 ⌊6 / 1⌋ + 1 = 7이다. bank 공유: RecMII 0, 자원 하한 2, II = 2, ⌊7 / 2⌋ + 1 = 4.</p></details></li>
+        <li><span class="stars">★</span>상수 곱-덧셈에서 bank를 분리하거나 공유할 때 반복 의존 하한, 자원 하한, 달성 II, 발행 stage 수는 각각 얼마인가? 이 값 중 TI 보고서의 항목과 비교할 수 있는 값을 적어라.
+          <details><summary>답</summary><p>반복 의존 하한은 TI 보고서의 Loop Carried Dependency Bound에 대응한다. 이 예제의 bank 분리에서 RecMII는 0, 자원 하한은 1, II는 1, SC는 ⌊6 / 1⌋ + 1 = 7이다. bank 공유: RecMII 0, 자원 하한 2, II = 2, ⌊7 / 2⌋ + 1 = 4.</p></details></li>
         <li><span class="stars">★★</span>llvm-aie <code>152bedac</code>의 <code>AIEBaseSubtarget::getPostRAMutationsImpl</code>이 등록하는 mutation 목록을 읽고, 각각이 4장의 어떤 edge(참 의존, 반의존, 출력 의존, 메모리 순서, 영역 경계)를 만들거나 고치는지 표로 적어라. 타일 층의 동기화를 연산 층 DAG로 들여오는 것은 어느 것인가?</li>
         <li><span class="stars">★★</span>llvm-project <code>2d75ce3c</code>의 <code>MachinePipelinerImpl::useSwingModuloScheduler</code>와 <code>useWindowScheduler</code>를 읽고, pragma로 II를 지정한 루프에서 SMS가 실패하면 window 알고리즘이 시도되는지 답하라. 같은 루프에 <code>-window-sched=force</code>를 주면 어떻게 되는가?
           <details><summary>답</summary><p>시도되지 않는다. <code>useWindowScheduler</code>는 pragma II가 있으면 먼저 false를 돌려준다. <code>force</code>이면 <code>useSwingModuloScheduler</code>도 false이므로, pragma II가 있는 루프에 <code>force</code>를 주면 SMS도 window 알고리즘도 돌지 않아 루프는 pipeline되지 않는다. pragma가 없을 때 <code>force</code>이면 SMS를 건너뛰고 window 알고리즘만 쓴다.</p></details></li>
         <li><span class="stars">★★</span>"TauLang이 Groq 컴파일러보다 1.4배 빠르다"는 문장의 문제를 모두 찾고, 표 15.7의 양식에 맞게 고쳐 써라.
-          <details><summary>답</summary><p>기준선이 다르다. 1.40배는 같은 TauLang 안의 배치 우선 흐름 대비다. 측정 장소가 다르다. 저자들의 TSP 유사 simulator이며 실리콘이 아니다. 지표는 kernel latency의 기하평균이고 30개 사례의 범위는 1.04–2.22배다. preprint이고 코드 링크가 없어 재현하지 않았다. 고친 문장: "저자들의 simulator에서 공동 탐색이 배치 우선 흐름보다 기하평균 1.40배 짧은 latency를 냈다고 보고했다(10 kernel × 3 크기, 저자 보고)."</p></details></li>
+          <details><summary>답</summary><p>기준선이 다르다. 1.40배는 같은 TauLang 안의 배치 우선 흐름 대비다. 측정 장소가 다르다. 저자들의 TSP 유사 simulator이며 실리콘이 아니다. 지표는 kernel latency의 기하평균이고 30개 사례의 범위는 1.04–2.22배다. preprint이고 코드 링크가 없어 재현하지 않았다. 고친 문장: "저자들의 시뮬레이터에서 배치 우선 지연을 공동 탐색 지연으로 나눈 값이 기하평균 1.40이었다고 보고했다(10 kernel × 3 크기, 저자 보고)."</p></details></li>
         <li><span class="stars">★★</span>예제 기계의 덧셈(지연 1, ADD 점유 1)을 Filament 문법으로 적어라. Filament의 조합 회로처럼 출력 구간이 입력과 같은 [T, T + 1)인 모듈은 예제 기계로 표현할 수 있는가? 2장의 지연과 예약표 정의에서 근거를 찾아라.</li>
         <li><span class="stars">★★★</span>15.4.1절의 3 × 2 표(B = 1, 2, 3과 DMA 분리·공유)를 써서 버퍼 수와 DMA 공유의 효과를 곱으로 나누어 보라. 버퍼를 먼저 늘린 뒤 DMA를 공유하는 순서와 그 반대 순서에서 각 결정의 효과는 같은가? TauLang의 1.13배 × 1.24배 분해를 읽을 때 이 결과는 무엇을 경고하는가?</li>
         <li><span class="stars">★★★</span>Wilken·Liu·Heffernan의 PLDI 2000 논문<cite data-ref="wilken2000"></cite>을 읽고 표 15.7의 양식을 채워라. 정의 15.6의 어느 보장이며, 14장의 어느 주장을 뒷받침하는가?</li>
       </ol>
 
-      <h2 id="solutions">연습 문제 풀이</h2>
+      <h2 id="solutions">본문 연습 문제 풀이</h2>
       <div class="solutions">
         <h3>연습 문제 15.1</h3>
         <p>탐색 창 [0, 2 · II − 1] 안에 s(S) = 6을 넣어야 하므로 2 · II − 1 ≥ 6, 곧 II ≥ 3.5에서 II = 4다. stage 2개는 마지막 stage 번호 1이므로 LLVM 옵션은 <code>-pipeliner-max-stages=1</code>이고, ⌊6 / II⌋ ≤ 1에서 II = 4다. 두 조건이 같은 II를 허용한다.</p>
@@ -533,7 +555,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
         <h3>연습 문제 15.6</h3>
         <p>LEQ 모델에서 지연 3인 결과는 발행 다음 cycle부터 발행 + 3까지 어느 때든 기록될 수 있다(정의 3.6). σ(A) = 1이나 2이면 A가 읽는 값은 옛 값일 수도 새 값일 수도 있어 정해지지 않는다. 그러므로 LEQ 기계의 검사기는 두 스케줄을 모두 거부해야 하고, σ(A) ≥ 3인 스케줄만 받아들인다. 인터록 의미론의 검사기는 두 스케줄을 받아들이므로 LEQ 기계에서도 건전하지 않다.</p>
         <h3>연습 문제 15.7</h3>
-        <p>예산 0의 결과는 budget_exhausted이므로 optimal이 아니다. 하한 6은 자원 하한과 사슬 하한이라는 완화에서 나온 값이라, 성질 15.3에 따라 X를 넣은 기계의 최적값이 6 이상이라는 것만 말한다. 상한 8은 list가 찾은 해 하나, 곧 제한에서 나온 값이다. 따라서 X 기계의 최적값은 6과 8 사이라는 것까지만 말할 수 있다. "X가 줄이는 양"을 말하려면 X가 없는 기계의 최적값(예산을 주면 7로 확정된다)과 X 기계의 최적값을 둘 다 optimal 상태로 구해 비교해야 한다.</p>
+        <p>예산 0의 결과는 budget_exhausted이므로 optimal이 아니다. 하한 6은 자원 하한과 사슬 하한이라는 완화에서 나온 값이라, 성질 15.3에 따라 X를 넣은 기계의 최적값이 6 이상이라는 것만 말한다. 상한 8은 list가 찾은 해 하나, 곧 제한에서 나온 값이다. 따라서 X 기계의 최적값은 6과 8 사이라는 것까지만 말할 수 있다. 기존 최적값 7을 기준으로 개선량은 7 − T*<sub>X</sub>여서 −1에서 1 cycle 사이다. X가 선택지만 늘린다면 기존의 7 cycle 배치도 쓸 수 있어 개선량은 0에서 1 cycle이다. 정확한 개선량은 새 최적값까지 증명한 뒤 계산한다.</p>
         <h3>연습 문제 15.8</h3>
         <p>수준: L3(레지스터 할당 포함). 결정 변수: 연산의 발행 cycle과 레지스터 배정, spill과 이동 같은 프로그램 변환의 선택. 보장: 모델 최적이며, Unison의 모델과 비용 함수, 시간 제한 안에서 풀린 함수에 한한다. 평가 대상: Hexagon·ARM·MIPS에서 LLVM 대비 추정 속도 향상 1.1–10%(저자 보고), Hexagon에서는 실제 실행으로 추정을 확인.</p>
       </div>
