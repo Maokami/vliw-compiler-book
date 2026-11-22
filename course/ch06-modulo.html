@@ -45,7 +45,7 @@
       <p>그림의 반복 시작 간격 <strong>II</strong>는 1 cycle이다. 처음 일부 반복만 진행하는 구간이 <strong>prologue</strong>, 모든 단계가 겹쳐 같은 명령어 형태가 반복되는 정상 구간이 <strong>kernel</strong>, 새 반복 없이 남은 연산을 마치는 구간이 <strong>epilogue</strong>다. 그림의 stage는 반복 하나의 시간표를 II cycle씩 나눈 구간이고, SC는 그 구간의 수다(정의 6.2).</p>
       <figure class="diagram frames wide">
         <div class="frame" data-caption="cycle 0 (prologue): 반복 0이 L0으로 시작한다. bundle에는 L 하나뿐이고 나머지 세 slot은 비어 있다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 0까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 0까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -60,7 +60,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 0</tspan> (prologue) · bundle {L0}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 2 (prologue): 반복 2가 시작되고 반복 0의 M0이 발행된다. bundle {L2, M0}. stage 1에는 연산이 없어 아무 반복도 그 stage에서 일하지 않는다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 2까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 2까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -78,7 +78,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 2</tspan> (prologue) · bundle {L2, M0}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 5 (prologue의 끝): bundle {L5, M3, A0}. 마지막 stage(S, stage 6)를 실행하는 반복이 아직 없다. prologue는 (SC − 1)·II = 6 cycle이다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 5까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 5까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -103,7 +103,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 5</tspan> (prologue) · bundle {L5, M3, A0}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 6 (kernel): 반복 0이 마지막 stage에 닿아 S0을 발행한다. bundle {L6, M4, A1, S0}에 네 반복의 연산이 하나씩 들어 있다. 이 bundle이 kernel이다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 6까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 6까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -132,7 +132,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 6</tspan> (kernel) · bundle {L6, M4, A1, S0}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 7 (kernel): bundle {L7, M5, A2, S1}. 모양은 cycle 6과 같고 반복 번호만 하나씩 늘었다. N = 8이면 kernel은 N − SC + 1 = 2번 실행된다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 7까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 7까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -165,7 +165,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 7</tspan> (kernel) · bundle {L7, M5, A2, S1}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 9 (epilogue): 새 반복이 더 시작되지 않는다. bundle {M7, A4, S3}. 앞 stage부터 하나씩 비어 간다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 9까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 9까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -204,7 +204,7 @@
             <text x="8" y="242" font-size="13"><tspan font-weight="700">cycle 9</tspan> (epilogue) · bundle {M7, A4, S3}</text>
           </svg></div>
         <div class="frame" data-caption="cycle 13 (epilogue의 끝): S7이 발행되어 cycle 14에 끝난다. T(8) = (N − 1)·II + 7 = 14로, 5장의 펼친 list 스케줄과 같다.">
-          <svg viewBox="0 0 640 270" role="img" aria-label="AXPY II=1 modulo 스케줄, cycle 13까지 발행된 연산">
+          <svg viewBox="0 0 640 270" role="img" aria-label="상수 곱-덧셈 II=1 modulo 스케줄, cycle 13까지 발행된 연산">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="114" y="22">0</text><text x="151" y="22">1</text><text x="188" y="22">2</text><text x="225" y="22">3</text><text x="262" y="22">4</text><text x="299" y="22">5</text><text x="336" y="22">6</text><text x="373" y="22">7</text><text x="410" y="22">8</text><text x="447" y="22">9</text><text x="484" y="22">10</text><text x="521" y="22">11</text><text x="558" y="22">12</text><text x="595" y="22">13</text></g>
             <rect x="96" y="30" width="222" height="168" style="fill:var(--c-hl);fill-opacity:.10"/>
             <text x="207" y="216" text-anchor="middle" font-size="12" class="muted">prologue</text>
@@ -335,9 +335,9 @@
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 6.1 루프별 하한과 찾은 II (modulo 위젯으로 재현)</caption>
         <thead><tr><th>루프</th><th>하한을 정하는 제약</th><th class="num">ResMII</th><th class="num">RecMII</th><th class="num">찾은 II</th><th>s(v)</th></tr></thead>
         <tbody>
-          <tr><td>axpy(예제 루프)</td><td>모든 자원 1/1, issue 4/4</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td>L 0, M 2, A 5, S 6</td></tr>
-          <tr><td>axpy, x·y 같은 bank</td><td>bank0 2/1</td><td class="num">2</td><td class="num">0</td><td class="num">2</td><td>L 0, M 2, A 5, S 7</td></tr>
-          <tr><td>axpy, MUL 점유 3</td><td>MUL 3/1</td><td class="num">3</td><td class="num">0</td><td class="num">3</td><td>L 0, M 2, A 5, S 6</td></tr>
+          <tr><td>상수 곱-덧셈(예제 루프)</td><td>모든 자원 1/1, issue 4/4</td><td class="num">1</td><td class="num">0</td><td class="num">1</td><td>L 0, M 2, A 5, S 6</td></tr>
+          <tr><td>상수 곱-덧셈, x·y 같은 bank</td><td>bank0 2/1</td><td class="num">2</td><td class="num">0</td><td class="num">2</td><td>L 0, M 2, A 5, S 7</td></tr>
+          <tr><td>상수 곱-덧셈, MUL 점유 3</td><td>MUL 3/1</td><td class="num">3</td><td class="num">0</td><td class="num">3</td><td>L 0, M 2, A 5, S 6</td></tr>
           <tr><td>recurrence (R → R ⟨3, 1⟩)</td><td>순환 R → R: L(C) = 3, D(C) = 1</td><td class="num">1</td><td class="num">3</td><td class="num">3</td><td>R 0</td></tr>
           <tr><td>dot (s += x·y)</td><td>LD 2/1 (load 둘)</td><td class="num">2</td><td class="num">1</td><td class="num">2</td><td>Lx 0, Ly 1, M 3, A 6</td></tr>
         </tbody>
@@ -350,7 +350,7 @@
       </div>
       <div class="widget" data-widget="modulo" data-kernel="axpy-shared" data-iters="8"></div>
       <div class="practice"><span class="head">실습 6.1</span>
-        <p>위 위젯은 x·y가 같은 bank인 루프를 연다. ResMII 표에서 bank0의 값이 2인지, MRT의 bank0 줄에서 L과 S가 서로 다른 residue에 있는지 보라(예제 6.2). 위젯의 <strong>kernel</strong> 목록에서 루프를 "axpy (MUL 점유 3)", "recurrence", "dot (s += x·y)"로 바꾸어 표 6.1의 나머지 항목을 재현하고, MUL 점유 3에서 MRT의 MUL 줄 세 칸이 모두 M 하나로 차는 모습을 예제 6.3과 맞추어 보라.</p>
+        <p>위 위젯은 x·y가 같은 bank인 루프를 연다. ResMII 표에서 bank0의 값이 2인지, MRT의 bank0 줄에서 L과 S가 서로 다른 residue에 있는지 보라(예제 6.2). 위젯의 <strong>kernel</strong> 목록에서 루프를 "상수 곱-덧셈 (MUL 점유 3)", "recurrence", "dot (s += x·y)"로 바꾸어 표 6.1의 나머지 항목을 재현하고, MUL 점유 3에서 MRT의 MUL 줄 세 칸이 모두 M 하나로 차는 모습을 예제 6.3과 맞추어 보라.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 6.2</span>
         <p>edge가 a → b ⟨2, 0⟩, b → c ⟨3, 0⟩, c → a ⟨1, 2⟩, b → b ⟨3, 1⟩인 루프의 RecMII를 구하라.</p>

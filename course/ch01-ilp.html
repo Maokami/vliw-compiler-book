@@ -26,7 +26,7 @@
 
 
       <h2 id="example"><span class="sec">1.1</span>실행 예제</h2>
-      <p>실행 예제는 다음 루프다.</p>
+      <p>실행 예제는 각 원소에 3을 곱하고 7을 더해 다른 배열에 쓰는 상수 곱-덧셈 루프다.</p>
 <pre><code>for (i = 0; i &lt; N; i++)
     y[i] = 3 * x[i] + 7;</code></pre>
       <p>반복 하나는 연산 네 개가 된다. <code>x[i]</code>를 읽는 load, 3을 곱하는 multiply, 7을 더하는 add, 결과를 <code>y[i]</code>에 쓰는 store다. 반복 i의 연산을 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>, S<sub>i</sub>로 쓴다. 주소 계산, i의 증가, 루프의 비교와 분기는 이 네 연산에 넣지 않는다. 주소는 반복 번호에서 바로 정해지고, 반복 횟수와 분기는 하드웨어가 맡는다고 둔다.</p>

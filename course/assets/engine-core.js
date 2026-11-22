@@ -418,10 +418,10 @@
     };
   }
   var KERNELS = {
-    "axpy": { label: "axpy", toy: "modulo", make: function () { return { loop: axpyLoop(), machine: tinyMachine() }; } },
-    "axpy-shared": { label: "axpy, x·y 같은 bank", toy: "modulo --shared-memory",
+    "axpy": { label: "상수 곱-덧셈", toy: "modulo", make: function () { return { loop: axpyLoop(), machine: tinyMachine() }; } },
+    "axpy-shared": { label: "상수 곱-덧셈, x·y 같은 bank", toy: "modulo --shared-memory",
       make: function () { return { loop: axpyLoop(), machine: tinyMachine({ shared: true }) }; } },
-    "axpy-mul3": { label: "axpy, MUL 점유 3", toy: "modulo --mul-interval 3",
+    "axpy-mul3": { label: "상수 곱-덧셈, MUL 점유 3", toy: "modulo --mul-interval 3",
       make: function () { return { loop: axpyLoop(), machine: tinyMachine({ mulInterval: 3 }) }; } },
     "recurrence": { label: "recurrence R→R (3, d=1)", toy: "modulo --kernel recurrence",
       make: function () { return { loop: recurrenceLoop(), machine: tinyMachine() }; } },
@@ -1651,10 +1651,10 @@
   }
   /* Kernels for the modulo widget's chapter 9 list (data-kernels="loops"). The default list is unchanged. */
   var LOOP_KERNELS = {
-    "axpy": { label: "axpy, restrict(alias edge 없음)", make: function () { return { loop: axpyLoop(), machine: tinyMachine() }; } },
-    "axpy-alias": { label: "axpy, may-alias(S→L ⟨1, 1⟩)", make: function () { return { loop: aliasAxpyLoop(1), machine: tinyMachine() }; } },
-    "axpy-alias4": { label: "axpy, 겹침 거리 4(S→L ⟨1, 4⟩)", make: function () { return { loop: aliasAxpyLoop(4), machine: tinyMachine() }; } },
-    "axpy-spec": { label: "axpy, 데이터 투기와 검사 Ck", make: function () { return { loop: specAxpyLoop(), machine: loopMachine() }; } },
+    "axpy": { label: "상수 곱-덧셈, restrict(alias edge 없음)", make: function () { return { loop: axpyLoop(), machine: tinyMachine() }; } },
+    "axpy-alias": { label: "상수 곱-덧셈, may-alias(S→L ⟨1, 1⟩)", make: function () { return { loop: aliasAxpyLoop(1), machine: tinyMachine() }; } },
+    "axpy-alias4": { label: "상수 곱-덧셈, 겹침 거리 4(S→L ⟨1, 4⟩)", make: function () { return { loop: aliasAxpyLoop(4), machine: tinyMachine() }; } },
+    "axpy-spec": { label: "상수 곱-덧셈, 데이터 투기와 검사 Ck", make: function () { return { loop: specAxpyLoop(), machine: loopMachine() }; } },
     "gemv1": { label: "GEMV, U = 1", make: function () { return { loop: gemvJamLoop(1), machine: tinyMachine() }; } },
     "gemv2": { label: "GEMV, unroll-and-jam U = 2", make: function () { return { loop: gemvJamLoop(2), machine: tinyMachine() }; } },
     "gemv4": { label: "GEMV, unroll-and-jam U = 4", make: function () { return { loop: gemvJamLoop(4), machine: tinyMachine() }; } },

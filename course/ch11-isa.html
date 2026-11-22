@@ -16,7 +16,7 @@
     <article class="content book">
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>11장. ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</h1>
-      <p><code>y[i] = 3*x[i] + 7</code>을 계산하는 AXPY 루프부터 보자. 주소 갱신을 load·store에 넣고 반복 제어를 하드웨어에 맡기면, 예제 기계의 반복당 연산은 8개에서 4개로 줄고 ADD 사용은 4회에서 1회로 줄어든다. 새 시간표를 구하기도 전에, 자원이 허용하는 최소 반복 시작 간격이 4 cycle에서 1 cycle로 바뀐다.</p>
+      <p><code>y[i] = 3*x[i] + 7</code>을 계산하는 상수 곱-덧셈 루프부터 보자. 주소 갱신을 load·store에 넣고 반복 제어를 하드웨어에 맡기면, 예제 기계의 반복당 연산은 8개에서 4개로 줄고 ADD 사용은 4회에서 1회로 줄어든다. 새 시간표를 구하기도 전에, 자원이 허용하는 최소 반복 시작 간격이 4 cycle에서 1 cycle로 바뀐다.</p>
       <p>이 장에서는 같은 루프를 어떤 명령으로 표현하고 저장할지, 그 코드가 다음 기계에서도 올바르게 실행될지 살펴본다.</p>
       <div class="crux"><span class="label">핵심 질문</span><p>같은 루프에서 ISA가 연산·제어·저장 형식을 바꾸면 시간표와 코드의 유효 범위는 어떻게 달라지는가?</p></div>
 
@@ -37,7 +37,7 @@
         <p><code>load [px++4]</code>는 기존 <code>px</code>에서 값을 읽고, 다음 반복이 쓸 <code>px + 4</code>도 결과로 남긴다. 이렇게 메모리 접근에 사용한 포인터에 정해진 증가량을 더해 새 포인터를 결과로 내는 주소 방식을 후위 주소 갱신이라 한다.</p>
         <p>예제 기계에서 메모리 유닛이 갱신을 처리한다. load가 읽은 값의 지연은 2, 갱신한 포인터의 지연은 1이다. <a href="ch03-contract.html#what-contract">3.1절</a>의 결과별 지연에 따라 LEQ와 단일 대입 조건을 각 기록에 따로 적용한다.</p>
       </div>
-      <div class="example"><span class="head">예제 11.1 (같은 AXPY의 두 선택)</span>
+      <div class="example"><span class="head">예제 11.1 (같은 상수 곱-덧셈의 두 선택)</span>
 <pre><code>; 기본형: 포인터 갱신·계수를 ADD로 계산       ; 확장형: post-increment + hardware loop
 L : r1 = load [px + 0]                      L : r1 = load [px++4]
 M : r2 = mul  r1, 3                         M : r2 = mul  r1, 3
@@ -128,15 +128,15 @@ LE를 발행할 때:
       <div class="practice"><span class="head">연습 문제 11.1</span><p>후위 주소 갱신만 추가하고 반복 계수 C와 분기 B를 남기면, 반복 하나의 ADD 수요와 ResMII는 얼마인가? 이 하한만으로 실제 실행 시간이 정해지는가?</p></div>
 
       <h2 id="code-size"><span class="sec">11.4</span>시간표를 몇 칸에 저장하는가</h2>
-      <p>같은 시간표도 인코딩에 따라 차지하는 저장 칸이 달라진다. <a href="apA-walkthrough.html#code">A.6절의 AXPY</a>에서 N ≥ 9이고 N − 6이 3의 배수인 경로를 보자. 시작 코드 6개·kernel 3개·마무리 코드 6개의 packet에 실제 연산 36개가 들어간다. packet마다 slot 네 칸을 그대로 저장하면 15 × 4 = 60칸이다. 연산만 저장하고 stop bit로 packet 끝을 표시하면 36칸과 경계 bit 36개가 필요하다.</p>
+      <p>같은 시간표도 인코딩에 따라 차지하는 저장 칸이 달라진다. <a href="apA-walkthrough.html#code">A.6절의 상수 곱-덧셈</a>에서 N ≥ 9이고 N − 6이 3의 배수인 경로를 보자. 시작 코드 6개·kernel 3개·마무리 코드 6개의 packet에 실제 연산 36개가 들어간다. packet마다 slot 네 칸을 그대로 저장하면 15 × 4 = 60칸이다. 연산만 저장하고 stop bit로 packet 끝을 표시하면 36칸과 경계 bit 36개가 필요하다.</p>
       <div class="def">
         <span class="head">정의 11.5 (코드 크기 비용, code-size cost)</span>
         <p><strong>명령어 메모리(IMEM)</strong> 비용은 선택한 인코딩으로 정적 코드를 저장하는 데 필요한 칸 수다. 실행 중 반복 횟수에 따라 늘어나는 발행 cycle 수와 별도로 센다. 서로 다른 인코딩의 byte 수를 비교하려면 각 칸의 bit 수도 알아야 한다.</p>
       </div>
       <p>자원에 여유가 있어도 그 조합을 한 packet으로 표현할 수 있는지 확인해야 한다. 예를 들어 서로 의존하지 않는 MUL·LD·ST가 다른 유닛과 bank를 쓰더라도, 인코딩이 세 연산을 함께 담는 형식을 제공하지 않으면 한 packet에 넣을 수 없다. 컴파일러는 packet을 나누는 등 코드를 바꾼 뒤 발행 시점과 의존을 다시 확인한다. <a href="ch03-contract.html#encoding">3.5절</a>에서 발행 규칙과 저장 형식을 함께 다뤘다.</p>
       <details>
-        <summary>같은 AXPY에서 시간·저장·호환 비용 비교</summary>
-      <div class="tbl-wrap"><table><caption>표 11.2 같은 AXPY에서 ISA 결정을 비교하는 비용 표</caption><thead><tr><th>결정</th><th>cycle·자원</th><th>IMEM·설정</th><th>호환·재컴파일</th></tr></thead><tbody>
+        <summary>같은 상수 곱-덧셈에서 시간·저장·호환 비용 비교</summary>
+      <div class="tbl-wrap"><table><caption>표 11.2 같은 상수 곱-덧셈에서 ISA 결정을 비교하는 비용 표</caption><thead><tr><th>결정</th><th>cycle·자원</th><th>IMEM·설정</th><th>호환·재컴파일</th></tr></thead><tbody>
       <tr><td>주소·계수 명령을 모두 노출</td><td>ADD 수요 4, II 하한 4. 예제 11.2에서 T(8) = 35</td><td>반복 하나의 연산 8개. 실제 저장 칸은 인코딩·루프 생성 뒤 계산</td><td>그 명령과 지연 계약을 제공하는 기계가 필요</td></tr>
       <tr><td>post-increment + hardware loop</td><td>ADD 수요 1, II 하한 1. 같은 모델에서 T(8) = 14</td><td>연산 4개와 별도 설정. prologue·epilogue는 아직 필요할 수 있음</td><td>새 주소 방식·루프 명령을 사용할 때 다시 명령어 선택</td></tr>
       <tr><td>고정 폭 대신 압축 인코딩</td><td>저장 형식만 바꾸면 같은 동적 bundle열</td><td>빈 slot의 저장 비용을 줄일 수 있음. 표 3.7의 조건으로 계산</td><td>기존 명령 bit열을 그대로 읽을 수 있는지 별도 확인</td></tr>
@@ -203,7 +203,7 @@ LE를 발행할 때:
         <li><strong>Packetizer와 어셈블러.</strong> 같은 cycle의 조합과 인코딩 형식을 검사한다. 예를 들어 두 연산씩은 묶을 수 있지만 셋을 동시에 담을 수 없다면, 허용되는 쌍과 금지되는 세 연산을 모두 시험한다. 어셈블러도 표현할 수 없는 packet은 거부해야 한다. LLVM에서는 타깃이 제공한 자원 정보를 DFA packetizer가 사용한다. 실제 타깃에는 그 자원 검사에 더해 별도의 묶음 규칙도 있다<cite data-ref="llvm-codegen" data-loc="The VLIW Packetizer"></cite>(<a href="ch05-list.html#impl-hexagon">5.7.2절</a>).</li>
         <li><strong>최종 코드 검사.</strong> packet을 나누거나 물리 레지스터를 다시 배정한 뒤, 새 발행 간격에서도 의존과 수명이 유지되는지 확인한다. 바뀐 규칙을 위반하는 코드를 검사기가 실제로 거부하는지도 본다(<a href="ch14-trust.html#regression-workflow">14.2.1절</a>).</li>
       </ol>
-      <p><strong>효과를 비교할 때는 ISA 기능을 하나씩 바꾼다.</strong> 같은 AXPY와 컴파일러에 기본형을 기준으로 두고, 주소 갱신만 추가하면 ResMII는 4에서 2로, 하드웨어 루프만 추가하면 4에서 3으로 줄어든다. 이 값은 자원 하한이다. 실제로 얻은 II와 전체 실행 시간은 따로 구한다.</p>
+      <p><strong>효과를 비교할 때는 ISA 기능을 하나씩 바꾼다.</strong> 같은 상수 곱-덧셈과 컴파일러에 기본형을 기준으로 두고, 주소 갱신만 추가하면 ResMII는 4에서 2로, 하드웨어 루프만 추가하면 4에서 3으로 줄어든다. 이 값은 자원 하한이다. 실제로 얻은 II와 전체 실행 시간은 따로 구한다.</p>
       <p>결과에는 ResMII·RecMII와 달성 II, 동시에 살아 있는 값의 최대 개수(MaxLive), 레지스터 부족으로 추가된 저장·재로드(spill), 코드 크기를 기록한다. 짧은 반복과 긴 반복의 실행 cycle을 따로 보면 진입·마무리 비용과 정상 상태 처리량을 구분할 수 있다. 실행 cycle은 모델 계산인지, 시뮬레이터나 칩에서 관측한 값인지 함께 표시한다. <a href="apA-walkthrough.html#report">부록 A</a>는 예제 기계의 계산을 보고서로 모으고, <a href="apB-hexagon.html#hexagon-report">부록 B</a>는 실제 Hexagon 코드를 정적으로 분석한다.</p>
       <details>
         <summary>앞 장에서 배운 검사 방법</summary>
@@ -218,7 +218,7 @@ LE를 발행할 때:
       </ol>
       <h2 id="summary">요약</h2>
       <ul class="summary">
-        <li>명령어 선택이 바뀌면 의존과 자원 수요를 다시 계산한다. 예제 AXPY의 ADD 수요는 4에서 1로 줄고, 내적의 FMA는 누산 의존으로 II를 1에서 4로 늘린다.</li>
+        <li>명령어 선택이 바뀌면 의존과 자원 수요를 다시 계산한다. 예제 상수 곱-덧셈의 ADD 수요는 4에서 1로 줄고, 내적의 FMA는 누산 의존으로 II를 1에서 4로 늘린다.</li>
         <li>이 장의 분기 모델에서 지연 ℓ<sub>br</sub>는 지연 슬롯 ℓ<sub>br</sub> − 1개를 만든다. 하드웨어 루프는 반복 제어를 대신하며 설정과 0회 반복 검사는 남을 수 있다.</li>
         <li>같은 시간표도 packet 인코딩에 따라 저장 크기가 달라진다. 유닛이 준비되어 있어도 한 packet에 표현할 수 있는 조합인지 확인한다.</li>
         <li>같은 레지스터 값을 읽는지, 추가로 stall하는지, 전체 바이너리가 같은 동작을 하는지는 각각 확인한다.</li>

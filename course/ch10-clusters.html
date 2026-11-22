@@ -17,16 +17,15 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>10장. 클러스터 VLIW</h1>
 
-      <p>유닛을 두 벌로 늘려도 루프가 두 배 빨라지지는 않는다. 예제 기계의 AXPY를 두 번 펼쳐 두 클러스터에 원소 하나씩 맡기면 II는 2다. 펼친 반복 하나가 원소 둘을 처리하므로, 원소 하나당 비용은 여전히 1 cycle이다. 연산보다 값의 위치가 새 병목을 만들기 때문이다.</p>
-      <p>이 장은 <strong>원소당 cycle</strong>을 펼친 반복의 시작 간격 II를 펼친 배수 U로 나눈 II/U로 정의한다. 6.7절의 원래 반복당 비용과 같다. 내적은 누산값을 어디에 두느냐에 따라 이 비용이 달라진다. 따라서 유닛 수만 세지 않고, 클러스터 배정이 만든 이동 연산·경로 사용·순환을 함께 계산해야 한다.</p>
-      <p>7.5절의 클러스터 VLIW(정의 7.10)를 두 벌의 예제 기계로 구체화한다. 연산과 그 값의 위치를 정하고, 이동을 넣은 그래프의 II 하한을 비교한 뒤 그 하한으로 배정을 고르는 알고리즘을 만든다. 9장이 루프를 바꾼다면, 이 장은 나뉜 기계에서 같은 루프를 어디에 놓을지 정한다.</p>
+      <p>두 클러스터가 상수 곱-덧셈의 원소를 하나씩 맡는다. load 유닛은 두 개지만 입력 x를 읽는 포트는 하나다. 두 원소의 load를 같은 cycle에 발행할 수 없으므로 원소당 비용은 여전히 1 cycle이다.</p>
+      <p>내적에서는 y의 load만 다른 클러스터로 보내 처리량을 높일 수 있다. 반면 누산값을 매번 다른 클러스터로 넘기면 다음 반복이 그 값을 기다린다. 이 장은 배정이 바꾸는 자원 수요와 반복 사이의 의존을 계산한다. 루프를 U번 펼친 경우에는 <strong>원소당 cycle</strong>을 II/U로 비교한다.</p>
       <div class="crux"><span class="label">핵심 질문</span>
         <p>레지스터 파일이 나뉜 기계에서 연산과 값을 어느 클러스터에 두어야 이동 비용을 넘어서는 병렬성을 얻는가?</p>
       </div>
 
 
       <h2 id="machine"><span class="sec">10.1</span>두 클러스터 기계와 배정</h2>
-      <p>예제 기계(표 1.1)를 두 벌 두고 벌마다 레지스터 파일을 따로 준 기계를 이 장의 기준으로 삼는다(표 10.1). 두 벌을 클러스터 0과 1이라 부른다. 클러스터를 숫자로 부르는 것은 연산 이름 L, M, A, S와 섞이지 않게 하려는 것이고, 예제 7.6이 A, B라 부른 두 클러스터도 이 장에서는 0, 1로 읽는다. 지연은 예제 기계와 같다(load 2, 곱셈 3, 덧셈 1, store 1). 클러스터 0의 유닛은 LD0, MUL0, ADD0, ST0으로 적는다.</p>
+      <p>클러스터 1의 load가 y를 읽고 클러스터 0의 곱셈이 그 값을 쓴다고 하자. 두 연산 사이의 의존에 전달 방법까지 정해야 곱셈을 언제 발행할 수 있는지 알 수 있다. 예제 기계는 표 1.1의 유닛과 지연을 두 클러스터에 각각 두고, 레지스터 파일도 따로 둔다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.1 두 클러스터 예제 기계의 자원. 유닛만 클러스터마다 있고 issue와 bank는 두 클러스터가 함께 쓴다. bank 이름의 0, 1은 클러스터 번호와 관계가 없고, 경로 이름 x<sub>a→b</sub>와 뒤에 나올 ℓ<sub>x</sub>, m<sub>x</sub>, n<sub>x</sub>의 x는 배열 x와 관계가 없다.</caption>
         <thead><tr><th>자원</th><th class="num">용량</th><th>쓰는 연산</th></tr></thead>
@@ -38,7 +37,12 @@
           <tr><td>bank0, bank1</td><td class="num">각 1</td><td>배열 x, y를 읽고 쓰는 load·store(실행 클러스터와 무관)</td></tr>
         </tbody>
       </table></div>
-      <p>메모리는 두 클러스터가 함께 쓴다. 클러스터 1의 load도 x를 읽으면 bank0을 쓴다. 레지스터 파일을 읽고 쓰는 것은 자기 클러스터의 유닛뿐이므로, 클러스터 0이 만든 값을 클러스터 1의 연산이 읽으려면 값을 옮겨야 한다. 방법은 둘이다. <strong>이동 연산(copy)</strong> cp<sub>0→1</sub>은 발행 cycle에 경로 x<sub>0→1</sub>과 issue를 하나씩 쓰고, 지연 1 뒤부터 클러스터 1에서 그 값을 읽을 수 있게 한다. 유닛은 쓰지 않는다. 또는 클러스터 1의 연산이 자기 발행 cycle에 경로로 피연산자를 직접 읽는다. 이것을 <strong>경로 읽기(path read)</strong>라 하며, 예제 7.6이 둔 가정이다. 루프 밖에서 정한 값(곱할 수 3, 더할 수 7, 배열 주소)은 두 레지스터 파일에 모두 있다고 둔다. 루프 제어와 주소 갱신은 앞 장처럼 세지 않으며, 반복마다 바뀌는 색인도 두 레지스터 파일에 각각 있다고 둔다.</p>
+      <p>메모리는 두 클러스터가 함께 쓴다. 클러스터 1에서 x를 읽어도 bank0을 쓴다. 레지스터 값을 건네는 방법은 두 가지다.</p>
+      <ul>
+        <li><strong>이동 연산(copy).</strong> 클러스터 0에서 1로 옮기는 cp<sub>0→1</sub>은 발행 cycle에 경로 x<sub>0→1</sub>과 발행 슬롯을 하나씩 쓴다. 이 예제에서는 유닛을 쓰지 않고, 1 cycle 뒤에 사본을 읽을 수 있다.</li>
+        <li><strong>경로 읽기(path read).</strong> 클러스터 1의 소비자가 발행할 때 경로를 사용해 클러스터 0의 값을 직접 읽는다. 예제 7.6에서 쓴 방식이다.</li>
+      </ul>
+      <p>루프 밖의 상수와 주소, 반복마다의 색인은 두 파일에서 사용할 수 있다고 둔다. 예제에서는 루프 제어와 주소 갱신 시간을 세지 않는다.</p>
       <div class="def"><span class="head">정의 10.1 (클러스터 기계, clustered machine)</span>
         <p>클러스터 기계는 기계 모델(정의 2.7)에 다음을 더한 것이다.</p>
         <ul>
@@ -50,13 +54,13 @@
         </ul>
       </div>
       <p>표 10.1의 기계는 K = {0, 1}, R<sub>0</sub> = {LD0, MUL0, ADD0, ST0}, R<sub>s</sub> = {issue, bank0, bank1}, ℓ<sub>cp</sub> = 1, m<sub>x</sub> = 1이다. ℓ<sub>x</sub>는 10.3절에서 0과 1을 비교하며, 그 전까지 이 장의 예제는 클러스터 간 edge를 모두 이동 연산으로 넘긴다.</p>
-      <p>경로의 용량을 1 이상으로 둔 것은 모든 클러스터 쌍이 경로로 직접 이어진다는 뜻이다. 이웃끼리만 이어진 격자처럼 직접 이어지지 않은 쌍이 있는 기계에서는 값을 다른 클러스터를 거쳐 여러 번 옮겨야 하는데, 이 장은 그런 기계를 다루지 않는다.</p>
+      <p>이 모델에서는 모든 클러스터 쌍 사이에 양방향 직접 경로가 있다. 이웃을 거쳐 여러 번 옮기는 기계를 다루려면 경로를 고르는 단계도 필요하다.</p>
       <p>이동 연산이 경로 말고 유닛도 쓸 수 있게 정의한 것은 실제 기계 때문이다. TI C6000의 move는 유닛 하나와 cross path를 함께 쓴다(10.5.2절).</p>
       <p>예제 7.6의 기계도 이 정의에 든다. 클러스터마다 ALU가 하나이고, c(x<sub>a→b</sub>) = 1, m<sub>x</sub> = 1, ℓ<sub>x</sub> = 0, ℓ<sub>cp</sub> = 1이다.</p>
       <div class="def"><span class="head">정의 10.2 (클러스터 배정, cluster assignment)</span>
         <p>의존성 그래프 G = (V, E)(루프면 본체의 그래프)의 클러스터 배정은 각 연산 v에 v의 종류를 실행할 수 있는 클러스터 κ(v) ∈ K를 주는 함수 κ : V → K다. v가 만든 값은 κ(v)의 레지스터 파일에 생기며, κ(v)를 값 v의 위치라 한다.</p>
       </div>
-      <p>예를 들어 내적에서 y의 load만 클러스터 1에 두고 나머지를 0에 두는 함수가 배정 하나다(예제 10.1). 배정이 정해지면 어떤 edge가 클러스터를 건너는지도 정해진다. 건너는 edge마다 값을 옮기는 방법을 고르면, 스케줄러가 받을 그래프가 하나로 정해진다. 레지스터 edge의 지연은 2장처럼 생산자의 지연 ℓ(u, v) = ℓ(u)다.</p>
+      <p>연산을 배정하면 레지스터 값을 건네야 하는 간선이 정해진다. 각 간선에서 이동과 경로 읽기 중 하나를 고르면 스케줄러가 받을 그래프가 정해진다. 다음 정의에서는 레지스터 간선의 지연을 2장처럼 생산자의 지연 ℓ(u, v) = ℓ(u)로 둔다.</p>
       <div class="def"><span class="head">정의 10.3 (전달 방식과 배정된 그래프)</span>
         <p>레지스터 값을 넘기는 edge (u, v) ∈ E 가운데 κ(u) ≠ κ(v)인 것을 <strong>클러스터 간 edge</strong>라 한다. 클러스터 간 edge마다 <strong>전달 방식</strong> μ(u, v) ∈ {경로, 이동}을 정한다. <strong>배정된 그래프</strong> G<sup>κ,μ</sup>는 G에서 다음처럼 얻는다.</p>
         <ul>
@@ -67,9 +71,11 @@
         </ul>
       </div>
       <p>⟨ℓ, d⟩는 6장처럼 edge의 지연과 반복 거리(정의 4.9)다. 메모리 edge를 그대로 두는 것은 메모리를 공유하기 때문이다. 클러스터가 셋 이상이면 cp(u)에 목적지 b를 붙여 cp(u&gt;b)처럼 구분한다.</p>
-      <p>두 전달 방식은 맞바꿈이다. 이동 연산은 값 하나를 한 번 옮기고, 같은 클러스터의 소비자들이 그 사본을 함께 읽는다. 그 대가로 issue 하나와 경로 하나를 쓰고, 소비자는 ℓ<sub>cp</sub>를 더 기다린다. 경로 읽기는 issue를 쓰지 않고 지연도 ℓ<sub>x</sub>만 더하지만, 읽는 연산마다 경로를 하나씩 쓰고 연산마다 m<sub>x</sub>개로 묶인다. 소비자가 많은 값은 이동 연산이, 소비자가 하나뿐인 값은 경로 읽기가 대체로 싸다.</p>
+      <p>소비자가 여러 개라면 한 번 옮긴 사본을 공유할 수 있다. 이동은 그 사본이 준비될 때까지 ℓ<sub>cp</sub> cycle을 더 기다리게 하고 발행 슬롯도 사용한다. 경로 읽기는 별도 발행 슬롯 없이 ℓ<sub>x</sub>만 더하지만 소비자마다 경로를 예약한다. 어느 쪽이 유리한지는 소비자 수, 경로 용량, 추가 지연으로 판단한다.</p>
       <div class="example"><span class="head">예제 10.1 (내적의 load 나누기)</span>
-        <p>내적의 본체는 Lx(x의 load), Ly(y의 load), M(곱셈), A(덧셈)이고 edge는 Lx → M ⟨2, 0⟩, Ly → M ⟨2, 0⟩, M → A ⟨3, 0⟩, A → A ⟨1, 1⟩이다(표 6.1의 dot. 누산 변수는 s(v)와 섞이지 않게 <code>sum</code>으로 적는다). κ(Ly) = 1이고 나머지가 0이면 클러스터 간 edge는 Ly → M 하나다. μ(Ly, M) = 이동이면 cp(Ly)의 종류가 cp<sub>1→0</sub>이고, Ly → M이 Ly → cp(Ly) ⟨2, 0⟩과 cp(Ly) → M ⟨1, 0⟩으로 바뀐다(그림 10.1의 (a)). 반복 하나의 수요는 LD0, LD1, MUL0, ADD0, x<sub>1→0</sub>, bank0, bank1이 1씩이고 issue가 5다. μ(Ly, M) = 경로이면 이동 연산이 없고, M이 발행 cycle에 x<sub>1→0</sub>을 쓰며 edge는 Ly → M ⟨2 + ℓ<sub>x</sub>, 0⟩이다.</p>
+        <p>내적 <code>sum += x[i] * y[i]</code>의 본체에는 Lx·Ly(load), M(곱셈), A(누산 덧셈)가 있다. 간선은 Lx → M ⟨2, 0⟩, Ly → M ⟨2, 0⟩, M → A ⟨3, 0⟩, A → A ⟨1, 1⟩이다. 각 쌍은 지연과 반복 거리를 뜻한다.</p>
+        <p>Ly만 클러스터 1에 두면 Ly → M만 경로를 건넌다. 이동을 택하면 간선이 Ly → cp(Ly) ⟨2, 0⟩과 cp(Ly) → M ⟨1, 0⟩으로 나뉜다(그림 10.1(a)). 반복 하나에 LD0, LD1, MUL0, ADD0, x<sub>1→0</sub>, bank0, bank1을 한 번씩, 발행 슬롯을 다섯 개 쓴다.</p>
+        <p>경로 읽기를 택하면 M이 발행 cycle에 x<sub>1→0</sub>을 쓴다. 이동 연산이 사라지고 간선의 지연은 2 + ℓ<sub>x</sub>가 된다.</p>
       </div>
       <figure class="diagram">
         <svg viewBox="0 0 680 262" role="img" aria-label="내적의 두 배정: load 나누기와 누산값 이동의 배정된 그래프"><defs><marker id="ah10" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--ink-2)"/></marker><marker id="ah10a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--accent)"/></marker></defs>
@@ -102,7 +108,7 @@
         </svg>
         <figcaption>그림 10.1 내적의 두 배정과 배정된 그래프. (a) y의 load만 클러스터 1에 두면 이동 연산 cp(Ly) 하나가 순환 밖에 놓인다. (b) 두 번 펼친 두 원소를 클러스터마다 하나씩 두면 누산값의 순환 A → cp(A) → A′ → cp(A′) → A(굵은 선)에 이동 연산 둘이 놓여 지연 합이 4, 거리 합이 1이 된다. 숫자는 edge의 지연이고 ⟨1, 1⟩은 거리 1인 edge다. (b)에서 load와 그 edge는 생략했다. (b)와 프라임 표기는 예제 10.3에서 쓴다.</figcaption>
       </figure>
-      <p>배정된 그래프를 받은 스케줄러가 지켜야 할 것은 6장의 두 조건에 피연산자의 위치 조건 하나가 더해진 것이다.</p>
+      <p>스케줄은 의존 간격과 자원 예약을 지켜야 한다. 여기에 연산이 실제로 읽을 수 있는 위치에서 모든 피연산자를 가져왔는지 확인하는 (P)를 더한다.</p>
       <div class="def"><span class="head">정의 10.4 (클러스터 기계의 합법성)</span>
         <p>배정 κ와 전달 방식 μ 아래에서 modulo 스케줄 (s, II)(정의 6.2)가 합법이라는 것은 다음 세 조건이 성립한다는 것이다.</p>
         <div class="math">(D<sub>II</sub>), (R<sub>II</sub>)  G<sup>κ,μ</sup>와 클러스터 기계에 대한 성질 6.1의 두 조건
@@ -110,57 +116,76 @@
      경로로 읽는 피연산자는 연산마다 m<sub>x</sub>개 이하이고, 그 가운데 클러스터 a에서 읽는 것은 c(x<sub>a→κ(v)</sub>)개 이하다.</div>
         <p>직선 코드에서는 (D<sub>II</sub>), (R<sub>II</sub>) 대신 정의 2.8의 (D), (R)이다.</p>
       </div>
-      <p>(P)의 마지막 한도는 (R<sub>II</sub>)에서도 나온다. 한 연산이 같은 클러스터의 값 둘을 용량 1인 경로로 읽으면, 그 연산의 예약표 하나만으로 발행 cycle의 경로 수요가 2이므로 어떤 II로도 (R<sub>II</sub>)가 성립하지 않는다. ResMII는 반복 하나의 수요를 용량으로 나눌 뿐이라 이것을 잡지 못하므로 스케줄하기 전에 (P)로 검사한다. G<sup>κ,μ</sup>는 클러스터 간 edge마다 전달을 넣어 만들었으므로 (P)의 앞부분이 처음부터 성립하고, 남는 것은 μ를 고를 때 지킬 두 한도다.</p>
-      <p>스케줄러가 바꾸었거나 사람이 손으로 고친 코드를 검사할 때는 앞부분도 따로 검사해야 한다. 이동 없이 다른 클러스터의 값을 읽는 코드는 (D<sub>II</sub>)와 (R<sub>II</sub>)를 모두 통과할 수 있기 때문이다. 예제 7.6에서 입력이 모두 클러스터 0에 있을 때 2 cycle 스케줄이 없던 것은 (P)의 한도 m<sub>x</sub> = 1 때문이다. 클러스터 1에서 실행할 덧셈은 피연산자 둘을 모두 클러스터 0에서 가져와야 하는데, 경로로는 하나만 읽을 수 있고 이동 연산으로 옮긴 값은 한 cycle 뒤에야 읽을 수 있다.</p>
+      <p>용량 1인 경로에서 한 연산이 값 두 개를 동시에 읽으면 II를 늘려도 수요 2가 같은 발행 cycle에 남는다. ResMII는 반복 전체의 수요를 세므로 이런 충돌을 판정하지 못한다. 스케줄 전에 (P)의 연산당 한도와 경로별 한도를 확인한다.</p>
+      <p>정의 10.3대로 그래프를 만들면 클러스터를 건너는 값에는 전달 방법이 붙는다. 변환 뒤의 코드를 검사할 때는 이 부분도 확인한다. 전달을 빠뜨리면 시각과 예약만 검사하는 (D<sub>II</sub>)·(R<sub>II</sub>)를 통과할 수 있다. 두 피연산자가 모두 원격에 있고 하나만 경로로 읽을 수 있는 예제 7.6에서는, 다른 하나의 사본을 만들 시간도 필요하다.</p>
       <div class="practice"><span class="head">연습 문제 10.1</span>
         <p>예제 10.1에서 Ly 대신 M과 A를 클러스터 1로 옮겨 κ = {Lx: 0, Ly: 1, M: 1, A: 1}로 두면, 어떤 이동 연산이 생기고 반복 하나의 수요는 어떻게 되는가?</p>
       </div>
 
 
       <h2 id="bounds"><span class="sec">10.2</span>배정의 하한</h2>
-      <p>G<sup>κ,μ</sup>의 연산마다 예약표가 정해져 있으므로, 배정된 그래프와 클러스터 기계는 6장이 다룬 루프 본체와 기계 모델이다. 6장의 두 하한을 그대로 쓸 수 있다.</p>
+      <p>같은 파일에 연산을 너무 많이 두면 유닛 수요가 II를 제한한다. 여러 파일로 나누면 그 수요를 줄일 수 있지만, 반복 사이에 넘기는 값의 지연이 늘 수 있다. 배정한 그래프에서 자원 하한과 순환 하한을 다시 계산한다.</p>
       <div class="prop"><span class="head">성질 10.1 (배정의 하한)</span>
         <p>배정 κ와 전달 방식 μ 아래에서 합법인 모든 modulo 스케줄은 II ≥ max(ResMII(κ, μ), RecMII(κ, μ))를 만족한다. ResMII(κ, μ) = max ⌈D<sup>κ,μ</sup>(r) / c(r)⌉이고, D<sup>κ,μ</sup>(r)은 G<sup>κ,μ</sup>의 연산들이 반복 하나에서 자원 r을 쓰는 총량이며, max는 c(r) ≥ 1인 모든 자원, 곧 클러스터의 유닛, 경로, 공유 자원을 돈다(c(r) = 0인 자원을 쓰는 연산이 있으면 (R<sub>II</sub>)가 성립하지 않아 합법 스케줄이 없다). RecMII(κ, μ)는 G<sup>κ,μ</sup>에 정리 6.2를 적용한 값이다.</p>
         <p>특히 G의 순환 C가 전달 방식이 이동인 클러스터 간 edge를 n<sub>cp</sub>개, 경로인 것을 n<sub>x</sub>개 지나면, G<sup>κ,μ</sup>에 지연 합이 L(C) + n<sub>cp</sub>·ℓ<sub>cp</sub> + n<sub>x</sub>·ℓ<sub>x</sub>이고 거리 합이 D(C)인 순환이 있다. 따라서 D(C) &gt; 0이면 II ≥ ⌈(L(C) + n<sub>cp</sub>·ℓ<sub>cp</sub> + n<sub>x</sub>·ℓ<sub>x</sub>) / D(C)⌉이다.</p>
+      <details class="aside">
+        <summary>성질 10.1의 증명</summary>
         <p class="proof">(D<sub>II</sub>)와 (R<sub>II</sub>)는 G<sup>κ,μ</sup>와 클러스터 기계에 대한 성질 6.1의 조건이므로, 정리 6.1이 II ≥ ResMII(κ, μ)를, 정리 6.2가 II ≥ RecMII(κ, μ)를 준다.</p>
       <p>순환의 대응은 다음과 같다. C의 edge 가운데 클러스터 간 edge가 아닌 것은 G<sup>κ,μ</sup>에 그대로 있다. 전달 방식이 경로인 edge는 지연만 ℓ<sub>x</sub> 늘고 거리는 같다. 이동인 edge (u, v)는 (u, w)와 (w, v)로 바뀌며, 두 edge의 지연 합은 ℓ(u, v) + ℓ<sub>cp</sub>, 거리 합은 0 + d(u, v)다. 이 edge들을 C의 순서대로 이으면 G<sup>κ,μ</sup>의 닫힌 경로가 되고, 지연 합과 거리 합은 주장과 같다. 정리 6.2의 증명은 (D<sub>II</sub>)를 닫힌 경로를 따라 더하는 것이므로 이 경로에도 그대로 적용된다.</p>
       <p>거꾸로 이동 연산 w = cp(u)로 들어오는 edge는 (u, w) 하나뿐이고 나가는 edge는 (w, v) 꼴뿐이므로, G<sup>κ,μ</sup>의 순환에서 이동 연산을 지우면 G의 순환이 된다. 그래서 RecMII(κ, μ)는 G의 순환들에 대한 위 값의 최댓값과 같다.</p>
+      </details>
+
       </div>
-      <p>ResMII(κ, μ)에서 경로는 다른 유닛처럼 수요를 세는 자원이다. 순환의 항은 이동이 지연을 더한다는 사실에서 나온다. 순환 밖의 이동은 지연을 더해도 반복 하나의 길이만 늘릴 뿐이다.</p>
+      <p>경로의 점유는 ResMII에 들어간다. 순환에 놓인 전달의 지연은 그 순환의 하한도 높일 수 있다. 순환 밖의 이동도 발행 슬롯과 경로를 쓰므로, RecMII가 그대로여도 자원 하한이나 실제 스케줄은 달라질 수 있다.</p>
+      <details class="aside">
+        <summary>직선 코드의 하한과 예제 7.6</summary>
       <p>직선 코드에서는 같은 두 하한이 성질 2.2의 자원 하한과 G<sup>κ,μ</sup>의 임계 경로가 된다. 이때 코드 밖에서 온 입력 값은 지연 0이고 자원을 쓰지 않는 가상 연산이 만든 값으로 본다. 그러면 입력 값도 위치를 갖고, 다른 클러스터의 연산이 읽으면 정의 10.3대로 옮긴다. 루프에서는 루프 밖 값을 두 레지스터 파일에 모두 두었지만(10.1절), 직선 코드의 입력은 한 파일에만 있을 수 있다.</p>
       <p>예제 7.6은 덧셈 e와 f가 입력을 둘씩 더하고 g가 e와 f를 더하는 직선 코드이고, 클러스터마다 ALU가 하나다. 입력이 모두 클러스터 0에 있다고 하자. e와 f를 한 클러스터에 두면 g의 자리에 따라 둘로 나뉜다. g도 같은 클러스터면 그 ALU의 수요가 3이라 자원 하한이 3이다. g가 다른 클러스터면 g는 e와 f를 모두 경로로 읽을 수 없으므로(m<sub>x</sub> = 1) 하나를 이동 연산으로 받아야 하고, 그 덧셈 → 이동 → g의 경로가 1 + 1 + 1 = 3이다. e와 f를 다른 클러스터에 두면 클러스터 1의 덧셈은 피연산자 하나를 경로로 읽어도 다른 하나는 이동 연산으로 옮겨야 하므로, 이동 → 그 덧셈 → g의 경로가 1 + 1 + 1 = 3이다. 어느 배정이든 두 하한 가운데 하나가 3이므로 예제 7.6의 최적 3이 이 하한에서 나온다.</p>
-      <div class="example"><span class="head">예제 10.2 (AXPY를 두 클러스터에)</span>
-        <p>AXPY를 두 번 펼친 본체는 L, M, A, S와 L′, M′, A′, S′이다. 프라임은 펼친 둘째 원소를 뜻한다. 원소 사이에 edge가 없으므로, 한 원소의 연산을 한 클러스터에 모아 두는 배정에는 클러스터 간 edge가 없다. 표 10.2는 모두 클러스터 0에 둔 배정과, 원소 하나씩 두 클러스터에 둔 배정의 수요다. 두 번째 배정은 유닛 수요를 모두 1로 줄이지만, x의 load 둘은 어느 클러스터에서 실행하든 bank0을 쓴다.</p>
-      <p>두 배정 모두 ResMII는 2이고, modulo 스케줄러는 II = 2를 찾는다(두 번째 배정은 s = {L: 0, M: 2, A: 5, S: 6, L′: 1, M′: 3, A′: 6, S′: 7}). 펼친 반복 하나가 원소 둘이므로 원소당 1 cycle이고, 한 클러스터에서 펼치지 않은 AXPY의 II = 1과 같다. 곱셈이 MUL을 3 cycle 점유하는 기계였다면 두 배정이 갈린다. 모두 0에 두면 MUL0의 수요가 6이라 II = 6이고, 원소 하나씩 두면 II = 3이다(연습 문제 10.2).</p>
+      </details>
+
+      <div class="example"><span class="head">예제 10.2 (상수 곱-덧셈을 두 클러스터에)</span>
+        <p>상수 곱-덧셈을 두 번 펼친 본체는 L, M, A, S와 L′, M′, A′, S′이다. 프라임은 펼친 둘째 원소를 뜻한다. 원소 사이에 edge가 없으므로, 한 원소의 연산을 한 클러스터에 모아 두는 배정에는 클러스터 간 edge가 없다. 표 10.2는 모두 클러스터 0에 둔 배정과, 원소 하나씩 두 클러스터에 둔 배정의 수요다. 두 번째 배정은 유닛 수요를 모두 1로 줄이지만, x의 load 둘은 어느 클러스터에서 실행하든 bank0을 쓴다.</p>
+      <p>두 배정 모두 ResMII는 2이고, modulo 스케줄러는 II = 2를 찾는다(두 번째 배정은 s = {L: 0, M: 2, A: 5, S: 6, L′: 1, M′: 3, A′: 6, S′: 7}). 펼친 반복 하나가 원소 둘이므로 원소당 1 cycle이고, 한 클러스터에서 펼치지 않은 상수 곱-덧셈의 II = 1과 같다. 곱셈이 MUL을 3 cycle 점유하는 기계였다면 두 배정이 갈린다. 모두 0에 두면 MUL0의 수요가 6이라 II = 6이고, 원소 하나씩 두면 II = 3이다(연습 문제 10.2).</p>
       </div>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.2 AXPY를 두 번 펼친 본체의 반복 하나 수요. bank0과 bank1이 하한 2를 정한다.</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.2 상수 곱-덧셈을 두 번 펼친 본체의 반복 하나 수요. bank0과 bank1이 하한 2를 정한다.</caption>
         <thead><tr><th>배정</th><th class="num">LD0 / LD1</th><th class="num">MUL0 / MUL1</th><th class="num">ADD0 / ADD1</th><th class="num">ST0 / ST1</th><th class="num">bank0</th><th class="num">bank1</th><th class="num">issue</th><th class="num">ResMII</th><th class="num">II</th></tr></thead>
         <tbody>
           <tr><td>모두 0</td><td class="num">2 / 0</td><td class="num">2 / 0</td><td class="num">2 / 0</td><td class="num">2 / 0</td><td class="num">2</td><td class="num">2</td><td class="num">8</td><td class="num">2</td><td class="num">2</td></tr>
           <tr><td>원소 하나씩</td><td class="num">1 / 1</td><td class="num">1 / 1</td><td class="num">1 / 1</td><td class="num">1 / 1</td><td class="num">2</td><td class="num">2</td><td class="num">8</td><td class="num">2</td><td class="num">2</td></tr>
         </tbody>
       </table></div>
-      <p>예제 10.2는 두 배정을 비교했을 뿐이다. 어떤 배정과 어떤 펼침으로도 원소당 1 cycle 아래로 내려갈 수 없다는 것은 클러스터 구분을 지운 기계에서 나온다. 표 10.1의 기계에서 두 클러스터의 같은 유닛을 용량 2인 유닛 하나로 합치고 경로를 없애면, LD, MUL, ADD, ST가 각 2, issue가 8, bank0과 bank1이 각 1인 기계가 된다.</p>
+      <p>모든 배정에 적용할 하한은 클러스터를 합친 기계에서 구한다. 예제에서는 LD·MUL·ADD·ST의 용량을 각각 2로 합친다. 발행 폭 8과 bank마다의 포트 1개는 그대로 세고, 클러스터 사이 경로는 없앤다.</p>
       <div class="prop"><span class="head">성질 10.2 (클러스터 구분을 지운 하한)</span>
         <p>클러스터들이 같은 유닛을 갖는다고 하자. 곧 유닛의 집합 R<sub>u</sub>가 있어 각 R<sub>a</sub>는 그 사본 {r<sub>a</sub> : r ∈ R<sub>u</sub>}이고 c(r<sub>a</sub>) = c(r)이며, 연산마다 공통 예약표 ρ̄<sub>v</sub>가 있어 ρ<sub>v</sub><sup>a</sup>(r<sub>a</sub>, j) = ρ̄<sub>v</sub>(r, j), ρ<sub>v</sub><sup>a</sup>(z, j) = ρ̄<sub>v</sub>(z, j) (z ∈ R<sub>s</sub>)이다. 자원 R<sub>u</sub> ∪ R<sub>s</sub>, 용량 c̄(r) = |K|·c(r) (r ∈ R<sub>u</sub>)와 c̄(z) = c(z) (z ∈ R<sub>s</sub>), 예약표 ρ̄<sub>v</sub>인 기계를 <strong>합친 기계</strong> M̄라 한다. 그러면 모든 κ, μ와 합법인 (s, II)에 대해, s를 V로 제한한 것은 M̄ 위에서 G의 합법 modulo 스케줄이다. 따라서 II ≥ max(ResMII<sub>M̄</sub>(G), RecMII(G))이다.</p>
-        <p class="proof">(D<sub>II</sub>) G의 edge (u, v)가 클러스터 간 edge가 아니면 G<sup>κ,μ</sup>에 같은 edge가 있다. 경로이면 G<sup>κ,μ</sup>의 edge 지연 ℓ(u, v) + ℓ<sub>x</sub>가 ℓ(u, v) 이상이다. 이동이면 (u, w)와 (w, v)의 (D<sub>II</sub>)를 더해 s(v) − s(u) ≥ ℓ(u, v) + ℓ<sub>cp</sub> − d(u, v)·II ≥ ℓ(u, v) − d(u, v)·II를 얻는다. (R<sub>II</sub>) 유닛 r ∈ R<sub>u</sub>와 행 q에서, M̄의 MRT(r, q)는 V의 연산들이 접은 사용량을 클러스터마다 나누어 더한 것이다. κ(v) = a인 연산의 몫은 G<sup>κ,μ</sup>의 MRT(r<sub>a</sub>, q)에 들어 있으므로 합은 Σ<sub>a</sub> c(r<sub>a</sub>) = c̄(r) 이하다. 공유 자원 z에서 M̄의 MRT(z, q)는 G<sup>κ,μ</sup>의 MRT(z, q)에서 이동 연산의 몫을 뺀 것이라 c(z) 이하다. 경로 사용은 M̄에 없는 자원 x<sub>a→b</sub>에만 있다. 마지막 주장은 M̄에 정리 6.1과 6.2를 쓴 것이다.</p>
+        <details>
+          <summary>합친 기계로 스케줄을 옮기는 증명</summary>
+          <p class="proof">(D<sub>II</sub>) G의 edge (u, v)가 클러스터 간 edge가 아니면 G<sup>κ,μ</sup>에 같은 edge가 있다. 경로이면 G<sup>κ,μ</sup>의 edge 지연 ℓ(u, v) + ℓ<sub>x</sub>가 ℓ(u, v) 이상이다. 이동이면 (u, w)와 (w, v)의 (D<sub>II</sub>)를 더해 s(v) − s(u) ≥ ℓ(u, v) + ℓ<sub>cp</sub> − d(u, v)·II ≥ ℓ(u, v) − d(u, v)·II를 얻는다. (R<sub>II</sub>) 유닛 r ∈ R<sub>u</sub>와 행 q에서, M̄의 MRT(r, q)는 V의 연산들이 접은 사용량을 클러스터마다 나누어 더한 것이다. κ(v) = a인 연산의 몫은 G<sup>κ,μ</sup>의 MRT(r<sub>a</sub>, q)에 들어 있으므로 합은 Σ<sub>a</sub> c(r<sub>a</sub>) = c̄(r) 이하다. 공유 자원 z에서 M̄의 MRT(z, q)는 G<sup>κ,μ</sup>의 MRT(z, q)에서 이동 연산의 몫을 뺀 것이라 c(z) 이하다. 경로 사용은 M̄에 없는 자원 x<sub>a→b</sub>에만 있다. 마지막 주장은 M̄에 정리 6.1과 6.2를 쓴 것이다.</p>
+        </details>
       </div>
-      <p>AXPY를 U번 펼친 본체(U는 펼친 배수)는 bank0을 U번 쓰므로 ResMII<sub>M̄</sub> ≥ U, 곧 원소당 1 cycle 이상이다. 예제 10.2는 이 하한에 닿았고, 같은 기계에서 어떤 배정도 이보다 빠를 수 없다. 내적은 M̄에서 LD 수요 2를 용량 2로 나누어 ResMII<sub>M̄</sub> = 1, 순환 A → A의 RecMII = 1이므로 하한이 원소당 1 cycle이다. 어떤 배정이 내적을 II = 1로 스케줄하면 그 배정은 모든 배정 가운데 가장 좋다. 합친 기계의 하한은 배정의 결과를 판정하는 기준이 된다.</p>
-      <p>TI C7000 컴파일러의 software pipelining 보고가 적는 Unpartitioned Resource Bound와 Partitioned Resource Bound(15.1.3절)는 이 장의 말로 ResMII<sub>M̄</sub>와 ResMII(κ, μ)에 해당하고, 앞의 값은 뒤의 값을 넘지 않는다. 성질 10.2의 진술은 합법 스케줄의 II에 대한 것이라 이 부등식이 바로 나오지는 않고, 증명의 (R<sub>II</sub>)와 같은 셈으로 보인다. 합친 기계에서 반복 하나의 수요를 D̄라 하자. 유닛 r에서는 D̄(r) ≤ Σ<sub>a</sub> D<sup>κ,μ</sup>(r<sub>a</sub>) ≤ |K|·max<sub>a</sub> D<sup>κ,μ</sup>(r<sub>a</sub>)이므로 ⌈D̄(r) / (|K|·c(r))⌉ ≤ max<sub>a</sub> ⌈D<sup>κ,μ</sup>(r<sub>a</sub>) / c(r)⌉이다. 공유 자원 z에서는 이동 연산의 몫이 빠지므로 D̄(z) ≤ D<sup>κ,μ</sup>(z)다.</p>
-      <p>반대로 합친 기계의 하한이 언제나 달성되는 것은 아니다. 예제 7.6은 직선 코드에서 어떤 배정으로도 하한 2에 닿지 못하는 예다. 루프에도 그런 예가 있다. 덧셈 A<sub>1</sub>, A<sub>2</sub>와 곱셈 M이 edge A<sub>1</sub> → M ⟨1, 0⟩, M → A<sub>1</sub> ⟨3, 1⟩, M → A<sub>2</sub> ⟨3, 0⟩, A<sub>2</sub> → M ⟨1, 1⟩로 이어진 본체에는 지연 합 4, 거리 합 1인 순환이 둘 있다. 합친 기계에서는 ResMII 1, RecMII 4이고 II = 4로 스케줄된다. 클러스터 기계에서 셋을 모두 클러스터 0에 두면 ResMII 2, RecMII 4다.</p>
+      <p>상수 곱-덧셈을 U번 펼친 본체(U는 펼친 배수)는 bank0을 U번 쓰므로 ResMII<sub>M̄</sub> ≥ U, 곧 원소당 1 cycle 이상이다. 예제 10.2는 이 하한에 닿았고, 같은 기계에서 어떤 배정도 이보다 빠를 수 없다. 내적은 M̄에서 LD 수요 2를 용량 2로 나누어 ResMII<sub>M̄</sub> = 1, 순환 A → A의 RecMII = 1이므로 하한이 원소당 1 cycle이다. 어떤 배정이 내적을 II = 1로 스케줄하면 그 배정은 모든 배정 가운데 가장 좋다. 합친 기계의 하한은 배정의 결과를 판정하는 기준이 된다.</p>
+      <details class="aside">
+        <summary>배정 전후 자원 하한의 비교와 TI 보고서</summary>
+      <p>TI C7000의 software pipelining 보고서는 측 배정을 고정하기 전과 후의 자원 하한을 따로 적는다(<a href="ch15-sota.html#diagnostics">15.1.3절</a>). 이 장의 모델에서 그 구분에 대응하는 양은 ResMII<sub>M̄</sub>와 ResMII(κ, μ)이고, 앞의 값은 뒤의 값 이하이다. 성질 10.2의 진술은 합법 스케줄의 II에 대한 것이라 이 부등식이 바로 나오지는 않고, 증명의 (R<sub>II</sub>)와 같은 셈으로 보인다. 합친 기계에서 반복 하나의 수요를 D̄라 하자. 유닛 r에서는 D̄(r) ≤ Σ<sub>a</sub> D<sup>κ,μ</sup>(r<sub>a</sub>) ≤ |K|·max<sub>a</sub> D<sup>κ,μ</sup>(r<sub>a</sub>)이므로 ⌈D̄(r) / (|K|·c(r))⌉ ≤ max<sub>a</sub> ⌈D<sup>κ,μ</sup>(r<sub>a</sub>) / c(r)⌉이다. 공유 자원 z에서는 이동 연산의 몫이 빠지므로 D̄(z) ≤ D<sup>κ,μ</sup>(z)다.</p>
+      </details>
+
+      <p>합친 기계의 하한까지 내려가려면 실제 배정에서도 그 II의 시간표가 있어야 한다. 다음 루프는 합친 기계에서 II = 4, 나뉜 기계에서 가장 좋은 II = 5인 경우다. 덧셈 A<sub>1</sub>, A<sub>2</sub>와 곱셈 M 사이에 A<sub>1</sub> → M ⟨1, 0⟩, M → A<sub>1</sub> ⟨3, 1⟩, M → A<sub>2</sub> ⟨3, 0⟩, A<sub>2</sub> → M ⟨1, 1⟩을 둔다. 합친 기계에서 ResMII는 1, RecMII는 4다. 모두 클러스터 0에 놓으면 ResMII는 2, RecMII는 4다.</p>
+      <details class="aside">
+        <summary>어떤 배정도 II = 4를 달성하지 못하는 이유</summary>
       <p>그러나 II = 4이면 두 순환이 s(M) = s(A<sub>1</sub>) + 1과 s(A<sub>2</sub>) = s(M) + 3을 강제해 s(A<sub>2</sub>) = s(A<sub>1</sub>) + 4가 되고, A<sub>1</sub>과 A<sub>2</sub>가 ADD0의 같은 행에 놓인다. 그래서 II = 5다. 셋을 한 클러스터에 모으지 않으면 순환 하나가 클러스터를 건너 RecMII가 6이 되므로, 여덟 배정 가운데 가장 좋은 II는 5다. 6.3절의 예제 6.4처럼 MII가 달성되지 않는 일이 배정 뒤에도 생기고, 이 본체에서 합친 기계의 하한 4는 어떤 배정으로도 닿지 않는다.</p>
+      </details>
+
       <div class="practice"><span class="head">연습 문제 10.2</span>
-        <p>곱셈이 MUL을 3 cycle 점유하는 예제 기계(표 6.1의 axpy, MUL 점유 3)를 두 벌 둔 클러스터 기계에서 AXPY를 두 번 펼쳐 원소 하나씩 클러스터에 맡기면 II는 얼마인가? 성질 10.2로 이 배정이 가장 좋음을 보여라.</p>
+        <p>곱셈이 MUL을 3 cycle 점유하는 예제 기계(표 6.1의 상수 곱-덧셈, MUL 점유 3)를 두 벌 둔 클러스터 기계에서 상수 곱-덧셈을 두 번 펼쳐 원소 하나씩 클러스터에 맡기면 II는 얼마인가? 성질 10.2로 이 배정이 가장 좋음을 보여라.</p>
       </div>
 
 
       <h2 id="dot"><span class="sec">10.3</span>내적의 세 배정</h2>
-      <p>한 클러스터에서 내적은 load 둘이 LD 하나를 나누어 써서 II = 2(s = {Lx: 0, Ly: 1, M: 3, A: 6}), 곧 원소당 2 cycle이다. 합친 기계의 하한은 원소당 1 cycle이다. 두 클러스터로 이 하한에 닿는 배정과 닿지 못하는 배정이 있다.</p>
+      <p>한 클러스터에서는 load 둘이 LD 하나를 나누어 써서 원소당 2 cycle이 든다(II = 2, s = {Lx: 0, Ly: 1, M: 3, A: 6}). 두 클러스터를 쓰면 원소당 1 cycle에 닿을 수 있다. 어디를 나누느냐에 따라 합산 순서와 누산값 전달 비용이 달라진다.</p>
       <div class="example"><span class="head">예제 10.3 (세 배정)</span>
         <p><strong>누산기 나누기.</strong> 본체를 두 번 펼치고 누산기를 둘로 나눈다(예제 6.9). 원소 2i는 클러스터 0이 누산기 <code>sum0</code>에, 원소 2i + 1은 클러스터 1이 <code>sum1</code>에 더한다. edge는 A → A ⟨1, 1⟩과 A′ → A′ ⟨1, 1⟩이고 클러스터 간 edge가 없다. 클러스터마다 LD 수요가 2, bank0과 bank1의 수요도 2라 ResMII = 2, RecMII = 1이고 II = 2, 원소당 1 cycle이다. 루프가 끝난 뒤 이동 한 번과 덧셈 한 번으로 두 부분합을 합친다.</p>
         <p><strong>load 나누기.</strong> 펼치지 않고 y의 load만 클러스터 1에 둔다(예제 10.1). 반복마다 이동 연산 하나가 x<sub>1→0</sub>을 쓰고, 유닛·경로·bank의 수요가 1이며 issue는 5/8이라 ResMII = 1, RecMII = 1이다. 스케줄러는 II = 1, s = {Lx: 0, Ly: 0, cp(Ly): 2, M: 3, A: 6}을 찾는다.</p>
-        <p><strong>누산값 이동.</strong> 누산기는 하나로 두고, 펼친 두 원소를 AXPY처럼 클러스터마다 하나씩 둔다. 덧셈의 순서를 지키는 edge는 A → A′ ⟨1, 0⟩과 A′ → A ⟨1, 1⟩이고 둘 다 클러스터를 건너므로 cp(A)와 cp(A′)이 생긴다(그림 10.1의 (b)). ResMII는 누산기 나누기와 같은 2다. 그러나 순환 A → cp(A) → A′ → cp(A′) → A의 지연 합이 1 + 1 + 1 + 1 = 4, 거리 합이 1이라 RecMII = 4다. 같은 그래프를 한 클러스터에 두면 이 순환의 지연 합은 2이므로, 성질 10.1의 n<sub>cp</sub>·ℓ<sub>cp</sub> = 2가 그대로 더해졌다. II = 4(s = {Lx: 0, Ly: 1, M: 3, A: 6, cp(A): 7, Lx′: 1, Ly′: 0, M′: 3, A′: 8, cp(A′): 9}), 원소당 2 cycle로 한 클러스터와 같다.</p>
+        <p><strong>누산값 이동.</strong> 누산기는 하나로 두고, 펼친 두 원소를 상수 곱-덧셈처럼 클러스터마다 하나씩 둔다. 덧셈의 순서를 지키는 edge는 A → A′ ⟨1, 0⟩과 A′ → A ⟨1, 1⟩이고 둘 다 클러스터를 건너므로 cp(A)와 cp(A′)이 생긴다(그림 10.1의 (b)). ResMII는 누산기 나누기와 같은 2다. 그러나 순환 A → cp(A) → A′ → cp(A′) → A의 지연 합이 1 + 1 + 1 + 1 = 4, 거리 합이 1이라 RecMII = 4다. 같은 그래프를 한 클러스터에 두면 이 순환의 지연 합은 2이므로, 성질 10.1의 n<sub>cp</sub>·ℓ<sub>cp</sub> = 2가 그대로 더해졌다. II = 4(s = {Lx: 0, Ly: 1, M: 3, A: 6, cp(A): 7, Lx′: 1, Ly′: 0, M′: 3, A′: 8, cp(A′): 9}), 원소당 2 cycle로 한 클러스터와 같다.</p>
       </div>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.3 내적의 배정. U는 펼친 배수이고 원소당 cycle은 II / U다. 마지막 두 행은 이동 연산 대신 경로 읽기를 쓴 누산값 이동이다.</caption>
@@ -174,10 +199,12 @@
           <tr><td>누산값 이동, 경로 읽기 ℓ<sub>x</sub> = 1</td><td class="num">2</td><td class="num">경로 2</td><td>순환 4/1</td><td class="num">2</td><td class="num">4</td><td class="num">4</td><td class="num">2</td><td>그대로</td></tr>
         </tbody>
       </table></div>
-      <p>표 10.3에서 배정은 두 하한을 함께 움직인다. 누산기 나누기와 load 나누기는 LD 수요를 두 클러스터에 나누어 ResMII를 원소당 1로 내리고, 순환에는 이동을 두지 않는다. 누산값 이동도 ResMII는 원소당 1이지만 이동 둘이 순환 위에 놓여 RecMII를 원소당 2로 올린다. ResMII만 보면 누산값 이동과 누산기 나누기가 구별되지 않는다. 그래서 이 장의 질문에 대한 답은 이렇다. 순환 위의 연산은 한 클러스터에 모으고, 하한을 정하는 유닛의 수요는 순환 밖에서 나눈다. 공유 자원이 하한을 정하면 나누어도 소용없다.</p>
+      <p>load 나누기에서는 반복마다 값을 옮겨도 누산 순환이 한 클러스터에 남는다. 누산값 이동에서는 이동 둘이 순환에 들어간다. 두 하한을 원소당 비용으로 바꾸면 자원 하한은 모두 1이지만, 누산값 이동의 순환 하한은 2다. 이 예처럼 순환을 한곳에 둔 채 병목 유닛의 수요를 나눌 수 있는지 먼저 살핀다.</p>
       <p>세 배정은 결과에서도 다르다. 누산기 나누기는 합산 순서를 바꾸므로 부동소수점에서 결과가 달라질 수 있다. 예제 6.10의 입력 x = [10<sup>8</sup>, 1, −10<sup>8</sup>, 1]에 y = [1, 1, 1, 1]을 곱해 binary32로 더하면, 차례로 더한 값은 1이고 짝수 번째와 홀수 번째를 따로 더해 합친 값은 2다. 그래서 컴파일러는 재결합이 허락될 때만 이 변환을 한다(6.7절). load 나누기와 누산값 이동은 덧셈을 원래 순서대로 실행한다. 경로 읽기를 쓰지 않는 이 세 배정 가운데 재결합 없이 원소당 1 cycle에 닿는 것은 load 나누기뿐이다.</p>
       <p>누산값 이동의 손실은 이동의 지연에서 온다. 이동 연산 대신 경로 읽기를 쓰고 ℓ<sub>x</sub> = 0이면 순환의 지연 합이 2가 되어 II = 2, 원소당 1 cycle이다(표 10.3의 다섯째 행). 이 경우에는 재결합 없이 원소를 번갈아 맡겨도 된다. 그러나 경로 읽기가 언제나 지연 0인 것은 아니다. TI C64x·C64x+는 앞 cycle에 갱신된 레지스터를 cross path로 읽는 명령 앞에 하드웨어가 1 cycle stall을 넣는다. 예외는 load가 데이터를 넣은 타깃 레지스터뿐이고, load가 주소를 갱신해 바꾼 레지스터는 예외가 아니다.</p>
       <p>문서는 이 stall을 피하려면 갱신 뒤 적어도 한 cycle 지나서 읽도록 스케줄하라고 적는다<cite data-ref="ti-spru732" data-loc="§2.4, §3.7.4"></cite>. C64x+의 loop buffer(SPLOOP)에서 실행하는 명령은 더 엄격하다. stall이 필요한 cross path 읽기 자체를 어셈블러가 오류로 막는다<cite data-ref="ti-spru732" data-loc="§7.16"></cite>. 어느 쪽이든 modulo 스케줄러에게 이것은 load의 데이터가 아닌 값에서 오는 edge의 ℓ<sub>x</sub> = 1과 같고, 누산값 이동의 RecMII는 다시 4가 된다(표 10.3의 마지막 행).</p>
+      <details class="aside">
+        <summary>실제 발행 cycle과 반복 번호</summary>
       <p>II = 1이면 MRT의 행은 하나뿐이고, 정상 상태의 cycle마다 다섯 연산이 네 반복에 걸쳐 발행된다. 표 10.4는 load 나누기의 cycle 6이다. 유닛, 경로, bank마다 정확히 한 연산이 쓰므로 (R<sub>II</sub>)가 성립한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.4 load 나누기(II = 1)의 정상 상태에서 cycle 6에 발행되는 연산. 반복 번호는 6 − s(v)다.</caption>
@@ -191,7 +218,9 @@
         </tbody>
       </table></div>
       <p>누산값 이동에서는 순환이 시간을 정한다. 반복 k의 A가 6 + 4k, cp(A)가 7 + 4k, A′이 8 + 4k, cp(A′)이 9 + 4k에 발행되고, 다음 반복의 A는 cp(A′)의 결과가 나오는 10 + 4k에야 발행된다. 그동안 LD0과 LD1은 4 cycle에 두 번씩만 쓰인다.</p>
-      <p>배정은 레지스터 수도 바꾼다. 클러스터마다 레지스터 파일이 따로이므로 MaxLive(정의 7.7)도 값의 위치별로 센다. 이동 연산의 결과는 목적지 클러스터의 값이다. 표 10.5는 한 클러스터와 세 배정의 MaxLive를 7.1절의 EQ 계약과 발행 계약으로 센 것이다. load 나누기는 II를 1로 내린 만큼 겹치는 반복이 늘어, 클러스터 0이 한 클러스터일 때보다 많은 값을 붙잡는다. 클러스터 1은 y의 load 결과만 갖는다. 누산기 나누기는 두 파일에 고르게 나눈다. 레지스터 파일이 작은 기계에서는 II만으로 배정을 고를 수 없다.</p>
+      </details>
+
+      <p>load 나누기는 처리량을 높이는 대신 클러스터 0에 더 많은 값을 남긴다. 발행 계약에서 MaxLive는 한 클러스터의 7개에서 0번 파일의 12개와 1번 파일의 3개로 바뀐다. 이동 연산의 결과는 사본을 받는 파일에서 센다. 표 10.5에서 파일마다 레지스터 예산이 충분한지 확인한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.5 한 클러스터와 표 10.3의 세 배정에서 레지스터 파일마다의 MaxLive(클러스터 0 / 1).</caption>
         <thead><tr><th>배정</th><th class="num">II</th><th class="num">EQ 계약</th><th class="num">발행 계약</th></tr></thead>
@@ -203,7 +232,7 @@
         </tbody>
       </table></div>
       <div class="practice"><span class="head">실습 10.1</span>
-        <p>위젯은 처음에 누산기 하나인 내적을 두 번 펼쳐 원소를 클러스터마다 하나씩 둔 배정, 곧 표 10.3의 누산값 이동을 보여 준다(위젯의 "원소 하나씩" 단추). RecMII 4와 배정된 그래프의 순환을 확인한 뒤 A′만 클러스터 0으로 옮겨 보라. 순환의 두 덧셈이 한 클러스터에 모여 이동이 순환 밖의 cp(M′) 하나로 줄고, RecMII와 II가 2로 내려간다. "원소 하나씩"을 다시 누르고 전달 방식을 경로 읽기로 바꾸면 표 10.3의 마지막 두 행이 나온다. loop를 "내적 (펼치지 않음)"으로 바꾸고 "load 나누기"를 누르면 표 10.3의 셋째 행(II 1)과 표 10.4의 s(v)가 나온다. 위젯은 경로 x<sub>0→1</sub>을 X0&gt;1로 적고, (P)를 어기는 배정에는 그 이유를 보인다.</p>
+        <p>위젯은 처음에 누산기 하나인 내적을 두 번 펼쳐 원소를 클러스터마다 하나씩 둔 배정, 곧 표 10.3의 누산값 이동을 보여 준다(위젯의 "원소 하나씩" 단추). RecMII 4와 배정된 그래프의 순환을 확인한 뒤 A′만 클러스터 0으로 옮겨 보라. 순환의 두 덧셈이 한 클러스터에 모여 이동이 순환 밖의 cp(M′) 하나로 줄고, RecMII와 II가 2로 내려간다. "원소 하나씩"을 다시 누르고 전달 방식을 경로 읽기로 바꾸면 표 10.3의 마지막 두 행이 나온다. loop를 "내적 (펼치지 않음)"으로 바꾸고 "load 나누기"를 누르면 표 10.3의 셋째 행(II 1)과 표 10.4의 s(v)가 나온다. 위젯은 경로 x<sub>0→1</sub>을 <code>X0&gt;1</code>로 적고, (P)를 어기는 배정에는 그 이유를 보인다.</p>
       </div>
       <div class="widget" data-widget="clusters" data-kernel="dot2" data-assign="iter"></div>
       <div class="practice"><span class="head">연습 문제 10.3</span>
@@ -212,13 +241,17 @@
 
 
       <h2 id="assign"><span class="sec">10.4</span>배정 알고리즘</h2>
-      <p>성질 10.1이 배정마다 하한을 주므로, 배정을 고르는 일은 그 하한이 낮은 κ를 찾는 일이 된다. 하한이 II와 같다는 보장은 없지만(10.2절 끝의 예), 하한은 스케줄하지 않고 계산할 수 있다. κ는 |K|<sup>|V|</sup>가지라 모두 볼 수는 없다. Rau·Fisher는 이 문제를, 계산을 클러스터에 퍼뜨릴수록 병렬성은 늘지만 분할을 조심해서 하지 않으면 이동 연산의 지연이 성능을 떨어뜨리는 일로 적는다<cite data-ref="rau1993" data-loc="§3.2.3"></cite>. Özer 외는 공개된 방법을 배정을 스케줄 앞에서 하느냐, 스케줄과 함께 하느냐, 스케줄 뒤에 하느냐로 나눈다<cite data-ref="ozer1998" data-loc="§2"></cite>. 이 절은 앞의 둘과, 앞의 방식을 modulo scheduling에 맞춘 방법을 본다.</p>
+      <p>누산기 하나를 펼친 내적에서 A와 A′을 나누면 ADD 수요는 고르게 퍼지지만 순환에 이동 둘이 들어간다. 이 절의 탐욕 배정은 후보마다 자원·순환 하한을 함께 보고, 하한이 같으면 이동이 적은 쪽을 고른다. 스케줄을 만들기 전에 각 후보의 하한을 계산할 수 있다.</p>
+      <details class="aside">
+        <summary>BUG·UAS·modulo 전 배정의 문헌과 실험</summary>
       <p><strong>선배정.</strong> 7.5절에서 본 BUG(Bottom-Up Greedy)는 배정을 list scheduling 앞의 별도 단계로 둔다. Özer 외의 정리에 따르면 Bulldog 컴파일러는 trace 형성, 클러스터 배정, list scheduling을 따로 하고, 이동 연산은 뒤의 list scheduler가 넣는다. 배정 단계는 최종 스케줄을 만들지 않으므로 실제 자원 사용과 클러스터 간 경로(논문의 bus)의 사용을 보지 못한다<cite data-ref="ellis1986 ozer1998" data-loc="Özer 외 §2"></cite>. Rau·Fisher는 Ellis의 이 분할 알고리즘이 Multiflow 컴파일러에 들어갔다고 적는다<cite data-ref="rau1993" data-loc="§3.2.3"></cite>.</p>
       <p><strong>통합.</strong> Özer, Banerjia, Conte의 Unified Assign and Schedule(UAS)은 list scheduler의 안쪽 루프에서 배정한다. 가장 우선순위가 높은 준비된 연산마다 클러스터의 우선순위 목록을 만들고, 연산이 들어갈 수 있으며 그것이 요구하는 이동 연산을 위한 경로가 그 cycle에 남아 있는 첫 클러스터에 둔다. 연산과 이동 연산은 그때 함께 스케줄한다.</p>
       <p>목록의 순서는 다섯 가지를 비교했다. 순서 없음, 무작위, 피연산자의 생산자가 많이 있는 클러스터 우선(Magnitude-weighted Predecessor, MWP), 피연산자가 늦게 준비되는 클러스터 우선(Completion-weighted Predecessor, CWP), CWP에 임계 경로의 연산을 한 클러스터에 묶는 조건을 더한 것(Critical-Path in Single Cluster, CPSC)이다.</p>
       <p>저자들은 무작위를 뺀 모든 UAS 판이 BUG보다 빨랐고, 평균으로는 CWP가 가장 좋았다고 보고한다<cite data-ref="ozer1998" data-loc="§3–§5"></cite>.</p>
       <p><strong>modulo 전 배정.</strong> Nystrom과 Eichenberger는 modulo scheduling 앞에 배정 단계를 두고, 필요한 이동 연산을 그래프에 넣어 클러스터를 모르는 modulo 스케줄러가 그대로 쓰게 했다. 배정 단계는 먼저 같은 폭의 클러스터 없는 기계, 곧 합친 기계의 MII를 구하고, 그 II로 클러스터마다 MRT를 둔다. 가장 제약이 큰 순환의 연산부터 Swing modulo scheduling의 순서로 하나씩 꺼내 모든 클러스터에 시험 배정한다.</p>
       <p>같은 순환의 연산이 이미 있는 클러스터, 앞으로 생길 이동을 넣을 자리, 이동 수, 남는 자원의 순으로 클러스터를 고르고, 막히면 충돌하는 연산을 되돌리며, 되돌리기 예산이 다 되면 II를 올려 다시 시작한다<cite data-ref="nystrom1998" data-loc="§2.2, §4"></cite>. 되돌리기를 쓰는 판에서는 이 기준들 앞에 "그 연산을 전에 두었던 적이 없는 클러스터"가 하나 더 붙는다<cite data-ref="nystrom1998" data-loc="§4.3.2"></cite>. 그들의 예에서도 임계 순환을 두 클러스터로 나누면 이동 둘이 지연 합을 4에서 6으로 올려 RecMII가 6이 된다<cite data-ref="nystrom1998" data-loc="§3"></cite>. 성질 10.1의 순환 항이다. 저자들은 1327개 루프를 클러스터마다 범용 유닛 넷을 둔 2·4 클러스터 기계에서 돌려, 루프의 99%가 합친 기계와 같은 II를 얻었다고 요약한다. 이 기계들은 클러스터마다 경로(bus)가 하나다. 같은 실험의 표는 2 클러스터 99.7%, 4 클러스터 97.5%다<cite data-ref="nystrom1998" data-loc="§1.3, §6"></cite>.</p>
+      </details>
+
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 10.6 배정과 스케줄을 엮는 세 방식. 이동 연산을 어느 단계에서 넣느냐가 다르다.</caption>
         <thead><tr><th>방식</th><th>배정하는 때</th><th>배정이 보는 것</th><th>이동 연산을 넣는 곳</th></tr></thead>
@@ -228,7 +261,7 @@
           <tr><td>modulo 전 배정(Nystrom·Eichenberger)</td><td>modulo scheduling 전, 별도 단계</td><td>클러스터마다의 MRT, 순환</td><td>배정 단계가 그래프에 넣음</td></tr>
         </tbody>
       </table></div>
-      <p>다음 알고리즘은 마지막 방식의 틀, 곧 연산을 차례로 꺼내 모든 클러스터에 시험 배정하고 기준으로 고르는 틀을 이 장의 하한으로 줄인 것이다. 기준은 지금까지 배정한 연산의 배정된 그래프에서 구한 성질 10.1의 하한과 이동 수이고, 되돌리기는 없다.</p>
+      <p>알고리즘 10.1은 표 10.6의 modulo 전 배정처럼 연산을 하나씩 시험 배정한다. 지금까지 배정한 연산의 그래프에서 하한과 이동 수를 계산하고, 고른 배정은 되돌리지 않는다.</p>
       <div class="algo"><span class="head">알고리즘 10.1 (하한을 비용으로 쓰는 greedy 배정)</span>
 <pre>입력: 루프 본체 G = (V, E), 클러스터 기계, 연산의 순서 v₁, …, vₙ, 전달 방식 μ(모두 이동 또는 모두 경로)
 κ ← 빈 배정
@@ -241,13 +274,20 @@ for i = 1, …, n:
         if H가 (P)의 두 한도를 어기면: 하한(a) ← ∞
     κ(vᵢ) ← (하한(a), 이동(a), a)가 사전순으로 가장 작은 a
 return κ</pre>
+      <details class="aside">
+        <summary>알고리즘 10.1의 계산 비용</summary>
         <p>H의 연산은 많아야 |V| + |E|개, edge는 많아야 2|E|개다. ResMII는 예약표의 크기를 상수로 보면 O(|V| + |E|)다. RecMII는 6.3절처럼 II 후보마다 Bellman–Ford로 양의 순환을 보면 후보 하나에 O((|V| + |E|)·|E|)이고, 후보는 H의 지연 합 B까지다. (P)의 한도 검사는 연산마다 경로 읽기를 세므로 O(|V| + |E|)다. 따라서 전체는 O(|V|·|K|·B·(|V| + |E|)·|E|)다.</p>
+      </details>
+
         <p>모두 이동이면 경로 읽기가 없어 (P)의 한도는 언제나 지켜진다. 모두 경로이면 한 단계의 모든 후보가 ∞일 수 있고, 그때 지금까지의 배정을 넓힌 어떤 배정도 (P)를 지키지 못한다. 끝난 배정으로 스케줄러가 찾은 II가 성질 10.2의 하한과 같으면 그 배정은 가장 좋다. 마지막 비용이 그 하한과 같은 것만으로는 부족하다. 10.2절 끝의 본체에서 알고리즘 10.1은 셋을 모두 클러스터 0에 두고 마지막 비용이 4로 합친 기계의 하한과 같지만, II는 5다.</p>
       </div>
       <p>알고리즘 10.1이 부분 그래프의 하한을 비용으로 쓸 수 있는 것은 그 하한이 연산을 더 배정해도 줄지 않기 때문이다.</p>
       <div class="prop"><span class="head">성질 10.3 (부분 배정의 하한은 줄지 않는다)</span>
         <p>W ⊆ W′ ⊆ V이고, κ′은 W′ 위의 배정으로 W에서 κ와 같으며, 두 그래프에 함께 있는 클러스터 간 edge의 전달 방식이 같다고 하자. 그러면 G<sub>W</sub><sup>κ,μ</sup>의 ResMII와 RecMII는 각각 G<sub>W′</sub><sup>κ′,μ</sup>의 ResMII, RecMII 이하이고, G<sub>W</sub><sup>κ,μ</sup>가 (P)의 한도를 어기면 G<sub>W′</sub><sup>κ′,μ</sup>도 어긴다. 따라서 알고리즘 10.1이 i번째 단계에서 고른 비용은 뒤의 단계에서 고르는 비용 이하이고, 최종 배정의 모든 합법 스케줄은 II ≥ (그 비용)을 만족한다.</p>
-        <p class="proof">G<sub>W</sub>의 클러스터 간 edge (u, v)는 양 끝이 W에 있고 κ′(u) = κ(u), κ′(v) = κ(v)이므로 G<sub>W′</sub>에서도 같은 전달 방식의 클러스터 간 edge다. 그러므로 G<sub>W</sub><sup>κ,μ</sup>의 연산(원래 연산과 이동 연산)과 edge는 모두 G<sub>W′</sub><sup>κ′,μ</sup>에 그대로 있다. 이동 연산은 값과 목적지의 쌍마다 하나라 G<sub>W′</sub>에서 소비자가 늘어도 새로 생기지 않는다. 예약표는 그대로이거나, 경로 방식에서 W의 소비자가 W′ \ W의 값을 새로 경로로 읽으면 경로 칸이 더해진다. 자원마다 수요는 연산의 예약표를 더한 것이라 늘기만 하고, 같은 이유로 연산마다의 경로 읽기도 늘기만 하므로 (P)의 한도를 어긴 연산은 계속 어긴다. 또 G<sub>W</sub><sup>κ,μ</sup>의 순환은 G<sub>W′</sub><sup>κ′,μ</sup>의 순환이므로 RecMII의 최댓값을 잡는 범위도 넓어지기만 한다. 마지막 주장은 W′ = V에 성질 10.1을 쓴 것이다.</p>
+        <details>
+          <summary>부분 그래프에서 제약이 보존되는 이유</summary>
+          <p class="proof">G<sub>W</sub>의 클러스터 간 edge (u, v)는 양 끝이 W에 있고 κ′(u) = κ(u), κ′(v) = κ(v)이므로 G<sub>W′</sub>에서도 같은 전달 방식의 클러스터 간 edge다. 그러므로 G<sub>W</sub><sup>κ,μ</sup>의 연산(원래 연산과 이동 연산)과 edge는 모두 G<sub>W′</sub><sup>κ′,μ</sup>에 그대로 있다. 이동 연산은 값과 목적지의 쌍마다 하나라 G<sub>W′</sub>에서 소비자가 늘어도 새로 생기지 않는다. 예약표는 그대로이거나, 경로 방식에서 W의 소비자가 W′ \ W의 값을 새로 경로로 읽으면 경로 칸이 더해진다. 자원마다 수요는 연산의 예약표를 더한 것이라 늘기만 하고, 같은 이유로 연산마다의 경로 읽기도 늘기만 하므로 (P)의 한도를 어긴 연산은 계속 어긴다. 또 G<sub>W</sub><sup>κ,μ</sup>의 순환은 G<sub>W′</sub><sup>κ′,μ</sup>의 순환이므로 RecMII의 최댓값을 잡는 범위도 넓어지기만 한다. 마지막 주장은 W′ = V에 성질 10.1을 쓴 것이다.</p>
+        </details>
       </div>
       <div class="example"><span class="head">예제 10.4 (비용에 순환을 넣는 이유)</span>
         <p>누산기 하나인 내적을 두 번 펼친 본체에 알고리즘 10.1을 출구 쪽 연산부터, 곧 A′, A, M′, M, Ly′, Lx′, Ly, Lx의 순서로 적용한다. 전달 방식은 이동이다. A′은 클러스터 0에 둔다(비용이 같으면 번호가 작은 쪽). 둘째 단계의 A에서 갈린다. A를 0에 두면 ADD0 수요가 2라 ResMII = 2, 순환 A → A′ → A의 RecMII = 2로 비용이 2다. 1에 두면 ResMII는 1이지만 이동 둘이 순환에 들어가 RecMII = 4, 비용이 4다. 알고리즘은 0을 고른다. 표 10.7은 여덟 단계를 모두 적은 것이다.</p>
@@ -268,32 +308,36 @@ return κ</pre>
         </tbody>
       </table></div>
       <p>같은 본체와 순서에 전달 방식만 경로로 바꾸면 마지막 단계가 달라진다. Lx를 클러스터 1에 두면 M이 Lx와 Ly를 모두 경로로 읽어 m<sub>x</sub> = 1을 넘으므로 그 후보는 ∞이고, 알고리즘은 Lx를 0에 둔다. 끝난 배정은 LD0의 수요가 3이라 II = 3이다. 경로의 지연이 0이어도 이 순서로는 이동 방식보다 나쁘다.</p>
-      <p>프로그램 순서(Lx, Ly, M, A)로 펼치지 않은 내적에 적용하면 load 나누기가 나온다(연습 문제 10.4). 알고리즘 10.1은 되돌리지 않는 greedy라 일반으로는 최적을 보장하지 않는다. 또 비용에 없는 것은 보지 못한다. 비용이 같을 때 번호가 작은 클러스터를 고르므로, AXPY를 두 번 펼친 본체에 프로그램 순서로 적용하면 모든 연산이 클러스터 0에 간다. II는 원소 하나씩 나눈 배정과 같은 2지만 클러스터 0의 레지스터 파일이 두 원소의 값을 모두 담는다. 비용에 레지스터 수가 없기 때문이다.</p>
+      <p>프로그램 순서(Lx, Ly, M, A)로 펼치지 않은 내적에 적용하면 load 나누기가 나온다(연습 문제 10.4). 알고리즘 10.1은 되돌리지 않는 greedy라 일반으로는 최적을 보장하지 않는다. 또 비용에 없는 것은 보지 못한다. 비용이 같을 때 번호가 작은 클러스터를 고르므로, 상수 곱-덧셈을 두 번 펼친 본체에 프로그램 순서로 적용하면 모든 연산이 클러스터 0에 간다. II는 원소 하나씩 나눈 배정과 같은 2지만 클러스터 0의 레지스터 파일이 두 원소의 값을 모두 담는다. 비용에 레지스터 수가 없기 때문이다.</p>
       <div class="practice"><span class="head">연습 문제 10.4</span>
         <p>펼치지 않은 내적에 알고리즘 10.1을 Lx, Ly, M, A의 순서로 손으로 적용하라. 단계마다 두 클러스터의 (하한, 이동 수)를 적어라.</p>
       </div>
 
 
-      <h2 id="implementations"><span class="sec">10.5</span>실제 구현: 레지스터 파일이 정하는 배정, cross path, VEX</h2>
-      <p>공개 구현에서 클러스터 배정이 언제, 무엇으로 정해지는지를 본다. GCC의 c6x backend는 배정을 레지스터 할당과 이름 바꾸기에 맡기고, TI C6000의 cross path는 정의 10.1의 경로 읽기에, VEX의 send·receive는 이동 연산에 해당한다. 줄 번호와 고정 commit은 <a href="#source-lines">장 노트의 소스 위치 표</a>에 모았다.</p>
+      <h2 id="implementations"><span class="sec">10.5</span>실제 구현: 파일 배정과 값 전달</h2>
+      <p>GCC c6x에서는 배정한 레지스터 파일이 실행할 측을 정한다. TI C6000에서는 다른 파일의 피연산자를 cross path로 읽기도 한다. VEX에서는 파일 간 이동이 코드에 드러난다. <a href="#source-lines">장 노트</a>에서 고정 commit과 소스 위치를 찾을 수 있다.</p>
       <h3 id="impl-c6x"><span class="sec">10.5.1</span>GCC c6x: 측은 타깃 레지스터 파일이 정한다</h3>
-      <p><strong>무엇을 구현하나.</strong> TI C6000 backend다. 연산의 측(side, 클러스터)을 따로 고르는 단계는 없다. <code>get_insn_side</code>는 load·store처럼 주소 레지스터로 유닛이 정해지는 명령은 주소 레지스터의 파일로, 나머지는 타깃 레지스터의 파일로 측을 정한다. A 파일이면 0이고 아니면 1이다. 타깃 레지스터가 어느 파일이든 되는 명령은 분기면 0, 아니면 1이다<cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc · get_insn_side"></cite>. 정의 10.2의 κ가 레지스터 할당이 고른 레지스터 클래스에서 따라 나온다. 예를 들어 예제 10.1처럼 y의 load를 클러스터 1에 두는 것은 이 backend에서 y의 주소 레지스터를 B 파일에 두는 것이다.</p>
+      <p>GCC의 TI C6000 백엔드에서는 관련 레지스터의 파일이 연산을 실행할 측(side, 클러스터)을 정한다. <code>get_insn_side</code>는 load·store처럼 주소 레지스터로 유닛이 정해지는 명령은 주소 레지스터의 파일로, 나머지는 타깃 레지스터의 파일로 측을 정한다. A 파일이면 0이고 아니면 1이다. 타깃 레지스터가 어느 파일이든 되는 명령은 분기면 0, 아니면 1이다<cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc · get_insn_side"></cite>. 정의 10.2의 κ가 레지스터 할당이 고른 레지스터 클래스에서 따라 나온다. 예를 들어 예제 10.1처럼 y의 load를 클러스터 1에 두는 것은 이 backend에서 y의 주소 레지스터를 B 파일에 두는 것이다.</p>
+      <details class="impl">
+        <summary>c6x의 유닛 요구 계산과 재배정 절차</summary>
       <p><strong>어디를 읽나.</strong> <code>reshuffle_units</code>는 하드웨어 루프를 modulo scheduling하는 <code>hwloop_optimize</code>(C64x+의 SPLOOP)의 앞부분에서 한 번 불린다. 먼저 <code>count_unit_reqs</code>가 측마다 유닛 요구를 센다. 요구는 유닛 .D, .L, .S, .M과 그 조합(DL, DS, LS, DLS), cross path 사용 X, load·store의 T(코드 주석의 "T unit")다. .L과 .S는 산술·논리·shift, .M은 곱셈, .D는 주소 계산과 load·store를 맡는 유닛이고<cite data-ref="ti-spru732" data-loc="§2.3 표 2-2"></cite>, 이 장의 연산 이름 L, S와는 관계가 없다.</p>
       <p><code>merge_unit_reqs</code>는 구체적인 요구를 그것을 포함하는 조합에도 더한다. 그다음 명령마다 그 요구가 한쪽에서 1보다 크고 반대쪽의 두 배보다 크면 <code>try_rename_operands</code>가 해당 피연산자의 def-use 사슬 전체를 반대쪽 파일의 레지스터로 바꾼다. 요구를 다시 세어 <code>unit_req_imbalance</code>가 늘었으면 되돌리고, 같거나 줄었으면 남긴다. 불균형은 요구 종류 t마다 두 측의 요구 수 q<sub>0</sub>(t), q<sub>1</sub>(t)와 그 종류가 고를 수 있는 유닛 수 f(t)로 Σ<sub>t</sub> ⌊⌈|q<sub>0</sub>(t) − q<sub>1</sub>(t)| / f(t)⌉ / 2⌋이다<cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc · reshuffle_units, try_rename_operands, unit_req_imbalance"></cite>.</p>
       <p>시작 II는 <code>res_mii</code>가 정하고, <code>hwloop_optimize</code>는 그 값부터 II를 하나씩 올리며 시도한다. 스케줄이 끝나면 <code>assign_reservations</code>가 execute packet마다 측 안의 구체적인 유닛(.L, .S, .D, .M)을 고른다. 고를 수 있는 유닛이 하나인 명령부터 정하고, 나머지는 덜 붐비는 빈 유닛에 둔다<cite data-ref="gcc-snapshot" data-loc="config/c6x/c6x.cc · res_mii, hwloop_optimize, assign_reservations"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> 재배정의 단위가 연산이 아니라 레지스터 사슬이고, 비용은 유닛 요구 수의 차이다. 지연은 들어가지 않으므로 예제 10.4의 ResMII만 보는 비용과 같은 부류다. <code>res_mii</code>는 요구 종류마다 나눗셈의 분모(factor)를 바꾸지만 분자는 언제나 D 유닛의 요구 수다. 따라서 이 commit의 코드가 돌려주는 값은 max(1, 측 0의 D 요구 수, 측 1의 D 요구 수), 곧 1과 두 측 가운데 큰 값이고, 정리 6.1의 ResMII 이하라 하한으로는 맞지만 더 약하다. 측 안의 유닛을 고르는 <code>assign_reservations</code>는 정의 10.1의 R<sub>a</sub> 안에서만 움직이므로 κ를 바꾸지 않는다.</p>
+      </details>
+
+      <p><strong>교과서 모델과 다른 점.</strong> 재배정은 def-use 사슬 전체에 적용한다. 비용은 두 측의 유닛 요구 수 차이에서 나온다. 지연은 들어가지 않으므로 예제 10.4의 ResMII만 보는 비용과 같은 부류다. <code>res_mii</code>는 요구 종류마다 나눗셈의 분모(factor)를 바꾸지만 분자는 언제나 D 유닛의 요구 수다. 따라서 이 commit의 코드가 돌려주는 값은 max(1, 측 0의 D 요구 수, 측 1의 D 요구 수), 곧 1과 두 측 가운데 큰 값이고, 정리 6.1의 ResMII 이하라 하한으로는 맞지만 더 약하다. 측 안의 유닛을 고르는 <code>assign_reservations</code>는 정의 10.1의 R<sub>a</sub> 안에서만 움직이므로 κ를 바꾸지 않는다.</p>
       <h3 id="impl-ti"><span class="sec">10.5.2</span>TI C6000의 cross path</h3>
-      <p><strong>무엇을 구현하나.</strong> 두 datapath(A, B 측) 사이의 경로 읽기다. C67x 안내서는 8개 유닛 가운데 6개가 반대쪽 레지스터 파일을 읽을 수 있고, .M과 .S는 src2만, .L은 src1과 src2 모두 cross path로 받을 수 있으며, execute packet 하나에서 datapath마다 유닛 하나만 반대쪽 파일의 피연산자를 가져올 수 있다고 적는다<cite data-ref="ti-spru733" data-loc="§2.4, §3.7.3"></cite>. C64x·C64x+ 안내서는 cross path가 1X와 2X 둘이고, 한 datapath에서 두 유닛까지 같은 피연산자를 함께 읽을 수 있다고 적는다<cite data-ref="ti-spru732" data-loc="§2.4, §3.7.3"></cite>.</p>
+      <p>cross path를 쓰면 A 측의 유닛이 B 파일의 값을 직접 읽을 수 있다. 반대 방향에도 경로가 있다. C67x 안내서는 8개 유닛 가운데 6개가 반대쪽 레지스터 파일을 읽을 수 있고, .M과 .S는 src2만, .L은 src1과 src2 모두 cross path로 받을 수 있으며, execute packet 하나에서 datapath마다 유닛 하나만 반대쪽 파일의 피연산자를 가져올 수 있다고 적는다<cite data-ref="ti-spru733" data-loc="§2.4, §3.7.3"></cite>. C64x·C64x+ 안내서는 cross path가 1X와 2X 둘이고, 한 datapath에서 두 유닛까지 같은 피연산자를 함께 읽을 수 있다고 적는다<cite data-ref="ti-spru732" data-loc="§2.4, §3.7.3"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> 경로의 용량은 표 10.1처럼 방향마다 cycle당 하나지만, C64x에서는 피연산자가 같으면 읽는 유닛이 둘이어도 한 번으로 센다. 정의 10.3은 경로 읽기를 읽는 연산마다 세므로 이 경우를 과하게 센다. 값을 반대쪽 파일로 옮기는 MV는 pseudo-operation이고, assembler가 <code>ADD</code>나 <code>OR</code>의 (.unit) 0, src2, dst 꼴로 바꾼다<cite data-ref="ti-spru732" data-loc="§3.11 MV"></cite>. 그래서 <code>MV .S1X B0, A0</code>처럼 cross path로 옮기는 MV는 유닛 하나와 cross path를 함께 쓴다(§3.7.3은 이 꼴의 명령 둘이 같은 cross path를 다른 레지스터로 쓰는 packet을 무효의 예로 든다). 표 10.1의 이동 연산은 유닛을 쓰지 않으므로, C6000에서는 이동마다 유닛 수요가 하나씩 는다.</p>
       <p>C64x·C64x+의 cross path 읽기에서 더하는 지연은 10.3절의 stall 때문에 생산자에 따라 0 또는 1이다. 이 stall 규칙은 C64x·C64x+ 안내서의 것이고, C67x 안내서에는 cross path stall이 나오지 않는다. 정의 10.1의 ℓ<sub>x</sub>는 기계 상수 하나라 이 기계를 그대로 담지 못한다. edge마다 ℓ<sub>x</sub>(u, v)를 두면 정의 10.3의 지연은 ℓ(u, v) + ℓ<sub>x</sub>(u, v)가 되고, 성질 10.1의 순환 항 n<sub>x</sub>·ℓ<sub>x</sub>는 순환 위 경로 edge들의 ℓ<sub>x</sub>(u, v)의 합이 된다. 증명은 바뀌지 않는다.</p>
       <h3 id="impl-vex"><span class="sec">10.5.3</span>VEX: 명시적인 send와 receive</h3>
-      <p><strong>무엇을 구현하나.</strong> Fisher·Faraboschi·Young이 예제로 쓰는 VEX(VLIW Example)는 클러스터를 구조에 드러낸다. 도구 모음의 설명서는 클러스터를 레지스터 파일들과 그것에 묶인 유닛들의 모음으로 정의하고, 코드가 연산마다 실행 클러스터와 클러스터 간 이동을 명시한다고 적는다. 이동은 send와 receive 한 쌍이다. send가 소스 레지스터의 값을 클러스터 간 경로에 올리고, 같은 명령어에 실린 receive가 그 값을 타깃 레지스터에 쓴다. assembler는 이 쌍을 보통 <code>c1=c0 mov $r1.4 = $r0.3</code>처럼 매크로 mov 하나로 적는다. 제어 연산은 클러스터 0에서 실행한다<cite data-ref="vex-manual" data-loc="§1.1, §1.5"></cite>.</p>
+      <p>VEX(VLIW Example)는 연산을 실행할 클러스터와 파일 사이의 이동을 코드에 적는다. 예를 들어 <code>c1=c0 mov $r1.4 = $r0.3</code>은 클러스터 0에서 1로 값을 옮긴다. 도구 모음의 설명서는 클러스터를 레지스터 파일들과 그것에 묶인 유닛들의 모음으로 정의하고, 코드가 연산마다 실행 클러스터와 클러스터 간 이동을 명시한다고 적는다. 이동은 send와 receive 한 쌍이다. send가 소스 레지스터의 값을 클러스터 간 경로에 올리고, 같은 명령어에 실린 receive가 그 값을 타깃 레지스터에 쓴다. assembler는 이 쌍을 보통 <code>c1=c0 mov $r1.4 = $r0.3</code>처럼 매크로 mov 하나로 적는다. 제어 연산은 클러스터 0에서 실행한다<cite data-ref="vex-manual" data-loc="§1.1, §1.5"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> 설명서는 이동이 한 cycle보다 오래 걸릴 수 있고 원본과 목적지 두 클러스터의 자원을 모두 쓸 수 있다고 적는다. 기본 설정의 이동 자원은 클러스터마다 원본 하나와 목적지 하나, 지연 1이다<cite data-ref="vex-manual" data-loc="§1.1, §6 표 11"></cite>. 정의 10.1에서 cp<sub>a→b</sub>의 예약표가 R<sub>a</sub>와 R<sub>b</sub>를 함께 쓸 수 있게 둔 것이 이 경우다. VEX 컴파일러의 기본은 클러스터 하나이고, <code>-width</code>로 1, 2, 4 가운데 하나를 고른다<cite data-ref="vex-manual" data-loc="§6"></cite>.</p>
 
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
-        <li><span class="claim">오해: 클러스터를 두 배로 늘리면 처리량도 두 배가 된다.</span> 늘어나는 것은 클러스터마다 있는 자원뿐이다. AXPY는 원소마다 bank0과 bank1을 한 번씩 쓰고 bank는 두 클러스터가 함께 쓰므로, 합친 기계에서도 원소당 1 cycle이 하한이다(성질 10.2). 두 클러스터는 MUL 점유가 3인 기계처럼 유닛이 하한을 정할 때만 도움이 된다(연습 문제 10.2).</li>
+        <li><span class="claim">오해: 클러스터를 두 배로 늘리면 처리량도 두 배가 된다.</span> 늘어나는 것은 클러스터마다 있는 자원뿐이다. 상수 곱-덧셈은 원소마다 bank0과 bank1을 한 번씩 쓰고 bank는 두 클러스터가 함께 쓰므로, 합친 기계에서도 원소당 1 cycle이 하한이다(성질 10.2). MUL 점유가 3인 변형에서는 나누어 쓸 수 있는 MUL이 하한을 정하므로 두 클러스터가 도움이 된다(연습 문제 10.2).</li>
         <li><span class="claim">오해: 배정은 클러스터마다의 자원 수요만 고르게 나누면 된다.</span> 누산기 하나인 내적을 원소마다 번갈아 배정하면 수요는 고르지만 이동 둘이 순환에 놓여 RecMII가 4다(표 10.3). 예제 10.4에서 ResMII만 보는 비용은 바로 이 배정을 고른다.</li>
         <li><span class="claim">오해: 공유 자원은 연산 종류에 붙여 두면 클러스터를 나누어도 따로 챙길 필요가 없다.</span> 클러스터마다 연산 종류를 따로 두는 기계 기술에서 bank를 "load"와 "store"라는 종류 이름에만 붙여 두면, 클러스터 1의 load처럼 새로 생긴 종류는 bank를 쓰지 않는 것으로 계산된다. 그런 모델로 계산하면 표 10.2의 두 번째 배정이 II = 1, 원소당 0.5 cycle이라는 틀린 값이 나온다. bank는 메모리에 접근하는 모든 연산의 예약표에 들어가야 한다.</li>
         <li><span class="claim">오해: 두 클러스터를 다 쓰면서 순환에 이동을 두지 않으려면 누산기를 나누는 수밖에 없다.</span> 누산기 나누기는 합산 순서를 바꾼다. 내적에서는 y의 load만 다른 클러스터에 두는 배정이 순서를 지키면서 같은 원소당 1 cycle에 닿는다. 경로 읽기의 지연이 0인 기계라면 누산값을 번갈아 넘겨도 된다.</li>
@@ -304,8 +348,8 @@ return κ</pre>
         <li>클러스터 기계는 자원을 클러스터의 유닛, 방향마다의 경로, 공유 자원으로 나누고, 값을 이동 연산이나 경로 읽기로 옮긴다(정의 10.1). 배정 κ는 연산과 그 값의 위치를 정한다(정의 10.2).</li>
         <li>배정과 전달 방식이 정해지면 스케줄러가 받을 그래프 G<sup>κ,μ</sup>가 정해지고(정의 10.3), 합법성은 6장의 두 조건에 피연산자 위치 조건을 더한 것이다(정의 10.4).</li>
         <li>배정의 하한은 G<sup>κ,μ</sup>의 ResMII와 RecMII다. 경로는 수요를 세는 자원이고, 순환 위의 이동은 순환의 지연 합을 ℓ<sub>cp</sub>씩, 경로 읽기는 ℓ<sub>x</sub>씩 늘린다(성질 10.1).</li>
-        <li>클러스터를 합친 기계의 MII는 모든 배정의 하한이다(성질 10.2). 공유 bank 때문에 AXPY는 어떤 배정으로도 원소당 1 cycle 아래로 가지 못하고, 내적에서 II = 1에 닿는 배정은 가장 좋은 배정이다. 이 하한에 어떤 배정도 닿지 못하는 루프도 있다.</li>
-        <li>내적의 누산기 나누기와 load 나누기는 원소당 1 cycle, 누산값 이동은 원소당 2 cycle이다. 경로 읽기를 쓰지 않는 세 배정 가운데 재결합 없이 1 cycle에 닿는 것은 load 나누기다(표 10.3). 순환 위의 연산은 한 클러스터에 모으고, 하한을 정하는 유닛의 수요는 순환 밖에서 나눈다.</li>
+        <li>클러스터를 합친 기계의 MII는 모든 배정의 하한이다(성질 10.2). 공유 bank 때문에 상수 곱-덧셈은 어떤 배정으로도 원소당 1 cycle 아래로 가지 못하고, 내적에서 II = 1에 닿는 배정은 가장 좋은 배정이다. 이 하한에 어떤 배정도 닿지 못하는 루프도 있다.</li>
+        <li>내적의 누산기 나누기와 load 나누기는 원소당 1 cycle, 누산값 이동은 원소당 2 cycle이다. 경로 읽기를 쓰지 않는 세 배정 가운데 재결합 없이 1 cycle에 닿는 것은 load 나누기다(표 10.3). 순환을 한곳에 둔 배정과 유닛 수요를 나눈 배정에서 두 하한을 비교한다.</li>
         <li>배정과 스케줄은 선배정(BUG), 통합(UAS), modulo 전 배정(Nystrom·Eichenberger)으로 엮인다. 알고리즘 10.1은 배정된 부분 그래프의 하한을 비용으로 쓰고, (P)를 어기는 후보는 ∞로 버리며, 그 비용은 단계마다 줄지 않는다(성질 10.3). 비용에서 순환을 빼면 누산값을 건너보내는 배정을 고른다.</li>
       </ul>
 
@@ -338,13 +382,13 @@ return κ</pre>
 
       <h2 id="exercises">연습문제</h2>
       <ol class="chapter-exercises">
-        <li><span class="stars">★</span>x와 y가 포트 하나짜리 같은 bank에 있으면(표 6.1의 axpy, x·y 같은 bank), 두 클러스터 기계에서 AXPY를 두 번 펼쳐 원소 하나씩 맡긴 배정의 II는 얼마인가? 한 클러스터와 비교하라.
+        <li><span class="stars">★</span>x와 y가 포트 하나짜리 같은 bank에 있으면(표 6.1의 상수 곱-덧셈, x·y 같은 bank), 두 클러스터 기계에서 상수 곱-덧셈을 두 번 펼쳐 원소 하나씩 맡긴 배정의 II는 얼마인가? 한 클러스터와 비교하라.
           <details><summary>답</summary><p>bank0의 수요가 load 둘과 store 둘로 4라 ResMII = 4, II = 4, 원소당 2 cycle이다. 한 클러스터의 II = 2(원소당 2)와 같다. 합친 기계에서도 bank0의 용량은 1이므로 어떤 배정도 원소당 2 cycle 아래로 가지 못한다.</p></details></li>
         <li><span class="stars">★</span>이동 연산의 지연이 ℓ<sub>cp</sub> = 2인 기계에서 표 10.3의 누산값 이동은 II가 얼마인가?
           <details><summary>답</summary><p>순환 A → cp(A) → A′ → cp(A′) → A의 지연 합이 1 + 2 + 1 + 2 = 6, 거리 합이 1이라 RecMII = 6이다. ResMII는 2이므로 II = 6, 원소당 3 cycle로 한 클러스터보다 느리다.</p></details></li>
         <li><span class="stars">★★</span>예제 기계를 네 벌 둔 클러스터 기계(bank0, bank1은 그대로 포트 하나)에서 어떤 배정과 펼침을 쓰면 내적을 원소당 1 cycle보다 빠르게 할 수 있는가?
           <details><summary>답</summary><p>없다. 합친 기계에서 원소마다 x의 load가 bank0을 한 번 쓰므로, U번 펼친 본체의 ResMII는 U 이상이고 원소당 1 cycle 이상이다(성질 10.2). 클러스터를 늘려도 공유 bank의 용량은 늘지 않는다.</p></details></li>
-        <li><span class="stars">★★</span>알고리즘 10.1을 AXPY를 두 번 펼친 본체에 프로그램 순서(L, M, A, S, L′, M′, A′, S′)로 적용하면 어떤 배정이 나오는가? II는 원소 하나씩 나눈 배정과 같은데, 어떤 점에서 더 나쁜가?
+        <li><span class="stars">★★</span>알고리즘 10.1을 상수 곱-덧셈을 두 번 펼친 본체에 프로그램 순서(L, M, A, S, L′, M′, A′, S′)로 적용하면 어떤 배정이 나오는가? II는 원소 하나씩 나눈 배정과 같은데, 어떤 점에서 더 나쁜가?
           <details><summary>답</summary><p>모든 연산이 클러스터 0에 간다. L′을 둘 때 두 클러스터 모두 bank0 때문에 비용이 2이고 이동이 0이라, 번호가 작은 0을 고른다. 나머지도 같다. II는 2로 같지만 클러스터 0의 레지스터 파일이 두 원소의 값을 모두 담고 클러스터 1의 유닛은 논다. 레지스터 수를 비용에 넣지 않은 결과다.</p></details></li>
         <li><span class="stars">★★</span>누산값 이동을 ℓ<sub>x</sub> = 0인 경로 읽기로 하면 II = 2다(표 10.3). 같은 원소당 1 cycle인 누산기 나누기와 견주어 이 배정의 장점과 대가를 적어라.
           <details><summary>답</summary><p>합산 순서가 그대로라 재결합 허락이 필요 없고, 루프가 끝난 뒤 부분합을 합치는 이동과 덧셈도 없다. 대가로 반복마다 두 방향의 경로를 한 번씩 써서 x<sub>0→1</sub>과 x<sub>1→0</sub>의 수요가 각 1이다. 경로 읽기가 연산당 하나뿐인 기계에서 같은 연산이 다른 값도 경로로 받아야 하면 이 배정은 막힌다. 또 C64x처럼 갱신 직후의 값을 읽을 때 지연이 생기는 기계에서는 RecMII가 4로 돌아간다.</p></details></li>
@@ -386,7 +430,7 @@ return κ</pre>
         <p><code>Vliw/Clusters/Example.lean</code></p>
         <ul>
           <li>표 10.1의 기계는 <code>twoM</code>, 합친 기계는 <code>mergedM</code>이다. 연산 종류가 배열을 구분해(x의 load, y의 load, y의 store) bank를 정한다.</li>
-          <li>예제 10.2: 원소 하나씩 나눈 AXPY의 시간표가 II = 2에서 합법이고(<code>axpy2_split_II2</code>), 그 배정의 합법 스케줄은 모두 II ≥ 2이며(<code>axpy2_split_ge</code>), 어떤 배정이든 II ≥ 2다(<code>axpy2_any_ge</code>, 성질 10.2). 펼치지 않은 AXPY는 클러스터 0에서 II = 1이다(<code>axpy_on0_II1</code>).</li>
+          <li>예제 10.2: 원소 하나씩 나눈 상수 곱-덧셈의 시간표가 II = 2에서 합법이고(<code>axpy2_split_II2</code>), 그 배정의 합법 스케줄은 모두 II ≥ 2이며(<code>axpy2_split_ge</code>), 어떤 배정이든 II ≥ 2다(<code>axpy2_any_ge</code>, 성질 10.2). 펼치지 않은 상수 곱-덧셈은 클러스터 0에서 II = 1이다(<code>axpy_on0_II1</code>).</li>
           <li>표 10.3의 앞 네 행의 II와 ResMII: 한 클러스터 <code>dot_on0_II2</code>·<code>dot_on0_ge</code>, 누산기 나누기 <code>dot2_split_II2</code>·<code>dot2_split_ge</code>, load 나누기 <code>dot_loadSplit_II1</code>, 누산값 이동 <code>dot1_split_II4</code>·<code>dot1_split_ge</code>. ResMII는 네 행 모두 <code>decide</code>로 계산한 <code>example</code>이 있다. RecMII 열은 계산하지 않았고, 넷째 행에서 순환 A → cp(A) → A′ → cp(A′) → A에 <code>assigned_cycle_bound</code>를 써서 모든 합법 스케줄의 II ≥ 4를 보인 것이 그 대신이다. <code>loadSplit_optimal</code>은 네 사실을 묶은 것이다. load 나누기의 시간표가 II = 1에서 합법이고, 펼치지 않은 내적의 모든 합법 스케줄이 II ≥ 1이며(정의 6.2에서 바로 나온다), 누산기가 하나이든 둘이든 두 번 펼친 내적은 어떤 배정에서도 II ≥ 2다(<code>dot1_any_ge</code>·<code>dot2_any_ge</code>). 원소당 cycle로 견주어 load 나누기가 가장 좋다는 결론과 일반 U는 책의 계산이다.</li>
           <li>형식화하지 않은 것: 경로 읽기와 표 10.3의 마지막 두 행, 메모리 edge, 직선 코드판(정의 10.4의 끝, 장 끝 연습문제 6), 일반 U, 표 10.2의 첫 행, 예제 10.1의 수요, 6장 본체와 같다는 것, 표 10.4·10.5·10.7, 성질 10.3, 알고리즘 10.1과 예제 10.4, 10.2절 끝의 본체, 스케줄러가 그 시간표를 고른다는 것. 이 가운데 수치는 엔진의 검사(<code>course/tests/test_core.js</code>)가 확인한다. 성질 10.3은 책의 증명만 있고, 엔진 시험은 예제 10.4와 무작위 루프에서 비용이 줄지 않는 것을 볼 뿐이다.</li>
           <li>예제 7.6의 최적 3은 <code>Vliw/Ch07/Cluster.lean</code>의 <code>ex76_ge_three</code>다. 이것은 7장의 <code>ClusterMachine</code> 모델에서 증명한 것이고 <code>Vliw/Clusters</code>의 모델과 잇는 정리는 없다. 예제 7.6의 기계가 정의 10.1에 든다는 것도 형식화하지 않았다.</li>

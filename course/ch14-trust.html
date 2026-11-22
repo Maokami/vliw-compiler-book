@@ -17,8 +17,8 @@
       <div class="chapter-no">제5부 · 신뢰와 현재</div>
       <h1>14장. 검증과 최적성</h1>
 
-      <p>앞 장들은 스케줄러가 내놓은 결과에 두 가지 주장을 붙였다. 이 스케줄은 맞다, 그리고 이 스케줄은 좋다. 5장의 greedy-trap에서 list scheduler가 낸 8 cycle은 맞는 스케줄이지만, 좋은지는 비교할 기준이 있어야 말할 수 있다. 12장의 45, 49, 70 cycle 타임라인은 토큰 순서와 엔진·접근 구간의 충돌 검사를 통과하지만, 이 검사들만으로는 아직 읽히지 않은 버퍼를 덮어쓰는 타임라인을 모두 걸러 내지 못한다.</p>
-      <p>맞다는 주장과 좋다는 주장에는 서로 다른 근거가 필요하다. 맞다는 주장의 근거는 스케줄러와 따로 만든 검사기, 실행 비교, 번역마다 의미를 확인하는 translation validation이다. 좋다는 주장의 근거는 하한과 그 하한까지 내려가는 탐색이다. 두 근거 모두 정한 모델 안에서 성립한다.</p>
+      <p>5장의 greedy-trap은 8 cycle에 합법적으로 실행된다. 그보다 짧은 7 cycle 시간표를 찾았으므로 8은 최적이 아니다. 한편 두 load가 같은 버퍼를 차례로 채우면 작업 구간이 겹치지 않아도 첫 타일의 값을 잃을 수 있다(<a href="#gap">14.6절</a>).</p>
+      <p><strong>합법성</strong>은 시간표가 주어진 의존·자원 제약을 지킨다는 뜻이다. <strong>의미 보존</strong>은 바뀐 코드가 원래 프로그램이 허용하는 동작을 한다는 뜻이다. <strong>최적성</strong>은 정해진 모델과 목적함수에서 더 좋은 합법해가 없다는 뜻이다. 세 주장의 근거를 차례로 살펴본다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>스케줄이 맞다는 주장과 좋다는 주장은 각각 무엇으로 뒷받침되며, 그 근거는 어디까지를 보장하는가?</p>
@@ -26,7 +26,7 @@
 
 
       <h2 id="separate"><span class="sec">14.1</span>검사기를 스케줄러와 나누는 이유</h2>
-      <p>5장의 list scheduler는 연산을 넣을 때마다 자원 장부에 빈자리가 있는지 묻고(자원 적합성 검사), 자리를 예약했다(자원 예약 절차). 가장 단순한 검사는 같은 장부를 다시 읽어 충돌이 없음을 확인하는 것이다. 이 검사는 장부에 든 버그를 잡지 못한다. 예컨대 자원 예약 절차가 연산의 발행 cycle만 기록하고 offset ℓ에 있는 쓰기 포트 사용을 빠뜨리면, 스케줄러는 그 포트가 비어 있다고 믿고 충돌하는 연산을 넣는다. 같은 장부를 읽는 검사도 "충돌 없음"이라고 답한다.</p>
+      <p>곱셈을 cycle 2에, 덧셈을 cycle 4에 발행한다. 두 연산의 유닛은 다르지만 예제 14.1에서는 둘 다 cycle 5에 쓰기 포트를 쓴다. 스케줄러가 발행 cycle만 자원 장부에 기록했다면, 같은 장부를 읽는 검사도 이 충돌을 놓친다.</p>
       <div class="def"><span class="head">정의 14.1 (독립 검사기, independent checker)</span>
         <p>연산 집합 V, 의존 E, 기계 모델, 그리고 제안된 스케줄 σ만 입력으로 받아 정의 2.8의 조건 (D)와 (R)을 판정하도록 만든 함수를 독립 검사기라고 한다. 독립 검사기는 스케줄러의 내부 상태를 입력으로 받지 않는다.</p>
       </div>
@@ -51,14 +51,14 @@ for (r, t), n ∈ occ:                          # 조건 (R)
         <p>컴파일러가 스케줄러의 결과를 검사기에 넣어 받아들여질 때만 내보내고, 거부되면 검사기를 통과한 다른 스케줄(예컨대 5장의 직렬 스케줄)을 내보낸다고 하자. 검사기가 건전하면(sound, 받아들인 스케줄은 모두 (D)와 (R)을 만족하면), 스케줄러에 어떤 버그가 있어도 컴파일러가 내보내는 스케줄은 합법이다.</p>
         <p class="proof">내보내는 스케줄은 어느 경우든 검사기가 받아들인 것이고, 검사기가 받아들인 스케줄은 건전성에 의해 합법이다.</p>
       </div>
-      <p>성질 14.1은 정확성의 책임을 스케줄러에서 검사기로 옮긴다. 스케줄러의 버그는 이제 거부, 곧 성능 손실로만 나타난다. 다만 입력을 나누었다고 구현까지 독립인 것은 아니다. 검사기와 스케줄러가 예약표를 펼치는 코드를 공유하면 그 코드의 버그를 함께 물려받는다. 작은 입력에서 시작 시각을 모두 나열하고 예약표를 별도로 계산하면 이 공유를 피할 수 있다. 그래도 같은 지연 숫자를 읽는다면 기계 모델의 숫자가 틀린 경우는 잡지 못한다.</p>
+      <p>성질 14.1의 결론은 주어진 그래프와 기계 모델에 대한 합법성이다. 스케줄러와 검사기가 예약표를 펼치는 코드를 공유하면 같은 구현 오류를 놓칠 수 있다. 작은 입력에서는 예약을 따로 펼쳐 대조할 수 있다. 두 프로그램이 읽는 기계 명세 자체가 틀렸다면 실제 타깃과의 대조가 필요하다.</p>
       <div class="practice"><span class="head">연습 문제 14.1</span>
         <p>예제 14.1의 기계에서 곱셈 다음 덧셈을 발행할 수 없는 간격은 무엇인가? 스케줄러의 자원 예약 절차가 WB 예약을 빠뜨렸을 때, 스케줄러 자신의 장부로 하는 검사와 알고리즘 14.1은 각각 어떤 답을 내는가?</p>
       </div>
 
 
       <h2 id="guarantees"><span class="sec">14.2</span>검사마다 다른 보장</h2>
-      <p>14.1절의 검사기는 주어진 의존 그래프에 대해 (D)와 (R)만 본다. 그래프가 프로그램의 의미를 빠짐없이 담았는지, 결과 값이 맞는지는 보지 않는다. 그래서 "검사를 통과했다"는 말은 어떤 검사를 통과했는지 함께 말해야 뜻이 정해진다.</p>
+      <p>독립 검사기는 그래프에 들어 있는 간선을 검사한다. 예를 들어 같은 주소의 store가 load보다 먼저 실행되어야 하는데 그 의존을 빠뜨리면, 검사기는 load를 먼저 배치한 시간표도 받아들일 수 있다. 검사 결과를 읽을 때는 입력으로 무엇을 신뢰했는지부터 확인한다.</p>
       <div class="def"><span class="head">정의 14.2 (검사의 보장과 신뢰 기반)</span>
         <p>검사 C의 보장은 C가 받아들인 입력이 반드시 만족하는 성질이다. C의 신뢰 기반(trusted base)은 C를 통과한 입력이 실제로 맞다고 말하려면 참이어야 하지만 C가 확인하지 않는 가정들의 모음이다.</p>
       </div>
@@ -82,7 +82,7 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       </table></div>
       <p>스케줄 검사, 차분 실행, 식의 기호 비교는 서로 다른 버그를 잡는다. 예제 14.2는 한 가지 버그를 세 방법에 차례로 넣어 본다.</p>
       <div class="example"><span class="head">예제 14.2 (상수를 바꾸는 "최적화")</span>
-        <p>AXPY의 상수 a를 3에서 4로 잘못 바꾸는 변환이 있다고 하자. 스케줄 합법성 검사는 통과한다. 의존 그래프의 모양과 지연이 그대로이기 때문이다. 차분 실행도 바뀐 프로그램을 reference로 쓰면 통과한다. 입력 x = [1, 2, 3, 4]에 바뀐 식 4·x + 7을 양쪽에서 계산하면 y = [11, 15, 19, 23]으로 같기 때문이다. 원본 프로그램을 reference로 써야 y = [10, 13, 16, 19]와 달라 잡힌다. 차분 실행의 보장은 reference가 무엇이냐에 달려 있다. 식을 기호로 비교하면(3·x + 7 대 4·x + 7) 입력을 고르지 않고도 두 식이 같은 함수가 아님을 안다. 반대로 차분 실행은 x = 0만 시험하면 이 버그를 놓친다. 두 식이 x = 0에서만 같기 때문이다.</p>
+        <p>상수 곱-덧셈의 상수 a를 3에서 4로 잘못 바꾸는 변환이 있다고 하자. 스케줄 합법성 검사는 통과한다. 의존 그래프의 모양과 지연이 그대로이기 때문이다. 차분 실행도 바뀐 프로그램을 reference로 쓰면 통과한다. 입력 x = [1, 2, 3, 4]에 바뀐 식 4·x + 7을 양쪽에서 계산하면 y = [11, 15, 19, 23]으로 같기 때문이다. 원본 프로그램을 reference로 써야 y = [10, 13, 16, 19]와 달라 잡힌다. 차분 실행의 보장은 reference가 무엇이냐에 달려 있다. 식을 기호로 비교하면(3·x + 7 대 4·x + 7) 입력을 고르지 않고도 두 식이 같은 함수가 아님을 안다. 반대로 차분 실행은 x = 0만 시험하면 이 버그를 놓친다. 두 식이 x = 0에서만 같기 때문이다.</p>
       </div>
       <p>검사기가 아무것도 거부하지 않는 함수여도 올바른 스케줄에 대한 테스트는 모두 통과한다. 검사기를 시험하려면 틀린 입력을 만들어 거부되는지 봐야 한다.</p>
       <div class="def"><span class="head">정의 14.3 (손상 실험, corruption test)</span>
@@ -92,7 +92,7 @@ for (r, t), n ∈ occ:                          # 조건 (R)
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.2 손상 실험 여섯 가지와 위반 조건</caption>
         <thead><tr><th>손상</th><th>잡는 검사</th><th>위반 조건</th></tr></thead>
         <tbody>
-          <tr><td>1. AXPY의 M0를 cycle 1로</td><td>스케줄(의존)</td><td>L0→M0의 간격 1 &lt; 지연 2</td></tr>
+          <tr><td>1. 상수 곱-덧셈의 M0를 cycle 1로</td><td>스케줄(의존)</td><td>L0→M0의 간격 1 &lt; 지연 2</td></tr>
           <tr><td>2. L1을 cycle 0으로</td><td>스케줄(자원)</td><td>cycle 0의 L0·L1: LD 수요 2 &gt; 용량 1(bank0도 수요 2 &gt; 용량 1)</td></tr>
           <tr><td>3. 쓰기 포트 offset 충돌: 그림 2.2의 기계에 offset 2에서 WB를 쓰는 load를 더하고(연습 문제 2.2), load a를 cycle 0, 덧셈 b를 cycle 1에</td><td>스케줄(offset 점유)</td><td>cycle 2의 a·b: WB 수요 2 &gt; 용량 1</td></tr>
           <tr><td>4. 겹치는 두 수명(a는 [0, 3), b는 [1, 4))에 같은 레지스터</td><td>할당</td><td>a·b의 수명 구간이 겹침</td></tr>
@@ -100,14 +100,14 @@ for (r, t), n ∈ occ:                          # 조건 (R)
           <tr><td>6. 계획은 그대로, DMA 시간만 증가</td><td>타임라인(토큰)</td><td>L0 완료 9 &gt; T0 시작 4</td></tr>
         </tbody>
       </table></div>
-      <p>각 손상은 표에 적힌 조건을 어기는 입력을 구성해 시험한다. 손상 실험이 증명하는 것은 좁다. 검사기가 이 여섯 입력을 거부한다는 것뿐이다. 손상 5가 그 경계를 보여 준다. 재사용 의존을 뺀 스케줄이 거부된 이유는 L2와 T0의 실행 구간이 마침 겹쳤기 때문이다. 구간이 겹치지 않게 손상을 만들면 결과가 달라진다.</p>
+      <p>각 손상 실험은 표의 실패 조건 하나를 시험한다. 손상 5에서 재사용 간선을 빼면 실행 구간이 실제로 겹쳐 검사가 거부한다. <a href="#gap">14.6절</a>에서는 구간이 겹치지 않게 배치해 같은 검사가 놓치는 경우를 본다.</p>
       <div class="practice"><span class="head">연습 문제 14.2</span>
         <p>다음 중 차분 실행만으로 잡을 수 없는 것은? (가) 같은 bank를 두 연산이 같은 cycle에 쓰는 스케줄 (나) 상수 바꾸기(원본을 reference로 사용) (다) 기계 모델과 실제 하드웨어의 지연 차이</p>
       </div>
 
 
       <h3 id="regression-workflow"><span class="sec">14.2.1</span>실패 조건에 맞는 검사를 고르기</h3>
-      <p>예제 14.2에서 상수가 3에서 4로 바뀐 오류는 스케줄 합법성 검사로 잡히지 않았다. 실제 백엔드의 회귀 테스트도 먼저 무엇이 잘못됐는지 정해야 한다. 두 assembly가 다르다는 사실만으로는 어느 쪽이 틀렸는지 알 수 없다.</p>
+      <p>곱하는 상수를 3에서 4로 바꿔도 스케줄 검사는 통과할 수 있다. 이 오류를 재현하려면 같은 입력을 원본과 변환한 코드에 넣어 결과를 비교해야 한다. 다른 실패에는 다른 검사가 필요하다.</p>
       <div class="tbl-wrap"><table><caption>실패 조건과 그 조건을 관찰할 검사</caption><thead><tr><th>실패</th><th>검사할 것</th></tr></thead><tbody>
         <tr><td>계산 결과가 틀림</td><td>원본 프로그램을 기준으로 한 값 비교 또는 의미 검증</td></tr>
         <tr><td>값의 정의가 빠짐</td><td>기계 IR의 def-use 불변식 검사</td></tr>
@@ -117,13 +117,13 @@ for (r, t), n ∈ occ:                          # 조건 (R)
       <p>LLVM의 <code>FileCheck</code>는 출력 패턴을 검사하고 <code>lit</code>은 테스트 명령을 실행한다<cite data-ref="llvm23-testing"></cite>. 어떤 성질을 검사할지는 테스트 작성자가 정해야 한다. <code>-verify-machineinstrs</code>가 기계 IR을 받아들였더라도 모든 타깃 시간 계약이나 원본과의 의미 동치를 확인한 것은 아니다. <a href="apB-hexagon.html#hexagon-debug">B.7절</a>에서는 정의를 지운 MIR을 거부하는 손상 실험과, 실제 버그를 패스 하나의 회귀 테스트로 좁히는 절차를 다룬다.</p>
 
       <h2 id="tv"><span class="sec">14.3</span>Translation validation</h2>
-      <p>14.2절의 스케줄 검사는 스케줄을 의존 그래프에 대해 검사할 뿐, 원래 프로그램과 같은 의미인지는 보지 않는다. 차분 실행은 의미를 보지만 시험한 입력에서만 본다. 모든 입력에서 의미가 같다고 말하려면 의미를 먼저 정해야 한다.</p>
+      <p>한 입력에서 원본과 코드 생성 결과가 같으면 그 입력에 대한 실행 비교는 통과다. 번역 하나의 결과가 허용된 모든 초기 상태에서 원본과 일치하는지 보이려면, 어떤 동작을 관찰하고 비교할지 먼저 정한다.</p>
       <p>run(P, m)은 초기 상태 m에서 프로그램 P를 실행한 결과다. observe는 그 결과에서 비교할 행동을 꺼내는 함수다. 결정적으로 끝나는 실행에서는 8장의 정의 8.1처럼 최종 메모리, 출력과 프로그램 오류 예외의 열, 부분 프로그램 밖에서 읽는 레지스터 값을 비교한다. 여러 행동을 허용하는 프로그램은 이 관찰들의 집합으로 비교한다.</p>
       <div class="def"><span class="head">정의 14.4 (의미 보존과 refinement)</span>
         <p>허용된 모든 초기 상태 m에 대해 observe(run(source, m)) = observe(run(target, m))이면 target이 source의 의미를 보존한다고 한다. source가 여러 행동을 허용하거나 정의되지 않은 행동(UB)을 가질 수 있으면, target이 낼 수 있는 행동의 집합이 source가 허용하는 행동의 집합에 포함될 때 target이 source를 refine한다고 한다.</p>
       </div>
       <p>32비트 정수 연산을 오버플로 시 순환하도록 정의한 결정적 모델에서는 UB가 없으므로 등식으로 충분하다. 일반 언어에서는 포함이 필요하다. 8장의 투기 load가 좋은 예다. source는 경계 검사를 통과한 뒤에만 load하므로 fault가 없다. load를 검사 앞으로 옮긴 target은 fault를 낼 수 있고, 이것은 source가 허용하지 않는 행동이므로 refinement가 아니다. fault를 미뤄 두었다가 검사에서 처리하는 load를 쓰거나 그 주소가 fault를 낼 수 없음을 보일 수 있을 때 그 이동이 허용된다.</p>
-      <p>이 등식을 컴파일러가 만들 수 있는 모든 프로그램에 대해 증명하는 대신, 번역 하나가 끝날 때마다 그 번역에 대해서만 확인할 수도 있다.</p>
+      <p>번역할 때마다 원본 프로그램 하나와 결과 프로그램 하나를 얻는다. 이 쌍을 받아 의미를 검사하는 방법을 다음과 같이 정의한다.</p>
       <div class="def"><span class="head">정의 14.5 (translation validation)</span>
         <p>번역기(컴파일러나 그 한 단계)가 모든 입력에 대해 옳다고 미리 증명하는 대신, 번역을 한 번 할 때마다 그 결과가 그 입력의 의미를 보존(또는 refine)하는지 검사하는 방법을 translation validation이라고 한다.</p>
       </div>
@@ -152,11 +152,12 @@ for (r, t), n ∈ occ:                          # 조건 (R)
 
 
       <h2 id="bounds"><span class="sec">14.4</span>하한과 최적성</h2>
-      <p>14.1–14.3절은 스케줄이 맞다는 주장을 다뤘다. 이제 좋다는 주장이다. 5장의 greedy-trap에서 list scheduler는 8 cycle을 낸다. 이 숫자 하나로는 좋은지 나쁜지 말할 수 없다.</p>
+      <p>greedy-trap의 8 cycle 시간표는 이미 가진 해이므로 최적값의 상한이다. 경로와 자원으로 최소 6 cycle이 필요함을 보이면 최적값을 [6, 8]로 좁힐 수 있다.</p>
       <div class="def"><span class="head">정의 14.6 (하한, 최적, 간격)</span>
-        <p>의존 그래프 G와 기계 모델이 주어졌을 때, 모든 합법 스케줄 σ에 대해 T(σ) ≥ LB인 수 LB를 하한이라고 한다. 합법 스케줄 σ*가 모든 합법 σ에 대해 T(σ*) ≤ T(σ)이면 최적이라고 한다. 가진 해의 완료 시간을 상한 U, 증명된 하한을 L이라 할 때 (U − L) / U를 간격(gap)이라고 한다.</p>
+        <p>그래프 G와 기계 모델에서 모든 합법 스케줄 σ의 완료 시간이 T(σ) ≥ L이면 L을 <strong>하한</strong>이라 한다. 합법 스케줄 σ*가 가장 짧은 완료 시간 T* = T(σ*)를 달성하면 <strong>최적</strong>이다.</p>
+        <p>이미 찾은 합법 스케줄의 완료 시간을 U라 하면 L ≤ T* ≤ U다. 이 장의 표는 하한과 상한의 상대 간격을 (U − L) / U로 표시한다. 실제 최적값과의 차이 U − T*는 T*를 확인한 뒤에 계산할 수 있다.</p>
       </div>
-      <p>최적성의 증명은 언제나 두 조각이다. 길이 U인 합법 스케줄(상한)과, U와 같은 하한이다. 둘이 만나면 최적이고, 만나지 않으면 최적값은 [L, U] 안 어딘가에 있다는 것까지만 말할 수 있다.</p>
+      <p>U와 L이 같으면 그 해가 최적이다. 예를 들어 U = 8, L = 6일 때 하한과의 차이는 2 cycle이다. 탐색으로 T* = 7을 확인하면 실제 최적값과의 차이는 1 cycle이다.</p>
       <p>greedy-trap은 연산 9개짜리 직선 코드이며, 4장 예제 4.7과 5장 5.5절이 쓴 예제다. copy 셋(n0, n1, n2)이 ADD 유닛 하나를, 곱셈 셋(n3, n4, n5)이 MUL 유닛 하나를, store 셋(s0, s1, s2)이 ST 유닛 하나와 bank1을 나눠 쓴다. 지연은 copy 1, 곱셈 3, store 1이다(그림 14.2, 4장의 그림을 높이와 함께 다시 그린 것).</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 300" role="img" aria-label="greedy-trap의 의존성 그래프. n0에서 n1, n4, s1로 가는 경로가 높이 6을 만든다">
@@ -203,7 +204,7 @@ for (r, t), n ∈ occ:                          # 조건 (R)
 
 
       <h2 id="exact"><span class="sec">14.5</span>정확 탐색</h2>
-      <p>14.4절의 결합 하한은 greedy-trap에서 7을 보였지만, 7인 스케줄이 실제로 있는지는 말하지 않는다. 또 문제마다 맞춤 하한을 손으로 찾을 수는 없다. 하한과 상한 사이를 기계적으로 좁히는 방법이 탐색이다.</p>
+      <p>완료 시간 7이 가능하다는 것을 보이려면 7 cycle 안에 들어가는 시간표를 하나 찾으면 된다. 더 짧은 시간표가 없다는 주장은 별도의 하한이나 불가능 판정으로 뒷받침한다.</p>
       <div class="def"><span class="head">정의 14.7 (horizon 판정 문제)</span>
         <p>horizon H에 대해 F(H)는 "T(σ) ≤ H인 합법 스케줄 σ가 있는가"라는 판정 문제다. F는 H에 대해 단조이고(F(H)가 참이면 F(H + 1)도 참), 최적 완료 시간은 F(H)가 참인 가장 작은 H다.</p>
       </div>
@@ -269,7 +270,7 @@ return optimal(U)                                       # 더 짧은 H는 모두
         <figcaption>그림 14.3 greedy-trap에서 H = 6을 반박하는 탐색. 후보 범위가 높이로 이미 좁혀져 있어 node 4개 만에 끝난다. 성질 14.2의 LB<sub>ADD</sub> = 7과 같은 사실이다.</figcaption>
       </figure>
       <p>H = 7에서는 node 27개 뒤에 해가 나온다. 합계 31개이고, 찾은 스케줄은 cycle 0부터 {n2}, {n0, n3}, {n1, n5}, {n4}, {s0}, {s2}, {s1}이다. 하한과 상한이 모두 7이므로 상태는 optimal이다. 이 해에서 n2는 n0보다 먼저 발행된다. 높이를 우선순위로 쓰는 list scheduler는 cycle 0에 높이 6인 n0를 먼저 골랐고, 그 한 번의 선택이 1 cycle을 잃게 했다(5장 성질 5.5(나)).</p>
-      <p>탐색은 언제든 멈출 수 있어야 한다. 탐색기는 node 예산을 받아, 예산이 떨어지면 그때까지 증명한 하한과 incumbent(지금 가진 검사 통과 해)를 함께 돌려준다. 예산이 떨어졌을 때 보고하는 lower는 탐색 중이던 horizon이다. 그보다 작은 horizon은 공식 하한 아래이거나 탐색으로 반박되었으므로 증명된 하한이다.</p>
+      <p>탐색 예산이 바닥나면 지금까지 검사에 통과한 해(incumbent)와 증명한 하한을 돌려준다. 보고된 하한은 현재 탐색 중인 완료 시간 한도(horizon) H다. 그보다 작은 H는 공식 하한 아래에 있거나 앞선 탐색에서 불가능하다고 판정된 값이다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.3 greedy-trap의 node 예산과 결과</caption>
         <thead><tr><th class="num">예산</th><th>상태</th><th class="num">lower</th><th class="num">upper</th><th class="num">간격</th><th>읽는 법</th></tr></thead>
@@ -290,7 +291,9 @@ return optimal(U)                                       # 더 짧은 H는 모두
 
 
       <h3 id="ilp"><span class="sec">14.5.1</span>time-indexed 정수 계획</h3>
-      <p>위의 깊이 우선 탐색은 작은 그래프에서만 버틴다. 실제 연구와 구현은 문제를 solver의 언어로 옮긴다. 같은 greedy-trap을 정수 계획, CP, SAT/SMT로 차례로 써 본다. 첫째는 정수 계획법(integer programming)이다.</p>
+      <p>정수 계획에서는 연산 i를 cycle t에 발행하는지를 변수 x<sub>i,t</sub>로 쓴다. 같은 의존과 예약표를 변수의 등식과 부등식으로 옮긴다.</p>
+      <details class="aside">
+        <summary>time-indexed 정수 계획의 제약과 예제</summary>
       <div class="def"><span class="head">정의 14.9 (time-indexed 0-1 formulation)</span>
         <p>연산 i와 cycle t마다 0-1 변수 x<sub>i,t</sub>를 두고, x<sub>i,t</sub> = 1을 "i를 cycle t에 발행한다"로 읽는다. 발행 cycle은 σ(i) = Σ<sub>t</sub> t·x<sub>i,t</sub>다. 각 i에 허용하는 cycle의 집합(창) W<sub>i</sub> = [e(i), H − h(i)]를 두고, 변수는 t ∈ W<sub>i</sub>인 x<sub>i,t</sub>만 두며 그 밖의 x<sub>i,t</sub>는 0으로 읽는다. 다음을 만족하는 해를 찾는다.</p>
         <div class="math">(1) 배정   Σ_{t∈W_i} x_{i,t} = 1                                  모든 연산 i
@@ -304,9 +307,13 @@ return optimal(U)                                       # 더 짧은 H는 모두
       </div>
       <p>(2)를 쓰는 방법은 하나가 아니다. 위의 형태는 시작 시각의 가중합끼리 비교하므로, LP 완화에서 x가 분수일 때 약하다. 대신 모든 t에 대해 Σ<sub>s≤t</sub> x<sub>j,s</sub> ≤ Σ<sub>s≤t−ℓ</sub> x<sub>i,s</sub>를 쓰면 "j가 t까지 시작했다면 i는 t − ℓ까지 시작했어야 한다"를 cycle마다 강제한다. 이 제약들을 t에 대해 모두 더하면 위의 가중합 형태가 나오므로, 제약은 늘지만 LP 완화는 같거나 더 좁아진다.</p>
       <p>어떤 formulation을 고르느냐가 solver 시간을 크게 바꾸며, Wilken 외가 공을 들인 부분도 이것이다. 그들은 basic block 스케줄을 정수 계획법으로 풀며 최적성을 보존하는 DAG 변환으로 그래프를 먼저 단순화하고, 변수와 제약을 줄인 formulation과 적응적으로 더하는 제약(cut)을 썼다. GCC 안에 구현해 SPEC95 부동소수 벤치마크의 모든 basic block을, 1000개 명령짜리 블록까지 포함해 최적으로 스케줄했고, 전체 컴파일 시간은 14% 늘었다고 보고했다<cite data-ref="wilken2000" data-loc="초록"></cite>. van Beek과 Wilken은 같은 벤치마크를 CP로 풀어 비교했다. 그 비교의 기계는 지연이 임의인 단일 발행(single-issue) 기계이고, 7402개 블록 전체를 최적으로 스케줄하는 데 정수 계획법은 98초, CP는 5초 미만이 걸렸다<cite data-ref="vanbeek2001" data-loc="초록"></cite>(모두 저자 보고). 단일 발행 기계의 결과를 slot과 유닛이 여럿인 VLIW에 그대로 옮기면 안 된다.</p>
+      </details>
 
       <h3 id="cp-sat"><span class="sec">14.5.2</span>CP와 SAT/SMT</h3>
-      <p>constraint programming(CP)은 시작 시각 t<sub>i</sub>를 정수 변수 하나로 두고 자원 제약을 전역 제약으로 쓴다. 용량 1인 유닛에는 disjunctive(작업들이 서로 겹치지 않음), 용량이 더 큰 자원에는 cumulative(각 시각의 수요 합 ≤ 용량)를 쓴다.</p>
+      <p>제약 프로그래밍(constraint programming, CP)은 연산마다 시작 cycle 변수 하나를 둔다. SAT는 발행 여부를 논리 변수로, SMT는 시작 cycle을 정수 변수로 나타낼 수 있다.</p>
+      <details class="aside">
+        <summary>CP·SAT·SMT의 제약과 예제</summary>
+        <p>용량 1인 자원에는 점유 구간이 서로 겹치지 않는다는 disjunctive 제약을 쓴다. 용량이 더 큰 자원에는 각 cycle의 수요 합이 용량을 넘지 않는다는 cumulative 제약을 쓴다.</p>
       <div class="math">t_n0 ∈ [0,1]  t_n2 ∈ [0,2]  t_n1 ∈ [1,2]  …          # H = 7의 창
 t_n1 ≥ t_n0 + 1,  t_n4 ≥ t_n1 + 1,  t_s1 ≥ t_n4 + 3,  …   # edge 9개
 disjunctive({n0, n1, n2}, 점유 1)                         # ADD
@@ -315,6 +322,8 @@ disjunctive({s0, s1, s2}, 점유 1)                         # ST, bank1
 cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue 폭</div>
       <p>점유가 길어져도 변수 수는 그대로이고 disjunctive의 길이만 바뀐다. CP solver는 탐색 전에 전파(propagation)로 창을 줄인다. H = 6이면 t<sub>n0</sub> = 0, t<sub>n1</sub> = 1이 정해지고, ADD의 disjunctive가 t<sub>n2</sub>에서 0과 1을 지워 창이 비므로 탐색 없이 실패한다.</p>
       <p>SAT로 쓸 때는 x<sub>i,t</sub>를 Boolean으로 둔다. 배정은 "적어도 하나" 절과 쌍마다 "둘 다는 아님" 절로, 의존은 x<sub>j,t</sub> → (x<sub>i,0</sub> ∨ … ∨ x<sub>i,t−ℓ</sub>) 절로, 용량 1 자원은 두 연산 a, b가 그 자원을 같은 cycle에 쓰게 되는 발행 cycle 쌍 (t, t′)마다 ¬(x<sub>a,t</sub> ∧ x<sub>b,t′</sub>) 절로(greedy-trap처럼 점유가 1이고 offset이 같으면 t = t′인 쌍뿐이다), issue 폭 4는 at-most-4 제약으로 쓴다. SMT의 정수 차분 논리를 쓰면 시작 시각을 정수로 두고 t<sub>j</sub> − t<sub>i</sub> ≥ ℓ를 그대로 쓰며, 자원 충돌은 (t<sub>a</sub> + d ≤ t<sub>b</sub>) ∨ (t<sub>b</sub> + d ≤ t<sub>a</sub>) 같은 논리합으로 쓴다. 표 14.4는 네 언어를 비교한 것이다.</p>
+      </details>
+
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.4 같은 스케줄 문제의 네 가지 표현</caption>
         <thead><tr><th>언어</th><th>변수</th><th>자원 제약</th><th>불가능 증명이 나오는 방식</th><th>점유가 길어지면</th></tr></thead>
@@ -336,7 +345,7 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
 
 
       <h2 id="gap"><span class="sec">14.6</span>검사기의 허점: 구간 겹침과 값 수명</h2>
-      <p>14.5절의 탐색이 찾은 해도 검사기를 거쳐서야 쓰인다. 탐색기는 찾은 스케줄을 알고리즘 14.1로 다시 검사하고, 14.7.3절의 Peano도 solver의 답을 다시 검사한다. 그러니 최적성의 주장도 검사기가 옳다는 데 기댄다. 그런데 14.2절의 손상 5에서 재사용 의존을 뺀 스케줄이 거부된 이유는 L2와 T0의 실행 구간이 마침 겹쳤기 때문이었다. 구간이 겹치지 않는 경우를 만들어 본다. 토큰·엔진·구간 겹침만 확인하는 검사기를 생각하자. 이 검사기는 세 가지를 본다. 모든 완료 토큰이 소비자보다 먼저 오는지, 한 엔진에서 두 작업이 겹치지 않는지, 그리고 같은 버퍼에 접근하고 적어도 한쪽이 쓰는 두 작업의 실행 구간이 겹치지 않는지다. 셋째 검사가 비교하는 것은 두 작업의 실행 구간이며, 버퍼 값이 보존되어야 하는 전체 수명이 아니다.</p>
+      <p>L<sub>0</sub>가 x0에 타일 0을 쓴다. L<sub>1</sub>이 같은 버퍼에 타일 1을 쓴 뒤 T<sub>0</sub>가 x0을 읽는다. 세 작업이 차례로 실행되면 접근 구간은 겹치지 않지만, T<sub>0</sub>는 자기 타일의 값을 잃는다. 필요한 재사용 의존을 빠뜨린 검사기가 이 시간표를 어떻게 판정하는지 확인한다.</p>
       <div class="example"><span class="head">예제 14.5 (구간 검사를 통과하는 덮어쓰기)</span>
         <p>타일 2개, 버퍼 1개, 재사용 의존 없음으로 작업 그래프를 만들고 타임라인을 손으로 정한다. L<sub>0</sub> [0, 4)가 x0에 타일 0을 쓰고, L<sub>1</sub> [4, 8)이 x0에 타일 1을 쓰고, T<sub>0</sub> [8, 14)가 x0에서 타일 0을 읽으려 한다. 나머지는 V<sub>0</sub> [14, 16), S<sub>0</sub> [16, 19), T<sub>1</sub> [19, 25), V<sub>1</sub> [25, 27), S<sub>1</sub> [27, 30)이다.</p>
         <p>토큰·엔진·구간 겹침 검사는 통과한다. T<sub>0</sub>는 L<sub>0</sub>(4에 완료)를, T<sub>1</sub>은 L<sub>1</sub>(8에 완료)을 기다리고 둘 다 그 뒤에 시작한다. L<sub>0</sub>와 L<sub>1</sub>은 LOAD 엔진에서 연달아 실행된다. L<sub>1</sub> [4, 8)과 T<sub>0</sub> [8, 14)는 반열린 구간이라 겹치지 않는다. 수치 실행은 거부한다. cycle 8에 L<sub>1</sub>의 완료가 먼저 반영되어 x0에는 타일 1이 있고, 같은 cycle에 시작한 T<sub>0</sub>가 tag가 다른 값을 만나 "T0: stale/unavailable tile in x0"를 낸다.</p>
@@ -407,28 +416,33 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
 
 
       <h2 id="implementations"><span class="sec">14.7</span>실제 구현: 검증된 스케줄러와 최적 스케줄러</h2>
-      <p>이 장의 두 주장은 실제 구현에서 서로 다른 자리에 놓인다. CompCert-KVX는 맞다는 주장을 증명하고 좋다는 주장은 휴리스틱에 맡긴다. Unison은 모델 안의 최적을 주장한다. Peano는 휴리스틱을 기본으로 두고 solver를 좁은 경우에만 부른다. 상용 컴파일러에서 두 방식을 비교한 연구도 있다.</p>
+      <p>CompCert-KVX는 스케줄 결과의 의미를 검사하고, Unison은 모델 안에서 비용이 가장 작은 배치를 찾는다. Peano는 먼저 휴리스틱을 시도하고 정해진 조건에서만 solver로 후보를 구한다. 세 구현에서 무엇을 검증하는지 살펴본다.</p>
       <h3 id="impl-compcert"><span class="sec">14.7.1</span>CompCert-KVX: 증명된 검사기</h3>
-      <p>무엇을 구현하나. 14.3절의 구조 그대로, 믿지 않는 스케줄러와 Coq로 증명한 검사기다.</p>
+      <p>CompCert-KVX는 스케줄러가 만든 bundle을 검사한다. 증명은 Coq로 작성된 검사기가 받아들인 결과에 적용된다.</p>
       <details class="impl"><summary>선택 읽기: CompCert-KVX 검사기의 소스 위치</summary>
       <p>어디를 읽나. CompCert-KVX의 Coq 문서에서 <code>PostpassScheduling</code> 모듈(oracle 공리 <code>schedule</code>, <code>verify_schedule</code>, <code>verify_par</code>, 크기를 맞춰 보는 <code>verify_size</code>, 이를 묶는 <code>verified_schedule</code>)과, KVX의 bundle을 추상 basic block 언어로 옮겨 순차 의미와 병렬 의미를 함께 정의하는 <code>Asmblockdeps</code>를 읽는다<cite data-ref="compcert-kvx-doc"></cite>. 문서 페이지는 고정 revision이 없으므로 읽은 날짜를 함께 적어 두는 것이 좋다. 교과서 모델과 다른 점. 검사하는 것은 의미 보존이지 (D)·(R)이 아니다. interlock 기계를 대상으로 하므로 지연과 자원 모델은 oracle 안에만 있고 성능에만 영향을 준다. 최적성은 주장하지 않는다.</p>
       </details>
       <h3 id="impl-unison"><span class="sec">14.7.2</span>Unison: 모델 안의 최적</h3>
-      <p>무엇을 구현하나. 레지스터 할당과 명령 스케줄링을 constraint programming 모델 하나로 함께 풀어, 시간 제한 안에서 최적해를 찾는다(7장 7.6.4절). 저자들은 정해진 시간 제한 안에 최대 946개 명령의 함수를 최적으로 풀었다고 보고하며, 이 방법이 휴리스틱 알고리즘의 개선 여지를 찾는 데 쓰일 수 있다고 적는다<cite data-ref="unison2019" data-loc="초록"></cite>. 어디를 읽나. <a href="https://github.com/unison-code/unison">unison-code/unison</a>과 TOPLAS 논문, 그리고 같은 저자들의 개관이 정리한 조합 최적화 접근의 분류<cite data-ref="castaneda2019"></cite>. 교과서 모델과 다른 점. "최적"은 정의 14.8의 optimal이며, 그 모델(명령 선택, 지연 모델, 비용 함수)과 시간 제한 안의 주장이다. 시간 안에 풀지 못한 함수는 feasible이나 unknown으로 남는다. 비교 대상은 당시의 LLVM이므로 현재 LLVM에 대한 우위로 읽으면 안 된다.</p>
+      <p>Unison은 레지스터 할당과 명령 스케줄링을 하나의 CP 모델로 푼다(7.6.4절). 저자들은 정해진 시간 제한 안에 최대 946개 명령의 함수를 최적으로 풀었다고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>. 구현과 실험 조건은 <a href="https://github.com/unison-code/unison">공개 저장소</a>와 논문에서 확인한다.</p>
       <h3 id="impl-peano"><span class="sec">14.7.3</span>AMD Peano: 휴리스틱 먼저, solver는 목표 II에서만</h3>
-      <p>무엇을 구현하나. AI Engine용 post-RA software pipeliner가 한 II에서 휴리스틱 전략들을 차례로 시도하고, 모두 실패했을 때 II가 사용자가 지정한 목표 II와 같을 때만 solver를 부른다. 주석은 목표 II를 "이 II에 도달하려고 시간을 더 써도 된다는 사용자의 허락"이라고 적는다. 목표 II는 숨은 옵션 <code>aie-postpipeliner-target-ii</code>나 루프 metadata에서 온다. solver 목록은 빌드에 Z3가 있을 때만 <code>Z3BinarySolver</code>를 담는다. 변수는 (명령, stage, modulo cycle)로 색인한 Boolean이다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · tryApproaches"></cite> <cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.{h,cpp}"></cite>.</p>
+      <p>Peano의 AI Engine용 post-RA software pipeliner가 한 II에서 휴리스틱 전략들을 차례로 시도하고, 모두 실패했을 때 II가 사용자가 지정한 목표 II와 같을 때만 solver를 부른다. 주석은 목표 II를 "이 II에 도달하려고 시간을 더 써도 된다는 사용자의 허락"이라고 적는다. 목표 II는 숨은 옵션 <code>aie-postpipeliner-target-ii</code>나 루프 metadata에서 온다. solver 목록은 빌드에 Z3가 있을 때만 <code>Z3BinarySolver</code>를 담는다. 변수는 (명령, stage, modulo cycle)로 색인한 Boolean이다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · tryApproaches"></cite> <cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.{h,cpp}"></cite>.</p>
       <p>이 경로에는 이 장의 두 생각이 함께 있다. 첫째, solver의 답을 다시 검사한다. <code>applySolver</code>의 주석은 자원 hazard를 모델에 넣지 않았다고 밝히고, solver가 낸 cycle을 <code>CheckFixedSchedule</code> 전략으로 다시 배치해 모든 제약을 확인한다. solver는 oracle이고 기존 스케줄 검사가 검사기다. 둘째, 상태와 예산이다. <code>solveModel</code>은 Z3의 unsat과 unknown을 모두 실패로 돌려준다. 기본값인 결정적 모드에서는 Z3에 시간 제한을 걸지 않는 대신, 문제 크기로 예상 시간(0.02 × 행 수 × 변수 수 ms)을 계산해 한도(기본 2000 ms)를 넘으면 solver를 아예 부르지 않는다<cite data-ref="llvm-aie-snapshot" data-loc="AIEPostPipeliner.cpp · applySolver"></cite> <cite data-ref="llvm-aie-snapshot" data-loc="AIESWPSolver.cpp · solveModel"></cite>. 추정 시간은 호출 여부를 정하는 문턱이고, 표 14.3의 node 예산처럼 탐색을 중간에 끊고 증명된 하한을 돌려주는 장치가 아니다. 그래서 출력은 결정적이지만, 추정이 실제보다 작으면 컴파일 시간에 상한이 없다.</p>
       <p>교과서 모델과 다른 점. solver는 자원 hazard를 뺀 완화 모델을 stage 수를 고정해 푼다. 그래서 unsat은 그 II와 그 stage 수에서 완화 모델에도 해가 없다는 뜻일 뿐이고, sat은 후보일 뿐이다. 컴파일러로서는 unsat과 unknown을 모두 "다음 II로"로 처리해도 정확성에는 문제가 없지만(달성할 수 있던 II를 놓쳐 성능은 잃을 수 있다), 같은 기록으로 "이 루프는 II = k가 불가능하다"는 아키텍처 보고서를 쓰면 정의 14.8을 어기게 된다.</p>
       <h3 id="impl-showdown"><span class="sec">14.7.4</span>상용 컴파일러의 비교: 최적과 휴리스틱</h3>
       <p>Ruttenberg, Gao, Stoutchinin, Lichtenstein은 Silicon Graphics MIPSpro 컴파일러의 software pipeliner(가지치기를 많이 한 branch-and-bound 열거로, 가지치기와 레지스터 할당과의 상호작용 때문에 휴리스틱이다)와, 스케줄링과 레지스터 할당을 하나의 정수 계획 문제로 푸는 McGill의 MOST를 같은 컴파일러 안에 넣어 MIPS R8000에서 비교했다<cite data-ref="ruttenberg1996" data-loc="초록, §1.3"></cite>.</p>
+      <details class="aside">
+        <summary>상용 컴파일러 비교의 측정 조건과 결과</summary>
       <p>MOST에는 루프마다 3분의 제한을 두었고, 그 안에 레지스터 사용이 최소인 rate-optimal 스케줄을 찾지 못하면 최적이 아닌 해로 물러났다<cite data-ref="ruttenberg1996" data-loc="§3.3"></cite>.</p>
       <p>SPEC92 부동소수 벤치마크 14개에서 휴리스틱 쪽 코드가 8개에서 더 빨랐고 전체 기하평균으로 8% 앞섰다. 저자들은 그 차이의 큰 부분이 R8000 메모리 시스템의 동적 효과에서 왔고, MIPSpro는 bank 짝짓기 휴리스틱으로 이를 줄이지만 정수 계획 모델은 이를 최적화하지 않았다고 설명한다<cite data-ref="ruttenberg1996" data-loc="§4.5"></cite>.</p>
       <p>컴파일 시간은 14개 벤치마크에서 MIPSpro 스케줄러 237초, 정수 계획 스케줄러 67,634초였다<cite data-ref="ruttenberg1996" data-loc="§4.7"></cite>.</p>
       <p>결론에서 저자들은 최적 방법이 휴리스틱보다 낮은 II를 찾은 루프를 하나만 발견했고, 그 경우도 휴리스틱의 backtracking 한도를 조금 올리자 같아졌으며, 휴리스틱이 스케줄한 가장 큰 루프는 연산 116개, MOST가 최적으로 푼 가장 큰 루프는 61개였다고 적는다<cite data-ref="ruttenberg1996" data-loc="§5"></cite>(모두 저자 보고).</p>
-      <p>이 결과는 이 장의 두 경계를 함께 보여 준다. 모델 안의 최적은 하드웨어에서의 최적이 아니다. bank 짝짓기처럼 모델에 없는 효과가 8% 차이의 큰 부분을 설명한다. 그리고 최적 탐색의 가장 큰 쓸모는 휴리스틱의 기준선이다. 저자들은 비교가 휴리스틱 pipeliner를 정량적으로 검증해 주었다고 적는다<cite data-ref="ruttenberg1996" data-loc="초록"></cite>. greedy-trap에서도 같은 일을 볼 수 있다. ADD 유닛을 2개로 늘린 기계에서 list는 7, 탐색도 7(H = 6 반박에 node 15개)이다. list 결과만 보면 ADD 하나를 더한 제안이 8에서 7로 12.5% 개선한 것처럼 보이지만, 탐색으로 보면 두 기계 모두 최적이 7이다. LB<sub>MUL</sub> = 7은 ADD 수와 무관하므로, 개선분은 전부 휴리스틱이 덫에서 빠져나온 효과다. 작은 hot kernel 집합에서 정확 탐색의 결과를 기준선으로 함께 보고하면 ISA 비교에서 이런 착시를 걸러 낼 수 있다.</p>
+      </details>
+
+      <p>저자 보고에서 휴리스틱 쪽은 실측 기준으로 기하평균 8% 앞섰다. 저자들은 R8000의 동적 메모리 효과를 모델에 넣지 않은 점을 주요 원인으로 설명한다<cite data-ref="ruttenberg1996" data-loc="§4.5"></cite>. 정확 탐색은 사용한 모델 안에서 비교 기준을 준다.</p>
+      <p>greedy-trap에 ADD 유닛을 하나 추가하면 list의 결과는 8에서 7로 줄지만, 정확 탐색의 최적값은 두 기계 모두 7이다. 즉 이 예에서 기존 ISA도 7 cycle이 가능하다. ADD 유닛을 추가한 기계에서 H = 6의 불가능을 보이는 데는 node 15개가 필요했고, MUL에 대한 결합 하한도 여전히 7이다.</p>
 
       <h2 id="toolkit">지금까지의 도구</h2>
-      <p>제4부는 명령어 대신 엔진의 작업을 스케줄했고, 이 장은 스케줄이 맞다는 근거와 좋다는 근거를 다루었다. 표 14.6은 12–14장의 문제를 한 줄씩 모은 것이다. 12–13장을 건너뛴 독자에게는 마지막 두 줄이 이 장의 도구다. 4장부터 7장까지의 도구는 7장 끝의 표 7.8에 있다.</p>
+      <p>표 14.6에는 타일 시간표, 실행 중 기다림, 스케줄 검증에 쓰는 도구가 있다. 연산 단위 스케줄링의 도구는 7장 표 7.8에 있다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.6 12–14장의 도구</caption>
         <thead><tr><th>문제</th><th>모델·정의</th><th>하한·알고리즘</th><th>장</th></tr></thead>

@@ -1,7 +1,7 @@
 {
   "ch01-ilp.html": {
-    "content_hash": "f2ea3f134959a7a2f4bdbb8c5bc6de4759b094c145663f2919f2c7cd68eaf686",
-    "summary": "예제 기계의 네 유닛을 명시하고, 실행 중인 곱셈과 다음 곱셈이 어떻게 겹치는지 설명했다.",
+    "content_hash": "b8e3d81b52594140275de56f37f6510f923939c80489c73f4c0317b66a8d605f",
+    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
     "feedback": []
   },
   "ch02-machine.html": {
@@ -25,13 +25,13 @@
     "feedback": []
   },
   "ch06-modulo.html": {
-    "content_hash": "00bbb1804e939527efdf1fa0563c522b9332e8706335a74466bbdbf0b8902234",
-    "summary": "반복 8회의 실행 비교를 앞세우고, 하한·축출·레지스터 수명·코드 생성을 실행 순서대로 설명했다. 일반식과 상세 계산은 예제 뒤에 배치했다.",
+    "content_hash": "ea6099937ad595a5ea6339fd5ac0f6c8a1fd0532ee0b493a4e7b74234bfccba0",
+    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
     "feedback": []
   },
   "ch07-registers.html": {
-    "content_hash": "d3ba0e19ef889ca4f63299a850e7715ce8b7ef23209315b90ac051338089b5bc",
-    "summary": "AXPY의 순환과 검사 실패, GEMV의 반복 재배열을 먼저 보여 준다. 실제 포인터 검사와 메모리·부동소수점 의미를 분명히 하고, 겹치지 않는 경우의 RecMII를 바로잡았다.",
+    "content_hash": "213034c809620485725f3a020b0a2895e91cb852ecd6abb09c94c12b3f3adc1c",
+    "summary": "타깃 레지스터 확보 시각의 차이에서 출발해 할당·재스케줄·반복 사이 이름 재사용을 설명했다. 묶인 피연산자의 변환 예를 본문에 두었다.",
     "feedback": []
   },
   "ch08-regions.html": {
@@ -40,38 +40,38 @@
     "feedback": []
   },
   "ch09-loops.html": {
-    "content_hash": "3bc5b002d6c52eec3bb6cbc7c6a1670c69ac1fca8adea0a283ca464a5372a520",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "2a0cd12a5d87bd83d06cfab9600c676600c35ea5986d965d8720ee2303fca5b1",
+    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
     "feedback": []
   },
   "ch10-clusters.html": {
-    "content_hash": "f9cdf4e0423079168ea2fa4472e9f2feeb2cfefe69a800a0bcb8fa7f75ed66f2",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "aac4af2aa2425ff52685105a939cff08736bc95462ea83de6a8d0a4c25f18fe3",
+    "summary": "공유 bank와 누산 순환부터 클러스터 배정을 설명했다. 두 하한의 쓰임을 구분하고 증명·구현 세부는 접어서 읽게 했다.",
     "feedback": []
   },
   "ch11-isa.html": {
-    "content_hash": "8e2a5f15956076125948248a94d8e52ba298a79e94b5ed0eb146e9e3078e80db",
-    "summary": "분기·루프·코드 크기는 실행 예부터 설명하고 세부 계산은 접었다. FMA의 누산 의존과 ISA 변경 시 백엔드 검사 방법을 추가했다.",
+    "content_hash": "6d2b31058f9aab071b47cba1f300a6027fca3840daef42be1b8016f6ff335734",
+    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
     "feedback": []
   },
   "ch12-tiles.html": {
-    "content_hash": "26779ace25f9b8e63d06add055a335b33508ba8eb4e07479992970340ed33d37",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "92bdb71c3fa4a34b75451532ef512db1550a3a8b2eafa1061181fd0ac9dd7119",
+    "summary": "45·70·49 cycle을 중심으로 흐름을 정리하고, SRAM 포트 충돌과 입력 버퍼를 놓는 시점을 예로 설명했다.",
     "feedback": []
   },
   "ch13-async.html": {
-    "content_hash": "80d957974ae6d4cb204bfbbd5052fc7b96c1b9c9ab63461a1b4c0c4f5b72f064",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "4d96be94dbd38f97d71a859af51a6361f6ae98fc0459e4f85e7fa9862dab65be",
+    "summary": "발행·수락·완료·가시성과 큐 깊이를 구분하고, flag 재사용과 진행 조건을 보강했다.",
     "feedback": []
   },
   "ch14-trust.html": {
-    "content_hash": "e00eb4384394664070dd553c8c6ee9ce3d75d671cef35b21655b7869ada11be4",
-    "summary": "superblock 검증 연구를 설명하는 문장의 잘못된 문단 경계를 바로잡았다.",
+    "content_hash": "ff522a148e16ca31dd0fd950e092f017d7721c6d235a693caa9aaca1e4e9b4ea",
+    "summary": "합법성·의미 보존·최적성을 각각 설명하고, 하한 간격과 최적값의 차이를 구분했다. solver 정식화는 접어서 읽을 수 있게 했다.",
     "feedback": []
   },
   "ch15-sota.html": {
-    "content_hash": "99d8a6f2f6fda5137d282b09dc5a97ab1ece6321a3ebe3502550654b63394a23",
-    "summary": "Lean 경로와 정리 이름의 11이 개정 전 장 번호임을 명시했다.",
+    "content_hash": "6cd2e8f46092b31d3b4aceab80f90a00c61cce5d39684324c0ff11cf2c609ad5",
+    "summary": "Hexagon packet 판정에서 시작해 소스와 논문을 읽는 순서를 정리했다. LLVM·Peano의 진단 범위를 바로잡고 부록 B의 비교 실습에 연결했다.",
     "feedback": []
   },
   "index.html": {
@@ -95,8 +95,8 @@
     "feedback": []
   },
   "cheatsheet.html": {
-    "content_hash": "9aeb71f85936d9896800bc5329d1e4d12e55527ea3908ed154e4f6a48aa0d8d4",
-    "summary": "소스(src)·타깃(dst), 발행·기록 용어를 맞추고 설명·계산·구현 근거의 문단을 나누었다. 정의·조건·수치와 핵심 증명은 보존했다.",
+    "content_hash": "70967c6d0b4a7d2e5a7aa78d120ebc3d6e6b17bb16b4b9bae19fb98576f4ffef",
+    "summary": "예제의 표시 이름을 상수 곱-덧셈으로 통일했다.",
     "feedback": []
   }
 }

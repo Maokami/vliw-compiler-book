@@ -58,17 +58,17 @@
 
 | 예제 조건 | 결과 |
 |---|---|
-| AXPY N=8, list | makespan 14, 반복 i는 L=i, M=i+2, A=i+5, S=i+6. y=[10,13,…,31]. 발행 계약의 register pressure 9 |
-| AXPY N=8, 순차 | 56 |
-| AXPY N=12, 같은 bank | 24 (load 12개가 먼저 bank0을 차지, store가 뒤로 밀림), pressure 14 |
-| AXPY N=8, MUL 점유 3 | 28 |
-| AXPY, 레지스터 8, 발행 계약 | 거부: cycle 6에서 9개 필요 |
-| AXPY modulo | II=1, s={L:0,M:2,A:5,S:6}, ResMII 1, RecMII 0, nodes 4, rate_optimal |
-| AXPY modulo, 같은 bank | II=2, s={L:0,M:2,A:5,S:7}, ResMII 2 |
+| 상수 곱-덧셈 N=8, list | makespan 14, 반복 i는 L=i, M=i+2, A=i+5, S=i+6. y=[10,13,…,31]. 발행 계약의 register pressure 9 |
+| 상수 곱-덧셈 N=8, 순차 | 56 |
+| 상수 곱-덧셈 N=12, 같은 bank | 24 (load 12개가 먼저 bank0을 차지, store가 뒤로 밀림), pressure 14 |
+| 상수 곱-덧셈 N=8, MUL 점유 3 | 28 |
+| 상수 곱-덧셈, 레지스터 8, 발행 계약 | 거부: cycle 6에서 9개 필요 |
+| 상수 곱-덧셈 modulo | II=1, s={L:0,M:2,A:5,S:6}, ResMII 1, RecMII 0, nodes 4, rate_optimal |
+| 상수 곱-덧셈 modulo, 같은 bank | II=2, s={L:0,M:2,A:5,S:7}, ResMII 2 |
 | R→R 지연 3, 반복 거리 1 | II=3, RecMII 3 |
-| AXPY modulo, MUL 점유 3 | II=3, ResMII 3 |
-| AXPY modulo, stage 개수 상한 4 | II=2, rate_optimal=false (window = 4·II−1 = 3 < 6, II=1에서 불가능) |
-| AXPY modulo, II 상한 1·stage 개수 상한 2 | no_solution_in_window |
+| 상수 곱-덧셈 modulo, MUL 점유 3 | II=3, ResMII 3 |
+| 상수 곱-덧셈 modulo, stage 개수 상한 4 | II=2, rate_optimal=false (window = 4·II−1 = 3 < 6, II=1에서 불가능) |
+| 상수 곱-덧셈 modulo, II 상한 1·stage 개수 상한 2 | no_solution_in_window |
 | greedy-trap, list | 8: {n0}{n2}{n1,n3}{n5}{n4}{s0}{s2}{s1}. y=[4,2,2] |
 | greedy-trap, 정확 탐색 | 7, optimal, lower=7 upper=7 nodes=31: {n2}{n0,n3}{n1,n5}{n4}{s0}{s2}{s1} |
 | greedy-trap, 탐색 예산 0 | budget_exhausted lower=6 upper=8, incumbent 8 |
@@ -97,7 +97,7 @@
 | 8장 if-conversion한 본체의 modulo | ADD 수요 3(k, cmp, add) → ResMII 3, RecMII 1, II 3. hardware loop로 k를 없애면 ResMII 2, II 2. promotion 판(ADD 3, ST 2) 3, k를 없애면 2. hardware loop 판 II 2의 시간표 L 0, P 2, M 3, A 3, S 6에서 덧셈 결과의 EQ 수명 [4, 7) = 3 > II라 MVE 2. II 3 판은 MVE 1. promotion 판은 술어 P의 EQ 수명이 II 3(K 0, L 0, P 2, M 2, A 4, Sp 5, Sn 6)에서 [3, 7) = 4, hardware loop 판 II 2(L 0, P 2, M 2, A 3, Sp 5, Sn 4)에서 [3, 6) = 3이라 둘 다 MVE 2 |
 | 8장 hyperblock 블록 선택(선택 읽기) | 주 경로 (B0, B1, B3): f 90, 연산 6. B2: f 10, 연산 1. BSV(B2) = K · (10/1) · (6/90) = 2K/3 |
 | 8장 장 끝 연습문제 8(선택 읽기) | 12장 작업 시간 L 4, T 6, V 2, S 3(`engine-accel.js`의 NOMINAL)에서 경로 T의 DMA 4 + 3 = 7, 경로 V의 DMA 4 + 4 + 3 = 11, TENSOR 6, VECTOR 2 |
-| 9장 may-alias AXPY(예제 4.5·9.1) | S → L ⟨1, 1⟩: ResMII 1, RecMII 7, II 7, s = {L 0, M 2, A 5, S 6}, len 7, T(8) = 7·7 + 7 = 56. edge 없으면 II 1, T(8) 14. dst = src + 1에서 II 1 판은 L₁이 cycle 1에 읽고 S₀가 cycle 6에 발행, 7에 쓰므로 틀림. II 7 판은 L₁과 S₀의 쓰기가 모두 cycle 7(쓰기 먼저). 곱셈 지연 4이면 RecMII 8, II 8, s = {L 0, M 2, A 6, S 7}, T(8) 64 |
+| 9장 may-alias 상수 곱-덧셈(예제 4.5·9.1) | S → L ⟨1, 1⟩: ResMII 1, RecMII 7, II 7, s = {L 0, M 2, A 5, S 6}, len 7, T(8) = 7·7 + 7 = 56. edge 없으면 II 1, T(8) 14. dst = src + 1에서 II 1 판은 L₁이 cycle 1에 읽고 S₀가 cycle 6에 발행, 7에 쓰므로 틀림. II 7 판은 L₁과 S₀의 쓰기가 모두 cycle 7(쓰기 먼저). 곱셈 지연 4이면 RecMII 8, II 8, s = {L 0, M 2, A 6, S 7}, T(8) 64 |
 | 9장 겹침 거리 g = dst − src(표 9.1) | S → L ⟨1, g⟩, g = 1..8: II 7, 4, 3, 2, 2, 2, 1, 1. T(8) 56, 35, 28, 21, 21, 21, 14, 14. II 1 스케줄은 ⟨1, 7⟩을 지키고 ⟨1, 6⟩은 어긴다 |
 | 9장 versioning(예제 9.2, 8장 기계) | 검사 g, t(ADD), p(cmp), br: 루프 첫 명령어 cycle 4. φ₇ = (g ≤ 0 ∨ g ≥ 7). N = 8, g = −3..9: φ₇ 참 18, 거짓 60, 모두 순차와 같은 메모리. edge 없는 판만 쓰면 g = 1..6에서 틀림. φ₄에 ⟨1, 4⟩로 다시 스케줄한 빠른 판: II 2, g = 5에서 4 + 21 = 25. φ₄에 II 1 판을 쓰면 g = 4, 5, 6 틀림, 7 맞음 |
 | 9장 데이터 투기(예제 9.3, 8장 기계 + chk) | Ck: BR slot, 지연 1. L → Ck ⟨0, 0⟩, S → Ck ⟨1, 1⟩, Ck → S ⟨1, 0⟩: ResMII 1, RecMII 2, II 2, s = {L 0, M 2, A 5, Ck 5, S 6}, len 7, 통과 시 T(8) 21. ALAT식 실행: g ≤ 0, g ≥ 4는 21. g = 1: 반복 1의 검사 cycle 7 실패, 안전한 판(II 7)을 cycle 8부터 반복 1–7 → 57. g = 2: 반복 2·cycle 9 → 52. g = 3: 반복 3·cycle 11 → 47. Ck를 4에 두면 g = 1의 겹침을 놓치고 결과가 틀림. Ck → S 지연 0이면 II 1, s = {L 0, M 2, A 5, Ck 6, S 6}, T(8) 14. ALAT 항목은 동시에 최대 3개(g = −3..9 모두). 실행기는 검사마다 (V1)(앞 반복의 store가 모두 썼는가)을 확인하고, Ck를 4에 둔 판에서 (V1) 위반을 보고함 |
@@ -108,12 +108,12 @@
 | 9장 실행기 무작위 검사(예제 9.2·9.3) | 무작위 초기 메모리, N = 0..14, g = −16..16(495가지): 순차·versioning·투기 모두 순차 기준과 같은 메모리. restrict 판은 1 ≤ g ≤ 6이고 N > g일 때만 틀림 |
 | 9장 정의 9.8의 경계(성질 9.7 (가)) | 반례 본체 S1: q[0] = 100 + i; v: t = q[i]; w: q[i+1] = t + 1, d = 1, N = 3, q = [5, 6, 7, 8, 9]: 원래 [102, 101, 102, 103, 9], 대신한 루프 [102, 6, 7, 8, 9]. 고친 조건(인스턴스열에서 v<sub>i</sub>보다 앞선 store)은 S1₀ 때문에 거부. S1이 없으면 허용하고 결과가 같음. 무작위 본체 6,000개에서 조건이 성립하면 결과가 같음. 예제 9.5(y[i+2] = 3·y[i], d = 2)는 N = 0..12 무작위 400회 모두 같음 |
 | 9장 GCD 검사(선택 읽기) | X[2i + 3]과 X[2i]: GCD 2가 −3을 나누지 않아 의존 없음. X[2i]와 X[2i + 4]: 나누어떨어져 의존 가능 |
-| 10장 AXPY(표 10.2) | 한 클러스터 II 1. 두 번 펼침(L, M, A, S, L′, M′, A′, S′): 원소 하나씩 두 클러스터에 두든 모두 클러스터 0에 두든 ResMII 2, II 2(원소당 1). 원소 하나씩: bank0·bank1 2/1, 유닛 각 1/1, issue 8/8, s = {L 0, M 2, A 5, S 6, L′ 1, M′ 3, A′ 6, S′ 7}. 합친 기계 II 2. 클러스터 load·store에 bank를 붙이지 않으면(옛 이름 규칙) II 1(원소당 0.5, 틀린 값) |
-| 10장 AXPY, MUL 점유 3 / x·y 같은 bank | MUL 점유 3: 한 클러스터 II 3, 두 번 펼쳐 원소 하나씩 II 3(원소당 1.5, MUL0·MUL1 3/1), 모두 0이면 II 6, 합친 기계 3. 같은 bank: 원소 하나씩 II 4(bank0 4/1), 한 클러스터 II 2 |
+| 10장 상수 곱-덧셈(표 10.2) | 한 클러스터 II 1. 두 번 펼침(L, M, A, S, L′, M′, A′, S′): 원소 하나씩 두 클러스터에 두든 모두 클러스터 0에 두든 ResMII 2, II 2(원소당 1). 원소 하나씩: bank0·bank1 2/1, 유닛 각 1/1, issue 8/8, s = {L 0, M 2, A 5, S 6, L′ 1, M′ 3, A′ 6, S′ 7}. 합친 기계 II 2. 클러스터 load·store에 bank를 붙이지 않으면(옛 이름 규칙) II 1(원소당 0.5, 틀린 값) |
+| 10장 상수 곱-덧셈, MUL 점유 3 / x·y 같은 bank | MUL 점유 3: 한 클러스터 II 3, 두 번 펼쳐 원소 하나씩 II 3(원소당 1.5, MUL0·MUL1 3/1), 모두 0이면 II 6, 합친 기계 3. 같은 bank: 원소 하나씩 II 4(bank0 4/1), 한 클러스터 II 2 |
 | 10장 내적 세 배정(표 10.3) | 한 클러스터 ResMII 2, RecMII 1, II 2, s = {Lx 0, Ly 1, M 3, A 6}. 누산기 나누기(두 번 펼침, 원소 하나씩): ResMII 2, RecMII 1, II 2(원소당 1), 이동 0. load 나누기(κ = Lx 0, Ly 1, M 0, A 0): 이동 cp(Ly) 하나, ResMII 1, RecMII 1, II 1, s = {Lx 0, Ly 0, cp(Ly) 2, M 3, A 6}. 누산값 이동(누산기 하나, 두 번 펼침, 원소 하나씩): 이동 cp(A)·cp(A′), ResMII 2, RecMII 4, II 4(원소당 2), s = {Lx 0, Ly 1, M 3, A 6, Lx′ 1, Ly′ 0, M′ 3, A′ 8, cp(A) 7, cp(A′) 9}. 합친 기계: 내적 II 1, 누산기 하나로 두 번 펼친 내적 II 2 |
 | 10장 전달 방식 | load 나누기를 경로 읽기로: II 1, s = {Lx 0, Ly 0, M 2, A 5}. 누산값 이동을 경로 읽기로: ℓ_x 0이면 RecMII 2, II 2, ℓ_x 1이면 RecMII 4, II 4. 이동 지연 2이면 누산값 이동 RecMII 6, II 6. M·A를 클러스터 1에(연습 문제 10.1): 이동 cp(Lx) 하나, ResMII 1, RecMII 1, II 1 |
 | 10장 표 10.4·10.5 | load 나누기 II 1의 cycle 6: Lx·Ly 반복 6, cp(Ly) 4, M 3, A 0. MRT 행 0: 유닛·경로·bank 각 1/1, issue 5/8. 클러스터별 MaxLive(EQ / 발행 계약, 클러스터 0 / 1): 한 클러스터 3/0, 7/0. 누산기 나누기 3/3, 7/7. load 나누기 5/1, 12/3. 누산값 이동 3/3, 5/5 |
-| 10장 알고리즘 10.1(`greedyAssign`) | 비용 (max(ResMII, RecMII), 이동 수, 클러스터 번호) 사전순. 펼치지 않은 내적, 순서 Lx, Ly, M, A: 후보 (하한, 이동) Lx (1,0)/(1,0), Ly (2,0)/(1,0), M (1,1)/(1,1), A (1,1)/(1,2) → load 나누기. 누산기 하나·두 번 펼침, 순서 A′, A, M′, M, Ly′, Lx′, Ly, Lx: A의 후보 클러스터 0 (ResMII 2, RecMII 2), 1 (ResMII 1, RecMII 4) → 0. 결과 Lx·Ly만 1, 이동 cp(Lx)·cp(Ly), II 2. 단계별 고른 비용 1, 2, 2, 2, 2, 2, 2, 2. 비용을 ResMII만으로 두면 A를 1에 두고 II 4. AXPY 두 번 펼침, 프로그램 순서: 모두 클러스터 0, II 2. (P)를 어기는 후보는 비용 ∞. 표 10.7(예제 10.4 단계별 (ResMII, RecMII, 이동), 클러스터 0 / 1): A′ (1,0,0)/(1,0,0)→0, A (2,2,0)/(1,4,2)→0, M′·M·Ly′·Lx′ (2,2,0)/(2,2,1)→0, Ly (3,2,0)/(2,2,1)→1, Lx (3,2,1)/(2,2,2)→1. 같은 순서를 경로 방식으로: Lx를 1에 두는 후보는 M의 경로 읽기 2 > m_x 1이라 ∞, 결과 Lx만 0으로 바뀌어 ResMII 3, RecMII 2, II 3 |
+| 10장 알고리즘 10.1(`greedyAssign`) | 비용 (max(ResMII, RecMII), 이동 수, 클러스터 번호) 사전순. 펼치지 않은 내적, 순서 Lx, Ly, M, A: 후보 (하한, 이동) Lx (1,0)/(1,0), Ly (2,0)/(1,0), M (1,1)/(1,1), A (1,1)/(1,2) → load 나누기. 누산기 하나·두 번 펼침, 순서 A′, A, M′, M, Ly′, Lx′, Ly, Lx: A의 후보 클러스터 0 (ResMII 2, RecMII 2), 1 (ResMII 1, RecMII 4) → 0. 결과 Lx·Ly만 1, 이동 cp(Lx)·cp(Ly), II 2. 단계별 고른 비용 1, 2, 2, 2, 2, 2, 2, 2. 비용을 ResMII만으로 두면 A를 1에 두고 II 4. 상수 곱-덧셈 두 번 펼침, 프로그램 순서: 모두 클러스터 0, II 2. (P)를 어기는 후보는 비용 ∞. 표 10.7(예제 10.4 단계별 (ResMII, RecMII, 이동), 클러스터 0 / 1): A′ (1,0,0)/(1,0,0)→0, A (2,2,0)/(1,4,2)→0, M′·M·Ly′·Lx′ (2,2,0)/(2,2,1)→0, Ly (3,2,0)/(2,2,1)→1, Lx (3,2,1)/(2,2,2)→1. 같은 순서를 경로 방식으로: Lx를 1에 두는 후보는 M의 경로 읽기 2 > m_x 1이라 ∞, 결과 Lx만 0으로 바뀌어 ResMII 3, RecMII 2, II 3 |
 | 10장 하한이 달성되지 않는 루프(10.2절 끝) | 덧셈 A1, A2와 곱셈 M, edge A1→M ⟨1,0⟩, M→A1 ⟨3,1⟩, M→A2 ⟨3,0⟩, A2→M ⟨1,1⟩. 모두 클러스터 0: ResMII 2, RecMII 4, II 5. 여덟 배정 가운데 가장 좋은 II 5(섞은 배정은 RecMII 6). 합친 기계 ResMII 1, RecMII 4, II 4. 알고리즘 10.1(프로그램 순서)은 모두 0, 마지막 비용 4 |
 | 10장 탐색과 (P)의 경계(시험만) | `clusterModulo`는 dot·dot2·dot2split·axpy2의 (P)를 지키는 모든 배정(이동, 경로 0, 경로 1: 1,788개)에서 II = MII를 찾는다(고치기 전 dot2·dot2split·axpy2의 이동 방식 256개 가운데 154·122·158개가 탐색 예산 소진). 검토자 무작위 루프(seed 7·11·23·99 × 600)에서 (P)를 지키는 배정은 모두 II를 얻고 모두 합법. `perOp` 2·경로 용량 1에서 Lx·Ly를 1, M을 0에 두고 경로로 읽으면 (P) 위반. `perOp` 0에서 이동 방식 load 나누기 II 1. 실습 10.1 위젯의 dot2 모두 0에서 M만 1: ResMII 4, RecMII 2, II 4. 실습 10.1: 누산값 이동에서 A′만 0으로 옮기면 이동 cp(M′) 하나, ResMII 2, RecMII 2, II 2 |
 | 11장 ISA 선택: N ≥ 1, 설정·제어 흐름 추가 비용 제외 | 기본형 연산 8·ADD 수요 4·ResMII 4·RecMII 1, II 4, len 7, T(N)=4N+3. 확장형 연산 4·ADD 수요 1·ResMII 1·RecMII 1, II 1, len 7, T(N)=N+6. N=8은35/14, N=100은403/106. 발행 폭은4 |
@@ -125,7 +125,7 @@
 검사 범위와 추가 예제:
 
 - 작업 **실행 구간의 겹침**만 보면 값의 수명을 놓친다. L0[0,4) x0 쓰기, L1[4,8) x0 덮어쓰기, T0[8,14) x0 읽기 타임라인은 구간 겹침 검사를 통과하지만, 값 수명 검사와 수치 실행에서 거부된다(14장).
-- 발행 계약은 목적지를 issue부터 확보하므로 AXPY에서 9개다. LEQ 계약은 발행 다음 cycle부터라 6개, EQ 의미론 + 같은 cycle write-before-read + 동일 목적지 pending write 허용이면 중간값 3개다. 특정 하드웨어의 실제 요구량으로 옮기면 안 된다.
+- 발행 계약은 목적지를 issue부터 확보하므로 상수 곱-덧셈에서 9개다. LEQ 계약은 발행 다음 cycle부터라 6개, EQ 의미론 + 같은 cycle write-before-read + 동일 목적지 pending write 허용이면 중간값 3개다. 특정 하드웨어의 실제 요구량으로 옮기면 안 된다.
 - shared DMA에서 S0를 L2보다 먼저 보내려고 DMA를 일부러 비우면 L2 [15,19), S0 [12,15), T2 시작 19, 전체 51 cycle로 49보다 나쁘다.
 - **49는 12장의 task graph에서 최적이다.** B=2의 k mod 2 배정, 고정 duration, 본문의 reuse edge를 전제한다. τ=마지막으로 시작하는 tensor T_j의 시작. (1) j≤3이면 T_{j+2}가 S_j→V_j→T_j를 기다려 τ 뒤에 시작 → j∈{4,5}. (2) τ 전에 load 6개(24)와 S0..S3(12, reuse edge S_i→T_{i+2})가 끝나야 함 → DMA 일 36. (3) [0,10)에는 L0·L1만 가능(L2·L3는 T0/T1 완료 ≥10, store는 ≥12) → DMA 유휴 ≥2. 따라서 τ≥38, makespan ≥ τ+6+2+3 = 49. 이전 판의 924개 DMA interleaving 전수 계산 기록에서도 최소 49였다. 버퍼 배정·reuse edge·duration이 바뀌면 다시 따져야 한다. 이 하한 증명은 DMA의 작업량을 세므로 비선점성을 요구하지 않는다. "15+5×7=50"은 하한이 아니다.
 - 위젯(JS): tiles shared+`store 우선` = 49(소스 순서와 동일 — L·S가 동시에 준비된 순간이 없음; 51은 DMA를 일부러 비우는 delay schedule). static+jitter seed 7 첫 위반 `L1->T1 done=15, start=10`, tokens+jitter seed 7 = 58. blockflag 기본값: flag 48 cycle·stall 12·위반 0, 정적 계획 위반 4건(블록 2–5). queues pipeline preset: 그대로 depth 1·2 deadlock@3, depth 3 completed 7; producer-first depth 1 completed 6.

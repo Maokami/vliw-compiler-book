@@ -288,7 +288,7 @@
       mulocc: intOpt(o.mulocc, 1, 1, 8), shared: flag(o.shared),
       algo: o.algo === "serial" ? "serial" : "list", view: o.view === "bars" ? "bars" : "bundle"
     };
-    var f = frame(el, "AXPY 스케줄", "y[i] = 3·x[i] + 7 · slot LD/MUL/ADD/ST 각 1");
+    var f = frame(el, "상수 곱-덧셈 스케줄", "y[i] = 3·x[i] + 7 · slot LD/MUL/ADD/ST 각 1");
     function set(k) { return function (v) { st[k] = v; render(); }; }
     f.controls.appendChild(numField("N", st.n, 0, 32, set("n")));
     f.controls.appendChild(numField("LD latency", st.ldlat, 1, 8, set("ldlat")));
@@ -465,7 +465,7 @@
   /* ============================================================ modulo */
   VL.register("modulo", function (el, o) {
     var C = core();
-    var KOPTS = [["axpy", "axpy"], ["axpy-shared", "axpy (x·y 같은 bank)"], ["axpy-mul3", "axpy (MUL 점유 3)"],
+    var KOPTS = [["axpy", "상수 곱-덧셈"], ["axpy-shared", "상수 곱-덧셈 (x·y 같은 bank)"], ["axpy-mul3", "상수 곱-덧셈 (MUL 점유 3)"],
                  ["recurrence", "recurrence"], ["dot", "dot (s += x·y)"]];
     // data-kernels="loops" switches to chapter 9's list (C.loopKernel); without it the list above is used.
     var LOOPS = o.kernels === "loops";
@@ -587,7 +587,7 @@
               presets: [["one", "모두 0"], ["iter", "원소 하나씩"], ["loads", "load 나누기"]] },
     "dot2split": { label: "내적 2회 펼침, 누산기 둘", unroll: 2, make: function (C) { return C.dotUnrolled2(true); },
                    presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] },
-    "axpy2": { label: "AXPY 2회 펼침", unroll: 2, make: function (C) { return C.axpyUnrolled2(); },
+    "axpy2": { label: "상수 곱-덧셈 2회 펼침", unroll: 2, make: function (C) { return C.axpyUnrolled2(); },
                presets: [["one", "모두 0"], ["iter", "원소 하나씩"]] }
   };
   var CLUSTER_TRANSFER = [["copy", "이동 연산 (지연 1)"], ["path0", "경로로 읽기 (더하는 지연 0)"], ["path1", "경로로 읽기 (더하는 지연 1)"]];
@@ -669,7 +669,7 @@
   VL.register("lifetimes", function (el, o) {
     var C = core();
     var st = { n: intOpt(o.n, 8, 1, 24), contract: contractOpt(o.contract), regs: intOpt(o.regs, 9, 0, 64) };
-    var f = frame(el, "값의 수명과 레지스터", "AXPY list 스케줄");
+    var f = frame(el, "값의 수명과 레지스터", "상수 곱-덧셈 list 스케줄");
     function set(k) { return function (v) { st[k] = v; render(); }; }
     f.controls.appendChild(numField("N", st.n, 1, 24, set("n")));
     f.controls.appendChild(radioGroup("수명 계약", CONTRACT_OPTS, st.contract, set("contract")));
