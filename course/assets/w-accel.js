@@ -195,9 +195,11 @@
       if (s.sample === "table9-1" && !gap) out.appendChild(h("p", { class: "w-note" },
         "표 13.1 고정 표본: L = 9,10,5,9,7,5; S = 5,3,4,3,3,9. T=6, V=2이며 seed와 작업 시간 설정을 사용하지 않습니다."));
       var lb = r.lowerBound;
+      var varying = !gap && (s.sample === "table9-1" || s.jitter);
+      var timeLabel = r.checks.toy.ok && r.checks.lifetime.ok ? "완료 시간 " : "위반이 있는 계획의 마지막 시각 ";
       out.appendChild(h("div", { class: "w-stats" },
-        h("span", null, "완료 시간 ", h("b", null, r.makespan), " cycle"),
-        h("span", null, "II_tile 하한 ", h("b", null, lb.value), " (" + lb.engine + ")"),
+        h("span", null, timeLabel, h("b", null, r.makespan), " cycle"),
+        h("span", null, varying ? "명목 시간 기준 II_tile 하한 " : "II_tile 하한 ", h("b", null, lb.value), " (" + lb.engine + ")"),
         h("span", null, "텐서 시작 간격 ", h("b", null, r.steadyInterval === null ? "–" : r.steadyInterval),
           r.steadyInterval === null ? "" : " (마지막 두 타일)")));
       if (gap) {
@@ -213,10 +215,11 @@
       out.appendChild(drawChecks(r));
       var notes = [];
       notes.push("T 시작: " + r.tensorStarts.join(", ") + (r.tensorGaps.length ? " (간격 " + r.tensorGaps.join(", ") + ")" : ""));
-      if (!gap && s.jitter) {
+      if (!gap && s.sample !== "table9-1" && s.jitter) {
         notes.push("L·S 시간에 seed " + s.seed + "의 흔들림 0–7 cycle을 더했습니다. 난수 생성기는 mulberry32이며, 같은 seed에서는 같은 실행 시간을 얻습니다.");
-        if (s.mode === "static") notes.push("정적 계획: 명목 시간으로 정한 시작 시각에 흔들린 실제 시간을 그대로 적용했습니다.");
       }
+      if (varying && s.mode === "static")
+        notes.push("명목 시간으로 정한 시작 시각에 표본의 실제 작업 시간을 적용했습니다.");
       if (!gap && s.shared && s.policy === "store-first")
         notes.push("store 우선: 같은 시각 DMA를 두고 S와 다른 작업이 함께 준비되면 S를 먼저 보냅니다. 준비되지 않은 S를 기다리며 DMA를 비워 두지는 않습니다.");
       notes.forEach(function (n) { out.appendChild(h("p", { class: "w-note" }, n)); });
@@ -264,7 +267,7 @@
     });
     var H = y + 4, W = LW + M * pxc + 14;
     var svg = h("svg", { viewBox: "0 0 " + W + " " + H, width: W, height: H, class: "acc-gantt", role: "img",
-      "aria-label": "엔진별 작업과 버퍼 값 수명 타임라인, 완료 시간 " + r.makespan + " cycle" });
+      "aria-label": "엔진별 작업과 버퍼 값 수명 타임라인, 마지막 시각 " + r.makespan + " cycle" });
     svg.appendChild(timeAxis(M, LW, top, H - 4, pxc));
     if (firstBuf !== null) {
       svg.appendChild(h("line", { x1: 4, y1: firstBuf + 2, x2: W - 4, y2: firstBuf + 2, stroke: "var(--line-2)", "stroke-width": 1, "stroke-dasharray": "4 3" }));

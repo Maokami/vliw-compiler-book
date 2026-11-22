@@ -17,8 +17,8 @@
       <div class="chapter-no">제1부 · 기계</div>
       <h1>1장. 명령 수준 병렬성과 VLIW</h1>
 
-      <p>프로그램의 연산 가운데 상당수는 서로를 기다리지 않는다. 이런 연산들을 같은 cycle에 실행하면 클록을 올리지 않고도 프로그램이 빨라진다. 한 명령 흐름 안에서 연산을 겹쳐 실행해 얻는 이 병렬성을 <strong>명령 수준 병렬성(instruction-level parallelism, ILP)</strong>이라고 한다.</p>
-      <p>ILP를 이용하려면 두 가지 일이 필요하다. 서로 기다리지 않는 연산을 찾는 일, 그리고 찾은 결과에 따라 각 연산을 어느 유닛에서 언제 시작할지 정하는 일이다. 프로세서 설계는 이 일을 하드웨어와 컴파일러 사이에 어떻게 나누느냐에 따라 갈린다. <strong>VLIW(Very Long Instruction Word)</strong>는 두 일을 모두 컴파일러가 맡고, 그 결과를 명령어에 그대로 적어 하드웨어에 넘기는 설계다.</p>
+      <p>배열 원소 8개에 각각 3을 곱하고 7을 더한다고 하자. 예제 기계에서 원소를 하나씩 처리하면 56 cycle이 걸린다. 한 원소의 곱셈을 기다리는 동안 다음 원소를 읽으면, 같은 계산을 14 cycle에 끝낼 수 있다. 한 명령 흐름 안에서 연산을 겹쳐 실행할 수 있는 정도를 <strong>명령 수준 병렬성(instruction-level parallelism, ILP)</strong>이라고 한다.</p>
+      <p><strong>VLIW(Very Long Instruction Word)</strong>에서는 컴파일러가 함께 시작할 수 있는 연산을 골라 하나의 명령어에 묶는다. 이 장에서는 위 루프의 시간표를 만들고, 그 시간표가 VLIW 명령어에 어떻게 담기는지 살펴본다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>프로그램 안의 병렬성은 누가 찾고, 찾은 결과는 하드웨어에 어떻게 전달되는가?</p>
@@ -29,14 +29,14 @@
       <p>실행 예제는 각 원소에 3을 곱하고 7을 더해 다른 배열에 쓰는 상수 곱-덧셈 루프다.</p>
 <pre><code>for (i = 0; i &lt; N; i++)
     y[i] = 3 * x[i] + 7;</code></pre>
-      <p>반복 하나는 연산 네 개가 된다. <code>x[i]</code>를 읽는 load, 3을 곱하는 multiply, 7을 더하는 add, 결과를 <code>y[i]</code>에 쓰는 store다. 반복 i의 연산을 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>, S<sub>i</sub>로 쓴다. 주소 계산, i의 증가, 루프의 비교와 분기는 이 네 연산에 넣지 않는다. 주소는 반복 번호에서 바로 정해지고, 반복 횟수와 분기는 하드웨어가 맡는다고 둔다.</p>
+      <p>반복 하나에는 <code>x[i]</code>를 읽는 load, 3을 곱하는 multiply, 7을 더하는 add, 결과를 <code>y[i]</code>에 쓰는 store가 있다. 반복 i의 네 연산을 각각 L<sub>i</sub>, M<sub>i</sub>, A<sub>i</sub>, S<sub>i</sub>로 쓴다.</p>
       <div class="def"><span class="head">정의 1.1 (연산, operation)</span>
         <p>연산은 실행 유닛 하나가 한 번에 수행하는 일의 단위다.</p>
       </div>
-      <p>표 1.1의 예제 기계에는 LD, MUL, ADD, ST 유닛이 각각 하나씩 있다. 각 유닛은 매 cycle 새 연산 하나를 받을 수 있으므로 네 종류를 하나씩 같은 cycle에 시작할 수 있다. 이 기계에서는 cycle t에 준비된 값을 같은 cycle에 시작하는 연산이 읽을 수 있다.</p>
+      <p>연산이 실행 유닛에 들어가는 사건을 <strong>발행(issue)</strong>이라고 한다. <strong>지연(latency)</strong>은 발행부터 결과를 읽을 수 있을 때까지의 cycle 수다. 이 기계에서는 cycle t에 준비된 값을 같은 cycle에 발행한 연산이 읽을 수 있다. store의 지연은 발행부터 쓰기가 메모리에 반영될 때까지 잰다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 1.1 예제 기계</caption>
-        <thead><tr><th>유닛</th><th>연산</th><th class="num">시작부터 결과를 읽거나 저장하기까지</th></tr></thead>
+        <thead><tr><th>유닛</th><th>연산</th><th class="num">지연</th></tr></thead>
         <tbody>
           <tr><td>LD</td><td>load</td><td class="num">2 cycle</td></tr>
           <tr><td>MUL</td><td>multiply</td><td class="num">3 cycle</td></tr>
@@ -44,11 +44,14 @@
           <tr><td>ST</td><td>store</td><td class="num">1 cycle</td></tr>
         </tbody>
       </table></div>
-      <p>cycle 2에 시작한 곱셈의 결과는 cycle 5에 읽을 수 있다. 그보다 앞선 cycle 3에 첫 곱셈이 다음 처리 단계로 넘어가므로, 곱셈기는 빈 첫 단계에 두 번째 곱셈을 받을 수 있다. <a href="ch02-machine.html#occupancy">그림 2.1</a>은 이렇게 겹쳐 실행되는 곱셈을 보여 준다. store의 1 cycle은 쓰기가 예제 메모리에 반영되기까지의 시간이다.</p>
-      <p>연산이 유닛에 들어가 실행을 시작하는 것을 <strong>발행(issue)</strong>이라고 한다. <strong>스케줄링(scheduling)</strong>은 연산마다 발행할 cycle을 정하는 일이다. 같은 종류의 유닛이 여럿인 기계에서는 어느 유닛을 쓸지도 함께 정하지만, 예제 기계는 종류마다 유닛이 하나라서 cycle만 정하면 된다.</p>
+      <p>곱셈 두 개가 겹칠 수 있다. M<sub>0</sub>를 cycle 2에 발행하면 결과는 5에 준비된다. cycle 3에는 M<sub>0</sub>가 곱셈기의 다음 처리 단계로 넘어가므로, 빈 첫 단계에 M<sub>1</sub>을 발행할 수 있다. M<sub>1</sub>의 결과는 cycle 6에 준비된다.</p>
+      <p>예제 기계에는 LD, MUL, ADD, ST 유닛이 하나씩 있고, 각 유닛은 매 cycle 새 연산을 하나 받을 수 있다. 따라서 입력이 준비되어 있으면 네 종류를 같은 cycle에 하나씩 발행할 수 있다. 연산마다 발행할 cycle을 정하는 일을 <strong>스케줄링(scheduling)</strong>이라고 한다.</p>
+      <details class="aside"><summary>예제 기계에서 생략한 비용</summary>
+        <p>주소는 반복 번호에서 바로 정해진다고 둔다. 주소 계산, 반복 번호의 증가·비교, 분기 비용은 세지 않는다. 두 배열은 겹치지 않고, 각각 별도의 메모리 접근 포트를 쓴다.</p>
+      </details>
 
       <h2 id="serial-vs-overlap"><span class="sec">1.2</span>순차 실행과 겹친 실행</h2>
-      <p>반복 하나 안의 네 연산은 사슬을 이룬다. M<sub>0</sub>는 L<sub>0</sub>가 읽은 값을, A<sub>0</sub>는 M<sub>0</sub>의 곱을, S<sub>0</sub>는 A<sub>0</sub>의 합을 읽는다. L<sub>0</sub>를 cycle 0에 시작하면 M<sub>0</sub>는 2, A<sub>0</sub>는 2 + 3 = 5, S<sub>0</sub>는 5 + 1 = 6에 시작하고, store는 cycle 7에 끝난다(그림 1.1).</p>
+      <p>반복 하나가 끝나는 데는 7 cycle이 걸린다. 첫 반복의 L<sub>0</sub>를 cycle 0에 발행하면 그 결과를 쓰는 M<sub>0</sub>는 2에, A<sub>0</sub>는 5에, S<sub>0</sub>는 6에 발행할 수 있다. S<sub>0</sub>의 쓰기가 cycle 7에 메모리에 반영된다.</p>
       <figure class="diagram">
         <svg viewBox="0 0 640 210" role="img" aria-label="첫 반복의 네 연산이 cycle 0부터 7까지 사슬을 이루며 실행되는 그림">
           <g class="mono" font-size="12">
@@ -77,10 +80,9 @@
         <figcaption>그림 1.1 반복 하나의 실행. 막대 길이는 표 1.1의 값이다. 다음 연산은 앞 연산의 결과가 준비되면 시작한다.</figcaption>
       </figure>
       <p>반복을 하나씩 끝내고 다음 반복을 시작하는 <em>순차 실행</em>은 반복마다 7 cycle을 쓰므로, N번 반복에 7N cycle이 걸린다. N = 8이면 56 cycle이다.</p>
-      <p>이 예에서 x와 y는 겹치지 않는 배열이다. 반복 i가 y[i]에 쓴 값을 다른 반복이 읽거나 다시 쓰지 않으므로, 반복마다 네 연산의 순서를 지키면서 여러 반복을 겹칠 수 있다.</p>
-      <p>앞 반복이 끝나기 전에 다음 반복을 시작하는 것을 <strong>겹친 실행</strong>이라 한다. 여기서는 반복 i를 cycle i에 시작한다. load와 store가 같은 cycle에 메모리에 접근하도록 x와 y를 서로 다른 <strong>메모리 bank</strong>에 둔다. bank는 접근 포트가 따로 있는 메모리 구획이다. 각 연산의 발행 cycle은</p>
+      <p><strong>겹친 실행</strong>은 앞 반복이 끝나기 전에 다음 반복을 시작한다. x와 y가 겹치지 않으므로 한 반복이 쓴 값을 다른 반복이 기다릴 필요가 없다. 두 배열을 접근 포트가 따로 있는 <strong>메모리 bank</strong>에 두므로 load와 store를 같은 cycle에 발행할 수도 있다.</p>
+      <p>표 1.2에서 강조한 cycle 6의 한 줄에는 반복 6의 load, 반복 4의 곱셈, 반복 1의 덧셈, 반복 0의 store가 함께 있다. 반복 i를 cycle i에 시작하면 이렇게 서로 다른 반복의 연산들이 같은 줄에 모인다. 연산 v의 발행 cycle을 σ(v)로 쓰고, 그 배치를 정한 함수 σ를 <strong>스케줄(schedule)</strong>이라 한다.</p>
       <div class="math">σ(Lᵢ) = i,   σ(Mᵢ) = i + 2,   σ(Aᵢ) = i + 5,   σ(Sᵢ) = i + 6</div>
-      <p>가 되고, 표 1.2의 시간표를 얻는다. 여기서 σ(v)는 연산 v의 발행 cycle이다. 각 연산의 발행 cycle을 정한 함수 σ를 <strong>스케줄(schedule)</strong>이라 한다.</p>
       <div class="tbl-wrap"><table class="sched">
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem;font-family:var(--font)">표 1.2 겹친 실행 (N = 8). 한 줄이 한 cycle이고, 칸은 그 cycle에 그 유닛에서 시작하는 연산이다.</caption>
         <thead><tr><th>cycle</th><th>LD</th><th>MUL</th><th>ADD</th><th>ST</th></tr></thead>
@@ -107,10 +109,8 @@
         <p>표 1.1의 기계에서 이 루프를 N ≥ 1번 반복하는 모든 실행의 완료 시간은 T ≥ N + 6이다. 따라서 표 1.2의 겹친 실행은 최적이다.</p>
         <p class="proof">ST 유닛은 하나이고 cycle마다 store 하나만 받으므로, store N개는 서로 다른 N개의 cycle에 시작한다. 어느 store든 같은 반복의 load, multiply, add를 거쳐야 하므로 가장 이른 store도 0 + 2 + 3 + 1 = 6보다 먼저 시작할 수 없다. 그러므로 마지막 store는 빨라야 6 + (N − 1)에 시작하고, 지연 1을 더해 N + 6에 끝난다. 겹친 실행의 완료 시간이 정확히 N + 6이므로 하한을 달성한다.</p>
       </div>
-      <p>이 증명은 두 종류의 제약을 결합했다. 하나는 같은 자원(ST 유닛)을 쓰는 연산의 수이고, 다른 하나는 가장 긴 의존 사슬의 길이다.</p>
-      <p>예제가 보여 주는 속도 향상은 세 가지에 달려 있다. 프로그램이 동시에 실행할 수 있는 연산을 얼마나 가지고 있는가, 기계가 한 cycle에 몇 연산을 실행할 수 있는가, 그리고 누군가가 그 둘을 맞춰 실제 시간표를 만드는가다. Aho 외의 교과서도 ILP 장을 이런 요인을 나열하며 시작한다<cite data-ref="aho2006" data-loc="10장 도입"></cite>.</p>
       <div class="def"><span class="head">정의 1.2 (명령 수준 병렬성, instruction-level parallelism)</span>
-        <p>한 명령 흐름 안에서 연산들을 시간적으로 겹쳐 실행할 수 있는 정도를 명령 수준 병렬성이라고 한다. 주어진 실행에서는 평균 발행률, 즉 (연산 수) / (완료 시간)으로 잰다.</p>
+        <p>한 명령 흐름 안에서 연산들을 시간적으로 겹쳐 실행할 수 있는 정도를 명령 수준 병렬성이라고 한다. 실제 시간표가 활용한 병렬성은 평균 발행률, 즉 (발행한 연산 수) / (완료 시간)으로 비교할 수 있다.</p>
       </div>
       <div class="example"><span class="head">예제 1.1 (평균 발행률)</span>
         <p>N = 8에서 연산은 32개다. 순차 실행의 평균 발행률은 32 / 56 ≈ 0.57이고 겹친 실행은 32 / 14 ≈ 2.29다. 기계는 cycle당 네 연산까지 시작할 수 있으므로 4가 상한이다. N이 커지면 겹친 실행의 발행률 4N / (N + 6)은 4에 다가간다. 이 예제처럼 반복마다 네 유닛을 하나씩 쓰고 반복 사이에 의존이 없으면, 반복 수가 커질수록 기계의 폭을 거의 모두 쓸 수 있다는 뜻이다.</p>
@@ -120,18 +120,20 @@
       </div>
       <div class="widget" data-widget="axpy" data-n="8"></div>
       <div class="practice"><span class="head">실습 1.1</span>
-        <p>위 위젯은 표 1.1의 기계로 이 루프를 실행한다. <strong>알고리즘</strong>을 serial과 list로 바꿔 56과 14를 확인하라. serial은 순차 실행, list는 반복을 겹치는 실행이다. <strong>N</strong>을 1로 줄이면 겹칠 반복이 없으므로 둘 다 7이 된다. <strong>MUL latency</strong>를 5로 올리면 list의 완료 시간이 N + 8이 되는 것도 확인하라.</p>
+        <p><strong>알고리즘</strong>을 serial과 list로 바꿔 56과 14를 확인하라. serial은 연산을 순차 배치한다. list는 발행할 수 있는 연산을 골라 배치하며, 이 루프에서는 반복이 겹친다. <strong>N</strong>을 1로 줄이면 둘 다 7이다. <strong>MUL latency</strong>를 5로 올리면 list의 완료 시간이 N + 8이 되는 것도 확인하라.</p>
       </div>
 
 
       <h2 id="who-decides"><span class="sec">1.3</span>병렬성을 찾고 전달하는 방식</h2>
-      <p>병렬 실행에는 의존 판단, 독립 판단, 자원 결합이 필요하다<cite data-ref="rau1993" data-loc="§2, p.9"></cite>. 표 1.2의 cycle 6에서 네 연산을 함께 발행하려면, 이들이 서로 기다리지 않는지 확인하고 각 유닛에 배치해야 한다.</p>
+      <p>같은 폭 4의 기계라도 연산을 어떤 순서로 전달하느냐에 따라 시간이 달라진다. 이 절의 예에서 순차 발행 프로세서는 원래 순서를 받으면 49 cycle, 컴파일러가 겹치도록 재배치한 순서를 받으면 14 cycle에 끝난다. VLIW에서는 컴파일러가 같은 14 cycle의 배치를 명령어에 직접 담는다.</p>
+      <p>Rau와 Fisher는 병렬 발행에 필요한 일을 세 가지로 나눈다<cite data-ref="rau1993" data-loc="§2, p.9"></cite>.</p>
       <ol>
-        <li><strong>의존 판단</strong>: 연산 사이의 의존을 찾는다.</li>
-        <li><strong>독립 판단</strong>: 아직 끝나지 않은 어떤 연산과도 독립인 연산을 찾는다.</li>
-        <li><strong>자원 결합</strong>: 독립인 연산마다 실행할 시각, 기능 유닛, 결과를 담을 레지스터를 정한다.</li>
+        <li><strong>의존 판단</strong>은 어느 연산이 다른 연산을 기다려야 하는지 찾는 일이다.</li>
+        <li><strong>독립 판단</strong>은 기다릴 일이 남아 있지 않고 함께 발행할 수 있는 연산을 찾는 일이다.</li>
+        <li><strong>자원 결합</strong>은 발행 시각과 유닛 등 실행에 필요한 자원을 정하는 일이다.</li>
       </ol>
-      <p>superscalar는 세 일을 하드웨어가 실행 중에 하고, VLIW는 컴파일러가 미리 한다. 표 1.3은 다른 분담도 함께 비교한다<cite data-ref="rau1993" data-loc="§2, p.8"></cite>.</p>
+      <details class="impl"><summary>Rau와 Fisher의 ILP 구조 분류</summary>
+      <p>표 1.3은 위 세 가지 일을 주로 누가 맡는지 비교한다. 실제 타깃에서는 컴파일러가 순서를 바꾸거나 하드웨어가 대기를 처리하는 방식에 따라 책임이 나뉜다<cite data-ref="rau1993" data-loc="§2, p.8"></cite>.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 1.3 세 가지 일을 누가 하는가 (Rau·Fisher 1993의 그림 2를 표로 옮김. EPIC 행은 Schlansker·Rau 2000에 따라 덧붙임)</caption>
         <thead><tr><th>구조</th><th>의존 판단</th><th>독립 판단</th><th>자원 결합</th><th>프로그램에 적힌 것</th></tr></thead>
@@ -143,17 +145,15 @@
           <tr><td>독립 구조 (VLIW)</td><td>컴파일러</td><td>컴파일러</td><td>컴파일러</td><td>cycle별 연산 배치</td></tr>
         </tbody>
       </table></div>
-      <details class="impl"><summary>분류의 배경: 순차·의존·독립 구조</summary>
-        <p>Rau와 Fisher는 프로그램에 적힌 정보를 기준으로 ILP 구조를 나눈다. 순차 구조는 연산의 순서만, 의존 구조는 연산 사이의 의존을, 독립 구조는 서로 독립인 연산을 알려 준다. 독립 구조인 Horizon은 유닛과 발행 시각을 하드웨어가 정하지만, VLIW는 그 배치도 컴파일러가 정한다. 표 1.3은 논문의 그림 2를 따르고 EPIC 행을 덧붙였다.</p>
+        <p>Rau와 Fisher의 분류에서 독립 구조인 Horizon은 독립인 연산을 코드에 표시하고, 유닛과 발행 시각은 하드웨어가 정한다. 표의 EPIC 행은 Intel과 HP의 IA-64(Itanium) 사례를 덧붙인 것이다<cite data-ref="schlansker2000"></cite>.</p>
       </details>
-      <p><strong>superscalar</strong>는 실행 중에 레지스터를 비교해 함께 발행할 연산을 고른다. 예를 들어 뒤 연산이 읽는 레지스터에 앞 연산이 아직 결과를 쓰지 않았다면 기다려야 한다<cite data-ref="rau1993" data-loc="§2.1, p.10"></cite>. 프로그램은 연산의 나열이므로 같은 바이너리를 발행 폭이 다른 기계에서도 실행할 수 있다. 대신 매 cycle 비교 회로가 동작하며, 순서대로 발행하는 기계는 앞 연산이 기다리면 그 뒤도 발행하지 못한다.</p>
+      <p><strong>슈퍼스칼라(superscalar)</strong>는 한 cycle에 여러 연산을 발행할 수 있고, 그 조합은 실행 중에 하드웨어가 정한다. 순서대로 발행하는 <strong>in-order</strong> 기계에서는 앞 연산이 값을 기다리면 그 뒤의 연산도 기다린다<cite data-ref="rau1993" data-loc="§2.1, p.10"></cite>.</p>
       <div class="example"><span class="head">예제 1.2 (원래 순서를 받은 in-order superscalar)</span>
         <p>폭 4인 in-order superscalar가 루프의 연산을 원래 순서 L<sub>0</sub>, M<sub>0</sub>, A<sub>0</sub>, S<sub>0</sub>, L<sub>1</sub>, …로 받는다고 하자. 매 cycle 아직 시작하지 않은 첫 연산부터 넷을 보고, 앞에서부터 시작할 수 있는 만큼 시작하되, 시작할 수 없는 연산을 만나면 그 뒤는 모두 기다린다.</p>
         <p>cycle 0에는 [L<sub>0</sub>, M<sub>0</sub>, A<sub>0</sub>, S<sub>0</sub>]를 보지만 M<sub>0</sub>가 L<sub>0</sub>를 기다리므로 L<sub>0</sub>만 시작한다. M<sub>0</sub>는 2, A<sub>0</sub>는 5에 하나씩 시작한다. cycle 6에 S<sub>0</sub>와 L<sub>1</sub>이 서로 독립이어서 함께 시작한다. 함께 시작하는 쌍은 이것뿐이므로 반복마다 6 cycle이 걸리고, S<sub>7</sub>이 6·7 + 6 = 48에 시작해 49에 끝난다. 폭을 4로 늘렸지만 56이 49로 줄었을 뿐이다. 바로 옆의 연산들이 대부분 서로를 기다리기 때문이다.</p>
       </div>
-      <p>out-of-order 프로세서는 수십에서 수백 개의 연산을 창(window)에 담아 두고, 준비된 연산부터 실행해 이 한계를 넘는다. 그만큼 레지스터 이름 바꾸기, 재정렬 버퍼, 준비된 연산을 고르는 회로가 커지고 전력이 든다.</p>
-      <p><strong>VLIW</strong>는 세 가지 일을 모두 컴파일러가 미리 한다. 컴파일러는 루프 전체를 보고 표 1.2 같은 시간표를 만들어, cycle마다 시작할 연산들을 한 명령어에 담는다. 하드웨어는 명령어를 받은 그대로 각 유닛에 나눠 주고, 독립성을 다시 확인하지 않는다. 컴파일러는 실행 중의 하드웨어보다 훨씬 넓은 범위, 예컨대 루프 전체를 볼 수 있고, 같은 분석을 한 번만 하면 된다.</p>
-      <p><strong>EPIC</strong>(Explicitly Parallel Instruction Computing)은 Intel과 HP가 IA-64(Itanium)에서 택한 중간 형태다. 컴파일러가 독립인 연산의 묶음과 연산의 유닛 종류를 명령어에 표시하지만, 연산의 지연이 기대와 다르면 하드웨어가 멈춰서 기다린다<cite data-ref="schlansker2000"></cite>.</p>
+      <p>컴파일러가 표 1.2를 위에서 아래로 읽은 순서로 연산을 내보내면, 같은 in-order 기계도 14 cycle에 끝난다. 예를 들어 cycle 0의 L<sub>0</sub> 다음에 나오는 L<sub>1</sub>은 같은 LD 유닛을 쓰므로 다음 발행 기회를 기다린다. 뒤에서도 이런 자원 제약과 값의 준비 시각에 따라 하드웨어가 표의 각 줄을 재구성한다.</p>
+      <p><strong>비순차 실행(out-of-order execution)</strong>은 대기 중인 연산들을 하드웨어에 보관하고 그중 준비된 연산부터 발행한다. VLIW에서는 컴파일러가 표 1.2의 각 줄을 아예 한 명령어에 묶어 전달한다. 하드웨어가 지연이나 충돌을 실행 중에 처리해 주는 범위는 타깃마다 다르다.</p>
       <details class="impl"><summary>곁가지: 비교기 수 W(W − 1)</summary>
         <p>연산 j(0 ≤ j &lt; W)가 읽는 레지스터 두 개를, 앞선 연산 i &lt; j가 쓰는 레지스터와 모두 비교하려면 2j번의 비교가 든다. j에 대해 더하면 2(0 + 1 + … + (W − 1)) = W(W − 1)이다. W = 4이면 12, 8이면 56, 16이면 240이다. 여기에 이미 실행 중인 연산과의 비교, 같은 레지스터에 두 연산이 쓰는지의 검사가 더해지며, 이 비교는 매 cycle 일어난다.</p>
       </details>
@@ -162,9 +162,9 @@
       </div>
 
       <h2 id="instruction"><span class="sec">1.4</span>VLIW 명령어</h2>
-      <p>VLIW 프로그램은 표 1.2의 한 줄을 명령어 하나로 적는다. 이 책은 Rau와 Fisher의 용법을 따라 유닛 하나가 실행하는 일을 <em>연산</em>, 한 cycle에 함께 시작하는 연산들의 묶음을 <em>명령어</em>라고 부른다.</p>
+      <p>표 1.2의 cycle 6에 들어 있는 L<sub>6</sub>, M<sub>4</sub>, A<sub>1</sub>, S<sub>0</sub>를 한 명령어에 담으면 네 연산이 함께 발행된다. 각 연산은 자기 유닛에 해당하는 칸에 들어간다.</p>
       <div class="def"><span class="head">정의 1.3 (명령어·bundle, slot, issue width)</span>
-        <p>VLIW의 명령어(instruction)는 같은 cycle에 함께 발행되는 연산들의 묶음이다. 이 묶음을 bundle 또는 packet이라고도 한다. 명령어 안에서 연산 하나가 들어가는 칸을 slot이라 하고, 한 명령어에 담을 수 있는 연산의 최대 수를 issue width라고 한다.</p>
+        <p>이 책에서 VLIW의 <strong>명령어(instruction)</strong>는 같은 cycle에 함께 발행되는 연산들의 묶음이다. 이 묶음을 <strong>bundle</strong> 또는 <strong>packet</strong>이라고도 한다. 연산이 들어가는 칸을 <strong>slot</strong>이라 하고, 한 cycle에 발행할 수 있는 연산의 최대 수를 <strong>발행 폭(issue width)</strong>이라 한다.</p>
       </div>
       <p>예제 기계의 명령어에는 LD, MUL, ADD, ST slot이 하나씩 있고 issue width는 4다(그림 1.2). 할 일이 없는 slot에는 아무것도 하지 않는 연산 nop을 넣는다.</p>
       <figure class="diagram">
@@ -183,7 +183,7 @@
         </svg>
         <figcaption>그림 1.2 표 1.2의 두 줄을 명령어로 적은 것. cycle 6의 명령어는 네 반복에서 하나씩 온 연산을 담고, cycle 0의 명령어는 세 slot이 nop이다.</figcaption>
       </figure>
-      <p>정의에서 두 가지를 짚어 둔다. 첫째, 같은 명령어의 연산들은 함께 <em>시작</em>할 뿐 함께 끝나지 않는다. cycle 6에 시작한 S<sub>0</sub>는 7에, M<sub>4</sub>는 9에 결과를 낸다. 둘째, slot은 보통 실을 수 있는 연산 종류가 정해져 있다. 예제 기계의 issue width는 4이지만 load 네 개를 한 명령어에 담을 수는 없다. LD slot이 하나뿐이기 때문이다.</p>
+      <p>cycle 6에 함께 발행한 S<sub>0</sub>의 쓰기는 cycle 7에 메모리에 반영되고, M<sub>4</sub>의 결과는 cycle 9에 준비된다. 같은 cycle에 발행해도 결과가 준비되는 시각은 연산마다 다르다. 발행 폭이 4여도 LD slot은 하나이므로 load는 한 명령어에 하나만 넣을 수 있다.</p>
       <p>이 예제는 LD와 ST에 유닛과 접근 포트를 따로 둔다. load와 store가 실행 유닛이나 포트를 공유하는 기계에서는 그 자원의 용량도 확인해야 한다(<a href="ch02-machine.html#bounds">2.5절</a>).</p>
       <details class="impl"><summary>곁가지: Google TPU의 명령어</summary>
         <p>Google TPU v2·v3의 코어는 322 bit 길이의 VLIW 명령어를 쓴다. 한 명령어에 scalar slot 2개, vector slot 4개(그중 2개는 load/store), 행렬 유닛으로 값을 넣고 빼는 matrix slot 2개(push, pop), 기타 slot 1개, 그리고 즉치값 6개가 들어간다<cite data-ref="norrie2020"></cite>. slot의 종류와 수는 다르지만, 종류가 정해진 slot에 연산을 하나씩 담는 구성은 예제 기계와 같다.</p>
@@ -193,36 +193,34 @@
       </div>
 
       <h2 id="premises"><span class="sec">1.5</span>정적 스케줄링의 전제와 대가</h2>
-      <p>고정 시간표는 대상 기계의 시간·자원 규칙에 맞아야 한다. 예제 기계처럼 하드웨어가 결과를 기다려 주지 않으면, 컴파일러가 필요한 간격을 확보한다. 시간표를 만들 때 필요한 정보는 다음 두 가지다.</p>
-      <ol>
-        <li><strong>시간과 자원 사용을 안다.</strong> 컴파일러는 연산마다 결과를 언제 읽을 수 있는지, 어떤 자원을 언제 쓰는지 알아야 한다. 하드웨어가 결과를 기다려 주지 않으면 필요한 간격을 직접 확보한다.</li>
-        <li><strong>대상 기계의 slot 구성과 지연에 맞춘다.</strong> 시간표는 그것을 만든 기계에서만 맞다. 새 기계가 slot 구성이나 지연을 바꾸면 다시 컴파일해야 한다. 지연 차이를 하드웨어가 기다려 맞추는 설계에서는 같은 코드를 실행할 수도 있다.</li>
-      </ol>
-      <p>두 전제는 시간표가 옳기 위한 조건이다. 시간표가 빨라지려면 조건이 하나 더 있다. 컴파일러가 겹칠 연산을 충분히 찾을 수 있어야 한다. basic block 하나 안에서도 합법인 시간표는 만들 수 있지만 독립인 연산이 적어 빈 slot이 많다. 루프 전체나 여러 블록을 함께 보아야 더 많은 연산을 겹칠 수 있다.</p>
-      <p>두 전제에는 대가가 따른다. 첫째는 코드 크기다. 표 1.2는 14 × 4 = 56개 slot 가운데 32개만 쓰고 24개를 nop으로 채운다. 명령어 메모리가 작은 가속기에서는 이것이 실제 제약이 되며, nop을 압축하는 인코딩이 필요하다(3.5절). 둘째는 컴파일러의 부담이다. 가장 짧은 시간표를 찾는 문제는 일반적으로 NP-hard이고(성질 5.1), 레지스터 할당과도 얽힌다(7장). 셋째는 지연을 미리 알 수 없는 연산의 처리다. 캐시 미스나 DMA(direct memory access) 전송처럼 지연이 실행마다 다른 연산을 고정된 시간표에 넣으면 시간표가 깨진다(3장, 13장).</p>
+      <p><strong>시간표는 기계의 실행 규칙에 맞춰야 한다.</strong> 예제에서는 load 결과를 2 cycle 뒤에 읽는다. 결과가 늦어졌을 때 하드웨어가 읽는 연산을 기다리게 하지 않는다면, 컴파일러나 런타임이 별도의 대기를 마련해야 한다. 새 기계에서 지연 보장이나 명령어 형식이 달라지면 기존 코드를 그대로 실행할 수 있는지도 확인해야 한다.</p>
+      <p><strong>시간표가 짧아지려면 함께 실행할 연산이 있어야 한다.</strong> 한 반복만 보면 네 연산이 차례로 기다린다. 여러 반복을 함께 보았을 때 비로소 빈 slot을 채울 수 있었다. 더 넓은 범위를 보면 선택지가 늘어나고, 어떤 연산을 함께 놓을지 정하는 일도 복잡해진다.</p>
+      <p><strong>빈 slot을 어떻게 저장할지도 비용이다.</strong> 표 1.2의 고정 폭 형식은 56칸 가운데 24칸을 nop으로 채운다. 기계에 따라 비어 있는 칸을 압축해서 저장하거나 반복할 명령어를 작은 버퍼에 담을 수 있다.</p>
       <details class="impl"><summary>곁가지: 범용 CPU와 Itanium</summary>
       <p>범용 CPU에서는 캐시 때문에 메모리 지연이 달라지고, 새 칩에서도 옛 바이너리를 실행해야 하며, 분기가 많은 코드에서 겹칠 연산을 찾기 어렵다. EPIC을 택한 Itanium도 널리 쓰이지 못했다. TPU 설계자들은 그 원인이 컴파일러 문제였을 것이라고 추정한다<cite data-ref="jouppi2021"></cite>.</p>
       </details>
-      <p>가속기는 예측 가능한 지연과 반복적인 계산을 이용한다. 데이터가 칩 안의 SRAM(scratchpad)에 있으면 접근 지연을 예측하기 쉽다. TPU는 바이너리 호환 대신 컴파일러 호환을 택해 칩 세대가 바뀌면 다시 컴파일한다<cite data-ref="jouppi2021"></cite>. 행렬 곱이나 attention 같은 큰 루프는 전체를 분석해 최적화할 수 있다. 지연을 미리 알 수 없는 DRAM 접근은 비동기 DMA로 분리하고 완료 신호로 동기화한다(13장).</p>
-      <p>DSP의 VLIW는 두 전제를 다른 방식으로 지킨다. TI C6000은 레지스터 지연을 노출한다. 컴파일러는 load의 delay slot 4, 16-bit 곱셈의 1, 분기의 5를 지켜 연산을 배치한다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. 메모리 지연은 고정하지 않는다. C67x는 메모리가 응답할 준비가 되지 않으면 파이프라인의 모든 단계를 함께 멈추고, 이때 실행 결과는 멈춤이 없을 때와 같다<cite data-ref="ti-spru733" data-loc="§4.4.3.1"></cite>. 컴파일러는 레지스터 지연만 지키고, 실행마다 다른 메모리 지연은 하드웨어가 흡수하는 분담이다(3장).</p>
+      <p>일부 가속기는 데이터가 준비되면 고정된 시간표로 계산하고, 지연을 예측하기 어려운 메모리 전송은 따로 처리한다. 예를 들어 <strong>스크래치패드(scratchpad)</strong>는 소프트웨어가 직접 쓸 자리를 정하는 칩 안의 메모리다. 외부 메모리에서 여기에 데이터를 옮기는 일은 <strong>DMA(direct memory access)</strong> 엔진에 맡기고, 코어는 완료 신호를 받아 계산을 시작할 수 있다. TPU는 칩 세대 간에도 새 타깃에 맞춰 다시 컴파일하는 방식을 택했다<cite data-ref="jouppi2021"></cite>.</p>
+      <details class="impl"><summary>TI C6000과 Hexagon이 대기를 처리하는 방식</summary>
+      <p>TI C67x에서는 컴파일러가 결과를 읽을 시점과 분기가 적용될 시점을 고려해 배치한다. 예를 들어 load에는 delay slot이 4개, 16-bit 곱셈에는 1개, 분기에는 5개다<cite data-ref="ti-spru733" data-loc="§4.2 표 4-2"></cite>. 메모리가 응답할 준비가 되지 않으면 하드웨어가 파이프라인의 진행을 함께 멈춰, 연산 사이에 계획한 시각 관계를 유지한다<cite data-ref="ti-spru733" data-loc="§4.4.3.1"></cite>.</p>
       <p>TI는 C62x와 C64x 세대의 코드가 호환된다고 적는다. 노출된 지연에 의존하는 코드의 호환은 공통 연산의 지연을 바꾸지 않아야 성립하며, C64x 문서의 load·16-bit 곱셈·분기 delay slot도 C67x와 같은 4·1·5다<cite data-ref="ti-spru732" data-loc="머리말, 표 3-3"></cite>.</p>
       <p>Qualcomm Hexagon은 파이프라인 hazard를 하드웨어가 처리하고<cite data-ref="hexagon-v73-prm" data-loc="§1.2.3"></cite>, 컴파일러는 그 보호를 전제로 slot과 의존 규칙에 맞는 packet을 만든다(3.6.3절).</p>
-      <p>루프를 겹치는 일은 ISA도 돕는다. TI C64x+ 계열의 SPLOOP는 software pipelined loop의 반복 하나만 program memory에 두고 CPU 안의 loop buffer에서 겹쳐 실행해 코드 크기를 줄이고, 컴파일러는 조건이 맞는 software pipelined loop에 이를 쓴다<cite data-ref="ti-sprui04" data-loc="SPLOOP"></cite>.</p>
+      <p>TI C64x+의 SPLOOP는 여러 반복을 겹쳐 실행할 때 사용할 명령어를 코어의 루프 버퍼에 보관한다. 컴파일러는 조건이 맞는 루프에 이 기능을 써서 프로그램 메모리의 사용량을 줄인다<cite data-ref="ti-sprui04" data-loc="SPLOOP"></cite>.</p>
+      </details>
 
-      <h2 id="today"><span class="sec">1.6</span>실제 구현: 오늘의 VLIW</h2>
-      <p>표 1.4는 현재 쓰이는 프로세서 가운데 컴파일러가 연산의 발행 시각을 미리 정하고, 공개 자료로 구조를 확인할 수 있는 것들이다. 앞의 넷은 VLIW 명령어를 쓴다. Groq TSP는 VLIW 명령어 형식 때문이 아니라, 모든 연산의 시각을 컴파일러가 정한다는 점 때문에 함께 적었다.</p>
+      <h2 id="today"><span class="sec">1.6</span>실제 구현의 명령어와 시간표</h2>
+      <p>표 1.4의 앞 네 사례는 연산을 VLIW 명령어에 묶는다. Groq TSP는 한 칩의 여러 실행 유닛에서 사용할 위치와 시각을 컴파일러가 정하는 사례다. AMD AI Engine처럼 한 slot에 <strong>SIMD(single instruction, multiple data)</strong> 연산을 담는 경우, 그 연산 하나가 여러 데이터 원소를 같은 방식으로 처리한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 1.4 정적으로 스케줄하는 프로세서와 공개 자료</caption>
         <thead><tr><th>구현</th><th>특징</th><th>공개 자료</th><th>다시 보는 곳</th></tr></thead>
         <tbody>
-          <tr><td>TI C6000 DSP</td><td>fetch packet에서 p-bit로 함께 실행할 연산을 표시. 지연이 노출된 파이프라인<cite data-ref="ti-spru733"></cite></td><td>TI 명령어 집합 문서, 컴파일러 최적화 가이드</td><td>3장, 6장</td></tr>
-          <tr><td>Qualcomm Hexagon</td><td>slot 4개(SLOT0–SLOT3)로 된 packet<cite data-ref="llvm-snapshot" data-loc="HexagonSchedule.td"></cite></td><td>LLVM Hexagon backend(<code>HexagonVLIWPacketizer.cpp</code>)</td><td>5장, 15장</td></tr>
+          <tr><td>TI C6000 DSP</td><td>연산의 p-bit로 함께 발행할 묶음(execute packet)을 표시. 컴파일러가 결과의 지연을 고려해 배치<cite data-ref="ti-spru733"></cite></td><td>TI 명령어 집합 문서, 컴파일러 최적화 가이드</td><td>3장, 6장</td></tr>
+          <tr><td>Qualcomm Hexagon</td><td>실행 slot 네 개(SLOT0–SLOT3)에 연산을 배치하는 packet<cite data-ref="llvm-snapshot" data-loc="HexagonSchedule.td"></cite></td><td>LLVM Hexagon backend(<code>HexagonVLIWPacketizer.cpp</code>)</td><td>5장, 15장</td></tr>
           <tr><td>AMD AI Engine</td><td>VLIW + SIMD 코어<cite data-ref="amd-aie"></cite></td><td>오픈소스 컴파일러 Peano(llvm-aie), MLIR-AIE/AIR</td><td>6장, 12장, 15장</td></tr>
           <tr><td>Google TPU v2·v3 코어</td><td>scalar·vector·matrix slot의 322 bit 명령어<cite data-ref="norrie2020"></cite></td><td>Hot Chips 2020 발표, ISCA 2021 논문</td><td>13장</td></tr>
           <tr><td>Groq TSP</td><td>컴파일러가 정한 시각에 결정적으로 실행<cite data-ref="abts2020"></cite></td><td>ISCA 2020 논문</td><td>12장, 15장</td></tr>
         </tbody>
       </table></div>
-      <p>이 가운데 컴파일러 소스를 읽을 수 있는 것은 LLVM의 Hexagon backend와 AMD의 Peano다. 둘 다 LLVM의 공통 스케줄링 기반 위에 VLIW 전용 단계를 얹는다.</p>
+      <p>LLVM의 Hexagon 백엔드와 AMD의 Peano는 LLVM의 공통 스케줄링 기능을 사용하며, 각 기계의 명령어에 맞춰 묶음을 구성하는 코드를 소스에 공개한다.</p>
 
       <h2 id="pitfalls">흔한 오해와 함정</h2>
       <ol class="pitfalls">
@@ -234,13 +232,12 @@
 
       <h2 id="summary">요약</h2>
       <ul>
-        <li>명령 수준 병렬성은 한 명령 흐름 안의 연산들을 시간적으로 겹쳐 실행할 수 있는 정도이며, 평균 발행률로 잰다.</li>
+        <li>명령 수준 병렬성은 한 명령 흐름에서 연산을 겹쳐 실행할 수 있는 정도다. 평균 발행률은 실제 스케줄이 활용한 병렬성을 보여 준다.</li>
         <li>예제 루프는 순차 실행에서 7N cycle, 반복을 겹치면 N + 6 cycle이 걸리고, N + 6은 이 기계의 하한이다(성질 1.1).</li>
-        <li>ILP를 얻으려면 의존 판단, 독립 판단, 자원 결합의 세 가지 일을 누군가 해야 한다. superscalar는 셋 모두 하드웨어가 실행 중에, VLIW는 셋 모두 컴파일러가 미리 한다.</li>
+        <li>슈퍼스칼라에서는 하드웨어가 실행 중에 함께 발행할 연산을 고른다. VLIW에서는 컴파일러가 그 조합을 명령어에 담는다.</li>
         <li>VLIW 명령어는 같은 cycle에 발행되는 연산들의 묶음이며, slot마다 실을 수 있는 연산 종류가 정해져 있다.</li>
-        <li>고정 시간표는 하드웨어가 보장하는 지연과 자원 사용 규칙에 맞춰 만든다. 넓은 범위의 분석은 겹칠 연산을 더 찾기 위한 방법이다. 대가는 코드 크기, 컴파일러의 부담, 가변 지연의 처리다.</li>
-        <li>가속기는 scratchpad의 예측 가능한 지연과 컴파일러 호환 덕분에 두 전제를 만족하고, 소수의 큰 루프 덕분에 겹칠 연산이 많다.</li>
-        <li>DSP의 VLIW는 레지스터 지연을 노출하고 메모리 지연은 파이프라인 동결로 흡수하거나(TI C6000), 파이프라인 hazard를 하드웨어가 처리하는(Hexagon) 방식으로 두 전제를 지킨다.</li>
+        <li>고정 시간표는 타깃이 보장하는 지연과 자원 사용 규칙에 맞춰야 한다. 실행마다 지연이 달라지는 전송은 하드웨어 대기나 완료 신호로 처리할 수 있다.</li>
+        <li>겹칠 연산이 적으면 빈 slot이 늘어난다. 그 slot을 코드에 어떻게 저장하는지도 기계 설계의 일부다.</li>
       </ul>
 
       <h2 id="notes">장 노트</h2>
@@ -261,9 +258,9 @@
           <details><summary>답</summary><p>사슬이 2 + 5 + 1 = 8이 되어 T ≥ N + 8이다. MUL이 매 cycle 새 곱셈을 받는 한 반복을 매 cycle 시작할 수 있으므로 겹친 실행이 N + 8을 달성한다. N = 8이면 16이다.</p></details></li>
         <li><span class="stars">★★</span>LD와 ST 유닛을 각각 둘로 늘리고 MUL과 ADD는 하나로 둔다. 하한은 어떻게 되는가?</li>
         <li><span class="stars">★★</span>예제 1.2의 in-order superscalar가 원래 순서가 아니라 표 1.2를 위에서 아래로 읽은 순서(L<sub>0</sub>, L<sub>1</sub>, L<sub>2</sub>, M<sub>0</sub>, L<sub>3</sub>, M<sub>1</sub>, …)를 받으면 완료 시간은 얼마인가? 이 결과가 VLIW와 superscalar의 차이에 관해 말해 주는 것은 무엇인가?
-          <details><summary>답</summary><p>14다. 매 cycle 창의 앞에서부터 보면, 표 1.2의 한 줄에 있는 연산들은 서로 독립이고 다음 줄의 첫 연산은 같은 유닛을 쓰거나 아직 결과를 기다리므로 거기서 멈춘다. 그래서 하드웨어가 표 1.2의 명령어를 그대로 재구성한다. 겹친 순서를 만드는 일은 여전히 컴파일러가 했다. 이 경우 superscalar가 VLIW보다 더하는 것은 매 cycle의 비교와, 지연이 다른 기계에서도 옳게 동작하는 호환성이다.</p></details></li>
+          <details><summary>답</summary><p>14 cycle이다. 폭 4를 채웠거나 다음 연산이 유닛이나 값을 기다려야 할 때 묶음이 끊긴다. 이 예에서는 그 경계가 표 1.2의 각 줄과 일치한다. 컴파일러가 순서를 골랐고, 하드웨어는 함께 발행할 연산을 실행 중에 골랐다.</p></details></li>
         <li><span class="stars">★★</span>예제 기계에서 load 결과의 지연이 실행 중에 2에서 4 사이로 달라진다고 하자. 표 1.2를 그대로 실행하면 무엇이 잘못되는가? 하드웨어가 할 수 있는 대응 두 가지를 들어라.</li>
-        <li><span class="stars">★★★</span>반복 사이에 값이 전달되는 루프 <code>s = s + x[i]</code>를 생각하라. 덧셈의 지연이 3이면 반복을 매 cycle 시작할 수 있는가? 성질 1.1의 증명 방식을 써서 완료 시간의 하한을 구하라. </li>
+        <li><span class="stars">★★★</span><code>s = s + x[i]</code>를 N번 실행한다고 하자. 초기 s는 준비되어 있고, x[i]의 load 지연은 2, 덧셈의 지연은 3이다. 마지막 s를 읽을 수 있는 가장 이른 시각을 구하라. load와 덧셈의 발행 간격을 각각 따져라.</li>
       </ol>
 
       <h2 id="solutions">연습 문제 풀이</h2>

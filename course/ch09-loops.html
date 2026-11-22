@@ -27,7 +27,8 @@
 
 
       <h2 id="instances"><span class="sec">9.1</span>반복 인스턴스와 변환의 합법성</h2>
-      <p>반복 0의 <code>dst[0]</code>과 반복 1의 <code>src[1]</code>이 같은 원소라면, 반복 1의 load는 반복 0의 store가 값을 기록할 때까지 기다려야 한다. 컴파일러가 두 주소의 겹침을 배제할 수 없을 때 이 순서를 그래프에 넣는다. 이 절과 9.4–9.5절은 표 1.1의 기계로 계산하며 루프 제어는 세지 않는다.</p>
+      <p><code>dst = src + 1</code>이면 반복 0의 store와 반복 1의 load가 같은 원소에 접근한다. store는 cycle 7에 값을 기록한다. II = 1에서 다음 load는 cycle 1에 발행되어 옛 값을 읽는다. 컴파일러는 겹침을 배제할 수 없을 때 이 순서를 의존성 그래프에 넣는다.</p>
+      <p>9.1–9.3절의 포인터 예제는 하나의 선형 메모리 주소 공간을 쓰고, load와 store는 각자의 슬롯에서 매 cycle 하나씩 처리할 수 있다고 둔다. 두 포인터가 같은 원소를 가리킬 수 있으므로 배열 이름으로 물리 bank를 나누지 않는다. 연산 지연은 표 1.1과 같고, 루프 제어는 세지 않는다. 9.4–9.5절은 표 1.1의 bank 모델로 돌아간다.</p>
       <div class="example"><span class="head">예제 9.1 (may-alias 상수 곱-덧셈의 하한)</span>
         <p>load L, 곱셈 M, 덧셈 A, store S 사이의 경로에 다음 반복으로 돌아가는 메모리 edge를 더한다. 각 표기는 ⟨지연, 반복 거리⟩다.</p>
 <pre aria-label="상수 곱-덧셈의 지연 합 7과 거리 합 1인 의존 순환">L ─⟨2, 0⟩→ M ─⟨3, 0⟩→ A ─⟨1, 0⟩→ S
@@ -36,7 +37,7 @@
         <p>순환의 지연 합은 2 + 3 + 1 + 1 = 7, 거리 합은 1이다. 따라서 RecMII = 7이다(정리 6.2). ResMII는 1이고, s = {L: 0, M: 2, A: 5, S: 6}, II = 7이 합법이다. 반복 길이 len = 7이므로 8회는 7 · 7 + 7 = 56 cycle에 끝난다(성질 6.3).</p>
         <p>겹치지 않는다고 증명해 S → L을 빼면 순환이 사라진다. II = 1로 시작할 수 있어 8회는 7 + 7 = 14 cycle에 끝난다.</p>
       </div>
-      <p><code>dst = src + 1</code>이면 S<sub>0</sub>는 <code>src[1]</code>과 같은 원소에 cycle 7에 기록한다. II = 1이면 L<sub>1</sub>은 cycle 1에 그 원소의 옛 값을 읽는다. 어떤 반복의 어떤 접근이 먼저인지 드러내려면 본체의 연산과 각 반복에서 실행한 연산을 구분해야 한다.</p>
+      <p>같은 load라도 L<sub>0</sub>와 L<sub>1</sub>은 서로 다른 시점에 서로 다른 원소를 읽는다. 본체에 적힌 연산과 각 반복에서 그 연산을 실행한 인스턴스를 구분하자.</p>
       <div class="def"><span class="head">정의 9.1 (반복 공간과 인스턴스열, iteration space / instance sequence)</span>
         <p>깊이가 1이나 2인 루프를 다룬다. 깊이 1이면 반복 수 N ∈ ℕ₀, index i ∈ {0, …, N − 1}이다. 2중 루프는 바깥 index i ∈ {0, …, N₁ − 1}, 안쪽 index j ∈ {0, …, N₂ − 1}이고 N₁, N₂ ∈ ℕ₀이다. N, N₁, N₂는 루프에 들어갈 때 정해지며 N₂는 i와 무관하다. 연산은 안쪽 루프 안에만 있다(완전 중첩, perfectly nested). index의 쌍 (i, j)를 반복 벡터라 하고, 반복 공간은 그 집합 {0, …, N₁ − 1} × {0, …, N₂ − 1}이다.</p>
       <p>본체의 연산 v를 반복 I(깊이 1이면 i, 깊이 2이면 (i, j))에서 실행한 것을 인스턴스 v<sub>I</sub>라 한다. 원래 실행 순서는 반복 벡터의 사전순(바깥 성분부터 비교)이고, 같은 반복 안에서는 본체의 프로그램 순서다. 반복 수를 고정하고 모든 인스턴스를 이 순서로 늘어놓은 직선 코드를 인스턴스열이라 한다. 레지스터 값은 인스턴스마다 다른 이름을 갖는다고 둔다(정의 4.2의 이름 바꾸기. 물리 레지스터로 접는 일은 7.4.1절의 MVE가 맡는다). 따라서 인스턴스 사이의 레지스터 의존은 값을 넘기는 참 의존뿐이다.</p>
@@ -68,14 +69,18 @@
         </details>
       </div>
       <p>예제 9.1의 S → L ⟨1, 1⟩은 dst − src가 무엇이든 S<sub>i</sub>에서 뒤 반복의 L로 가는 의존을 모두 덮는다. 그래서 안전하고, 그래서 II가 7이다.</p>
-      <p>이 장의 변환이 처리량을 올리는 길은 정리 6.1과 6.2의 식에 다 있다. 본체 한 번이 원래 반복 U개를 실행한다면(펼치기, unroll-and-jam) 원래 반복당 cycle의 하한은 MII/U이고, MII = max(max<sub>r</sub> ⌈D(r)/c(r)⌉, max<sub>C</sub> ⌈L(C)/D(C)⌉)다. 원래 반복당 하한을 낮추려면 원래 반복 하나에 드는 <strong>자원 수요</strong> D(r)를 줄이거나, 하한을 정하는 순환 C의 <strong>지연 합</strong> L(C)를 줄이거나 그 순환을 없애거나, <strong>거리 합</strong> D(C)를 늘려야 한다. 정리 6.1의 D(r)와 정리 6.2의 D(C)는 괄호 안이 자원인지 순환인지로 구분한다. 변환마다 이 세 항 가운데 무엇을 바꾸는지를 성질에 적는다.</p>
+      <p>처리량 하한을 낮추는 방법은 세 가지다. 반복당 자원 수요를 줄이거나, 의존 순환의 지연 합을 줄이거나, 순환이 건너가는 반복 거리를 늘린다. 순환을 없애는 것도 두 번째 방법에 해당한다.</p>
+      <details class="impl"><summary>펼친 루프의 처리량 하한 계산</summary>
+      <p>본체 한 번이 원래 반복 U개를 실행하면, 원래 반복당 cycle의 하한은 MII/U다. MII는 자원 하한 ResMII = max<sub>r</sub> ⌈D(r)/c(r)⌉와 순환 하한 RecMII = max<sub>C</sub> ⌈L(C)/D(C)⌉ 중 큰 값이다(정리 6.1과 6.2). D(r)는 자원 r의 수요이고 D(C)는 순환 C의 거리 합이다.</p>
+      </details>
       <div class="practice"><span class="head">연습 문제 9.1</span>
         <p>예제 9.1에서 곱셈의 지연이 4이면 RecMII와 N = 8의 완료 시간은 얼마인가?</p>
       </div>
 
 
       <h2 id="versioning"><span class="sec">9.2</span>실행 중 겹침 검사와 loop versioning</h2>
-      <p>루프에 들어가기 전에 <code>src</code>와 <code>dst</code>의 위치를 알 수 있다면, 그때 확인한 의존 거리로 더 짧은 II를 선택할 수 있다. 예제에서 <strong>겹침 거리 g</strong>는 두 시작 주소의 차이를 원소 크기로 나눈 수다. 따라서 <code>dst[i]</code>의 주소는 <code>src[i + g]</code>의 주소와 같다.</p>
+      <p>II = 1에서 S<sub>0</sub>는 cycle 7에 기록한다. <code>dst = src + 6</code>이면 같은 원소를 읽는 L<sub>6</sub>가 한 cycle 빠르다. 차이가 7이면 L<sub>7</sub>은 같은 cycle에 기록된 새 값을 읽는다. 같은 원소에 접근하더라도 포인터 사이 거리에 따라 허용되는 II가 다르다.</p>
+      <p>두 시작 주소의 차이를 원소 크기로 나눈 정수를 <strong>겹침 거리 g</strong>라 한다. 선형 주소 모델에서 <code>dst[i]</code>의 주소는 <code>src[i + g]</code>와 같다.</p>
       <ul>
         <li>1 ≤ g ≤ N − 1: 반복 i의 store가 쓴 원소를 반복 i + g의 load가 읽는다. RAW S<sub>i</sub> → L<sub>i+g</sub>, 거리 g다.</li>
         <li>−(N − 1) ≤ g ≤ −1: 반복 i − g의 store가 반복 i의 load가 읽은 원소에 쓴다. WAR L<sub>i</sub> → S<sub>i−g</sub>이고, 경로 L → M → A → S가 이것을 덮는다. 순환은 생기지 않는다.</li>
@@ -104,13 +109,13 @@
         <p>실제 검사는 포인터와 주소 공간의 규칙 안에서 만들어야 한다. 예를 들어 구간 검사는 반복마다 접근하는 크기와 stride를 반영해 겹칠 수 있는 바이트 범위를 계산한다. 끝 주소 계산에서 오버플로 또는 주소 래핑이 배제되지 않으면 빠른 판의 조건으로 쓸 수 없다. LLVM의 포인터 표현은 주소 공간에 따라 정수 주소 외에 추가 정보를 가질 수 있다. LLVM이 만드는 구간 검사와 거리 검사는 <a href="#impl-lver">9.6.2절</a>에서 비교한다<cite data-ref="llvm-langref" data-loc="Non-Integral Pointer Type; getelementptr Instruction"></cite>.</p>
       </details>
       <div class="def"><span class="head">정의 9.5 (버전 조건과 loop versioning)</span>
-        <p>버전 조건 φ는 루프에 들어가기 전에 정해지는 값(포인터, 반복 수)만으로 계산하는 술어다. loop versioning은 본체 그래프 G = (V, E)로 스케줄한 안전한 판과, G에서 edge를 지우거나 edge의 거리를 늘린 그래프 G<sub>φ</sub>로 스케줄한 빠른 판을 함께 두고, 루프 앞에서 φ를 계산해 참이면 빠른 판을, 거짓이면 안전한 판을 실행하게 하는 변환이다.</p>
+        <p>버전 조건 φ는 루프 진입 전에 알 수 있는 값으로 계산하는 술어다. <strong>Loop versioning</strong>은 모든 실행의 의존을 지키는 안전한 판과, φ가 참인 실행의 의존만 지키면 되는 빠른 판을 함께 둔다. 실행 중 φ가 참이면 빠른 판, 거짓이면 안전한 판을 고른다. 두 판은 각각 G와, G의 edge를 지우거나 거리를 늘린 G<sub>φ</sub>로 스케줄한다.</p>
       </div>
       <div class="prop"><span class="head">성질 9.3 (versioning의 합법 조건과 바뀌는 항)</span>
-        <p>(가) G가 모든 실행의 의존을 덮고, G<sub>φ</sub>가 φ가 참인 모든 실행의 의존을 덮으며, 두 판의 스케줄이 각각 (D<sub>II</sub>)와 (R<sub>II</sub>)를 만족하고, φ의 계산이 메모리와, 루프나 그 뒤의 코드가 읽는 레지스터에 쓰지 않으면, versioning한 루프는 모든 입력에서 원래 루프와 같은 관찰 결과를 낸다.</p>
+        <p>(가) G가 모든 실행의 의존을 덮고, G<sub>φ</sub>가 φ가 참인 모든 실행의 의존을 덮는다고 하자. 두 판의 스케줄은 각각 (D<sub>II</sub>)와 (R<sub>II</sub>)를 만족한다. φ의 계산이 모든 입력에서 안전하고(N = 0 포함), 루프가 읽는 값이나 관찰 결과를 바꾸지 않으면 변환은 원래의 관찰 결과를 보존한다.</p>
         <p>(나) 빠른 판의 자원 수요는 안전한 판과 같다. 빠른 판의 순환은 G의 순환 가운데 지운 edge를 지나지 않는 것이고, 늘린 edge를 지나면 거리 합이 그만큼 크다. 대가는 φ를 계산하는 연산과 루프 코드 두 벌이다.</p>
         <details class="impl"><summary>증명</summary>
-        <p class="proof">(가) 입력 하나를 고정한다. φ의 계산은 메모리와, 루프와 그 뒤의 코드가 읽는 레지스터를 바꾸지 않는다. φ가 거짓이면 안전한 판이 실행되고 G가 그 실행의 의존을 덮으므로 성질 9.2에 의해 관찰 결과가 같다. φ가 참이면 빠른 판이 실행되고 G<sub>φ</sub>가 덮으므로 같은 성질이 적용된다. (나) 정리 6.1의 D(r)는 연산과 예약표만으로 정해지고 두 판의 연산이 같다. G<sub>φ</sub>의 edge는 G의 edge 가운데 지우지 않은 것이고 지연은 그대로이므로, 순환도 그렇다.</p>
+        <p class="proof">(가) 입력 하나를 고정한다. φ는 원래 루프를 시작하는 상태를 바꾸거나 관찰 가능한 효과를 내지 않고 계산된다. φ가 거짓이면 안전한 판이 실행되고 G가 그 실행의 의존을 덮으므로 성질 9.2에 의해 관찰 결과가 같다. φ가 참이면 빠른 판이 실행되고 G<sub>φ</sub>가 덮으므로 같은 성질이 적용된다. (나) 정리 6.1의 D(r)는 연산과 예약표만으로 정해지고 두 판의 연산이 같다. G<sub>φ</sub>의 edge는 G의 edge 가운데 지우지 않은 것이고 지연은 그대로이므로, 순환도 그렇다.</p>
         </details>
       </div>
       <p>이 절과 다음 절은 검사의 분기가 필요하므로 8장의 기계(예제 기계에 BR slot, issue width 5)를 쓴다. 루프 본체의 스케줄은 예제 기계의 것과 같다.</p>
@@ -132,7 +137,7 @@
 
 
       <h2 id="speculation"><span class="sec">9.3</span>루프 안의 데이터 투기</h2>
-      <p>데이터 투기는 load를 먼저 발행하고 반복마다 그 값이 맞는지 검사한다. 주소가 반복마다 정해지는 루프에서는 이 방식으로 루프 진입 때 알 수 없던 겹침을 확인한다. 여러 반복이 겹친다면 검사에 실패한 반복뿐 아니라, 그 뒤에 이미 발행한 연산의 결과도 복구에서 처리해야 한다.</p>
+      <p>데이터 투기는 load를 먼저 발행하고, 원래 그 load보다 앞선 store가 같은 위치에 썼는지 반복마다 검사한다. 검사에 실패하면 이 예제의 복구 모델에서는 실패한 반복과 그 뒤 반복의 결과를 버리고 안전한 판에서 다시 시작한다.</p>
       <div class="def"><span class="head">정의 9.6 (루프의 데이터 투기와 복구 모델)</span>
         <p>깊이 1인 루프의 본체에 load v가 있고, 같은 반복 안에서 v보다 앞서 v의 주소에 쓸 수 있는 store는 없다고 하자. v를 앞 반복의 store보다 먼저 실행하도록 배치하고, 반복 i마다 v<sub>i</sub> 뒤에 검사 연산 Ck<sub>i</sub>를 두어 다음 셋을 지키는 변환이다.</p>
         <ul>
@@ -166,12 +171,12 @@
       </figure>
       <div class="prop"><span class="head">성질 9.4 (루프 데이터 투기의 합법 조건과 바뀌는 항)</span>
         <p>(가) 안전한 판이 성질 9.2의 조건을 만족하고, 투기한 판의 배치가 v로 들어오는 메모리 의존을 뺀 나머지 의존을 지키며, (V1)–(V3)과 복구 모델을 따르면, 모든 입력에서 관찰 결과가 원래 루프와 같다.</p>
-        <p>(나) 거리 d ≥ 1인 store w → v ⟨ℓ, d⟩ 대신 w → Ck ⟨ℓ, d⟩((V1))와 Ck → w ⟨ℓ(Ck), 0⟩((V2))이 생기고, v에서 Ck로 거리 0인 edge도 생긴다. w를 지나던 순환 v → … → w → v는 v에서 w로 가는 경로의 지연에 상관없이 순환 w → Ck → w로 바뀌고, 그 지연 합은 ℓ + ℓ(Ck), 거리 합은 d다. 자원 수요는 검사 연산의 slot만큼 는다. 예제 9.3에서는 S → Ck ⟨1, 1⟩과 Ck → S ⟨1, 0⟩이다.</p>
+        <p>(나) 거리 d ≥ 1인 메모리 edge w → v ⟨ℓ, d⟩를 검사로 대신하면 w → Ck ⟨ℓ, d⟩((V1)), Ck → w ⟨ℓ(Ck), 0⟩((V2)), v → Ck(거리 0)가 생긴다. 제거한 edge를 지나던 순환 v → … → w → v는 사라지고 검사 순환 w → Ck → w가 생긴다. 새 순환의 지연 합은 ℓ + ℓ(Ck), 거리 합은 d다. 나머지 순환도 포함해 RecMII를 다시 계산한다. 검사 연산은 새 자원을 쓴다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) 검사가 통과하는 동안. 반복 순서로 귀납한다. 반복 i에서 v<sub>i</sub>를 뺀 연산이 읽는 값은 의존이 지켜지므로</p>
       <p>원래와 같다(성질 9.2의 논법). 원래 실행의 v<sub>i</sub>는 인스턴스열에서 앞선 store가 모두 쓴 뒤의 메모리를 읽는다. 투기한 실행에서 Ck<sub>i</sub>의 시각에는 (V1)에 의해 앞 반복의 store 가운데 그 주소에 쓸 수 있는 것이 모두 썼고, 같은 반복에서 v보다 앞선 store는 정의 9.6의 전제에 의해 그 주소에 쓰지 않으며, (V2)에 의해 반복 i 이후의 store는 아직 쓰지 않았다. 앞 반복의 store는 귀납 가정에 의해 원래와 같은 값을 썼다. 따라서 그 시각 v<sub>i</sub>의 주소에 든 값은 원래 v<sub>i</sub>가 읽는 값이다. Ck<sub>i</sub>가 통과했으므로 (V3)에 의해 v<sub>i</sub>가 읽은 뒤 그 주소에 쓴 store가 없고, v<sub>i</sub>가 읽은 값이 그 값이다. (V2)에 의해 주소가 v<sub>i</sub>의 값에 의존하는 load는 검사 뒤에 실행되므로, 투기한 실행은 원래 실행에 없는 주소에 접근하지 않는다.</p>
         <p>(가) 처음 실패했을 때. 반복 i의 검사가 처음으로 실패하면 앞선 반복은 모두 통과했으므로, 그 연산은 원래와 같은 값을 읽고 쓰며 복구 모델에 따라 마저 실행된다. (V2)에 의해 반복 i 이후의 store는 실행되지 않았고, 버린 레지스터 값은 다른 반복과 이름이 겹치지 않는다. 그러므로 복구가 시작할 때의 메모리는 원래 실행이 반복 i에 들어가기 직전의 메모리이고, 반복 i − 1까지 만든 레지스터 값도 원래와 같다. 안전한 판은 반복 i를 그 값에서 시작해 원래와 같은 일을 한다(성질 9.2).</p>
-        <p>(나) v가 w보다 먼저 실행되므로 w → v는 지킬 수 없어 지운다. (V1)이 w → Ck를, (V2)가 Ck → w를, 검사를 v 뒤에 둔다는 정의가 v → Ck를 요구한다. v에서 시작하는 순환은 w → v를 지나야 닫히므로 남지 않는다.</p>
+        <p>(나) v가 w보다 먼저 실행되므로 w → v는 지킬 수 없어 지운다. (V1)이 w → Ck를, (V2)가 Ck → w를, 검사를 v 뒤에 둔다는 정의가 v → Ck를 요구한다. 제거한 edge를 포함한 기존 순환은 사라지고, w → Ck → w의 지연과 거리는 두 edge의 합이다.</p>
         </details>
       </div>
       <p>투기한 판은 II = 2다. 검사가 이전 반복의 store 뒤에 와야 하고, 자기 반복의 store는 검사 효과 뒤에 와야 하므로 S → Ck → S의 순환이 생긴다. 겹침 거리 g가 4–6이면 φ<sub>7</sub>은 거짓이어도 이 스케줄의 검사는 통과한다.</p>
@@ -196,7 +201,7 @@
       </details>
       <div class="widget" data-widget="modulo" data-kernels="loops" data-kernel="axpy-alias" data-iters="8"></div>
       <div class="practice"><span class="head">실습 9.1</span>
-        <p>위젯은 may-alias edge가 있는 상수 곱-덧셈으로 열려 있다. RecMII가 7이고 펼친 실행표에서 반복이 7 cycle 간격으로 시작하는지 보라. <strong>kernel</strong>을 "겹침 거리 4"로 바꾸어 표 9.1의 II 2를, "데이터 투기와 검사 Ck"로 바꾸어 예제 9.3의 s(v)와 순환 하한 2를 확인하라. 투기 판의 MRT에서 BR 줄에 Ck가 들어가는 것도 보라.</p>
+        <p>위젯은 may-alias 상수 곱-덧셈으로 시작한다. 순환 하한이 7이고 반복 시작이 7 cycle 간격인지 확인하라. <strong>kernel</strong>을 “겹침 거리 4”로 바꾸면 II가 2가 된다. “데이터 투기와 검사 Ck”에서는 검사 순환과 MRT의 BR 행을 확인하라. 이 위젯에서 포인터 예제의 bank0·bank1 행은 각각 LD·ST와 같은 예약을 표시한다. 두 행은 여기서 load와 store의 접근 용량을 나타낸다.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 9.3</span>
         <p>검사가 같은 cycle에 발행된 자기 반복의 store를 막을 수 있는 기계, 곧 Ck → S의 지연이 0인 기계라면 예제 9.3의 II와 N = 8의 완료 시간(검사가 모두 통과할 때)은 얼마인가?</p>
@@ -205,7 +210,7 @@
 
       <h2 id="unroll-jam"><span class="sec">9.4</span>Unroll-and-jam</h2>
       <p>행렬과 벡터의 곱(GEMV) <code>y[i] += a[i][j] · x[j]</code>에서는 행 0과 행 1의 내적이 같은 <code>x[j]</code>를 읽는다. 바깥 루프만 펼치면 행 0의 안쪽 루프를 마친 뒤 행 1의 안쪽 루프에 들어간다. <strong>Unroll-and-jam</strong>은 두 안쪽 루프를 합쳐 같은 j에서 두 행을 계산한다. 그때 <code>x[j]</code>를 한 번 읽어 두 행에 쓸 수 있다. 이 예제에서는 입력 배열 a, x의 접근 범위와 출력 배열 y의 접근 범위가 겹치지 않는다고 둔다.</p>
-      <p>합법성은 <code>y[i] +=</code>가 안쪽에 있는 완전 중첩 루프에서 판정한다. 스케줄의 자원을 셀 때는 y[i]를 레지스터에 누산하고 안쪽 루프 전후에 읽고 쓴다고 가정한다. load를 넘기는 조건은 9.5절에서 설명한다. store를 마지막 한 번으로 합치는 증명은 여기서 다루지 않는다.</p>
+      <p>먼저 반복 순서가 바뀌어도 합법인지 본다. 그다음 안쪽 루프 동안 y[i]를 레지스터에 두고, 루프 앞에서 읽어 끝난 뒤에 한 번 저장하는 본체로 스케줄을 계산한다. load를 레지스터 값으로 바꾸는 조건은 9.5절에서 설명한다.</p>
       <p>한 행씩 계산하면 본체가 <code>a[i][j]</code>와 <code>x[j]</code>를 각각 load하므로 ResMII = 2다. 덧셈의 반복 의존 A → A ⟨1, 1⟩에서는 RecMII = 1이다. LD가 <strong>곱셈-누산(multiply-accumulate, MAC)</strong> 하나에 2 cycle을 요구한다(6장 표 6.1의 dot와 같은 모양이다).</p>
 <pre><code>for (i = 0; i + 2 &lt;= N1; i += 2)          // U = 2
     for (j = 0; j &lt; N2; j++) {
@@ -236,7 +241,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <p>합법이면 성질 9.1에 의해 관찰 결과가 같다. 조건이 U에 달려 있다는 것이 요점이다. 방향 벡터에 (&lt;, &gt;)가 있는지만 보는 판정은 충분조건이고, 바깥 거리가 U 이상이면 지나치게 거부한다.</p>
       <div class="example"><span class="head">예제 9.4 (세 거리)</span>
         <p>예제 4.10의 루프를 i가 0부터 세도록 고쳐 <code>a[i+1][j] = a[i][j+1] + 1</code>(i &lt; N₁, j &lt; N₂)로 쓰면 거리는 (1, −1)이다. U = 2에서 1 ≤ 1 ≤ 1이고 d₂ = −1 &lt; 0이므로 불법이다. 반복 (0, 1)이 a[1][1]에 쓰고 (1, 0)이 그것을 읽는데, 첫 묶음 안에서 (1, 0)이 먼저 실행된다. a[i][j] = 10i + j로 시작해 N₁ = 4, N₂ = 3으로 실행하면 원래 순서는 a[1][1] = 3, a[2][0] = 4를 남기고, U = 2의 순서는 a[2][0] = 12를 남긴다.</p>
-        <p><code>a[i+2][j] = a[i][j+1] + 1</code>처럼 거리가 (2, −1)이면 U = 2에서 합법이고 U = 3에서 불법이다. N₁ = 6, N₂ = 4에서 순서가 뒤집히는 의존 쌍을 모두 세면 각각 0개와 6개다.</p>
+        <p><code>a[i+2][j] = a[i][j+1] + 1</code>의 거리 (2, −1)을 보자. U = 2에서는 두 행이 다른 묶음에 있어 의존 순서가 보존된다. U = 3에서는 행 0과 2가 한 묶음에 들어가므로, 같은 묶음 안에서 앞 행의 더 큰 j를 기다려야 하는 의존의 순서가 뒤집힌다. N₁ = 6, N₂ = 4에서 뒤집히는 쌍은 각각 0개와 6개다.</p>
         <p>GEMV의 의존은 <code>y[i] +=</code> 꼴(완전 중첩)에서 거리 (0, 1)뿐이므로 모든 U에서 합법이다. y[i]를 레지스터에 누산하는 일은 jam한 뒤의 안쪽 루프에서 한다.</p>
       </div>
       <p>합법성은 실행 순서로 판정하고, 처리량은 jam한 안쪽 본체의 그래프가 정한다. U = 2로 jam한 GEMV의 본체는 바깥 반복 i와 i + 1의 연산, 곧 a의 load 둘(La₀, La₁), 곱셈 둘, 누산기 둘의 덧셈, x[j]의 load 둘을 갖는다. 두 x[j] load는 같은 주소를 읽고 그 사이에 x에 쓰는 연산이 없으므로 하나(Lx)로 합칠 수 있다.</p>
@@ -272,25 +277,31 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <p>반복 i − 2가 저장한 값을 반복 i가 다시 읽는다면, 저장할 때 레지스터에 있던 값을 그대로 넘길 수 있다. 예제 4.9의 <code>y[i] = y[i−2] · 3</code>에서는 메모리를 돌아오는 의존을 곱셈 결과의 레지스터 의존으로 바꾼다. 예제 9.5에서 II는 3에서 2로 줄어든다.</p>
       <p>원래 순환은 Ld → M ⟨2, 0⟩, M → St ⟨3, 0⟩, St → Ld ⟨1, 2⟩다. 지연 합 6과 거리 합 2에서 RecMII = 3이다. y의 load와 store가 bank1을 함께 써 ResMII = 2이므로 II는 3이다.</p>
       <div class="def"><span class="head">정의 9.8 (반복 사이의 중복 load 제거, scalar replacement)</span>
-        <p>깊이 1인 루프의 본체에 load v와 연산 w(store나 load)가 있고, 상수 d ∈ ℕ₀에 대해 다음이 성립한다고 하자. 모든 반복 i ≥ d에서 v<sub>i</sub>가 읽는 주소는 w<sub>i−d</sub>가 접근한 주소와 같고, 인스턴스열에서 w<sub>i−d</sub>와 v<sub>i</sub> 사이에 그 주소에 쓰는 store가 없다(d = 0이면 w가 본체에서 v보다 앞서고, 같은 반복 안의 중복이다). 반복 i &lt; d의 v<sub>i</sub>가 읽는 주소에는 인스턴스열에서 v<sub>i</sub>보다 앞선 store가 쓰지 않는다. 거리 d의 중복 load 제거는 v를 지우고, v의 값을 읽던 연산이 대신 w<sub>i−d</sub>의 값을 레지스터에서 읽게 하는 변환이다. w<sub>i−d</sub>의 값은 w가 store이면 저장한 값, load이면 읽은 값이다. 반복 0, …, min(d, N) − 1에 넘길 값은 루프 앞의 load가 읽는다.</p>
+        <p>깊이 1인 루프의 load v를 거리 d ≥ 0만큼 앞선 연산 w의 값으로 바꾼다. w가 store면 저장한 값, load면 읽은 값이다. 다음 조건을 만족해야 한다.</p>
+        <ul>
+        <li>반복 i ≥ d에서 w<sub>i−d</sub>와 v<sub>i</sub>는 같은 바이트 범위에 같은 값 표현으로 접근한다. w<sub>i−d</sub>가 먼저 실행되고, 두 접근 사이에 그 범위에 쓰는 store가 없다.</li>
+        <li>첫 min(d, N)개 반복의 주소는 루프에 들어가기 전에 안전하게 구할 수 있고, 앞당겨 읽어도 관찰 결과가 바뀌지 않는다. 원래 load에 앞서 그 범위에 쓰는 루프의 store도 없다.</li>
+        </ul>
+        <p>v의 사용자는 i ≥ d에서 w<sub>i−d</sub>의 값을 레지스터로 넘겨받는다. 처음 min(d, N)개 값은 루프 앞에서 읽어 둔다.</p>
       </div>
       <p>이 변환에서 읽기는 값만 돌려주는 일반 메모리 load다. <code>volatile</code>, atomic, MMIO처럼 접근 자체의 효과나 다른 스레드와의 동기화를 보존해야 하는 경우에는 주소와 값이 맞는다는 조건만으로 load를 지울 수 없다. 정의 8.1의 관찰 결과를 어떤 효과까지 포함하도록 확장할지부터 정해야 한다<cite data-ref="llvm-langref" data-loc="Volatile Memory Accesses; Atomic Memory Ordering Constraints"></cite>.</p>
       <p>예제 4.9에서는 v = Ld, w = St, d = 2다. 반복 i &lt; d의 조건에는 같은 반복 안에서 v보다 앞선 store도 든다. 본체가 <code>q[0] = 100 + i; t = q[i]; q[i+1] = t + 1</code>이고 d = 1이면, 반복 0의 v가 읽는 q[0]에 같은 반복의 첫 store가 먼저 쓰므로 루프 앞의 load로 대신할 수 없다. N = 3, q = [5, 6, 7, 8, 9]로 실행하면 원래 루프는 [102, 101, 102, 103, 9]를, 대신한 루프는 [102, 6, 7, 8, 9]를 남긴다.</p>
       <div class="prop"><span class="head">성질 9.7 (중복 load 제거의 보존과 바뀌는 항)</span>
         <p>(가) 정의 9.8의 조건 아래에서 관찰 결과가 원래와 같다.</p>
-        <p>(나) 본체에서 v가 빠져 v가 쓰던 자원(LD와 bank)의 수요가 하나씩 준다. w가 store이고 w가 저장하는 값을 연산 u가 만들면, 경로 u → w → v → v′(v′은 v의 값을 읽는 연산)이 edge u → v′ ⟨ℓ(u), d⟩ 하나로 바뀌어, 이 경로를 지나던 순환의 지연 합이 ℓ(w, v) + ℓ(v)만큼 준다. 거리 합은 그대로다. 대가로 넘기는 값의 수명은 끝이 s(v′) + d·II까지 간다(정의 7.1, 7.4절).</p>
+        <p>(나) 본체에서 v를 빼면 그 load의 자원 예약이 사라진다. store w에 값을 주는 연산 u와, load v의 값을 읽는 연산 v′를 보자. u → w와 v → v′가 모두 같은 반복 안의 의존이면, 경로 u → w → v → v′를 u → v′ ⟨ℓ(u), d⟩로 대신할 수 있다. 이 경로를 포함한 순환에서 거리 합은 그대로이고 지연 합은 ℓ(w, v) + ℓ(v)만큼 준다.</p>
+        <p>두 바깥 edge에 거리 d₁, d₂가 있으면 새 edge의 거리는 d₁ + d + d₂다. 예를 들어 한 반복 전의 곱셈 결과를 store하고 두 반복 뒤에 load하면, 같은 반복 안의 소비자는 곱셈 결과를 세 반복 뒤에 받는다. 넘기는 값은 새 소비자가 읽을 때까지 살아 있어야 한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) N을 고정한 인스턴스열에서 v<sub>i</sub>(i ≥ d)는 그 주소에 마지막으로 쓴 값을 읽는다. w<sub>i−d</sub>와 v<sub>i</sub> 사이에 그 주소에 쓰는 store가 없으므로, w가 store이면 마지막 쓰기가 w<sub>i−d</sub>이고, w가 load이면 w<sub>i−d</sub>와 v<sub>i</sub>가 같은 마지막 쓰기의 값을 읽는다. 어느 쪽이든 v<sub>i</sub>의 값은 w<sub>i−d</sub>의 값이다. i &lt; d이면 루프 앞의 load가 같은 주소를 읽고, 가정에 의해 루프에 들어간 뒤 v<sub>i</sub>까지 그 주소에 쓰는 store가 없다. 루프 앞의 load는 min(d, N)개라 원래 루프가 읽지 않는 주소는 읽지 않는다. 그러므로 v를 지우고 그 값을 레지스터에서 읽게 해도 모든 연산이 같은 값을 읽고, load는 메모리를 바꾸지 않으므로 끝난 뒤의 메모리도 같다.</p>
-      <p>(나) D(r)는 연산마다의 예약을 더한 것이다. 원래 경로의 지연은 ℓ(u, w) + ℓ(w, v) + ℓ(v)이고 거리는 d다. 이 책의 데이터 edge는 생산자의 지연을 쓰므로 ℓ(u, w) = ℓ(u)이고, 새 edge의 지연이 ℓ(u), 거리가 d다.</p>
+      <p>(나) 자원 수요는 연산별 예약을 더한 것이므로 v의 예약만큼 줄어든다. 원래 경로의 지연 합은 ℓ(u) + ℓ(w, v) + ℓ(v)다. 새 edge에는 생산자 u의 지연만 남는다. 읽는 반복 번호에서 값을 만든 반복 번호를 빼면 거리는 d₁ + d + d₂다. 양쪽 edge가 반복을 건너지 않으면 d₁ = d₂ = 0이다.</p>
         </details>
       </div>
       <div class="example"><span class="head">예제 9.5 (예제 4.9의 중복 load 제거)</span>
         <p>u = v′ = M이다. 경로 M → St → Ld → M(지연 3 + 1 + 2 = 6, 거리 2)이 M → M ⟨3, 2⟩로 바뀌어 지연 합이 1 + 2 = 3만큼 준다. RecMII는 ⌈3/2⌉ = 2, bank1 수요가 1이 되어 ResMII = 1이고, 스케줄러는 II = 2, s = {M: 0, St: 3}을 찾는다. II가 3에서 2로 내려간다. 곱셈 결과는 반복 두 개 뒤의 곱셈이 cycle 0 + 2 · 2 = 4에 읽으므로 발행 계약의 수명이 [0, 5)이고, 이름이 ⌈5/2⌉ = 3개 필요하다(성질 7.7). MVE 배수는 발행·LEQ·EQ 계약에서 2·1·1에서 3·2·1로 는다. 처음 두 반복(N ≥ 2일 때)의 값은 루프 앞에서 y의 첫 두 원소를 load해 둔다. 엔진은 무작위 초기값과 N = 0, …, 12에서 제거 전후의 배열이 같음을 확인한다.</p>
       </div>
       <p>9.4절의 GEMV에서 x[j] load를 합친 것은 d = 0인 경우다. 같은 jam한 반복 안에서 앞 사본의 Lx가 읽은 값을 뒤 사본이 받아 쓴다. 안쪽 루프 동안 y[i]를 레지스터에 둔 것도 같은 생각이다. 반복 j의 y[i] load가 반복 j − 1의 store가 쓴 값을 읽으므로 d = 1로 지울 수 있고, 마지막이 아닌 store는 다음 반복이 같은 주소를 덮어쓰므로 루프 뒤의 store 하나로 모은다. store를 하나로 모으는 일은 정의 9.8이 다루지 않는 store 제거다.</p>
-      <p>같은 값을 더 빨리 넘기는 대신, 값을 더 앞선 반복에서 가져오는 방법도 있다. 예를 들어 <code>acc[i] = acc[i−1] × a</code>를 두 번 대입하고 결합 순서를 바꾸면 <code>acc[i−2] × (a × a)</code>가 된다. 이 <strong>back-substitution</strong>은 반복 거리를 늘리고, 루프 앞에 상수의 거듭제곱과 첫 누산값을 준비하는 비용을 더한다.</p>
+      <p>곱셈 점화식 <code>acc[i] = acc[i−1] × a</code>의 오른쪽에 앞 반복의 식을 한 번 대입하면 <code>(acc[i−2] × a) × a</code>가 된다. 결합법칙이 성립하면 이를 <code>acc[i−2] × (a × a)</code>로 묶고 <code>a × a</code>를 루프 밖에서 계산할 수 있다. 이 <strong>back-substitution</strong>은 반복당 곱셈 수를 유지하면서 의존 거리를 1에서 2로 늘린다.</p>
       <div class="def"><span class="head">정의 9.9 (back-substitution)</span>
-        <p>깊이 1인 루프가 루프 밖의 값 a와 기계의 이항 연산 ⊕로 acc<sub>i</sub> = acc<sub>i−1</sub> ⊕ a(i = 1, …, N)를 계산하고, acc<sub>0</sub>은 루프 앞에서 정해진다고 하자. 배수 U ≥ 1의 back-substitution은 루프 앞에서 a<sup>(U)</sup> = (…((a ⊕ a) ⊕ a) …) ⊕ a(a가 U개, 왼쪽부터 묶는다)와 acc<sub>1</sub>, …, acc<sub>min(U−1, N)</sub>을 원래 식으로 계산하고, 루프에서는 i ≥ U일 때 acc<sub>i</sub> = acc<sub>i−U</sub> ⊕ a<sup>(U)</sup>를 계산하는 변환이다.</p>
+        <p>깊이 1인 루프가 루프 밖의 값 a와 기계의 이항 연산 ⊕로 acc<sub>i</sub> = acc<sub>i−1</sub> ⊕ a(i = 1, …, N)를 계산하고, acc<sub>0</sub>은 루프 앞에서 정해진다고 하자. 배수 U ≥ 1의 back-substitution은 i ≥ U인 반복이 있으면 루프 앞에서 a<sup>(U)</sup> = (…((a ⊕ a) ⊕ a) …) ⊕ a(a가 U개, 왼쪽부터 묶는다)를 계산한다. acc<sub>1</sub>, …, acc<sub>min(U−1, N)</sub>은 원래 식으로 계산하고, 루프에서는 i ≥ U일 때 acc<sub>i</sub> = acc<sub>i−U</sub> ⊕ a<sup>(U)</sup>를 계산하는 변환이다.</p>
       </div>
       <div class="prop"><span class="head">성질 9.8 (back-substitution의 보존 조건과 바뀌는 항)</span>
         <p>(가) ⊕가 기계의 값에서 결합법칙을 만족하면 모든 acc<sub>i</sub>가 원래와 같다. 정수의 wrap-around 덧셈과 곱셈은 만족하고, 부동소수점 덧셈과 곱셈은 만족하지 않는다(예제 6.10). (나) 순환 ⟨ℓ, 1⟩이 ⟨ℓ, U⟩가 되어 거리 합이 U배이고 RecMII = ⌈ℓ/U⌉이다. 루프 안의 자원 수요는 그대로다. 대가는 루프 앞의 계산과, U 반복에 걸친 값의 수명이다.</p>
@@ -329,8 +340,8 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <h2 id="implementations"><span class="sec">9.6</span>실제 구현: 루프 변환과 메모리 의존을 다루는 pass</h2>
       <p>LLVM IR의 루프 변환은 연산의 순서, load의 수, alias 정보를 먼저 바꾼다. 기계 명령으로 낮춘 뒤 MachinePipeliner는 실제로 남은 메모리 연산과 alias 정보를 바탕으로 의존성 그래프를 만들고 II를 찾는다. GCC ia64의 투기 hook은 이보다 늦은 기계 스케줄링 단계에서 load와 검사 연산을 바꾼다.</p>
       <p>아래 소스는 버전을 고정했다. 함수의 줄 번호는 <a href="#source-lines">장 노트의 소스 위치 표</a>에 있다.</p>
-      <h3 id="impl-uaj"><span class="sec">9.6.1</span>LLVM LoopUnrollAndJam: 방향 벡터만 보는 판정</h3>
-      <p>LLVM IR의 중첩 루프에 적용한다. 이 판정은 방향 벡터를 사용하므로, 배수 2에서 합법인 예제 9.4의 거리 (2, −1)도 거부한다.</p>
+      <h3 id="impl-uaj"><span class="sec">9.6.1</span>LLVM LoopUnrollAndJam과 방향 벡터 검사</h3>
+      <p>LLVM은 중첩 루프의 구조와 메모리 의존을 검사한 뒤 두 안쪽 루프를 합친다. 메모리 의존에 대한 이 방향 검사에서는 펼침 배수를 쓰지 않으므로, U = 2에서 합법인 예제 9.4의 거리 (2, −1)도 거부한다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> 정의 9.7의 변환을 LLVM IR의 루프 중첩에 한다. 표준 pipeline에서 이 pass는 <code>enable-unroll-and-jam</code> 옵션(기본값 거짓)이 켜져야 들어간다. 그 안에서도 <code>UP.UnrollAndJam</code>이 참이어야 변환한다. 기본값은 거짓이고, target(ARM M-class, in-order AArch64 CPU, RISC-V)이 켜거나, 루프에 unroll_and_jam pragma(loop metadata)가 붙어 있거나, <code>allow-unroll-and-jam</code> 옵션을 주면 참이 된다. Hexagon target은 켜지 않는다<cite data-ref="llvm-snapshot" data-loc="PassBuilderPipelines.cpp, PassesOptions.td, LoopUnrollPass.cpp, ARM/AArch64/RISCV TargetTransformInfo, LoopUnrollAndJamPass.cpp · tryToUnrollAndJamLoop, LoopUtils.cpp · hasUnrollAndJamTransformation, ScalarOptions.td"></cite>.</p>
       <p><strong>어디를 읽나.</strong> <code>tryToUnrollAndJamLoop</code>은 배수를 고르기 전에 <code>isSafeToUnrollAndJam</code>으로 합법성을 판정하고, 그다음 <code>computeUnrollAndJamCount</code>로 배수를 정한다. 배수는 바깥 루프에 대한 보통 펼치기의 배수에서 시작해, jam한 안쪽 루프의 크기가 문턱(기본 60, pragma가 있으면 1024) 아래가 될 때까지 줄인다. pragma 없이 배수를 고를 때는 안쪽 루프가 블록 하나이고, 바깥 루프에서 불변인 load가 안쪽 루프에 있어야 한다. 주석은 이를 "공유될 수 있는 load"라 적는다. 판정 쪽 <code>checkDependency</code>는 load 쌍을 건너뛰고, 의존을 판정할 수 없으면 거부하며, 펼치는 루프의 방향이 &lt;를 포함하면 jam되는 안쪽 수준의 방향을 바깥부터 차례로 보아, 방향이 정확히 &lt;인 수준을 만나기 전에 &gt;를 포함하는 수준을 만나면 거부한다<cite data-ref="llvm-snapshot" data-loc="LoopUnrollAndJamPass.cpp · tryToUnrollAndJamLoop, computeUnrollAndJamCount; LoopUnrollAndJam.cpp · isSafeToUnrollAndJam, checkDependency, preservesForwardDependence"></cite>.</p>
@@ -341,13 +352,13 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <p>LoopAccessAnalysis는 LLVM IR에서 메모리 접근 쌍을 분석한다. LoopVersioning은 분석이 남긴 검사를 루프 앞 분기로 바꾸고, 구간 검사가 보장하는 noalias 정보를 빠른 판에 붙일 수 있다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> LoopAccessAnalysis(LAA)는 루프의 메모리 접근 쌍을 분류하고, 컴파일할 때 판정하지 못한 쌍에 대해 실행 중 검사를 만든다. LoopVersioning은 그 검사로 루프를 두 판으로 나눈다. 주된 사용자는 벡터화와 9.6.3절의 pass다.</p>
-      <p><strong>어디를 읽나.</strong> <code>MemoryDepChecker::isDependent</code>는 두 접근의 거리를 SCEV의 차(바이트)로 구하고, 거리가 0 이하이면 Forward, 양수이면 거리가 벡터화에 필요한 최소 거리보다 작은지에 따라 Backward(안전하지 않음) 또는 BackwardVectorizable(벡터 폭에 상한)로 분류한다. 판정할 수 없는 쌍은 Unknown이고 실행 중 검사로 넘어간다. 시작이나 끝 주소를 계산할 수 없으면 "cannot identify array bounds"로 포기한다.</p>
+      <p><strong>어디를 읽나.</strong> <code>MemoryDepChecker::isDependent</code>는 반복에 따라 주소가 어떻게 바뀌는지 Scalar Evolution(SCEV)의 기호식으로 분석한다. 두 접근의 바이트 거리와 stride, 접근 크기 등을 바탕으로 의존 방향과 벡터화 제약을 분류한다. 분석으로 판정하지 못한 쌍은 실행 중 검사 후보가 될 수 있다.</p>
       <p><code>addRuntimeChecks</code>가 만드는 검사는 포인터 묶음 A, B의 [Start, End) 구간마다 (A.Start &lt;<sub>u</sub> B.End) ∧ (B.Start &lt;<sub>u</sub> A.End)를 구해 OR한 것이고, 참이면 충돌이다. 다른 판인 <code>addDiffRuntimeChecks</code>는 Diff = SinkStart − SrcStart에 대해 (Diff − 1) &lt;<sub>u</sub> (Threshold − 1)을 검사하고, Threshold는 벡터 폭 × interleave 수 × 접근 크기다. <code>versionLoop</code>는 원래 preheader를 검사 블록으로 바꾸어, 충돌이면 복제한 원래 판(<code>.lver.orig</code>)으로, 아니면 빠른 판으로 분기한다. 빠른 판의 메모리 연산에는 scoped noalias metadata를 붙인다<cite data-ref="llvm-snapshot" data-loc="LoopAccessAnalysis.cpp · isDependent, getDependenceDistanceStrideAndSize; LoopUtils.cpp · addRuntimeChecks, addDiffRuntimeChecks; LoopVersioning.cpp · versionLoop, annotateLoopWithNoAlias"></cite>.</p>
       <p><strong>교과서 모델과 다른 점.</strong> 구간 겹침 검사가 통과한다는 것은 두 배열이 겹치지 않는다는 조건이고(상수 곱-덧셈에서는 g ≤ −N ∨ g ≥ N), N ≥ 7이면(이 장의 N = 8) φ<sub>7</sub>보다 강하다. 차이 검사는 예제 9.2의 검사와 같은 꼴이다. 예제 9.2가 (g − 1)을 부호 없는 수로 6과 견주듯이 (Diff − 1)을 문턱과 견주는 "충분히 멀다"의 검사다. 다만 문턱이 순환의 지연 합(예제 9.2의 7)이 아니라 벡터 폭에서 나온다. 빠른 판에 붙인 noalias metadata가 G<sub>φ</sub>에서 edge를 지운 것에 해당한다.</p>
       </details>
 
       <h3 id="impl-lle"><span class="sec">9.6.3</span>LLVM LoopLoadElimination: 거리 1의 store-to-load 전달</h3>
-      <p>LoopLoadElimination은 LLVM IR에서 이전 반복의 store 값을 PHI 노드로 다음 반복에 넘긴다. 첫 반복의 값은 루프 앞에서 읽는다. 여기서 지원하는 반복 거리는 1이다.</p>
+      <p>LoopLoadElimination은 이전 반복이 저장한 값을 다음 반복의 PHI에 넘긴다. 첫 반복만 루프 진입 직전 블록(preheader)에서 읽는다. 이 pass가 처리하는 전달 거리는 1이다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> 머리 주석은 "거리가 1인, store와 load 사이의 반복을 건너는 의존"을 찾아 store의 값을 load의 사용자에게 전달한다고 적는다. 정의 9.8에서 w가 store이고 d = 1인 경우다.</p>
       <p><strong>어디를 읽나.</strong> <code>isDependenceDistanceOfOne</code>은 두 접근의 stride가 같고 원소 하나(단위 stride)이며 주소 차가 정확히 원소 하나일 때만 참이다. 후보에서 여러 store가 같은 load에 닿을 수 있는 것, store가 모든 latch를 지배하지 않는 것, 조건부 load는 뺀다. <code>propagateStoredValueToLoadUsers</code>는 preheader에 첫 반복을 위한 load를 두고, 루프 머리에 그 값과 latch의 저장 값을 받는 PHI를 만든다. 전달 경로에 alias를 배제하지 못한 store가 있으면 LoopVersioning으로 검사를 붙이며, 후보당 검사 1개, SCEV 술어 복잡도 8을 넘으면 포기한다. pipeline에서 loop vectorizer 뒤에 돈다<cite data-ref="llvm-snapshot" data-loc="LoopLoadElimination.cpp · 머리 주석, isDependenceDistanceOfOne, propagateStoredValueToLoadUsers, processLoop"></cite>.</p>
@@ -381,7 +392,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       </details>
 
       <h3 id="impl-c7000"><span class="sec">9.6.7</span>TI C7000: restrict, 실행 중 alias 검사, MUST_ITERATE</h3>
-      <p>TI C7000에서는 프로그래머가 <code>restrict</code>로 접근 범위를, <code>MUST_ITERATE</code>로 반복 수의 범위와 배수를 약속할 수 있다. 컴파일러가 만든 실행 중 검사와는 합법성을 얻는 근거가 다르다.</p>
+      <p>TI C7000에서는 프로그래머가 <code>restrict</code>로 객체에 접근하는 경로에 대한 조건을, <code>MUST_ITERATE</code>로 반복 수의 범위와 배수를 약속할 수 있다. 실행 중 alias 검사를 생성하는 경우에는 검사 결과가 빠른 루프를 선택한다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> TI의 C7000 최적화 안내서는 software pipelining한 루프의 II가 "Loop Carried Dependency Bound"(RecMII)와 "Partitioned Resource Bound"(ResMII)보다 작을 수 없다고 적고, restrict가 없어 Loop Carried Dependency Bound가 12인 예가 restrict로 II 2가 되는 것을 보인다. 제한된 경우에는 컴파일러가 실행 중 alias 검사와 루프 두 판을 만든다<cite data-ref="ti-c7000-restrict" data-loc="§4.6"></cite>.</p>
       <p><strong>어디를 읽나.</strong> 컴파일러 사용 설명서의 <code>#pragma MUST_ITERATE(min, max, multiple)</code>은 프로그래머가 반복 수의 범위와, 반복 수가 multiple로 나누어떨어짐을 보장하는 약속이고 어기면 결과가 정의되지 않는다. pragma가 없으면 0번 반복을 대비한 우회 코드를 만들고, min과 multiple을 주어야 펼칠 수 있는 경우가 있다. 반복 수를 모르면 pipelining하지 않은 루프와 pipelined 루프 두 판을 만들어 반복 수가 최소 안전 반복 수보다 작으면 앞의 것을 쓴다(redundant loop)<cite data-ref="ti-spruig8k" data-loc="§5.8.23, §4.8"></cite><cite data-ref="ti-c7000-iterate" data-loc="§4.8"></cite>.</p>
@@ -405,7 +416,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
         <li>배수 U의 unroll-and-jam이 합법인 것은 같은 꽉 찬 묶음 안에 i &lt; i′, j &gt; j′인 의존 쌍이 없는 것과 동치다. 거리가 일정하고 N₁ ≥ U이면 1 ≤ d₁ ≤ U − 1, d₂ &lt; 0, −d₂ &lt; N₂인 거리가 없는 것과 동치다(성질 9.5).</li>
         <li>GEMV를 jam하고 x[j] load를 합치면 MAC당 cycle이 2에서 (U + 1)/U로 줄고 MaxLive가 는다. jam은 각 행의 합산 순서를 바꾸지 않고 순환 하한을 원래 반복당 RecMII/U로 낮춘다(성질 9.6).</li>
         <li>반복 사이의 중복 load 제거는 load의 자원과 순환의 지연 합을 줄이고(예제 4.9의 II 3 → 2), back-substitution은 결합법칙을 근거로 거리 합을 늘린다(<code>acc = acc * a</code>의 II 3 → 1). 둘 다 값의 수명을 늘린다(성질 9.7, 9.8, 표 9.4).</li>
-        <li>LLVM은 unroll-and-jam을 방향 벡터만으로 판정하고 메모리 순서 edge를 거리 1로 두며, versioning은 구간 겹침이나 벡터 폭 문턱으로 검사한다. GCC ia64는 데이터 투기를 기본으로 <code>ld.c</code> 검사로 하고, TI C7000은 restrict와 MUST_ITERATE로 프로그래머의 약속을 받는다.</li>
+        <li>LLVM의 unroll-and-jam은 구조와 메모리 의존을 검사한다. MachinePipeliner는 보수적인 메모리 순서 edge를 거리 1로 둘 수 있으며, versioning은 구간 겹침이나 벡터 폭 문턱으로 검사한다. GCC ia64는 데이터 투기를 기본으로 <code>ld.c</code> 검사로 하고, TI C7000은 restrict와 MUST_ITERATE로 프로그래머의 약속을 받는다.</li>
       </ul>
 
       <h2 id="notes">장 노트</h2>

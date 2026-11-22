@@ -17,9 +17,9 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>8장. 분기를 넘는 스케줄링</h1>
 
-      <p>조건문 하나를 만나면 스케줄러가 한 번에 볼 수 있는 코드가 여러 블록으로 나뉜다. 이 장의 예제에서 가장 자주 실행되는 경로는 블록별로 스케줄하면 8 cycle이 걸린다. 곱셈을 분기 앞으로 옮기면 그 경로를 6 cycle에 실행할 수 있다.</p>
+      <p>양수면 곱하고 아니면 더한 뒤 저장하는 루프를 보자. 블록별로 스케줄하면 곱셈 경로는 8 cycle이다. 곱셈을 분기보다 먼저 발행하면 같은 경로를 6 cycle에 끝낼 수 있다.</p>
       <p>곱셈을 앞당기면 원래 덧셈만 하던 경로도 곱셈을 실행한다. 블록 사이의 이동이 합법이려면 필요한 연산이 모든 경로에서 실행되고, 추가된 연산의 효과가 관찰 결과를 바꾸지 않아야 한다.</p>
-      <p>예제에서는 자주 실행되는 경로를 먼저 골라 스케줄하는 방식과, 비교 결과로 연산의 효과를 제어해 본체의 분기를 없애는 방식을 비교한다.</p>
+      <p>자주 지나는 경로부터 스케줄하는 방법과, 비교 결과로 연산의 효과를 제어해 분기를 없애는 방법을 같은 루프로 비교한다.</p>
 
       <div class="crux"><span class="label">핵심 질문</span>
         <p>연산을 분기 너머로 옮길 때 컴파일러는 의존성 그래프 밖에서 무엇을 더 보장해야 하고, 어느 경로를 한 블록처럼 다룰지는 무엇으로 정하는가?</p>
@@ -69,7 +69,7 @@
         </tbody>
       </table></div>
       <p>곱셈 경로에서 데이터 의존 자체는 load → 곱셈 → store의 2 + 3 + 1 = 6 cycle을 요구한다. 표 8.1의 추가 2 cycle은 곱셈을 B1에 남겨 둔 비용이다.</p>
-      <p>블록 사이로 연산을 옮기는 스케줄링을 <strong>전역 스케줄링(global scheduling)</strong>이라 한다. 전역 스케줄링한 코드가 원래 코드와 "같은 일을 한다"고 말하려면 무엇을 비교할지부터 정해야 한다. 레지스터의 중간 값은 스케줄마다 다르므로 비교 대상이 아니다.</p>
+      <p>블록 사이로 연산을 옮기는 스케줄링을 <strong>전역 스케줄링(global scheduling)</strong>이라 한다. 변환 전후에 최종 메모리와 출력이 같은지, 예외가 달라졌는지, 영역 밖에서 읽는 레지스터의 값이 같은지 확인한다.</p>
       <div class="def"><span class="head">정의 8.1 (관찰 결과, observation)</span>
         <p>실행의 관찰 결과는 다음 셋으로 이루어진다. 실행이 끝난 뒤의 메모리 상태, 실행이 내보낸 출력의 열, 실행이 알린 프로그램 오류 예외의 열이다. 프로그램의 일부(이 장에서는 루프 본체 하나)만 볼 때는, 그 부분을 떠난 뒤의 코드가 읽는 레지스터의 집합 Out을 주어진 것으로 두고 Out에 든 레지스터의 값을 더한다. 같은 초기 상태에서 시작한 두 실행의 관찰 결과가 같으면 두 실행이 같은 일을 했다고 한다.</p>
       </div>
@@ -83,9 +83,9 @@
       <p>이 장의 Γ는 루프 본체에서 back edge를 뺀 것이라 순환이 없다. 본체를 한 번 실행하면 완전한 경로 하나를 따른다. 이 장의 성질은 완전한 경로를 따르는 실행에 대해 말한다. 프로그램 오류 예외로 끝나는 실행은 경로의 앞부분만 따르므로 따로 다룬다(8.4절의 성질 8.4, 8.6절). 예제의 완전한 경로는 B0→B1→B3과 B0→B2→B3 둘이다.</p>
       <p>표 8.1의 손실이 얼마나 무거운지는 경로 B0→B1→B3이 얼마나 자주 실행되는지에 달려 있다.</p>
       <div class="def"><span class="head">정의 8.3 (프로파일과 기대 cycle, profile)</span>
-        <p>edge 프로파일은 함수 f : Arc ∪ {(entry, b₀)} → ℕ₀이며, f(a, b)는 주어진 입력 집합으로 실행했을 때 edge (a, b)를 지난 횟수, f(entry, b₀)는 Γ에 들어온 횟수다. 블록 빈도는 f(b) = Σ<sub>a</sub> f(a, b)이고(a는 entry를 포함한다), f(b) &gt; 0일 때 분기 확률은 Pr(b, c) = f(b, c) / f(b)다. 완전한 경로 π = (c₁, …, c<sub>m</sub>)에 대해 c<sub>m+1</sub> = exit로 두고, π의 확률을 P(π) = Π<sub>i=1</sub><sup>m</sup> Pr(c<sub>i</sub>, c<sub>i+1</sub>)로 정한다(경로 위에 f(c<sub>i</sub>) = 0인 블록이 있으면 P(π) = 0). π를 따르는 실행이 모든 결과 기록과 자원 점유를 마칠 때까지의 cycle 수를 T(π)라 하면, 기대 cycle은 T̄ = Σ<sub>π</sub> P(π) · T(π)다.</p>
+        <p>edge 프로파일은 함수 f : Arc ∪ {(entry, b₀)} → ℕ₀이며, f(a, b)는 주어진 입력 집합으로 실행했을 때 edge (a, b)를 지난 횟수, f(entry, b₀)는 Γ에 들어온 횟수다. 블록 빈도는 f(b) = Σ<sub>a</sub> f(a, b)이고(a는 entry를 포함한다), f(b) &gt; 0일 때 분기 확률은 Pr(b, c) = f(b, c) / f(b)다. 완전한 경로 π = (c₁, …, c<sub>m</sub>)에 대해 c<sub>m+1</sub> = exit로 두고, 프로파일로 추정한 경로 확률을 P(π) = Π<sub>i=1</sub><sup>m</sup> Pr(c<sub>i</sub>, c<sub>i+1</sub>)로 정한다(경로 위에 f(c<sub>i</sub>) = 0인 블록이 있으면 P(π) = 0). π를 따르는 실행이 모든 결과 기록과 자원 점유를 마칠 때까지의 cycle 수를 T(π)라 하면, 기대 cycle은 T̄ = Σ<sub>π</sub> P(π) · T(π)다.</p>
       </div>
-      <p>경로 확률을 edge별 확률의 곱으로 구하려면 분기 결과가 현재 블록에만 달려 있다고 가정한다. 분기가 하나인 이 예제에서는 두 경로의 비율을 바로 알 수 있다.</p>
+      <p>완전한 경로의 확률은 각 분기에서 그 경로의 다음 edge를 택할 <em>조건부 확률</em>을 곱해 구한다. edge 프로파일에는 앞에서 어느 경로를 지나왔는지가 없으므로, 앞선 선택과 상관없이 그 블록의 분기 비율이 같다고 가정할 때만 이 곱이 정확하다. 분기가 하나인 이 예제에서는 두 경로의 비율을 직접 알 수 있다.</p>
       <p><strong>기대 cycle</strong>은 주어진 프로파일과 예제 기계의 스케줄로 계산한 값이다. 실제 실행의 평균은 입력과 분기 사이의 상관관계, 분기 예측, 캐시, 반복의 겹침에 따라 달라질 수 있다.</p>
       <div class="example"><span class="head">예제 8.2 (기대 cycle)</span>
         <p>100번 들어와 f(B0, B1) = 90, f(B0, B2) = 10이면 Pr(B0, B1) = 0.9이고, 블록 단위 스케줄의 기대 cycle은 T̄ = 0.9 · 8 + 0.1 · 6 = 7.8이다. Pr(B0, B1) = q로 두면 T̄(q) = 8q + 6(1 − q) = 6 + 2q다.</p>
@@ -99,7 +99,7 @@
       <div class="def"><span class="head">정의 8.4 (지배와 후지배, dominance / postdominance)</span>
         <p>Γ의 블록 a, b에 대해 b₀에서 b로 가는 모든 경로가 a를 지나면 a가 b를 지배한다(a dom b)고 한다. b에서 exit로 가는 모든 경로가 c를 지나면 c가 b를 후지배한다(c pdom b)고 한다. 경로는 양 끝을 포함하므로 모든 블록은 자기 자신을 지배하고 후지배한다. t dom s이고 s pdom t이거나, s dom t이고 t pdom s이면 s와 t는 제어 동치(control equivalent)라 한다.</p>
       </div>
-      <p>예제에서 B0는 모든 블록을 지배하고 B3는 모든 블록을 후지배하므로 B0와 B3는 제어 동치다. B1은 B3를 지배하지 않고(B0→B2→B3), B3는 B1을 후지배하지만 B1은 B0를 후지배하지 않는다.</p>
+      <p>B0와 B3는 예제의 모든 완전한 경로에 함께 나타난다. 그래서 B0는 B3를 지배하고 B3는 B0를 후지배한다. 곱셈 블록 B1은 덧셈 경로에서 빠지므로 B3를 지배하지도, B0를 후지배하지도 않는다.</p>
       <div class="prop"><span class="head">성질 8.1 (블록 사이 이동의 조건)</span>
         <p>순환이 없는 Γ에서 연산 v를 블록 s(출발)에서 블록 t(목표)로 옮긴다. t에서 s로 가는 경로가 있으면 위로 올리는 이동, s에서 t로 가는 경로가 있으면 아래로 내리는 이동이라 한다. 모든 블록은 어떤 완전한 경로 위에 있다고 하자.</p>
         <p>(a) t dom s이고 s pdom t이면(위로), 또는 s dom t이고 t pdom s이면(아래로), 모든 완전한 경로 π에서 s ∈ π ⇔ t ∈ π다. v를 실행하는 경로의 집합이 바뀌지 않는다.</p>
@@ -125,7 +125,7 @@
       </div>
 
       <h2 id="trace"><span class="sec">8.3</span>영역과 trace</h2>
-      <p>여러 블록을 한 번에 스케줄할 때는 먼저 그 범위를 정한다. 예제에서 자주 실행되는 경로 B0 → B1 → B3을 고르면, B0 → B2로 경로에서 빠지고 B2 → B3으로 경로 중간에 다시 들어온다(그림 8.1 왼쪽). 앞 edge는 <strong>측면 출구(side exit)</strong>, 뒤 edge는 <strong>측면 입구(side entrance)</strong>다.</p>
+      <p>자주 지나는 B0 → B1 → B3을 한 블록처럼 스케줄해 보자. B0에서 B2로 분기하면 고른 경로에서 빠진다. 그러고 B2에서 B3으로 가면 고른 경로 중간으로 다시 들어온다. 두 edge를 각각 <strong>측면 출구(side exit)</strong>와 <strong>측면 입구(side entrance)</strong>라 한다(그림 8.1).</p>
       <div class="def"><span class="head">정의 8.7 (영역, region)</span>
         <p>영역은 한 번에 스케줄하는 블록의 집합 Rg ⊆ Blk다. a ∉ Rg, b ∈ Rg인 edge (a, b)와, b₀ ∈ Rg일 때의 (entry, b₀)를 Rg의 입구 edge라 하고, b ∈ Rg, c ∉ Rg인 edge (b, c)(c = exit 포함)를 출구 edge라 한다. Rg 안의 edge만으로 순환이 생기지 않으면 순환 없는 영역이다.</p>
       </div>
@@ -138,7 +138,7 @@
       <div class="def"><span class="head">정의 8.9 (보정 코드, compensation code)</span>
         <p>trace를 한 블록으로 스케줄하면서 연산이 측면 출구나 측면 입구를 넘어 움직였을 때, trace 밖 경로를 따르는 실행의 관찰 결과를 원래대로 되돌리려고 그 측면 출구나 측면 입구 edge 위에 넣는 연산을 보정 코드라 한다.</p>
       </div>
-      <p>보정 대상을 찾으려면 이동 전후에 그 경로가 v를 지나는지 비교한다. 예제에서 측면 출구를 x = B0 → B2, 측면 입구를 y = B2 → B3으로 둔다. 아래 표는 v가 각 경계를 위나 아래로 넘을 때 B2를 지나는 실행이 어떻게 달라지는지 보여 준다.</p>
+      <p>분기 전의 <code>k = i + 1</code>을 곱셈 경로 안으로 내리면, 덧셈 경로에서는 다음 반복에 필요한 k를 계산하지 않는다. B0 → B2에 사본을 넣으면 된다. 일반적으로 측면 출구 x나 측면 입구 y를 넘기 전후에 각 경로가 옮긴 연산을 실행하는지 비교한다(표 8.2).</p>
 <pre aria-label="측면 출구와 측면 입구가 있는 trace">trace     B0 ───→ B1 ───→ B3
            ╲              ↑
           x ╲            ╱ y
@@ -232,7 +232,7 @@ while 표시하지 않은 블록이 있다:
           <rect class="box" x="524" y="228" width="110" height="38" rx="6"/>
           <g font-size="12" class="mono"><text x="532" y="244" font-weight="700">B3′ (사본)</text><text x="532" y="259">y[i] = res</text></g>
         </svg>
-        <figcaption>그림 8.1 왼쪽: 원래 CFG. 굵은 선이 trace B0→B1→B3이고, B0 끝의 분기가 측면 출구, B2에서 B3로 들어오는 edge가 측면 입구다. 오른쪽: B3를 복사해 B2 뒤에 B3′로 붙이면 측면 입구가 사라지고, 점선 안의 B0, B1, B3은 superblock이 된다.</figcaption>
+        <figcaption>그림 8.1 왼쪽의 굵은 선은 trace B0 → B1 → B3이다. B0 → B2가 측면 출구이고 B2 → B3이 측면 입구다. 오른쪽은 B2를 B3의 사본 B3′으로 보내 측면 입구를 없앤다. 점선 안의 B0, B1, B3이 superblock이다.</figcaption>
       </figure>
       <div class="def"><span class="head">정의 8.11 (tail duplication)</span>
         <p>trace τ = (b₁, …, b<sub>m</sub>)에서 측면 입구가 있는 첫 블록을 b<sub>κ</sub>(κ ≥ 2)라 하고, b<sub>κ</sub>, …, b<sub>m</sub>을 τ의 꼬리 부분이라 하자(edge의 꼬리와 다른 말이다). tail duplication은 다음 세 일을 하는 변환이다. (1) b<sub>κ</sub>, …, b<sub>m</sub>의 사본 b′<sub>κ</sub>, …, b′<sub>m</sub>을 만든다. (2) b′<sub>j</sub>의 나가는 edge는 b<sub>j</sub>의 것과 같게 두되, 머리가 b<sub>i</sub>(κ ≤ i ≤ m)인 edge는 b′<sub>i</sub>로 보낸다. (3) 모든 측면 입구 (a, b<sub>j</sub>)(j ≥ κ)를 (a, b′<sub>j</sub>)로 바꾼다.</p>
@@ -254,7 +254,7 @@ if Δ &gt; Δmax:  τ ← (b₁, …, b_{κ−1});  끝        # 자른 꼬리 �
 j = κ, …, m마다 사본 b′_j를 만든다                    # 정의 8.11
 측면 입구 (a, b_j)마다:  edge를 (a, b′_j)로 바꾸고 f(a, b′_j) ← f(a, b_j)
 j = κ부터 차례로:  b_j의 나가는 edge 빈도를 f(b′_j) : f(b_j)의 비로 b′_j와 b_j에 나눈다</pre>
-        <p>복사와 edge 갱신이 O(Δ + |Arc|)다. 마지막 줄은 측면 입구를 돌리고 앞 블록을 나눈 뒤의 f를 쓰므로 j가 작은 쪽부터 하고, 측면 입구로 바뀐 b_j의 edge도 함께 나눈다. 이렇게 나눈 f는 음이 아닌 유리수일 수 있고, 정의 8.3의 나머지는 그대로 쓴다. 이 줄은 블록에 어느 edge로 들어왔든 나가는 edge의 비율이 같다고 가정한다. 프로파일이 경로를 기록하지 않아 생기는 가정으로, 정의 8.3의 독립 가정과 같은 종류다.</p>
+        <p>복사와 edge 갱신이 O(Δ + |Arc|)다. 마지막 줄은 측면 입구를 돌리고 앞 블록을 나눈 뒤의 f를 쓰므로 j가 작은 쪽부터 하고, 측면 입구로 바뀐 b_j의 edge도 함께 나눈다. 이렇게 나눈 f는 음이 아닌 유리수일 수 있고, 정의 8.3의 나머지는 그대로 쓴다. 이 줄은 블록에 어느 edge로 들어왔든 나가는 edge의 비율이 같다고 가정한다. 프로파일이 경로를 기록하지 않아 생기는 가정으로, 8.1절에서 분기 확률을 곱할 때와 같은 가정이다.</p>
       </div>
       <div class="example"><span class="head">예제 8.4 (superblock 만들기)</span>
         <p>trace (B0, B1, B3)의 측면 입구는 (B2, B3) 하나이므로 trace의 셋째 블록 B3부터 복사한다(κ = 3). B3를 복사해 B3′으로 만들고 B2 뒤에 붙이면 B0, B1, B3은 superblock이 된다(그림 8.1). Δ = |ops(B3)| = 1이라 연산은 7개에서 8개가 된다. 프로파일은 f(B2, B3′) = 10, f(B3) = 90이 된다. Δmax = 0이면 알고리즘 8.2는 복사 대신 trace를 (B0, B1)로 자른다.</p>
@@ -284,7 +284,7 @@ j = κ부터 차례로:  b_j의 나가는 edge 빈도를 f(b′_j) : f(b_j)의 �
         <p>(S2)는 깨진다. 곱셈은 res를 cycle 5에 기록하는데 B2의 덧셈도 res를 cycle 5에 기록한다. B0→B2→B3 경로를 cycle 단위로 따라가면(실습 8.1의 위젯이 하는 일이다) cycle 5에 res로 두 결과가 들어오고, store가 정의되지 않은 값을 저장한다. 곱셈의 타깃 레지스터를 새 레지스터 prod로 바꾸고 trace의 store가 prod를 읽게 하면 두 경로 모두 원래 프로그램과 같은 y[i]를 낸다. 두 경로가 모두 6 cycle이므로 기대 cycle은 6.0으로, 블록 단위의 7.8보다 1.8 cycle 짧다. 연산은 store 사본 하나가 늘어 8개다.</p>
       </div>
       <div class="tbl-wrap"><table class="sched">
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem;font-family:var(--font)">표 8.3 superblock 스케줄과 출구 블록 B2+B3′. 투기한 곱셈은 이름을 prod로 바꿨다. 오른쪽 열은 분기가 taken일 때 실행된다.</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem;font-family:var(--font)">표 8.3 superblock 스케줄과 출구 블록 B2+B3′. 투기한 곱셈은 이름을 prod로 바꿨다. 두 경로는 분기까지 명령을 공유한다. B2로 분기하면 cycle 4부터 오른쪽 열의 덧셈과 사본 store를 실행한다.</caption>
         <thead><tr><th>cycle</th><th>LD</th><th>MUL</th><th>ADD</th><th>ST</th><th>BR</th><th>p가 거짓일 때(B2+B3′)</th></tr></thead>
         <tbody>
           <tr><td class="c">0</td><td>val = x[i]</td><td></td><td>k = i + 1</td><td></td><td></td><td></td></tr>
@@ -308,7 +308,7 @@ j = κ부터 차례로:  b_j의 나가는 edge 빈도를 f(b′_j) : f(b_j)의 �
       <p>예제에서는 비교 결과 p로 곱셈과 덧셈 중 어느 쪽이 <code>res</code>에 기록할지 고를 수 있다. 분기 대신 <strong>술어(predicate)</strong> 레지스터를 읽어 연산의 효과를 제어하는 것이 <strong>술어 실행(predication)</strong>이다. 이렇게 본체의 분기를 없애면 6장의 기본 modulo 스케줄러에 블록 하나를 넘길 수 있다.</p>
       <p>거짓 술어가 무엇을 막는지는 ISA가 정한다. 곱셈 결과를 타깃 레지스터에 기록하지 않는 것과, load의 메모리 접근이나 fault까지 막는 것은 서로 다른 보장이다. 거짓 술어의 연산도 slot이나 유닛을 쓸 수 있다.</p>
       <div class="def"><span class="head">정의 8.12 (술어 연산, predicated operation)</span>
-        <p>술어 연산 (p) v는 1-bit 레지스터 p를 발행 뒤 offset o<sub>p</sub>(v)에 읽는다(0 ≤ o<sub>p</sub>(v) ≤ ℓ(v)). p가 참이면 v와 같은 효과를 내고, 거짓이면 무효화 범위 nul(v) ⊆ {타깃 레지스터 쓰기, 메모리 접근, 예외, 자원 점유}에 든 효과를 내지 않는다. 이를 v가 무효화(nullify)되었다고 한다. nul(v)에는 offset o<sub>p</sub>(v) 이후에 일어나는 효과만 들 수 있다. o<sub>p</sub>(v)와 nul(v)는 명세가 연산 종류마다 정한다. (!p) v는 p의 부정을 술어로 쓴다.</p>
+        <p>술어 연산 (p) v는 1-bit 레지스터 p를 발행 뒤 offset o<sub>p</sub>(v)에 읽는다(0 ≤ o<sub>p</sub>(v) ≤ ℓ(v)). p가 참이면 v와 같은 효과를 내고, 거짓이면 무효화 범위 nul(v) ⊆ {타깃 레지스터 쓰기, 메모리 접근, 예외, 그 밖의 관찰 가능한 효과, 자원 점유}에 든 효과를 내지 않는다. 이를 v가 무효화(nullify)되었다고 한다. nul(v)에는 offset o<sub>p</sub>(v) 이후에 일어나는 효과만 들 수 있다. o<sub>p</sub>(v)와 nul(v)는 명세가 연산 종류마다 정한다. (!p) v는 p의 부정을 술어로 쓴다.</p>
       </div>
       <p>HPL-PD 명세는 무효화를 "기계 상태가 바뀌지 않는다"로 정의하고 방법은 구현에 맡기며, 무효화된 연산도 기계의 자원을 소비한다고 밝힌다<cite data-ref="hplpd2000" data-loc="§3.3"></cite>. 정의 8.12로 말하면 nul(v)에 자원 점유가 들지 않는다. 그래서 예약표 ρ<sub>v</sub>는 술어와 무관하다.</p>
       <div class="def"><span class="head">정의 8.13 (if-conversion)</span>
@@ -325,7 +325,7 @@ y[i] = res</code></pre>
       </div>
       <p>예제에서 네 블록을 모두 합친 위의 블록이 hyperblock이다. if-conversion이 의미를 보존하는지는 술어의 의미에 달려 있다.</p>
       <div class="prop"><span class="head">성질 8.5 (if-conversion이 보존하는 것)</span>
-        <p>입구 edge의 머리가 모두 b₁이고 출구가 하나인 순환 없는 영역을 정의 8.13대로 if-conversion한 블록을 보자. 영역의 모든 블록은 b₁에서 출구로 가는 어떤 경로 위에 있고, 술어 생성 연산이 아닌 모든 술어 연산 v는 술어가 거짓일 때 자기가 내는 타깃 레지스터 쓰기, 메모리 접근, 예외를 모두 막는다(nul(v)가 그것을 포함한다)고 하자. 스케줄이 다음 두 종류의 의존을 지키면 모든 입력에서 관찰 결과가 원래 영역과 같다.</p>
+        <p>입구가 b₁이고 출구가 하나인 순환 없는 영역을 정의 8.13대로 if-conversion한다. 모든 블록은 b₁에서 출구로 가는 어떤 경로 위에 있다. 일반 술어 연산에서 술어가 거짓이면 타깃 레지스터 쓰기, 메모리 접근, 예외 알림과 그 밖의 관찰 가능한 효과(예를 들어 외부 출력)가 모두 막힌다고 하자. 스케줄이 다음 두 종류의 의존을 지키면 관찰 결과가 원래 영역과 같다.</p>
       <p>(i) 술어를 받는 각 연산 v(술어 생성 연산 포함)에 대해, v의 술어를 쓰는 술어 생성 연산 d에서 v로 가는, 지연 ℓ(d) − o<sub>p</sub>(v)의 edge. (ii) 원래 의존. 원래 의존은 b₁에서 출구로 가는 경로마다 그 경로의 연산을 프로그램 순서대로 늘어놓은 직선 코드의 의존(성질 4.2)을 모두 합친 것이고, 술어 생성 연산은 지운 분기의 의존을 물려받는다. 한 경로에 함께 있을 수 없는 두 블록의 연산, 예컨대 술어가 p와 !p인 두 연산 사이에는 의존 edge가 필요 없다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">입력을 하나 고정하고, 원래 영역이 이 입력에서 따르는 경로를 π라 하자. 먼저 블록 c가 edge e = (a, a′)에 의존하면 c ∈ π ⇔ e ∈ π임을 보인다. a′ = c이거나 c pdom a′이므로(정의 8.5의 (1)) e를 지나는 경로는 c를 지난다.</p>
@@ -361,7 +361,8 @@ y[i] = res</code></pre>
           <tr><td class="c">5</td><td></td><td></td><td></td><td>(p) y[i] = prod</td></tr>
         </tbody>
       </table></div>
-      <p>superblock이 반복당 6 cycle로 더 짧은데도 루프에서 if-conversion을 쓰는 이유는 6장의 modulo scheduling에 있다. if-conversion한 본체는 블록 하나이므로 반복을 겹칠 수 있다. 무효화된 연산도 slot을 차지하므로 매 반복 ADD를 k, 비교, 덧셈이 쓰고, ResMII는 ADD에서 3이다. modulo 스케줄러는 II = 3, 곧 반복당 3 cycle을 찾는다. 반대로 드문 경로가 무거우면 if-conversion은 모든 반복에 그 비용을 물린다. hyperblock 형성이 블록을 골라 합치는 이유다.</p>
+      <p>비교할 값은 한 반복의 완료 시간과 반복 시작 간격이다. 예제에서 superblock은 반복 하나를 6 cycle에 끝낸다. if-conversion의 기본 판은 반복 하나에 7 cycle이 걸리지만, 본체가 한 블록이라 modulo 스케줄링으로 3 cycle마다 새 반복을 시작할 수 있다.</p>
+      <p>비교, 덧셈, k 갱신이 매 반복 ADD 슬롯을 하나씩 써 ResMII가 3이다. 술어가 거짓인 연산도 슬롯을 쓴다. 드문 경로에 연산이 많으면 그 비용을 매 반복 내므로, hyperblock에 넣을 블록을 고르는 일이 중요하다.</p>
       <details class="impl"><summary>선택 읽기 · hyperblock에 넣을 블록 고르기</summary>
       <p>Mahlke 외는 hyperblock에 넣을 블록을 실행 빈도, 크기, 그리고 호출이나 주소를 판별할 수 없는 메모리 접근 같은 위험한 연산이 있는지를 보고 고른다<cite data-ref="mahlke1992" data-loc="§3.1"></cite>. 영역을 가장 자주 지나는 경로 M(주 경로)의 블록으로 시작하고, 나머지 블록 b마다 다음 선택값(block selection value, BSV)을 계산하고, 값이 큰 블록부터 넣는다.</p>
       <div class="math">BSV(b) = K · (f(b) / |ops(b)|) · (|ops(M)| / f(M)) · char(b)</div>
@@ -370,14 +371,15 @@ y[i] = res</code></pre>
       <p>원문은 BSV를 어떤 값과 견주어 넣을지는 적지 않는다. 영역 밖에서 b₁이 아닌 고른 블록으로 들어오는 edge가 있으면 tail duplication으로, 안쪽 루프가 있으면 loop peeling으로 없앤 뒤 if-conversion한다<cite data-ref="mahlke1992" data-loc="§3.2"></cite>.</p>
       <p>예제의 주 경로 (B0, B1, B3)은 90번 실행되고 연산이 6개라 빈도를 크기로 나눈 값이 15다. B2는 10번 실행되고 연산이 하나라 그 값이 10이므로, BSV(B2) = K · 10/15 = 2K/3이다. f(M)을 주 경로의 첫 블록 B0에 들어온 횟수 100으로 읽으면 0.6K가 된다.</p>
       </details>
-      <p>성질 8.5는 술어 생성 연산이 아닌 연산의 nul(v)가 세 효과를 모두 막고, 술어 생성 연산은 술어가 거짓일 때 거짓을 쓴다고 가정했다. 실제 명세는 이것들을 따로 정한다(표 8.5). 타깃 레지스터 쓰기만 막는 술어 load와 메모리 접근 자체를 막는 술어 load는 같은 연산이 아니다. 앞의 것으로 <code>if (ptr != 0) x = *ptr;</code>를 if-conversion하면 ptr가 null인 반복에서 원래 없던 fault가 난다.</p>
+      <p>타깃 레지스터 쓰기를 막는 것과 접근이나 예외 알림까지 막는 것은 별개다. <code>if (ptr != 0) x = *ptr;</code>를 술어 load로 바꿀 때 쓰기만 막으면, ptr가 null인 반복에서도 접근해 fault가 날 수 있다. 표 8.5의 보장은 타깃 명세에서 각각 확인해야 한다.</p>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 8.5 술어의 의미가 정해야 할 것. 성질 8.5는 첫 세 행이 "막음", 넷째 행이 "거짓을 씀"일 때 성립한다.</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 8.5 술어 실행에서 타깃 명세가 정하는 보장</caption>
         <thead><tr><th>질문</th><th>선택지</th><th>컴파일러에 미치는 영향</th></tr></thead>
         <tbody>
           <tr><td>거짓일 때 타깃 레지스터 쓰기</td><td>막음 / 씀</td><td>막지 않으면 예제 8.6 같은 변환은 할 수 없고, 두 결과를 다른 레지스터에 받아 select로 고르는 방식만 남는다</td></tr>
           <tr><td>거짓일 때 메모리 접근</td><td>막음 / 접근하고 결과만 버림</td><td>뒤의 경우 bank를 점유하고, 장치 레지스터나 큐를 읽으면 부작용이 일어난다</td></tr>
           <tr><td>거짓일 때 예외</td><td>막음 / 발생</td><td>막지 않으면, 자기 술어가 참일 때만 주소가 유효한 load를 if-conversion할 수 없다</td></tr>
+          <tr><td>거짓일 때 그 밖의 관찰 가능한 효과</td><td>막음 / 효과가 있음</td><td>출력과 장치 요청도 성질 8.5를 적용하려면 막아야 한다</td></tr>
           <tr><td>거짓일 때 술어 생성 연산의 타깃 레지스터</td><td>거짓을 씀 / 그대로 둠</td><td>그대로 두면 중첩한 분기에서 술어 레지스터의 이전 값이 남는다. 영역 입구에서 술어를 지우는 연산이 따로 필요하다</td></tr>
           <tr><td>술어를 읽는 offset o<sub>p</sub></td><td>발행 / 결과를 쓸 때</td><td>술어 생성 연산에서 오는 edge의 지연 ℓ(d) − o<sub>p</sub>(v)가 달라져 스케줄 길이가 달라진다(연습 문제 8.5)</td></tr>
           <tr><td>slot과 유닛</td><td>그래도 차지 / 반납</td><td>ResMII와 예약표가 달라진다</td></tr>
@@ -388,7 +390,7 @@ y[i] = res</code></pre>
       </div>
 
       <h3 id="code-size"><span class="sec">8.5.1</span>네 방식의 비교: 코드 크기와 hardware loop</h3>
-      <p>표 8.6에서 superblock과 predicate promotion은 기대 6.0 cycle이다. 전자는 측면 입구를 없애려고 블록을 복사하고, 후자는 분기를 없애 반복끼리 겹칠 수 있게 한다. 기본 if-conversion도 반복을 겹칠 수 있지만 양쪽 경로의 연산이 모두 slot을 쓴다.</p>
+      <p>superblock과 predicate promotion 판은 반복 하나를 6 cycle에 끝낸다. superblock은 측면 입구를 없애려고 블록을 복사한다. predicate promotion은 분기를 없애 반복을 겹칠 수 있게 하는 대신 두 store에 슬롯을 예약한다. 표 8.6은 초기 코드에서 각 방식이 얼마나 커지는지도 비교한다.</p>
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 8.6 네 방식의 비교(프로파일 90 : 10). 기대 cycle은 둘이 같고 루프로 겹칠 수 있는 것은 아래 둘이다. 연산 수는 조건 분기와 k를 포함하고, 블록 사이의 무조건 분기와 루프 종료 검사·back-edge 분기는 뺀다.</caption>
         <thead><tr><th>방식</th><th>B0→B1→B3</th><th>B0→B2→B3</th><th>T̄</th><th>연산 수</th><th>ResMII</th></tr></thead>
@@ -401,7 +403,10 @@ y[i] = res</code></pre>
       </table></div>
       <p>루프 제어를 하드웨어로 넘기면 ResMII도 바뀐다. <strong>hardware loop(zero-overhead loop)</strong>는 반복 횟수 레지스터와 루프의 시작·끝 주소를 두어, 반복마다 카운터 갱신과 분기 연산을 실행하지 않게 하는 장치다. 정식 정의와 실제 구현은 11장에서 다룬다.</p>
       <div class="example"><span class="head">예제 8.7 (hardware loop와 ResMII)</span>
-        <p>k = i + 1이 반복 횟수를 세는 데에만 쓰이고 주소는 post-increment 주소 지정이 갱신한다고 하자. hardware loop가 k를 없애면 if-conversion한 본체의 ADD 수요는 비교와 덧셈의 2가 되고, ResMII와 II는 3에서 2로 내려간다. 다만 기본 판을 II = 2로 겹친 시간표(load 0, 비교 2, 곱셈·덧셈 3, store 6)에서는 덧셈 결과의 수명(cycle 4–6)이 II보다 길어 7장의 modulo variable expansion으로 레지스터 둘을 번갈아 써야 한다. promotion 판도 ADD 2, ST 2로 ResMII 2다. 이 판은 술어 p를 두 store가 읽을 때까지 살려 두어야 해서, II가 3이든 2든 p에 레지스터 둘이 필요하다.</p>
+        <p>k = i + 1이 반복 횟수만 세고 load와 store가 접근한 뒤 주소를 갱신한다고 하자(post-increment 주소 지정). hardware loop로 k 갱신을 없애면 기본 판의 ADD 슬롯은 비교와 덧셈만 쓴다. ResMII는 3에서 2로 줄고 II = 2인 스케줄을 만들 수 있다.</p>
+        <p>기본 판을 load 0, 비교 2, 곱셈·덧셈 3, store 6에 배치하면 덧셈 결과는 cycle 4부터 6까지 필요하다. 2 cycle마다 반복하는 이 배치에서는 레지스터 이름을 둘 번갈아 쓰는 방법을 적용할 수 있다(7.4.1절).</p>
+        <p>두 store를 쓰는 promotion 판도 k 갱신을 없애면 ADD와 ST 수요가 각각 2라 ResMII는 2다. 표 8.4의 배치를 II = 2로 반복하면 술어의 EQ 수명 [3, 6)이 겹쳐 이름 두 개가 필요하다.</p>
+        <p>II = 3에서는 k 갱신을 남겨도 술어 이름 하나로 배치할 수 있다. 표 8.4에서 k만 cycle 1로 옮기면 ADD 슬롯은 k, 비교, 덧셈에 각각 cycle 1, 2, 3을 준다. 두 store는 cycle 4와 5에 술어를 읽으므로 EQ 수명은 [3, 6)이다. 다음 반복의 술어 기록은 cycle 6이다.</p>
       </div>
 
       <h2 id="speculation"><span class="sec">8.6</span>투기와 예외</h2>
@@ -425,15 +430,15 @@ y[i] = res</code></pre>
         <p><code>if (ptr != 0) x = *ptr;</code>에서 <code>*ptr</code>를 분기 앞으로 올리면, ptr가 null인 실행에서 원래 프로그램에 없던 fault가 생긴다. 값이 결국 쓰이지 않더라도 알린 fault는 관찰 결과(정의 8.1)에 든다. Aho 외는 같은 문제를 poison bit로 다룬다<cite data-ref="aho2006" data-loc="10.2절"></cite>.</p>
         <p>IA-64는 이 load를 연산 둘로 나눈다. 투기 load <code>ld.s</code>는 분기 위에서 실행되며, fault를 내야 할 상황이면 fault 대신 타깃 레지스터의 <strong>NaT(Not a Thing)</strong> bit를 켠다. NaT는 그 값을 쓰는 산술 연산을 따라 전파된다. 원래 load가 있던 자리에는 <code>chk.s</code>를 두어 NaT를 검사하고, 켜져 있으면 load를 투기 없이 다시 실행하는 복구 코드로 분기한다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.4, pp.1:60–1:61"></cite><cite data-ref="chen2015" data-loc="part 7"></cite><cite data-ref="kaestner2003" data-loc="pp.16–17"></cite>. 분기가 다른 쪽으로 가면 NaT가 켜진 값은 그냥 버려진다. 표 8.7의 셋째 방법이다.</p>
       </div>
-      <p>데이터 투기는 원래 실행되는 load의 순서를 바꾼다. 검사에 실패하면 load와 그 값을 써서 앞서 계산한 결과를 복구해야 한다.</p>
+      <p>데이터 투기에서는 load를 먼저 실행하고, 건너뛴 store가 그 load와 같은 바이트에 썼는지 나중에 검사한다. 검사에 실패하면 load와 그 값을 사용해 먼저 계산한 연산을 다시 실행한다.</p>
       <div class="def"><span class="head">정의 8.16 (데이터 투기, data speculation)</span>
         <p>load v와 프로그램 순서에서 그 앞의 store u가 같은 위치에 접근하는지 컴파일할 때 정해지지 않았는데도(정의 4.4의 may-alias) v를 u보다 먼저 실행하고, u가 실행된 뒤 u가 v의 주소에 썼는지 검사해, 썼다면 v와, v의 값에 직접 또는 다른 연산을 거쳐 의존하면서 검사보다 먼저 실행된 연산을 다시 실행하는 것을 데이터 투기라 한다. 검사하는 연산을 검사(check), 다시 실행하는 코드를 복구 코드(recovery code)라 한다.</p>
       </div>
-      <p>데이터 투기는 4장의 메모리 의존을 실행 중에 검사하는 방법이다. <code>*q = 1; x = *ptr;</code>에서 ptr와 q가 같은 주소인지 모르면 load를 store 앞으로 옮길 수 없다. IA-64의 advanced load <code>ld.a</code>는 실행될 때 <strong>ALAT(Advanced Load Address Table)</strong>라는 하드웨어 표에 항목을 만들고, 이후 겹치는 주소에 쓰는 store가 실행되면 하드웨어가 그 항목을 지운다. 원래 자리의 <code>chk.a</code>는 항목이 남아 있으면 지나가고, 없으면 복구 코드로 분기한다. 정의 8.16의 검사와 복구다. 복구 코드는 드물게 실행되지만 코드 크기에는 그대로 더해진다. 루프의 메모리 의존에 쓰는 법은 9장에서 다룬다.</p>
+      <p><code>*q = 1; x = *ptr;</code>에서 load를 앞당기면 q와 ptr가 같은 위치일 때 이전 값을 읽는다. IA-64의 advanced load <code>ld.a</code>는 <strong>ALAT(Advanced Load Address Table)</strong>에 기록을 남긴다. 나중에 겹치는 바이트에 store하면 항목이 무효화된다. 원래 load 자리의 <code>chk.a</code>는 항목을 확인하고, 없으면 복구 코드로 분기한다. 복구 경로는 실행하지 않을 때도 코드 크기에 포함된다.</p>
       <p>복구가 끝나기 전에 투기한 값으로 store나 장치 요청처럼 되돌리기 어려운 효과를 내면, 값을 다시 계산하는 것만으로는 관찰 결과를 복원할 수 없다. 앞당긴 load가 분기 안전성과 메모리 순서 가정을 둘 다 넘는다면 두 조건을 각각 검사한다.</p>
       <details class="impl"><summary>선택 읽기 · IA-64의 <code>ld.c</code>와 ALAT의 용량</summary>
       <p>load만 앞당기고 그 값을 쓰는 연산은 앞당기지 않았다면 복구할 연산이 load 하나뿐이다. 이때는 복구 코드 대신 <code>ld.c</code>로 그 자리에서 필요할 때만 다시 읽는다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.5, pp.1:63–1:65"></cite><cite data-ref="chen2015" data-loc="part 8"></cite>.</p>
-      <p>ALAT의 용량은 유한하고 교체 정책은 구현이 정하므로, 항목이 없다는 것이 곧 alias였다는 증거는 아니다<cite data-ref="itanium-sdm" data-loc="Vol. 1 Part 2 §3.5.1, p.1:157"></cite>. 그런 오판은 정확성을 해치지 않고 복구 시간만 쓴다.</p>
+      <p>ALAT의 용량은 유한하고 교체 정책은 구현이 정하므로, 항목이 없다는 것이 곧 alias였다는 증거는 아니다<cite data-ref="itanium-sdm" data-loc="Vol. 1 Part 2 §3.5.1, p.1:157"></cite>. 교체로 항목이 없어져도 복구 경로에서 값을 다시 읽으므로 정확성은 유지되고 실행 시간이 늘어난다.</p>
       </details>
       <div class="practice"><span class="head">연습 문제 8.6</span>
         <p><code>*q = 1; x = *ptr; z = x + 1;</code>에서 load와 덧셈을 모두 store 앞으로 올렸다. 검사가 실패하면 복구 코드는 무엇을 다시 실행해야 하는가? 덧셈은 올리지 않았다면?</p>
@@ -465,7 +470,7 @@ y[i] = res</code></pre>
       <p><strong>교과서 모델과 다른 점.</strong> 정의 8.11은 측면 입구를 사본으로 돌리지만, GCC의 <code>transform_duplicate</code>는 trace의 edge를 사본으로 돌려, 자주 실행되는 경로가 사본을 따라 이어진다. Δmax에 해당하는 예산은 함수 전체에 하나다. 복사한 연산 수가 원래 연산 수의 100%에 이르거나, trace들이 덮은 연산이 블록 빈도로 가중한 전체 연산 수의 75%(프로파일을 읽은 함수에서는 95%)에 이르면 멈춘다. 루프 머리는 복사하지 않는다.</p>
       </details>
 
-      <h3 id="impl-sched-rgn"><span class="sec">8.7.2</span>GCC sched-rgn: 지배로 고르고 split edge로 판정하는 영역 스케줄</h3>
+      <h3 id="impl-sched-rgn"><span class="sec">8.7.2</span>GCC sched-rgn: 옮길 연산과 투기 경로 찾기</h3>
       <p>GCC의 할당 전 영역 스케줄러는 지배 관계로 이동 후보를 고르고, 측면 출구에서 타깃 레지스터의 값과 예외가 안전한지 확인한다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> 레지스터 할당 전에 도는 첫 스케줄링 pass에서 영역 안의 블록 사이로 연산을 옮기는 list scheduler다. 머리 주석은 useful motion(성질 8.1 (a)의 이동)과, speculative load를 포함한 speculative motion((b)의 이동)을 하고, 코드 복사가 필요한 이동은 하지 않는다고 적는다. 영역은 reducible한 안쪽 루프, 순환 없는 함수, 블록 하나 가운데 하나다<cite data-ref="gcc-snapshot" data-loc="sched-rgn.cc · 머리 주석, haifa_find_rgns, too_large"></cite>.</p>
@@ -473,7 +478,7 @@ y[i] = res</code></pre>
       <p><strong>교과서 모델과 다른 점.</strong> 성질 8.1로 옮기면 "목표가 출발을 지배한다"는 조건이 (c)를 막아 사본이 필요 없고, split edge가 (b)의 투기를 가리키며, <code>check_live</code>가 (S1), <code>is_exception_free</code>가 (S3)이다. 예제의 곱셈은 이 판정을 통과한다. B0가 B1을 지배하고, 확률 0.9는 문턱 위이며, split edge (B0, B2)의 머리 B2 입구에서 res는 살아 있지 않다. 기록 시점을 따지는 (S2)는 이 판정에 없으므로, 예제 8.5의 res 충돌은 이 판정이 걸러 내지 못하는 경우다. WAW hazard까지 막는 interlock 기계라면 (S2)는 하드웨어가 지킨다.</p>
       </details>
 
-      <h3 id="impl-sel-sched"><span class="sec">8.7.3</span>GCC sel-sched: 합류점마다의 사본과 이름 바꾸기</h3>
+      <h3 id="impl-sel-sched"><span class="sec">8.7.3</span>GCC sel-sched: 사본 삽입과 레지스터 이름 바꾸기</h3>
       <p>GCC의 selective scheduler는 이동 중 만난 합류점에 보정 사본을 넣고, 타깃 레지스터가 충돌하면 이름을 바꿀 수 있다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> selective scheduling이다. 머리 주석은 이 스케줄러가 레지스터 할당 뒤에 돌고, 조건 분기는 코드 복사가 필요한 방식으로는 옮기지 않으며, 제어 투기와 데이터 투기를 지원하고, 안쪽 루프부터 영역을 만들어 pipelining한다고 적는다<cite data-ref="gcc-snapshot" data-loc="sel-sched.cc · 머리 주석"></cite>. 어떤 -O 단계도 이 스케줄러를 켜지 않는다(<code>opts.cc</code>).</p>
@@ -482,7 +487,7 @@ y[i] = res</code></pre>
       </details>
 
       <h3 id="impl-hexagon-eif"><span class="sec">8.7.4</span>LLVM HexagonEarlyIfConv: store만 술어로, 나머지는 투기</h3>
-      <p>HexagonEarlyIfConv는 기계 SSA에서 분기를 없앤다. 술어가 붙은 store를 만들고, 투기해도 안전한 연산을 앞당긴다.</p>
+      <p>HexagonEarlyIfConv는 기계 SSA에서 양쪽 경로의 안전한 계산을 투기하고, 조건부 store에는 술어를 붙인다. 경로 안의 load를 투기해야 하는 후보는 거부하지만, 분기 앞에서 이미 실행되는 공통 load는 그 자리에 둘 수 있다.</p>
       <details class="impl"><summary>소스에서 확인할 구현과 제약</summary>
       <p><strong>무엇을 구현하나.</strong> SSA 위의 Hexagon 전용 if-conversion이다. 머리 주석은 조건부로 정의되는 레지스터를 SSA에서 표현하기 어려우므로 술어 store만 만들고 나머지 연산은 투기한다고 적는다. 최적화를 켜면 기본으로 돈다(<code>hexagon-eif</code>)<cite data-ref="llvm-snapshot" data-loc="HexagonEarlyIfConv.cpp 머리 주석, HexagonTargetMachine.cpp"></cite>.</p>
       <p><strong>어디를 읽나.</strong> <code>isSafeToSpeculate</code>는 load와 store, 호출, 분기, 모델링되지 않은 부작용이 있으면 거부한다. 투기할 수 없는 연산이 술어 store도 아니면 <code>isValidCandidate</code>가 블록을 버리므로, load가 있는 블록은 변환하지 않는다. 합류점의 PHI는 분기 블록에 넣는 select(<code>C2_mux</code>, <code>PS_pselect</code>)로 바뀐다. <code>isProfitable</code>은 한쪽 분기 확률이 90%를 넘거나 10%에 못 미치면 거부하고, 크기 상한(<code>eif-limit</code>, 기본 6)과 술어 레지스터를 정의하는 연산 수 상한 4를 본다<cite data-ref="llvm-snapshot" data-loc="HexagonEarlyIfConv.cpp · isSafeToSpeculate, isValidCandidate, buildMux, isProfitable"></cite>.</p>
@@ -520,7 +525,7 @@ y[i] = res</code></pre>
         <li>연산을 위로 올리면, 출발 블록이 목표를 후지배하지 않을 때 원래 없던 실행이 생기고(투기), 목표가 출발을 지배하지 않을 때 실행이 빠져 사본이 필요하다(성질 8.1). trace 위의 네 가지 이동과 보정(성질 8.2)은 이 두 조건을 측면 출구와 측면 입구에서 읽은 것이다.</li>
         <li>trace는 mutual most likely 규칙으로 고르고(알고리즘 8.1), tail duplication이 측면 입구를 없애 superblock을 만든다(알고리즘 8.2). 이 복사는 경로의 연산열을 보존하고 연산을 Δ개 늘린다(성질 8.3).</li>
         <li>측면 출구 위로 올린 연산은 (S1)–(S5)를 지키면 출구 쪽 관찰 결과를 바꾸지 않는다(성질 8.4). 노출 파이프라인에서는 기록 시점의 조건 (S2)가 따로 필요하고, 깨지면 타깃 레지스터 이름을 바꾼다. 예제의 superblock은 두 경로 모두 6 cycle이다.</li>
-        <li>if-conversion은 분기를 술어로 바꾸어 본체를 블록 하나로 만든다. 술어 연산이 거짓일 때 쓰기·메모리 접근·예외를 모두 막고 술어 생성 연산은 거짓을 쓰면 의미가 보존되고(성질 8.5), 무효화된 연산도 slot을 차지해 예제의 ResMII는 3이다. hardware loop와 post-increment 주소 지정이 k = i + 1을 없애면 2다.</li>
+        <li>if-conversion은 분기를 술어로 바꾸어 본체를 블록 하나로 만든다. 술어 연산이 거짓일 때 쓰기, 메모리 접근, 예외 알림과 외부 효과를 막고 술어 생성 연산은 거짓을 쓰면 관찰 결과를 보존할 수 있다(성질 8.5). 무효화된 연산도 슬롯을 차지해 예제의 ResMII는 3이다. hardware loop와 post-increment 주소 지정이 k = i + 1을 없애면 2다.</li>
         <li>제어 투기는 예외의 발생과 알림을 나누는 장치(투기 tag, NaT)나 trap하지 않는 연산과 검사로, 데이터 투기는 주소 겹침의 사후 검사와 복구로 안전해진다. 재개하는 예외는 투기 연산에서도 처리해도 되고, 프로그램 오류 예외는 투기가 아님이 확정될 때까지 알릴 수 없다.</li>
         <li>GCC tracer는 mutual most likely 규칙과 함수 단위 복사 예산을, sched-rgn은 지배·split edge·생존 검사를, sel-sched는 합류점마다의 사본과 이름 바꾸기를, Hexagon early if-conversion은 store만의 술어와 select를, CompCert KVX는 순차 의미 위의 검증된 검사기를 쓴다.</li>
       </ul>
