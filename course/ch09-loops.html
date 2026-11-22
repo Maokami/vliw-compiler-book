@@ -17,7 +17,7 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>9장. 루프 변환과 메모리 의존</h1>
 
-      <p>포인터로 쓴 AXPY에서는 <code>dst</code>와 <code>src</code>가 같은 원소를 가리킬 수 있다. 컴파일러가 겹침을 배제하지 못하면 앞 반복의 store를 기다려야 한다. 예제 기계에서 이 의존 하나로 시작 간격 II가 1에서 7로 늘고, 반복 8회의 완료 시간은 14 cycle에서 56 cycle로 늘어난다(예제 4.5).</p>
+      <p>포인터로 쓴 상수 곱-덧셈에서는 <code>dst</code>와 <code>src</code>가 같은 원소를 가리킬 수 있다. 컴파일러가 겹침을 배제하지 못하면 앞 반복의 store를 기다려야 한다. 예제 기계에서 이 의존 하나로 시작 간격 II가 1에서 7로 늘고, 반복 8회의 완료 시간은 14 cycle에서 56 cycle로 늘어난다(예제 4.5).</p>
       <p>이미 II의 하한에 닿았다면 처리량을 더 높이려면 루프를 바꿔야 한다. <strong>Loop versioning</strong>은 루프에 들어가기 전에 조건을 검사해 두 판 중 하나를 고른다. 데이터 투기는 반복마다 검사하고, 잘못 읽었다면 복구한다.</p>
       <p>루프의 모양을 바꾸는 방법도 있다. 두 행이 같은 값을 읽도록 본체를 합치거나, 앞 반복의 값을 레지스터로 넘기거나, 점화식이 더 앞의 반복을 읽게 바꿀 수 있다. 각 변환은 처리량 하한을 낮추는 이유와 프로그램 결과가 보존되는 조건을 함께 제시한다.</p>
 
@@ -28,9 +28,9 @@
 
       <h2 id="instances"><span class="sec">9.1</span>반복 인스턴스와 변환의 합법성</h2>
       <p>반복 0의 <code>dst[0]</code>과 반복 1의 <code>src[1]</code>이 같은 원소라면, 반복 1의 load는 반복 0의 store가 값을 기록할 때까지 기다려야 한다. 컴파일러가 두 주소의 겹침을 배제할 수 없을 때 이 순서를 그래프에 넣는다. 이 절과 9.4–9.5절은 표 1.1의 기계로 계산하며 루프 제어는 세지 않는다.</p>
-      <div class="example"><span class="head">예제 9.1 (may-alias AXPY의 하한)</span>
+      <div class="example"><span class="head">예제 9.1 (may-alias 상수 곱-덧셈의 하한)</span>
         <p>load L, 곱셈 M, 덧셈 A, store S 사이의 경로에 다음 반복으로 돌아가는 메모리 edge를 더한다. 각 표기는 ⟨지연, 반복 거리⟩다.</p>
-<pre aria-label="AXPY의 지연 합 7과 거리 합 1인 의존 순환">L ─⟨2, 0⟩→ M ─⟨3, 0⟩→ A ─⟨1, 0⟩→ S
+<pre aria-label="상수 곱-덧셈의 지연 합 7과 거리 합 1인 의존 순환">L ─⟨2, 0⟩→ M ─⟨3, 0⟩→ A ─⟨1, 0⟩→ S
 ↑                                          │
 └── 다음 반복으로, may-alias ⟨1, 1⟩ ─────────┘</pre>
         <p>순환의 지연 합은 2 + 3 + 1 + 1 = 7, 거리 합은 1이다. 따라서 RecMII = 7이다(정리 6.2). ResMII는 1이고, s = {L: 0, M: 2, A: 5, S: 6}, II = 7이 합법이다. 반복 길이 len = 7이므로 8회는 7 · 7 + 7 = 56 cycle에 끝난다(성질 6.3).</p>
@@ -41,7 +41,7 @@
         <p>깊이가 1이나 2인 루프를 다룬다. 깊이 1이면 반복 수 N ∈ ℕ₀, index i ∈ {0, …, N − 1}이다. 2중 루프는 바깥 index i ∈ {0, …, N₁ − 1}, 안쪽 index j ∈ {0, …, N₂ − 1}이고 N₁, N₂ ∈ ℕ₀이다. N, N₁, N₂는 루프에 들어갈 때 정해지며 N₂는 i와 무관하다. 연산은 안쪽 루프 안에만 있다(완전 중첩, perfectly nested). index의 쌍 (i, j)를 반복 벡터라 하고, 반복 공간은 그 집합 {0, …, N₁ − 1} × {0, …, N₂ − 1}이다.</p>
       <p>본체의 연산 v를 반복 I(깊이 1이면 i, 깊이 2이면 (i, j))에서 실행한 것을 인스턴스 v<sub>I</sub>라 한다. 원래 실행 순서는 반복 벡터의 사전순(바깥 성분부터 비교)이고, 같은 반복 안에서는 본체의 프로그램 순서다. 반복 수를 고정하고 모든 인스턴스를 이 순서로 늘어놓은 직선 코드를 인스턴스열이라 한다. 레지스터 값은 인스턴스마다 다른 이름을 갖는다고 둔다(정의 4.2의 이름 바꾸기. 물리 레지스터로 접는 일은 7.4.1절의 MVE가 맡는다). 따라서 인스턴스 사이의 레지스터 의존은 값을 넘기는 참 의존뿐이다.</p>
       </div>
-      <p>N = 2인 AXPY의 인스턴스열은 L<sub>0</sub> M<sub>0</sub> A<sub>0</sub> S<sub>0</sub> L<sub>1</sub> M<sub>1</sub> A<sub>1</sub> S<sub>1</sub>이고, dst = src + 1이면 S<sub>0</sub>에서 L<sub>1</sub>로 가는 참 의존이 있다. 인스턴스열은 직선 코드이므로 4장 정의 4.1의 의존이 그대로 정의된다. 4.6절의 정의 4.10(거리 벡터, 방향 벡터)을 이 장의 2중 루프로 좁혀 다시 적는다. 이 정의는 9.4절에서 쓰고, 9.2–9.3절은 깊이 1인 루프만 다룬다.</p>
+      <p>N = 2인 상수 곱-덧셈의 인스턴스열은 L<sub>0</sub> M<sub>0</sub> A<sub>0</sub> S<sub>0</sub> L<sub>1</sub> M<sub>1</sub> A<sub>1</sub> S<sub>1</sub>이고, dst = src + 1이면 S<sub>0</sub>에서 L<sub>1</sub>로 가는 참 의존이 있다. 인스턴스열은 직선 코드이므로 4장 정의 4.1의 의존이 그대로 정의된다. 4.6절의 정의 4.10(거리 벡터, 방향 벡터)을 이 장의 2중 루프로 좁혀 다시 적는다. 이 정의는 9.4절에서 쓰고, 9.2–9.3절은 깊이 1인 루프만 다룬다.</p>
       <div class="def"><span class="head">정의 9.2 (거리 벡터와 방향 벡터, 2중 루프)</span>
         <p>인스턴스열에서 u<sub>(i, j)</sub>에서 v<sub>(i′, j′)</sub>로 가는 의존의 거리 벡터는 (d₁, d₂) = (i′ − i, j′ − j)이고, 방향 벡터는 각 성분의 부호를 &lt;(양, 출발 반복의 index가 더 작음), =(0), &gt;(음)로 적은 것이다. 인스턴스열에서 앞선 쪽이 의존의 출발이므로 d₁ &gt; 0이거나, d₁ = 0이고 d₂ &gt; 0이거나, 둘 다 0이고 u가 본체에서 v보다 앞선다. d₁ &gt; 0이면 바깥 루프가, d₁ = 0이고 d₂ &gt; 0이면 안쪽 루프가 운반한다(carried)고 한다. 연산 쌍 (u, v)의 거리가 (d₁, d₂)로 일정하다는 것은, (i, j)와 (i + d₁, j + d₂)가 모두 반복 공간에 있으면 u<sub>(i, j)</sub>에서 v<sub>(i+d₁, j+d₂)</sub>로 의존이 있고, u와 v 사이의 의존은 그것뿐이라는 뜻이다.</p>
       </div>
@@ -114,7 +114,7 @@
         </details>
       </div>
       <p>이 절과 다음 절은 검사의 분기가 필요하므로 8장의 기계(예제 기계에 BR slot, issue width 5)를 쓴다. 루프 본체의 스케줄은 예제 기계의 것과 같다.</p>
-      <div class="example"><span class="head">예제 9.2 (AXPY의 versioning)</span>
+      <div class="example"><span class="head">예제 9.2 (상수 곱-덧셈의 versioning)</span>
         <p>이 예제는 φ<sub>7</sub> ≡ (g ≤ 0 ∨ g ≥ 7)을 검사한다. 참이면 II = 1인 빠른 판, 거짓이면 II = 7인 안전한 판으로 간다. 검사가 4 cycle이므로 8회 반복의 전체 완료 시간은 각각 4 + 14 = 18 cycle, 4 + 56 = 60 cycle이다.</p>
         <p>빠른 판에서는 S → L의 반복 거리를 7로 늘린다. φ<sub>7</sub>이 참이면 RAW가 없거나 거리가 7 이상이다. WAR은 L → M → A → S가 덮는다. 빠른 판 s = {L: 0, M: 2, A: 5, S: 6}은 일곱 반복 뒤의 load를 0 + 7에 두어 현재 반복의 store 기록 시각 6 + 1을 지킨다.</p>
         <p>예제 기계에서는 <code>g = dst − src</code>, <code>t = g − 1</code>, <code>p = t &lt;u 6</code>(부호 없는 비교), <code>br p</code> 순으로 검사한다. 1 ≤ g ≤ 6일 때 안전한 판으로 분기한다. ADD 연산 셋이 cycle 0–2, 분기가 cycle 3에 발행되므로 루프는 cycle 4에 시작한다.</p>
@@ -124,7 +124,7 @@
       </div>
       <p>φ를 컴파일할 때 판정할 수 있으면 versioning이 필요 없다. 그런 판정의 가장 단순한 예가 주소가 index의 일차식일 때 쓰는 GCD 검사다(아래 선택 읽기).</p>
       <details class="impl" id="gcd"><summary>선택 읽기 · GCD 검사</summary>
-        <p>이 문단의 a, b, c, d는 원문의 표기다. Hennessy·Patterson은 index가 a·i + b인 원소에 쓰고 c·i + d인 원소를 읽는 루프에서, 반복을 건너는 의존이 있으면 GCD(c, a)가 d − b를 나누어야 한다는 GCD 검사를 소개한다. 예는 <code>X[2*i+3] = X[2*i] * 5.0</code>이다. a = 2, b = 3, c = 2, d = 0이고 GCD 2가 −3을 나누지 않으므로 의존이 없다. 이 검사는 의존이 없음을 보이는 충분조건일 뿐이다. 루프의 경계를 보지 않으므로 나누어떨어져도 의존이 없을 수 있고, 계수를 모르면(다른 배열에서 온 값) 쓸 수 없다. 의존이 실제로 있는지의 판정은 일반적으로 NP-complete다<cite data-ref="hennessy2017" data-loc="부록 H.2, pp. H-6–H-7"></cite>. 예제 4.5의 포인터 AXPY는 dst − src를 컴파일할 때 모르므로 이 검사로 판정할 수 없고, 9.2절의 versioning이 그 차를 실행 중에 본다.</p>
+        <p>이 문단의 a, b, c, d는 원문의 표기다. Hennessy·Patterson은 index가 a·i + b인 원소에 쓰고 c·i + d인 원소를 읽는 루프에서, 반복을 건너는 의존이 있으면 GCD(c, a)가 d − b를 나누어야 한다는 GCD 검사를 소개한다. 예는 <code>X[2*i+3] = X[2*i] * 5.0</code>이다. a = 2, b = 3, c = 2, d = 0이고 GCD 2가 −3을 나누지 않으므로 의존이 없다. 이 검사는 의존이 없음을 보이는 충분조건일 뿐이다. 루프의 경계를 보지 않으므로 나누어떨어져도 의존이 없을 수 있고, 계수를 모르면(다른 배열에서 온 값) 쓸 수 없다. 의존이 실제로 있는지의 판정은 일반적으로 NP-complete다<cite data-ref="hennessy2017" data-loc="부록 H.2, pp. H-6–H-7"></cite>. 예제 4.5의 포인터 상수 곱-덧셈은 dst − src를 컴파일할 때 모르므로 이 검사로 판정할 수 없고, 9.2절의 versioning이 그 차를 실행 중에 본다.</p>
       </details>
       <div class="practice"><span class="head">연습 문제 9.2</span>
         <p>φ를 g ≤ 0 ∨ g ≥ 4로 느슨하게 하면 빠른 판은 어떤 그래프로 스케줄해야 하고 II는 얼마인가? g = 5일 때 N = 8의 완료 시간은?</p>
@@ -143,7 +143,7 @@
         <p>복구 모델은 다음과 같다. 반복 i의 검사가 처음으로 실패하면 반복 i와 그 뒤 반복의 연산은 더 발행하지 않고 결과를 버린다. 반복 i보다 앞선 반복의 연산은 마저 실행하고, 원래 루프(안전한 판)로 반복 i부터 다시 실행한다. 값은 정의 9.1처럼 반복마다 다른 레지스터 이름을 갖는다(7.4.1절의 MVE나 rotating register).</p>
       </div>
       <p>검사 전에는 틀릴 수 있는 값으로 새 주소를 읽거나 store를 반영하지 않는다(V2). 겹침을 검출하지 못하면 틀린 값이 남지만, ALAT 항목이 부족해 안전한 load까지 실패로 처리하면 복구 시간만 늘어난다(V3). 이 보장은 여기서 모델링한 일반 메모리와 레지스터에 한정된다. DMA 요청, MMIO 또는 외부에 알려지는 예외까지 앞당기려면 그런 효과를 보류하거나 복구할 별도 계약이 필요하다.</p>
-      <div class="example"><span class="head">예제 9.3 (AXPY의 데이터 투기)</span>
+      <div class="example"><span class="head">예제 9.3 (상수 곱-덧셈의 데이터 투기)</span>
         <p>투기할 연산은 load L이고, Ck는 다음 cycle에 효과가 나는 검사다. load가 읽은 주소를 표에 넣고, 그 주소에 store가 기록하면 항목을 지운다. Ck는 항목이 남아 있을 때 통과한 뒤 그 항목을 없앤다.</p>
         <p>load에서 검사로 L → Ck ⟨0, 0⟩가 간다. 앞 반복의 store 기록을 기다리는 S → Ck ⟨1, 1⟩와, 검사가 통과한 뒤 자기 store를 발행하는 Ck → S ⟨1, 0⟩도 필요하다. Ck는 BR slot을 써 ResMII는 1이고, S → Ck → S의 지연 합 2와 거리 합 1에서 RecMII는 2다.</p>
         <p>II = 2에서 s = {L: 0, M: 2, A: 5, Ck: 5, S: 6}이 합법이다. len = 7이므로 검사가 모두 통과하면 T(8) = 7 · 2 + 7 = 21 cycle이다.</p>
@@ -178,7 +178,7 @@
       <p>항목은 L부터 Ck까지 5 cycle 동안 남는다. II = 2이면 동시에 최대 ⌈5/2⌉ = 3개가 필요하며, 시간표 실행기가 센 값도 3이다. store를 버퍼에 보류할 수 있는 기계는 별도의 계약 아래 Ck → S 조건을 바꿀 수 있다.</p>
       <p>표 9.2는 기준과 세 해법을 같은 N = 8에서 비교한다. versioning은 φ<sub>7</sub>이 참일 때 가장 빠르고, 투기는 φ<sub>7</sub>이 거짓이지만 검사가 통과하는 g = 4–6에서 앞선다. 검사가 실패하는 g = 1–3에서는 두 방법 모두 안전한 판으로 넘어간다(versioning 60, 투기 57·52·47).</p>
       <div class="tbl-wrap"><table>
-        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 9.2 포인터 AXPY(N = 8, dst = src + g)의 기준과 세 해법. 숫자는 엔진의 시간표 실행기가 순차 실행과 같은 메모리를 확인한 완료 시간이다.</caption>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 9.2 포인터 상수 곱-덧셈(N = 8, dst = src + g)의 기준과 세 해법. 숫자는 엔진의 시간표 실행기가 순차 실행과 같은 메모리를 확인한 완료 시간이다.</caption>
         <thead><tr><th>방법</th><th>무엇이 보장하나</th><th class="num">II</th><th class="num">g ≤ 0, g ≥ 7</th><th class="num">g = 4</th><th class="num">g = 1</th><th>루프 코드</th></tr></thead>
         <tbody>
           <tr><td>그대로(may-alias edge)</td><td>컴파일러, 검사 없음</td><td class="num">7</td><td class="num">56</td><td class="num">56</td><td class="num">56</td><td>1벌</td></tr>
@@ -196,7 +196,7 @@
       </details>
       <div class="widget" data-widget="modulo" data-kernels="loops" data-kernel="axpy-alias" data-iters="8"></div>
       <div class="practice"><span class="head">실습 9.1</span>
-        <p>위젯은 may-alias edge가 있는 AXPY로 열려 있다. RecMII가 7이고 펼친 실행표에서 반복이 7 cycle 간격으로 시작하는지 보라. <strong>kernel</strong>을 "겹침 거리 4"로 바꾸어 표 9.1의 II 2를, "데이터 투기와 검사 Ck"로 바꾸어 예제 9.3의 s(v)와 순환 하한 2를 확인하라. 투기 판의 MRT에서 BR 줄에 Ck가 들어가는 것도 보라.</p>
+        <p>위젯은 may-alias edge가 있는 상수 곱-덧셈으로 열려 있다. RecMII가 7이고 펼친 실행표에서 반복이 7 cycle 간격으로 시작하는지 보라. <strong>kernel</strong>을 "겹침 거리 4"로 바꾸어 표 9.1의 II 2를, "데이터 투기와 검사 Ck"로 바꾸어 예제 9.3의 s(v)와 순환 하한 2를 확인하라. 투기 판의 MRT에서 BR 줄에 Ck가 들어가는 것도 보라.</p>
       </div>
       <div class="practice"><span class="head">연습 문제 9.3</span>
         <p>검사가 같은 cycle에 발행된 자기 반복의 store를 막을 수 있는 기계, 곧 Ck → S의 지연이 0인 기계라면 예제 9.3의 II와 N = 8의 완료 시간(검사가 모두 통과할 때)은 얼마인가?</p>
@@ -319,7 +319,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
           <tr><td>unroll-and-jam(9.4절)</td><td>원래 반복당 D(r)(load 합치기), 원래 반복당 RecMII ÷ U</td><td>성질 9.5: 같은 묶음 안에 뒤집히는 의존 쌍이 없음</td><td>MaxLive, 코드 U배, 남는 반복</td><td>GEMV MAC당 2 → 1.25</td></tr>
           <tr><td>누산기 나누기(6.7절)</td><td>D(C) × K</td><td>덧셈의 결합·교환법칙</td><td>누산기 K개, 끝의 합치기</td><td>⟨4, 1⟩ → ⟨4, K⟩</td></tr>
           <tr><td>back-substitution(9.5절)</td><td>D(C) × U</td><td>⊕의 결합법칙</td><td>루프 앞 계산, 값의 수명</td><td><code>acc = acc * a</code> II 3 → 1</td></tr>
-          <tr><td>restrict(정의 4.5)</td><td>메모리 edge의 순환을 없앰</td><td>호출자의 약속</td><td>약속이 틀리면 정의되지 않은 동작</td><td>AXPY II 7 → 1</td></tr>
+          <tr><td>restrict(정의 4.5)</td><td>메모리 edge의 순환을 없앰</td><td>호출자의 약속</td><td>약속이 틀리면 정의되지 않은 동작</td><td>상수 곱-덧셈 II 7 → 1</td></tr>
           <tr><td>loop versioning(9.2절)</td><td>순환을 없애거나 D(C)를 늘림</td><td>성질 9.3: φ에서 빠른 판의 그래프가 의존을 덮음</td><td>검사 연산, 루프 두 벌</td><td>N = 8에서 18 또는 60</td></tr>
           <tr><td>데이터 투기(9.3절)</td><td>L(C) 7 → 2(검사 순환), 검사 연산의 D(r)</td><td>성질 9.4: (V1)–(V3)과 복구 모델</td><td>검사 연산, 복구용 판, 실패 때 다시 실행</td><td>II 2, 21 또는 57</td></tr>
         </tbody>
@@ -343,7 +343,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <p><strong>무엇을 구현하나.</strong> LoopAccessAnalysis(LAA)는 루프의 메모리 접근 쌍을 분류하고, 컴파일할 때 판정하지 못한 쌍에 대해 실행 중 검사를 만든다. LoopVersioning은 그 검사로 루프를 두 판으로 나눈다. 주된 사용자는 벡터화와 9.6.3절의 pass다.</p>
       <p><strong>어디를 읽나.</strong> <code>MemoryDepChecker::isDependent</code>는 두 접근의 거리를 SCEV의 차(바이트)로 구하고, 거리가 0 이하이면 Forward, 양수이면 거리가 벡터화에 필요한 최소 거리보다 작은지에 따라 Backward(안전하지 않음) 또는 BackwardVectorizable(벡터 폭에 상한)로 분류한다. 판정할 수 없는 쌍은 Unknown이고 실행 중 검사로 넘어간다. 시작이나 끝 주소를 계산할 수 없으면 "cannot identify array bounds"로 포기한다.</p>
       <p><code>addRuntimeChecks</code>가 만드는 검사는 포인터 묶음 A, B의 [Start, End) 구간마다 (A.Start &lt;<sub>u</sub> B.End) ∧ (B.Start &lt;<sub>u</sub> A.End)를 구해 OR한 것이고, 참이면 충돌이다. 다른 판인 <code>addDiffRuntimeChecks</code>는 Diff = SinkStart − SrcStart에 대해 (Diff − 1) &lt;<sub>u</sub> (Threshold − 1)을 검사하고, Threshold는 벡터 폭 × interleave 수 × 접근 크기다. <code>versionLoop</code>는 원래 preheader를 검사 블록으로 바꾸어, 충돌이면 복제한 원래 판(<code>.lver.orig</code>)으로, 아니면 빠른 판으로 분기한다. 빠른 판의 메모리 연산에는 scoped noalias metadata를 붙인다<cite data-ref="llvm-snapshot" data-loc="LoopAccessAnalysis.cpp · isDependent, getDependenceDistanceStrideAndSize; LoopUtils.cpp · addRuntimeChecks, addDiffRuntimeChecks; LoopVersioning.cpp · versionLoop, annotateLoopWithNoAlias"></cite>.</p>
-      <p><strong>교과서 모델과 다른 점.</strong> 구간 겹침 검사가 통과한다는 것은 두 배열이 겹치지 않는다는 조건이고(AXPY에서는 g ≤ −N ∨ g ≥ N), N ≥ 7이면(이 장의 N = 8) φ<sub>7</sub>보다 강하다. 차이 검사는 예제 9.2의 검사와 같은 꼴이다. 예제 9.2가 (g − 1)을 부호 없는 수로 6과 견주듯이 (Diff − 1)을 문턱과 견주는 "충분히 멀다"의 검사다. 다만 문턱이 순환의 지연 합(예제 9.2의 7)이 아니라 벡터 폭에서 나온다. 빠른 판에 붙인 noalias metadata가 G<sub>φ</sub>에서 edge를 지운 것에 해당한다.</p>
+      <p><strong>교과서 모델과 다른 점.</strong> 구간 겹침 검사가 통과한다는 것은 두 배열이 겹치지 않는다는 조건이고(상수 곱-덧셈에서는 g ≤ −N ∨ g ≥ N), N ≥ 7이면(이 장의 N = 8) φ<sub>7</sub>보다 강하다. 차이 검사는 예제 9.2의 검사와 같은 꼴이다. 예제 9.2가 (g − 1)을 부호 없는 수로 6과 견주듯이 (Diff − 1)을 문턱과 견주는 "충분히 멀다"의 검사다. 다만 문턱이 순환의 지연 합(예제 9.2의 7)이 아니라 벡터 폭에서 나온다. 빠른 판에 붙인 noalias metadata가 G<sub>φ</sub>에서 edge를 지운 것에 해당한다.</p>
       </details>
 
       <h3 id="impl-lle"><span class="sec">9.6.3</span>LLVM LoopLoadElimination: 거리 1의 store-to-load 전달</h3>
@@ -398,10 +398,10 @@ for (; i &lt; N1; i++)                           // 남는 반복
 
       <h2 id="summary">요약</h2>
       <ul>
-        <li>may-alias edge S → L ⟨1, 1⟩은 지연 합 7, 거리 합 1의 순환을 닫아 AXPY의 II를 7로 만든다(N = 8에서 56 cycle). 변환은 MII의 세 항, 곧 자원 수요 D(r), 순환의 지연 합 L(C), 거리 합 D(C) 가운데 하나를 바꾸어 원래 반복당 하한을 낮춘다.</li>
+        <li>may-alias edge S → L ⟨1, 1⟩은 지연 합 7, 거리 합 1의 순환을 닫아 상수 곱-덧셈의 II를 7로 만든다(N = 8에서 56 cycle). 변환은 MII의 세 항, 곧 자원 수요 D(r), 순환의 지연 합 L(C), 거리 합 D(C) 가운데 하나를 바꾸어 원래 반복당 하한을 낮춘다.</li>
         <li>루프를 인스턴스열로 펼치면 의존이 직선 코드의 의존이 되고, 모든 의존 쌍의 순서를 지키는 재배열은 관찰 결과를 보존한다(성질 9.1). 본체 그래프의 경로가 의존을 덮으면 (D<sub>II</sub>)가 그 순서를 지킨다(성질 9.2).</li>
-        <li>loop versioning은 루프 앞의 조건 φ로 두 판을 고른다. φ에서 빠른 판의 그래프가 의존을 덮으면 합법이고(성질 9.3), AXPY는 φ<sub>7</sub> ≡ (g ≤ 0 ∨ g ≥ 7)로 N = 8에서 18 또는 60 cycle이다.</li>
-        <li>루프의 데이터 투기는 검사의 위치 (V1)·(V2), 검사의 의미 (V3), 복구 모델(실패한 반복부터 버리고 안전한 판으로 다시)로 정해야 합법성을 말할 수 있다(성질 9.4). AXPY에서는 순환 S → Ck → S 때문에 II가 2이고, N = 8에서 검사가 모두 통과하면 21 cycle, g = 1이면 57 cycle이다.</li>
+        <li>loop versioning은 루프 앞의 조건 φ로 두 판을 고른다. φ에서 빠른 판의 그래프가 의존을 덮으면 합법이고(성질 9.3), 상수 곱-덧셈은 φ<sub>7</sub> ≡ (g ≤ 0 ∨ g ≥ 7)로 N = 8에서 18 또는 60 cycle이다.</li>
+        <li>루프의 데이터 투기는 검사의 위치 (V1)·(V2), 검사의 의미 (V3), 복구 모델(실패한 반복부터 버리고 안전한 판으로 다시)로 정해야 합법성을 말할 수 있다(성질 9.4). 상수 곱-덧셈에서는 순환 S → Ck → S 때문에 II가 2이고, N = 8에서 검사가 모두 통과하면 21 cycle, g = 1이면 57 cycle이다.</li>
         <li>배수 U의 unroll-and-jam이 합법인 것은 같은 꽉 찬 묶음 안에 i &lt; i′, j &gt; j′인 의존 쌍이 없는 것과 동치다. 거리가 일정하고 N₁ ≥ U이면 1 ≤ d₁ ≤ U − 1, d₂ &lt; 0, −d₂ &lt; N₂인 거리가 없는 것과 동치다(성질 9.5).</li>
         <li>GEMV를 jam하고 x[j] load를 합치면 MAC당 cycle이 2에서 (U + 1)/U로 줄고 MaxLive가 는다. jam은 각 행의 합산 순서를 바꾸지 않고 순환 하한을 원래 반복당 RecMII/U로 낮춘다(성질 9.6).</li>
         <li>반복 사이의 중복 load 제거는 load의 자원과 순환의 지연 합을 줄이고(예제 4.9의 II 3 → 2), back-substitution은 결합법칙을 근거로 거리 합을 늘린다(<code>acc = acc * a</code>의 II 3 → 1). 둘 다 값의 수명을 늘린다(성질 9.7, 9.8, 표 9.4).</li>
@@ -412,7 +412,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <div class="notes">
         <p>Rau·Fisher는 반복 사이에 중복된 배열 원소의 load·store를 없애는 일이 ResMII와 RecMII 모두에 큰 영향을 준다고 적고 Callahan·Carr·Kennedy<cite data-ref="callahan1990"></cite>를 인용한다. 같은 절은 메모리 참조의 disambiguation을 모든 ILP 컴파일의 중심 문제로 꼽는다<cite data-ref="rau1993" data-loc="§3.2.3, TR pp. 36–37"></cite>. scalar replacement라는 이름은 Carr·Kennedy를 따랐다. 그들은 이것을 배열 원소 참조의 재사용 기회를 찾아 그 참조를 임시 스칼라 변수 참조로 바꾸는 source-to-source 변환으로 정의한다<cite data-ref="carr1994" data-loc="초록"></cite>. 정의 9.8은 그 가운데 반복 거리가 일정한 load를 본체 그래프의 말로 적은 것이다. 성질 9.5는 원전의 조건을 옮기지 않고 정의 9.7에서 직접 증명했다.</p>
         <p>GCD 검사, back substitution과 결합법칙의 주의, 메모리 참조 투기의 검사 명령어와 복구는 Hennessy·Patterson의 부록 H를 따랐다<cite data-ref="hennessy2017" data-loc="부록 H.2, pp. H-6–H-11; H.5, p. H-32"></cite>. 정의 9.6의 복구 모델은 이 책이 정한 것이다. 반복이 겹친 kernel에서 검사가 실패할 때 무엇을 버리는지를 원전은 적지 않는다. Allan 외는 데이터로 정해지는 출구가 있는 루프의 pipelining이 계산을 되돌리는 장치와 투기 지원을 필요로 한다고 적는다<cite data-ref="allan1995" data-loc="§1.8, p. 384"></cite>. 조건문이 있는 루프의 modulo scheduling은 8장의 if-conversion과 Lam의 hierarchical reduction<cite data-ref="lam1988" data-loc="초록, §3"></cite>을 보라.</p>
-        <p>이 장의 수치는 <code>course/assets/engine-core.js</code>의 루프 모듈(<code>aliasAxpyLoop</code>, <code>specAxpyLoop</code>, <code>gemvJamLoop</code>, <code>shiftLoop</code>, <code>backSubstLoop</code>, <code>jamViolations</code>, <code>runNest</code>, <code>axpyWays</code>, <code>scalarReplaceCheck</code>, <code>scalarReplaceRun</code>, <code>backSubstValues</code>)과 6장의 <code>moduloSchedule</code>이 계산한다. <code>axpyWays</code>는 dst = src + g인 포인터 AXPY를 cycle 단위로 실행해 순차 실행과 메모리를 비교하고, 투기 판에서는 ALAT식 항목과 검사, 실패한 반복부터의 복구를 실행하고 검사마다 (V1)을 확인한다.</p>
+        <p>이 장의 수치는 <code>course/assets/engine-core.js</code>의 루프 모듈(<code>aliasAxpyLoop</code>, <code>specAxpyLoop</code>, <code>gemvJamLoop</code>, <code>shiftLoop</code>, <code>backSubstLoop</code>, <code>jamViolations</code>, <code>runNest</code>, <code>axpyWays</code>, <code>scalarReplaceCheck</code>, <code>scalarReplaceRun</code>, <code>backSubstValues</code>)과 6장의 <code>moduloSchedule</code>이 계산한다. <code>axpyWays</code>는 dst = src + g인 포인터 상수 곱-덧셈을 cycle 단위로 실행해 순차 실행과 메모리를 비교하고, 투기 판에서는 ALAT식 항목과 검사, 실패한 반복부터의 복구를 실행하고 검사마다 (V1)을 확인한다.</p>
       <p><code>scalarReplaceRun</code>과 <code>backSubstValues</code>는 정의 9.8, 9.9의 변환 전후 값을 비교하고, <code>scalarReplaceCheck</code>는 정의 9.8의 조건을 인스턴스열에서 확인한다. 레지스터 값은 반복마다 따로 두어 MVE나 rotating register를 가정한다. 검사는 <code>course/tests/test_core.js</code>에 있다. 이전 판 <a href="03-dependences.html">3장</a>에 alias와 restrict, <a href="05-modulo.html">5장</a>에 다중 accumulator가 있다.</p>
         <details class="impl"><summary id="source-lines">소스 위치: 본문에서 인용한 함수와 줄 번호</summary>
           <p>모두 고정 commit 기준이다. LLVM은 <code>2d75ce3c</code>, GCC는 <code>a2a11abf</code>다. 아래 L은 <code>https://github.com/llvm/llvm-project/blob/2d75ce3c5ba88efcebe2638628dc128117762c43/llvm/</code>, G는 <code>https://github.com/gcc-mirror/gcc/blob/a2a11abfad353f3e39c3a46abf278ad6258e5547/gcc/</code>이다.</p>
@@ -443,7 +443,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
 
       <h2 id="exercises">연습문제</h2>
       <ol class="chapter-exercises">
-        <li><span class="stars">★</span>dst = src + 5인 포인터 AXPY(N = 8)를 예제 9.2의 versioning과 예제 9.3의 데이터 투기로 실행하면 각각 몇 cycle인가? 겹침 거리 5를 컴파일할 때 알았다면 II는 얼마로 스케줄할 수 있는가?
+        <li><span class="stars">★</span>dst = src + 5인 포인터 상수 곱-덧셈(N = 8)를 예제 9.2의 versioning과 예제 9.3의 데이터 투기로 실행하면 각각 몇 cycle인가? 겹침 거리 5를 컴파일할 때 알았다면 II는 얼마로 스케줄할 수 있는가?
           <details><summary>답</summary><p>g = 5는 φ<sub>7</sub>을 만족하지 않으므로 versioning은 안전한 판을 써서 4 + 56 = 60 cycle이다. 투기 판은 L<sub>i</sub>가 읽는 원소를 S<sub>i−5</sub>가 이미 썼으므로 검사가 실패하지 않고 21 cycle이다. 거리 5를 알면 S → L ⟨1, 5⟩로 RecMII = ⌈7/5⌉ = 2, II = 2이고 T(8) = 21이다(표 9.1).</p></details></li>
         <li><span class="stars">★</span>표 9.3에서 U = 3의 jam이 U = 2보다 MAC당 몇 cycle을 줄이고, 발행 계약의 MaxLive를 몇 늘리는가?
           <details><summary>답</summary><p>MAC당 1.5에서 4/3 ≈ 1.33으로 1/6 cycle을 줄이고, MaxLive를 10에서 11로 하나 늘린다. U = 1에서 2로 갈 때는 0.5 cycle을 줄이고 3을 늘렸다.</p></details></li>
@@ -489,7 +489,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
         <ul>
           <li>본체마다 "정수 시작 시각 s가 있어 모든 edge가 σ(v, i) = s(v) + i·II에서 성립한다"와 II에 대한 조건이 동치임을 보인다. ⇒ 쪽은 4장의 <code>cycle_bound</code>, ⇐ 쪽은 시작 시각을 직접 준다. 자원은 다루지 않는다.</li>
           <li>표 9.1과 예제 9.1: <code>alias_feasible_iff</code>(S → L ⟨1, g⟩에서 ⇔ 7 ≤ g·II)와 <code>alias_feasible_one_iff</code>(g = 1에서 ⇔ 7 ≤ II). 예제 9.3: <code>spec_feasible_iff</code>(⇔ 2 ≤ II). Lean에서 검사 연산의 이름은 C다. 예제 9.6: <code>backsub_feasible_iff</code>(⇔ 3 ≤ U·II). 예제 9.5: <code>rec2_feasible_iff'</code>(제거 전, ⇔ 3 ≤ II)와 <code>sr_feasible_iff'</code>(제거 뒤, ⇔ 2 ≤ II).</li>
-          <li>versioning(성질 9.3)과 데이터 투기(성질 9.4)의 의미 보존과 복구 모델, 중복 load 제거(성질 9.7)와 back-substitution(성질 9.8)의 값의 같음은 형식화하지 않았다. 앞의 둘은 엔진의 시간표 실행기가 예제 9.2·9.3의 AXPY에서 확인한다(N = 0, …, 14, g = −16, …, 16, 무작위 초기 메모리). 뒤의 둘은 엔진의 값 비교가 확인한다. 성질 9.7은 예제 9.5와 무작위로 만든 본체에서(<code>scalarReplaceRun</code>, 정의 9.8의 반례 포함), 성질 9.8은 32비트 정수 곱셈의 예제 9.6에서(<code>backSubstValues</code>) 본다. 검사는 <code>course/tests/test_core.js</code>에 있고, 고른 입력에서의 확인이지 증명은 아니다.</li>
+          <li>versioning(성질 9.3)과 데이터 투기(성질 9.4)의 의미 보존과 복구 모델, 중복 load 제거(성질 9.7)와 back-substitution(성질 9.8)의 값의 같음은 형식화하지 않았다. 앞의 둘은 엔진의 시간표 실행기가 예제 9.2·9.3의 상수 곱-덧셈에서 확인한다(N = 0, …, 14, g = −16, …, 16, 무작위 초기 메모리). 뒤의 둘은 엔진의 값 비교가 확인한다. 성질 9.7은 예제 9.5와 무작위로 만든 본체에서(<code>scalarReplaceRun</code>, 정의 9.8의 반례 포함), 성질 9.8은 32비트 정수 곱셈의 예제 9.6에서(<code>backSubstValues</code>) 본다. 검사는 <code>course/tests/test_core.js</code>에 있고, 고른 입력에서의 확인이지 증명은 아니다.</li>
         </ul>
         </div>
       </details>

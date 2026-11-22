@@ -101,7 +101,7 @@ B ≥ ⌈H / II_tile⌉   (H = 버퍼 보유 시간)</div>
           <div class="f">발행 [σ(v),       max(완료, 마지막 사용)+1)
 LEQ  [σ(v)+1,     max(완료, 마지막 사용)+1)
 EQ   [σ(v)+ℓ(v),  max(완료, 마지막 사용)+1)</div>
-          <ul><li>AXPY II=1: 9 / 6 / 3개. 차이는 "결과가 언제 기록되는가"의 약속.</li></ul></div>
+          <ul><li>상수 곱-덧셈 II=1: 9 / 6 / 3개. 차이는 "결과가 언제 기록되는가"의 약속.</li></ul></div>
         <div class="cs-card"><h3>MaxLive와 MVE <a href="ch07-registers.html">7장</a></h3>
           <div class="f">직선 코드: 필요한 레지스터 = 최대 동시 생존 수
 루프: MaxLive ≥ ⌈Σ_v λ(v) / II⌉
@@ -132,14 +132,14 @@ T_B = max(필요한 flag들, 앞 블록과 내부 자원이 겹치지 않는 첫
       <div class="tbl-wrap"><table>
         <thead><tr><th>예제</th><th>설정</th><th class="num">결과</th><th>장</th></tr></thead>
         <tbody>
-          <tr><td>AXPY N=8</td><td>순차 / 겹침</td><td class="num">56 / 14</td><td>1</td></tr>
-          <tr><td>AXPY N=8</td><td>곱셈 지연 5 / 점유 3</td><td class="num">16 / 28</td><td>2</td></tr>
-          <tr><td>AXPY N=12</td><td>x·y 같은 bank</td><td class="num">24</td><td>2</td></tr>
-          <tr><td>ISA 선택, AXPY N=8</td><td>기본형 연산 8·II 4 / 확장형 연산 4·II 1</td><td class="num">35 / 14</td><td>11</td></tr>
+          <tr><td>상수 곱-덧셈 N=8</td><td>순차 / 겹침</td><td class="num">56 / 14</td><td>1</td></tr>
+          <tr><td>상수 곱-덧셈 N=8</td><td>곱셈 지연 5 / 점유 3</td><td class="num">16 / 28</td><td>2</td></tr>
+          <tr><td>상수 곱-덧셈 N=12</td><td>x·y 같은 bank</td><td class="num">24</td><td>2</td></tr>
+          <tr><td>ISA 선택, 상수 곱-덧셈 N=8</td><td>기본형 연산 8·II 4 / 확장형 연산 4·II 1</td><td class="num">35 / 14</td><td>11</td></tr>
           <tr><td>greedy-trap</td><td>하한 / list / 최적</td><td class="num">6 / 8 / 7</td><td>5, 14</td></tr>
-          <tr><td>AXPY 루프</td><td>II: 기본 / 같은 bank / 곱셈 점유 3</td><td class="num">1 / 2 / 3</td><td>6</td></tr>
+          <tr><td>상수 곱-덧셈 루프</td><td>II: 기본 / 같은 bank / 곱셈 점유 3</td><td class="num">1 / 2 / 3</td><td>6</td></tr>
           <tr><td>반복 의존 루프</td><td>R(k) → R(k+1), 지연 3, 거리 1의 RecMII</td><td class="num">3</td><td>6</td></tr>
-          <tr><td>AXPY 레지스터</td><td>발행 / LEQ / EQ</td><td class="num">9 / 6 / 3</td><td>7</td></tr>
+          <tr><td>상수 곱-덧셈 레지스터</td><td>발행 / LEQ / EQ</td><td class="num">9 / 6 / 3</td><td>7</td></tr>
           <tr><td>타일 6개</td><td>기본 / DMA 공유 / 버퍼 1개</td><td class="num">45 / 49 / 70</td><td>12</td></tr>
           <tr><td>타일 6개</td><td>DMA 지연 흔들림, 완료 토큰 (표 13.1의 지연 표본)</td><td class="num">64</td><td>13</td></tr>
           <tr><td>admission 큐</td><td>깊이 1 / 깊이 2</td><td class="num">교착 / 3</td><td>13</td></tr>
