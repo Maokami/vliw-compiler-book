@@ -28,7 +28,7 @@
       <h2 id="reading"><span class="sec">15.1</span>스케줄러 코드베이스를 읽는 법</h2>
       <p>대표적인 백엔드는 연산 선택에서 시작해 의존 그래프를 만들고 순서를 정한다. 레지스터 할당을 마치면 실제 명령으로 packet을 만들고 인코딩한다. 루프 파이프라이닝과 할당 후 스케줄링의 위치는 타깃별로 확인한다. <a href="#pass-boundaries">표 15.2</a>는 각 단계에서 바뀌는 정보를 보여 준다.</p>
       <h3 id="roles"><span class="sec">15.1.1</span>한 packet을 만드는 소스 따라가기</h3>
-      <p>Hexagon에서 같은 packet에 두 연산을 넣으려면 함께 쓸 수 있는 slot이 있는지, 서로 읽고 쓰는 값이 있는지, 타깃이 그 조합을 허용하는지 찾아야 한다.</p>
+      <p>두 연산이 서로 다른 슬롯에 들어가도, 하나가 쓰는 레지스터를 다른 연산이 읽는다면 값 전달 규칙까지 확인해야 한다. 이 두 검사가 Hexagon의 어느 코드에서 일어나는지 찾아보자.</p>
       <div class="example"><span class="head">예제 15.1 (packet 판정은 네 곳에 있고, 그중 하나는 저장소에 없다)</span>
         <p><code>VLIWMachineScheduler.cpp</code>는 packet을 추정하며 순서를 고른다<cite data-ref="llvm-snapshot" data-loc="lib/CodeGen/VLIWMachineScheduler.cpp"></cite>. <code>HexagonVLIWPacketizer.cpp</code>의 <code>isLegalToPacketizeTogether</code>는 packet에 넣으려는 두 연산의 의존과 같은 packet 안의 새 값 전달 규칙을 검사한다<cite data-ref="llvm-snapshot" data-loc="HexagonVLIWPacketizer.cpp L1314"></cite>.</p>
         <p>slot의 출발점은 <code>HexagonSchedule.td</code>의 SLOT0–SLOT3과 <code>HexagonDepIICScalar.td</code> 등의 itinerary다. 빌드 때 <code>DFAPacketizerEmitter</code>가 이 선언을 검사 표로 만들고<cite data-ref="llvm-snapshot" data-loc="utils/TableGen/DFAPacketizerEmitter.cpp"></cite>, <code>DFAPacketizer::canReserveResources</code>가 그 표로 현재 packet에 연산을 더할 수 있는지 판정한다<cite data-ref="llvm-snapshot" data-loc="DFAPacketizer.h"></cite>. 표 자체를 찾으려면 빌드 출력을 확인한다.</p>
@@ -261,7 +261,7 @@
       </div>
 
       <h2 id="research"><span class="sec">15.3</span>연구 지도</h2>
-      <p>같은 루프도 x와 y를 한 bank에 두면 II가 2, 다른 bank에 두면 II가 1이 될 수 있다. 예제 15.4에서는 소스 변환이 같아도 배치 결정이 달라져 발행 시간이 달라진다. 논문을 비교할 때도 무엇이 결정 변수인지 먼저 찾는다.</p>
+      <p>소스 코드와 연산 집합이 같아도 배열을 어느 bank에 두느냐에 따라 가능한 발행 시각이 달라진다. 논문을 비교할 때는 저자가 직접 결정한 변수와 기계가 고정한 조건을 먼저 구분한다.</p>
       <h3 id="four-meanings"><span class="sec">15.3.1</span>"schedule"의 네 가지 뜻</h3>
       <p>상수 곱-덧셈 루프를 한 번 작성해도 x와 y를 같은 bank에 놓으면 최소 II는 2, 다른 bank에 놓으면 1이다. 예제 15.4에서 루프를 변환하는 결정, bank를 고르는 결정, load와 store의 발행 cycle을 정하는 결정은 각각 다른 일을 한다. bank의 포트 수와 유닛 지연은 회로가 제공하는 조건이다.</p>
       <div class="def"><span class="head">정의 15.5 (schedule의 네 수준)</span>
@@ -299,7 +299,7 @@
         <p>L1 출력과 bank 배정을 아직 정하지 않은 기계 명세를 고정하자. L2에서 고른 배치가 달라지면 가능한 최소 II가 달라질 수 있다. L1 변환이 순차 의미를 보존하더라도, 배정 이후의 최소 II를 알려면 자원과 의존을 다시 계산해야 한다.</p>
         <details>
           <summary>증명</summary>
-          <p class="proof">같은 L1 출력(상수 곱-덧셈 루프 본체)과 같은 기계 사양에서 L2 결정 하나만 달리하면 예제 15.4처럼 II가 1과 2로 갈린다. 그러므로 L1 출력과 ①의 함수로 정해지는 II는 없다. L1의 보장은 L1 출력에 관한 성질이므로, 그로부터 II를 결론지을 수도 없다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 완료 시간도 같은 반례로 갈린다. N = 8일 때 bank를 나누면 N + 6 = 14(성질 1.1), 같은 bank에 두면 16이다(표 2.2).</p>
+          <p class="proof">같은 L1 출력(상수 곱-덧셈 루프 본체)과 같은 기계 사양에서 L2 결정 하나만 달리하면 예제 15.4처럼 II가 1과 2로 갈린다. 따라서 이 예에서 특정 배정의 최소 II를 알려면 L1 출력과 기계 명세에 더해 어느 bank를 택했는지도 알아야 한다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 반복이 8번일 때 가능한 최소 완료 시간도 bank를 나누면 14 cycle, 같은 bank에 두면 16 cycle이다(표 2.2). 16 cycle을 달성하는 시간표는 load를 모아서 먼저 발행한다. 위 예제에서 II = 2를 유지한 시간표라면 7 × 2 + 8 = 22 cycle이 걸린다.</p>
         </details>
       </div>
       <p>‘Exo로 바꾼 코드를 backend가 II = 1로 스케줄했다’고 쓰면 루프 변환과 발행 간격을 어느 단계가 결정했는지 드러난다.</p>
@@ -317,14 +317,14 @@
         <li><strong>시험.</strong> 시뮬레이터, RTL 또는 칩을 실행해 시험한 입력과 구성에서 동작을 확인한다.</li>
         </ul>
       </div>
-      <p>이 보장들은 모두 "그 모델에서"라는 꼬리를 단다. 모델이 대상 기계와 다르면 보장은 옮겨지지 않는다. 15.3.6절의 성질 15.2가 그 한 경우다.</p>
+      <p>각 주장이 대상 기계에도 적용되는지 판단하려면 그 주장이 전제하는 실행 규칙을 확인한다. 성질 15.2에서는 인터록 유무가 같은 코드의 결과를 바꾼다.</p>
 
       <h3 id="l1"><span class="sec">15.3.3</span>L1: 루프 변환과 ISA 명세에서 만든 vectorizer</h3>
       <p>Halide에서는 같은 계산을 두고 루프 분할이나 중간 결과를 저장할 위치를 따로 지정할 수 있다<cite data-ref="ragankelley2013"></cite>. Exo에서는 사용자가 타깃 명령과 메모리를 정의하고 변환을 고른다. 컴파일러는 선택한 변환의 의미와 메모리 안전성을 검사한다<cite data-ref="ikarashi2022"></cite>. Exo 2는 변환 연산 자체도 컴파일러 밖에서 정의할 수 있게 한다<cite data-ref="ikarashi2025" data-loc="초록"></cite>.</p>
       <p>Diospyros, Isaria, Hydride는 계산을 어떤 타깃 명령으로 표현할지 찾는다<cite data-ref="vanhattum2021 thomas2024 kothari2024"></cite>. 이렇게 고른 명령이 의존 그래프의 입력이 되고, 발행 cycle은 그 뒤의 스케줄러가 결정한다.</p>
 
       <h3 id="l3"><span class="sec">15.3.4</span>L3: 발행 cycle을 정확히 푸는 연구</h3>
-      <p>TauLang의 예에서 생산자가 cycle 10에 발행되면 소비자는 cycle 15에 발행해야 한다. 소비자를 한 칸 더 멀리 두면 그 cycle은 16이다. 값이 이동하는 시간이 배치와 발행 cycle을 함께 결정한다.</p>
+      <p>값을 받으려면 그 값이 유닛 사이를 얼마나 오래 이동하는지도 알아야 한다. 이동 거리가 유닛의 위치에 따라 달라지는 기계에서는 공간 배치와 발행 cycle을 같이 정해야 할 수 있다.</p>
       <p>같은 모델과 비용 함수를 쓰면 정확 탐색의 최적값으로 휴리스틱을 평가할 수 있다. Unison은 발행 시각과 레지스터 할당을 한 제약 모델로 풀었고, 저자들은 시간 제한 안에 명령 946개짜리 함수까지 최적해를 찾았다고 보고한다<cite data-ref="unison2019" data-loc="초록"></cite>.</p>
       <p>TauLang은 Groq TSP 같은 정적 스케줄 가속기를 위한 언어와 컴파일러다. 2026-11-04에 처음 공개되어 11-09에 v3로 개정된 preprint이며, 이 장이 인용하는 숫자는 v2와 v3에서 같다<cite data-ref="yang2026"></cite>. 중심은 stream 위의 값 전달을 적는 등식이다. 생산자 P가 t<sub>issue</sub>(P)에 발행되어 d<sub>func</sub>(P) cycle 뒤 stream에 결과를 쓰고, 값이 cycle마다 slice(15.2.4절의 "functionally sliced" 구조에서 유닛 하나가 차지하는 칸) 하나씩 이동하며, 소비자 C가 발행 후 d<sub>skew</sub>(C) cycle에 피연산자를 읽는다고 하자. P에서 C까지의 hop 수를 δ라 하면 C가 값을 받을 조건은 다음 등식이다. 식의 +1은 논문이 정한 스트림 전달 규칙에 따른다<cite data-ref="yang2026" data-loc="식 (1)"></cite>.</p>
       <div class="math">t<sub>issue</sub>(P) + d<sub>func</sub>(P) + 1 + δ  =  t<sub>issue</sub>(C) + d<sub>skew</sub>(C)</div>

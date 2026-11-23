@@ -107,7 +107,7 @@ i4:  r3 = mul  r1, 3</code></pre>
 
 
       <h3 id="ir-contract"><span class="sec">4.1.3</span>IR이 바뀌면 의존을 읽는 방법도 바뀐다</h3>
-      <p>예제 4.1의 두 load에 SSA 값을 붙이면 각각 이름이 다르고, 곱셈은 자기 load의 값만 읽는다. <strong>가상 레지스터(virtual register)</strong>는 이런 IR 값을 담는 이름이고, <strong>물리 레지스터(physical register)</strong>는 타깃의 저장 위치다. <strong>레지스터 할당(register allocation)</strong> 뒤 두 값이 r1을 차례로 쓰면, 앞 값을 다 읽고 뒤 값을 기록해야 한다는 제약이 생긴다.</p>
+      <p>예제 4.1의 두 load에 SSA 값을 붙이면 각각 이름이 다르고, 곱셈은 자기 load의 값만 읽는다. <strong>가상 레지스터(virtual register)</strong>는 이런 값을 기계 IR에서 가리키는 이름이고, <strong>물리 레지스터(physical register)</strong>는 실제 기계의 저장 위치다. <strong>레지스터 할당(register allocation)</strong> 뒤 두 값이 r1을 차례로 쓰면, 앞 값을 다 읽고 뒤 값을 기록해야 한다는 제약이 생긴다.</p>
       <p><strong>할당 전 스케줄링(pre-RA scheduling)</strong>은 가상 레지스터의 정의·사용 관계(def-use)를 이용해 연산을 배치한다. 배치가 값의 수명을 늘리면 동시에 필요한 레지스터 수가 커질 수 있다. 할당 전에도 호출 인자처럼 물리 레지스터가 정해진 피연산자는 해당 제약을 지켜야 한다<cite data-ref="llvm-codegen" data-loc="Register Allocation · How registers are represented in LLVM"></cite>.</p>
       <p><strong>할당 후 스케줄링(post-RA scheduling)</strong>은 배정된 물리 레지스터의 재사용도 반영한다. 예제 4.1에서 i2의 r1 읽기가 i3의 r1 기록보다 먼저여야 하는 것이 WAR 제약이다. 할당은 기존 배치에서 두 값이 충돌하지 않도록 하고, 이후 재배치는 이 읽기·쓰기 순서를 보존한다.</p>
       <p>할당과 스케줄링의 상호작용은 일반 CPU 백엔드에도 있다<cite data-ref="goodman1988"></cite>. VLIW 백엔드는 정해진 레지스터로 어떤 연산을 한 packet에 넣을 수 있는지도 판단한다. 할당과 스케줄링을 별도 패스로 둘지 함께 결정할지는 백엔드 설계에 달려 있다(<a href="ch07-registers.html#phase">7.3절</a>).</p>
