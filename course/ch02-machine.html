@@ -60,7 +60,7 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
       <p>지연이 3 cycle인 곱셈기 두 종류에 입력이 준비된 곱셈을 세 개 넣어 보자. 매 cycle 새 곱셈을 받는 유닛은 0·1·2에 발행해 cycle 5에 끝난다. 유닛 전체를 세 cycle씩 붙잡는 곱셈기는 0·3·6에 발행해 cycle 9에 끝난다.</p>
       <div class="def"><span class="head">정의 2.4 (자원과 점유, occupancy)</span>
         <p><strong>자원(resource)</strong>은 한 cycle에 정해진 양까지만 쓸 수 있는 하드웨어 요소다. 자원들의 집합을 R로, 자원 r을 한 cycle에 쓸 수 있는 양을 <strong>용량</strong> c(r)로 쓴다.</p>
-        <p><strong>점유(occupancy)</strong>는 연산이 해당 자원을 쓰는 상대 cycle의 집합이다. 점유 길이는 그 cycle을 센 값이다. 이 책에서 ‘MUL 점유 3’이라고 줄여 쓸 때는 예제 곱셈기가 발행부터 연속한 세 cycle 동안 붙잡힌다는 뜻이다.</p>
+        <p><strong>점유(occupancy)</strong>는 연산이 해당 자원을 쓰는 상대 cycle의 집합이다. 점유 길이는 자원을 쓰는 cycle의 수다. ‘MUL 점유 3’은 발행 cycle부터 연속한 세 cycle 동안 곱셈기를 다른 연산에 내줄 수 없다는 뜻이다.</p>
       </div>
       <p>그림 2.1 위쪽의 <strong>파이프라인 유닛(pipelined unit)</strong>에서는 M0가 둘째 단계로 넘어가는 cycle 1에 첫 단계가 비어 M1이 들어간다. 이 예의 발행 간격을 검사하려면 입구만 한 cycle 예약하면 된다. 다른 연산과 공유하는 단계나 포트가 있다면 그 점유도 따로 적는다.</p>
       <figure class="diagram">
@@ -288,7 +288,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <h3 id="impl-gcc"><span class="sec">2.6.2</span>GCC</h3>
       <p>GCC는 <code>define_insn_reservation</code>에 연산 종류별 지연과 cycle별 자원 사용을 적는다. GCC를 빌드할 때 <code>genautomata</code>가 이 선언을 자동기계로 바꾼다. 스케줄러는 현재 자원 상태에 후보 연산을 추가할 수 있는지 표를 질의한다<cite data-ref="gcc-pipeline-doc"></cite>.</p>
       <h3 id="impl-aie"><span class="sec">2.6.3</span>AMD Peano</h3>
-      <p>Peano는 cycle별 유닛 예약과 함께, 같은 시각에 실행할 메모리 연산이 어느 bank를 쓰는지도 검사한다. 2.5절처럼 명령의 값에 의존이 없어도 같은 bank를 쓰면 발행을 제한할 수 있다.</p>
+      <p>Peano는 cycle별 유닛 예약과 함께, 같은 시각에 실행할 메모리 연산이 어느 bank를 쓰는지도 검사한다. 서로의 값을 기다릴 일이 없는 메모리 연산도 같은 bank를 쓰면 발행이 제한될 수 있다.</p>
       <details class="impl"><summary>소스 읽기: AIEHazardRecognizer</summary>
       <p>AI Engine용 Peano(llvm-aie)는 LLVM의 형식 위에 자체 hazard 검사를 둔다. <code>AIEHazardRecognizer</code>는 기능 유닛 사용을 cycle별 scoreboard(<code>ResourceScoreboard&lt;FuncUnitWrapper&gt;</code>)로 추적하고, 메모리 접근의 bank 정보(<code>getMemoryBanks</code>)도 함께 검사한다<cite data-ref="llvm-aie-snapshot" data-loc="llvm/lib/Target/AIE/AIEHazardRecognizer.h"></cite>. 2.5절의 bank 충돌을 컴파일러 안에서 다루는 예다.</p>
       </details>
