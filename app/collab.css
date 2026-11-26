@@ -34,17 +34,17 @@
 .note-preview-item{display:block;width:100%;border:0;border-radius:7px;background:transparent;text-align:left;padding:10px;cursor:pointer;color:#324735;font:inherit}.note-preview-item:hover{background:#f1f5eb}.note-preview-item p{font-size:13px}.note-preview-item small{color:#7d8875;font-size:11px}
 @media(hover:none){.note-marker{opacity:.7;min-height:40px}.note-marker.has-notes{opacity:1}}
 @media(max-width:700px){
- body.book-notes-enabled article{margin-right:30px}
  .book-collab-toggle{right:12px;bottom:calc(12px + env(safe-area-inset-bottom));min-height:44px}
  .book-collab-panel{left:0;right:0;top:auto;bottom:0;width:100%;max-width:none;max-height:82dvh;border-radius:18px 18px 0 0;padding:0 16px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 40px #16302425}
  .book-collab-panel header::before{content:'';position:absolute;top:5px;left:calc(50% - 18px);width:36px;height:4px;border-radius:2px;background:#ccd4c7}.book-collab-panel header{padding-top:16px}
  .book-collab-panel textarea,.book-collab-panel input{font-size:16px}.book-collab-panel button,.book-collab-selection button{min-height:44px}.book-collab-panel .note-quiet{min-height:40px}
  .book-collab-selection{left:12px!important;right:12px;top:auto!important;bottom:calc(68px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:8px;white-space:normal}
  .book-collab-selection[hidden]{display:none}.book-collab-selection button{flex:1}
- .note-marker{opacity:.65;min-height:40px}.note-marker.has-notes{opacity:1}.note-preview{display:none}
+ .note-rail .note-marker:not(:focus-visible){opacity:0;pointer-events:none}
+ .note-preview{display:none}
 }
 @media(prefers-reduced-motion:reduce){.note-marker{transition:none}}
-@media print{.book-collab-toggle,.book-collab-panel,.book-collab-selection,.note-rail,.note-preview{display:none!important}body.book-notes-enabled article{margin-right:0}}
+@media print{.book-collab-toggle,.book-collab-panel,.book-collab-selection,.note-rail,.note-preview{display:none!important}}
 .note-github{display:inline-block;color:#315b4c;font-size:11px;text-decoration:none;border:1px solid #cbd9ce;border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}.note-github:hover{text-decoration:underline}.book-collab-auth .note-github{flex-basis:auto}.book-collab-panel .note-github-login{font-size:13px;background:#e8efe7}
 
 /* Reader-facing publication history; it shares the book's theme tokens. */

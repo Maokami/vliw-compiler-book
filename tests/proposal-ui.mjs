@@ -18,12 +18,19 @@ try {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(origin + '/course/ch03-contract.html');
-    await page.locator('.note-marker').first().click();
+    const paragraph = page.locator('article > p[data-note-block]').first();
+    const toolbar = page.getByRole('toolbar', { name: '선택 문장 작업' });
+    if (mobile) {
+      await paragraph.tap();
+      await toolbar.getByRole('button', { name: '수정 제안', exact: true }).tap();
+    } else await page.locator('.note-marker').first().click();
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).fill('제안 검증 ' + surface);
     await page.getByRole('button', { name: '이름 설정', exact: true }).click();
     await page.getByRole('button', { name: '이름 변경', exact: true }).waitFor();
-    if (await page.getByRole('textbox', { name: '메모', exact: true }).count()) await page.getByRole('button', { name: '‹ 메모로 돌아가기', exact: true }).click();
-    await page.locator('.note-add').getByRole('button', { name: '수정 제안', exact: true }).click();
+    if (!mobile) {
+      if (await page.getByRole('textbox', { name: '메모', exact: true }).count()) await page.getByRole('button', { name: '‹ 메모로 돌아가기', exact: true }).click();
+      await page.locator('.note-add').getByRole('button', { name: '수정 제안', exact: true }).click();
+    }
     const replacement = '제안한 대체 문장 ' + surface, reason = '읽기 쉬운 설명으로 수정 ' + surface;
     // Use the natural keyboard path, not a selector that hides a wrong focus.
     await page.keyboard.insertText(replacement);
@@ -47,8 +54,21 @@ try {
     assert.equal(exported.proposals.find(p => p.id === row.id).replacement, edited);
     assert.equal(exported.proposals.find(p => p.id === row.id).body, reason + ' 2');
     await page.getByRole('button', { name: '닫기', exact: true }).click();
-    await page.locator('.note-marker').first().click();
-    await page.locator('.note-add').getByRole('button', { name: '수정 제안', exact: true }).click();
+    if (mobile) {
+      const selected = await paragraph.evaluate(node => {
+        const range = document.createRange();
+        range.setStart(node.firstChild, 0);
+        range.setEnd(node.firstChild, 12);
+        getSelection().removeAllRanges();
+        getSelection().addRange(range);
+        return range.toString();
+      });
+      await toolbar.getByRole('button', { name: '수정 제안', exact: true }).tap();
+      assert.equal(await page.getByRole('textbox', { name: '제안하는 문장', exact: true }).inputValue(), selected);
+    } else {
+      await page.locator('.note-marker').first().click();
+      await page.locator('.note-add').getByRole('button', { name: '수정 제안', exact: true }).click();
+    }
     await page.getByRole('textbox', { name: '수정 이유', exact: true }).fill('문장을 바꾸지 않은 제출');
     let sent = 0;
     const count = request => { if (request.method() === 'POST' && request.url().endsWith('/api/threads')) sent++; };
