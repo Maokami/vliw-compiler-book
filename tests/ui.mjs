@@ -26,8 +26,19 @@ try {
     await page.goto(origin + '/course/ch03-contract.html');
     await page.waitForSelector('.note-marker');
     const marker = page.locator('.note-marker').first();
-    if (!mobile) await marker.hover();
-    if (mobile) await marker.tap(); else await marker.click();
+    const paragraph = page.locator('article > p[data-note-block]').first();
+    const toolbar = page.getByRole('toolbar', { name: '선택 문장 작업' });
+    if (mobile) {
+      assert.equal(await marker.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+      assert.ok((await page.locator('article').boundingBox()).width >= 350, 'Notes must leave room for the mobile reading column.');
+      assert.equal(await toolbar.isVisible(), false);
+      await paragraph.tap();
+      await toolbar.getByRole('button', { name: '메모 남기기', exact: true }).tap();
+      assert.equal(await page.locator('.note-compose-quote').textContent(), await paragraph.textContent());
+    } else {
+      await marker.hover();
+      await marker.click();
+    }
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).fill('검증-' + name);
     await page.getByRole('button', { name: '이름 설정', exact: true }).click();
     assert.equal(await page.getByRole('button', { name: /GitHub으로 로그인|GitHub 계정 연결/ }).count(), 0);
@@ -55,7 +66,12 @@ try {
     assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= (mobile ? 391 : 1441));
     if (mobile) assert.ok(panelBox.y > 0 && panelBox.y + panelBox.height <= 845);
     await page.getByRole('button', { name: '닫기', exact: true }).click();
-    if (!mobile) {
+    if (mobile) {
+      await paragraph.tap();
+      await toolbar.getByRole('button', { name: /메모 [1-9]\d*개 보기/ }).tap();
+      await page.getByText('수정한 메모 ' + name, { exact: true }).waitFor();
+      await page.getByRole('button', { name: '닫기', exact: true }).tap();
+    } else {
       await page.locator('.note-marker.has-notes').first().hover();
       await page.locator('.note-preview').waitFor({ state: 'visible' });
       assert.ok((await page.locator('.note-preview').textContent()).includes('수정한 메모'));

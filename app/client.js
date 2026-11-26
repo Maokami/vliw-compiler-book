@@ -16,7 +16,7 @@ async function start() {
   const revision = document.querySelector('meta[name="book-revision"]')?.content;
   let user = null, threads = [], selected, activeBlock = null, view = 'list', draftKind = '', blocks = [], markers = [], blockThreads = new Map(), paintQueued = false, hoverTimer;
   const marked = new Map(), highlightNames = new Set();
-  document.body.classList.add('book-notes-enabled');
+  const compactReader = matchMedia('(max-width: 700px)');
   const dock = button('메모 · 제안', () => { activeBlock = null; listing(); open(); }, 'book-collab-toggle');
   const panel = el('aside', undefined, 'book-collab-panel'); panel.hidden = true; panel.setAttribute('aria-label', '메모와 수정 제안');
   const header = el('header'), heading = el('strong', '함께 읽기'), close = button('닫기', () => { panel.hidden = true; dock.focus(); });
@@ -24,7 +24,9 @@ async function start() {
   const auth = el('div', undefined, 'book-collab-auth'), status = el('p', '', 'book-collab-status'), content = el('div', undefined, 'book-collab-body'); status.setAttribute('role', 'status');
   panel.append(header, auth, status, content);
   const toolbar = el('div', undefined, 'book-collab-selection'); toolbar.hidden = true; toolbar.setAttribute('role', 'toolbar'); toolbar.setAttribute('aria-label', '선택 문장 작업');
-  toolbar.append(button('메모 남기기', () => compose('comment')), button('수정 제안', () => compose('proposal')));
+  const viewNotes = button('문단 메모 보기', () => { listing(); open(); });
+  viewNotes.hidden = true;
+  toolbar.append(viewNotes, button('메모 남기기', () => compose('comment')), button('수정 제안', () => compose('proposal')));
   const rail = el('div', undefined, 'note-rail'), preview = el('div', undefined, 'note-preview'); preview.hidden = true; preview.setAttribute('aria-label', '이 문단의 메모');
   const highlightStyle = el('style'); document.head.append(highlightStyle);
   document.body.append(dock, panel, toolbar, rail, preview);
@@ -84,13 +86,30 @@ async function start() {
     const before = document.createRange(); before.selectNodeContents(article); before.setEnd(r.startContainer, r.startOffset);
     const start = before.toString().length;
     selected = quote(article.textContent, start, start + r.toString().length, sectionFor(article, block)); activeBlock = block;
+    viewNotes.hidden = true;
     const rect = r.getBoundingClientRect(); toolbar.style.left = Math.max(8, Math.min(rect.left, innerWidth - 235)) + 'px'; toolbar.style.top = Math.max(8, Math.min(rect.bottom + 8, innerHeight - 60)) + 'px';
     return true;
   }
-  document.addEventListener('selectionchange', () => { if (!getSelection()?.isCollapsed) setTimeout(() => { if (chooseSelection()) toolbar.hidden = false; }, 80); });
+  document.addEventListener('selectionchange', () => { if (!getSelection()?.isCollapsed) setTimeout(() => { if (panel.hidden && chooseSelection()) toolbar.hidden = false; }, 80); });
   document.addEventListener('pointerup', e => {
-    if (panel.contains(e.target) || toolbar.contains(e.target) || rail.contains(e.target) || preview.contains(e.target)) return;
-    setTimeout(() => { toolbar.hidden = !chooseSelection(); if (toolbar.hidden && e.pointerType === 'touch') { const b = blockFor(e.target); if (b) { chooseBlock(b); for (const m of markers) m.classList.toggle('active', m._block === b); } } }, 0);
+    if (e.button !== 0 || !panel.hidden || toolbar.contains(e.target) || rail.contains(e.target) || preview.contains(e.target)) return;
+    setTimeout(() => {
+      toolbar.hidden = !chooseSelection();
+      if (!toolbar.hidden || !panel.hidden) return;
+      const block = blockFor(e.target);
+      if (!block) return;
+      if (compactReader.matches) {
+        if (e.target.closest('a,button,input,label,select,summary,textarea,[role="button"],[contenteditable]')) return;
+        chooseBlock(block);
+        const count = blockThreads.get(block)?.length || 0;
+        viewNotes.hidden = !count;
+        viewNotes.textContent = '메모 ' + count + '개 보기';
+        toolbar.hidden = false;
+      } else if (e.pointerType === 'touch') {
+        chooseBlock(block);
+        for (const m of markers) m.classList.toggle('active', m._block === block);
+      }
+    }, 0);
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') { panel.hidden = true; toolbar.hidden = true; preview.hidden = true; } });
   function jump(thread) {
@@ -127,7 +146,7 @@ async function start() {
     tabs.append(button('전체 ' + threads.length, () => { activeBlock = null; listing(); }, !activeBlock ? 'selected' : ''), button('이 문단', () => { if (!activeBlock && selected) activeBlock = blockFor(rangeAt(article, selected.start, selected.end)?.startContainer); listing(); }, activeBlock ? 'selected' : ''));
     content.append(tabs);
     if (selected) { const add = el('div', undefined, 'note-add'); add.append(button('＋ 메모', () => compose('comment')), button('수정 제안', () => compose('proposal'))); content.append(add); }
-    else content.append(el('p', '문장을 선택하거나 문단 옆 ＋ 버튼을 눌러 메모를 남기세요.', 'note-hint'));
+    else content.append(el('p', compactReader.matches ? '본문의 문단을 탭하거나 문장을 선택하면 메모나 수정 제안을 남길 수 있습니다.' : '문장을 선택하거나 문단 옆 ＋ 버튼을 눌러 메모를 남기세요.', 'note-hint'));
     const visible = activeBlock ? blockThreads.get(activeBlock) || [] : threads;
     if (!visible.length) content.append(el('p', '아직 메모가 없습니다. 첫 의견을 남겨 보세요.', 'note-empty'));
     for (const thread of visible) {

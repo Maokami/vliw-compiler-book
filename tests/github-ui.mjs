@@ -61,7 +61,10 @@ try {
     }
     const first = await context(), page = first.page;
     await page.goto(githubOrigin + '/course/ch03-contract.html');
-    await page.locator('.note-marker').first().click();
+    if (mobile) {
+      await page.locator('article > p[data-note-block]').first().tap();
+      await page.getByRole('toolbar', { name: '선택 문장 작업' }).getByRole('button', { name: '메모 남기기', exact: true }).tap();
+    } else await page.locator('.note-marker').first().click();
     await page.getByRole('textbox', { name: '표시할 이름', exact: true }).fill('연결 전 독자 ' + surface);
     await page.getByRole('button', { name: '이름 설정', exact: true }).click();
     if (!await page.getByRole('textbox', { name: '메모', exact: true }).count()) await page.locator('.note-add').getByRole('button', { name: '＋ 메모', exact: true }).click();
