@@ -68,6 +68,7 @@ jobs:
               echo "Verified public textbook revision $EXPECTED"
               exit 0
             fi
+            echo "Waiting for Pages ($attempt/36)"
             sleep 10
           done
           echo "Pages did not serve the expected textbook revision" >&2

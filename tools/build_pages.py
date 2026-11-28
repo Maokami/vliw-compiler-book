@@ -20,6 +20,7 @@ BLOCK_CLASSES = {"def", "prop", "example", "algo", "math", "practice"}
 EXCLUDED_TAGS = {"svg", "nav", "script", "style"}
 EXCLUDED_CLASSES = {"widget", "bibliography", "pager"}
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")
+GENERATED_ID = re.compile(r"passage-[A-Za-z0-9_-]+--[a-f0-9]{16}")
 READER_REPO = "Maokami/vliw-compiler-book-public"
 
 
@@ -31,7 +32,7 @@ def tracked(*paths):
 def add_passages(name, source):
     page = Page(name, source)
     existing = Counter(e.attrs["id"] for e in page.elements if e.attrs.get("id"))
-    changes, passages = [], []
+    changes, passages, aliases = [], [], []
     section = ""
     in_article, excluded = [], []
     for element in page.elements:
@@ -62,12 +63,19 @@ def add_passages(name, source):
         content = " ".join(page.body.text[start:end].split())
         if not content or not section:
             continue
+        if "data-former-passage" in attrs:
+            former = attrs["data-former-passage"]
+            if not GENERATED_ID.fullmatch(former) or not SAFE_ID.fullmatch(anchor) or existing[anchor] != 1:
+                raise ValueError(f"{name}: invalid former passage for {anchor!r}")
+            aliases.append(former)
         if not anchor:
             digest = hashlib.sha256(content.encode()).hexdigest()[:16]
             anchor = f"passage-{section}--{digest}"
         passages.append((offset, section, anchor, bool(attrs.get("id")) or element.tag == "h1"))
 
     generated = Counter(anchor for _, _, anchor, explicit in passages if not explicit)
+    if len(set(aliases)) != len(aliases) or any(existing[id_] or generated[id_] for id_ in aliases):
+        raise ValueError(f"{name}: former passage IDs must be unique")
     for offset, section, anchor, explicit in passages:
         if explicit:
             if existing[anchor] != 1:
@@ -90,7 +98,10 @@ def render(name, source, revision):
     edition = f'<meta name="book-source-commit" content="{revision}">'
     source = source.replace("</head>", edition + "</head>", 1)
     if name == "index.html":
-        return source.replace("</article>", '<p><a href="reader-guide.html">교재 이용 안내</a></p></article>', 1)
+        return source.replace(
+            "</h1>", '</h1><p><a href="ch01-ilp.html">1장부터 읽기</a> · '
+            '<a href="#how">목적별 읽기 순서</a> · <a href="reader-guide.html">교재 이용 안내</a></p>', 1,
+        )
     if not re.fullmatch(r"(?:ch\d\d-[\w-]+|ap[A-Z]-[\w-]+)\.html", name):
         return source
     source = add_passages(name, source)
@@ -99,6 +110,14 @@ def render(name, source, revision):
     tag = f"[{chapter}]"
     discussions = repo + "/discussions?" + urlencode({"discussions_q": f'"{tag}"'})
     issues = repo + "/issues?" + urlencode({"q": f'is:issue "{tag}" in:title'})
+    jumps = [
+        (anchor, label) for anchor, label in (("exercises", "연습문제"), ("solutions", "풀이"))
+        if f'id="{anchor}"' in source
+    ] + [("chapter-discussion", "질문·토론"), ("saved-passages", "저장한 문단")]
+    jump_links = "".join(f'<a href="#{anchor}">{label}</a>' for anchor, label in jumps)
+    source = source.replace(
+        "</h1>", f'</h1><nav class="reader-jumps" aria-label="이 장의 학습 도구">{jump_links}</nav>', 1,
+    )
     guide = f"""
     <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}" data-chapter="{chapter}">
       <h2>함께 읽기</h2>
@@ -112,6 +131,11 @@ def render(name, source, revision):
         <button type="button" id="refresh-questions" hidden>새로 고침</button>
         <p id="chapter-questions-status" role="status"></p>
         <ul id="chapter-questions"></ul>
+      </details>
+      <details id="saved-passages">
+        <summary>저장한 문단</summary>
+        <p id="saved-passages-status">문단을 선택한 뒤 저장하면 이 브라우저에서 다시 열 수 있습니다.</p>
+        <ul id="saved-passage-list"></ul>
       </details>
       <p><a href="{issues}">이 장의 수정 제안과 처리 상태</a></p>
     </section>
