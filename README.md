@@ -23,6 +23,8 @@ npm test
 
 ## 개발·연결
 
+- [GitHub Pages 게시 경로와 미리 보기](docs/pages-publication.md)
+
 ```sh
 npm ci
 npm run build
