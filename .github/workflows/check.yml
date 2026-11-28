@@ -16,6 +16,7 @@ jobs:
           python-version: '3.12'
       - run: npm ci
       - run: npm run build
+      - run: npm run build:pages
       - run: npm test
       - run: python3 course/tests/check_pages.py
       - run: python3 course/tests/check_refs.py

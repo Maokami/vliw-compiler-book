@@ -2,6 +2,10 @@
 
 ## 기준 원본
 
+현재 공개판은 [GitHub Pages](https://maokami.github.io/vliw-compiler-book-public/)에 게시한다.
+원고 검토와 게시, 새 교정 처리 방법은 [GitHub Pages 교재 게시](pages-publication.md)를 따른다.
+아래 Sites 메모와 R2 안내는 이전 판본을 확인할 때 사용한다.
+
 이 저장소의 `course/`가 기준 원본이다. Artifact는 Claude와 함께 읽고 고치는 별도 작업본이다. 댓글·답글·수정 제안은 D1 DB에 저장하고, 원본·기능·스키마는 Git에 기록한다. Git의 본문 복원은 DB의 메모를 삭제하지 않는다.
 
 공개 사이트의 장 제목 아래 `변경 이력`에서는 게시한 판을 읽고 현재 판과 비교할 수 있다.

@@ -343,9 +343,9 @@
         </tbody>
       </table></div>
       <p>표의 recurrence 루프는 곱셈 R 하나가 자기 결과를 다음 반복에서 읽는 루프다. MUL은 매 cycle 새 곱셈을 받을 수 있는데도 같은 값을 갱신하는 사슬은 3 cycle마다 한 번만 나아간다. 자원과 의존이 결합하면 그 두 하한보다 더 큰 II가 필요할 수도 있다.</p>
-      <div class="example"><span class="head">예제 6.4 (MII가 달성되지 않는 루프)</span>
+      <div class="example" id="example-mii-gap"><span class="head">예제 6.4 (MII가 달성되지 않는 루프)</span>
         <p>이 예제에서는 덧셈의 지연을 2, ADD 점유를 1 cycle로 둔다. 덧셈 a, b가 ADD 하나를 쓰고, b가 a의 결과를 지연 2 뒤에 읽으며(a → b ⟨2, 0⟩), 다음 반복의 a가 b가 읽던 레지스터를 덮어쓴다고 하자(b → a ⟨0, 1⟩, LEQ 모델의 반의존, 표 4.1). ResMII는 덧셈 둘이 ADD 하나를 쓰므로 2이고, RecMII는 ⌈(2 + 0)/1⌉ = 2다.</p>
-        <p>II = 2에서 (D<sub>II</sub>)는 s(b) − s(a) ≥ 2와 s(a) − s(b) ≥ 0 − 2를 요구하므로 s(b) = s(a) + 2다. 두 연산의 residue가 같아져 MRT(ADD, ·)가 2가 되므로 II = 2는 불가능하다.</p>
+        <p id="mii-gap-ii-2" data-former-passage="passage-bounds--ffb8bfd6b5b58830">II = 2에서 (D<sub>II</sub>)는 s(b) − s(a) ≥ 2와 s(a) − s(b) ≥ 0 − 2를 요구하므로 s(b) = s(a) + 2다. 두 연산의 residue가 같아져 MRT(ADD, ·)가 2가 되므로 II = 2는 불가능하다.</p>
         <p>II = 3이면 s(b) − s(a) ∈ {2, 3}이고 s = {a: 0, b: 2}가 합법이다. 따라서 MII는 2이고 가능한 최소 II는 3이다. 두 하한을 따로 계산할 때는 의존이 두 덧셈을 같은 residue에 놓도록 강제한다는 정보가 빠진다. 5장의 성질 5.5(나)가 직선 코드에서 보인 것과 같은 현상이다.</p>
       </div>
       <div class="widget" data-widget="modulo" data-kernel="axpy-shared" data-iters="8"></div>

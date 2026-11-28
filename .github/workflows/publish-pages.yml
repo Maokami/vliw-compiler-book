@@ -1,0 +1,75 @@
+name: Publish GitHub Pages edition
+on:
+  workflow_run:
+    workflows: [Check textbook]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: textbook-pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: >-
+      vars.BOOK_PUBLISH_TARGET == 'pages' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.path == '.github/workflows/check.yml'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - name: Check the current accepted source
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$(git rev-parse HEAD)" = "$latest" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build public files
+        if: steps.source.outputs.current == 'true'
+        run: python3 tools/build_pages.py
+      - name: Update the public reader repository
+        if: steps.source.outputs.current == 'true'
+        env:
+          PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$PAGES_DEPLOY_KEY"
+          deploy_dir=$(mktemp -d)
+          trap 'rm -rf "$deploy_dir"' EXIT
+          umask 077
+          printf '%s\n' "$PAGES_DEPLOY_KEY" > "$deploy_dir/key"
+          curl -fsS https://api.github.com/meta | jq -er '.ssh_keys[] | "github.com " + .' > "$deploy_dir/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $deploy_dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$deploy_dir/known_hosts"
+          git clone --branch main --single-branch git@github.com:Maokami/vliw-compiler-book-public.git "$deploy_dir/repo"
+          rsync -a --delete --exclude=/.git/ build/pages/ "$deploy_dir/repo/"
+          cd "$deploy_dir/repo"
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "Publish textbook source ${{ github.event.workflow_run.head_sha }}"
+          git push origin HEAD:main
+      - name: Verify the public textbook revision
+        if: steps.source.outputs.current == 'true'
+        env:
+          EXPECTED: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          url=https://maokami.github.io/vliw-compiler-book-public/release.json
+          for attempt in $(seq 1 36); do
+            if curl -fsS --max-time 8 "$url?commit=$EXPECTED" | jq -e --arg sha "$EXPECTED" '.source_commit == $sha' >/dev/null; then
+              echo "Verified public textbook revision $EXPECTED"
+              exit 0
+            fi
+            echo "Waiting for Pages ($attempt/36)"
+            sleep 10
+          done
+          echo "Pages did not serve the expected textbook revision" >&2
+          exit 1

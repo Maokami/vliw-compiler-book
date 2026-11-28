@@ -1,0 +1,43 @@
+# GitHub Pages 교재 게시
+
+기준 원고는 이 저장소의 `course/`다. 공개 저장소
+[`vliw-compiler-book-public`](https://github.com/Maokami/vliw-compiler-book-public)에는
+빌드한 교재와 위젯을 게시하고 독자 질문과 교정 요청을 받는다.
+
+## 게시본 미리 보기
+
+```sh
+npm run build:pages
+python3 -m http.server 9166 --bind 127.0.0.1 --directory build/pages
+```
+
+목차에서 장을 열고 문장 선택 또는 **문단 고르기**로 링크를 만든다.
+2장 `#overlap-reservations`와 6장 `#mii-gap-ii-2`는 집필자가 관리하는 ID다.
+같은 정의나 예제를 고칠 때 ID를 유지한다. 일반 문단은 소속 절과 문장으로 ID를
+만든다. 이미 공유된 문단에 고정 ID를 붙일 때 `data-former-passage`로 기존
+주소를 지정하면 같은 내용으로 이어진다. 연결할 대상을 확인할 수 없을 때는 소속 절을 연다.
+
+## 자동 게시
+
+`main`의 **Check textbook**이 성공하면 **Publish GitHub Pages edition**이 검사한 커밋의
+공개 파일을 빌드해 공개 저장소의 `main`에 전달한다. 공개 저장소의 Pages는 `main` 루트를
+게시한다. 공개본의 `release.json`과 각 장의 원고 리비전으로 실제 배포본을 확인한다.
+
+공개 저장소 전용 쓰기 deploy key의 비밀키를 원본 저장소의
+Actions Secret `PAGES_DEPLOY_KEY`로 등록한다. `BOOK_PUBLISH_TARGET=pages`를
+설정한 이후의 검사 성공 커밋부터 Pages만 갱신한다.
+공개 저장소의 생성물은 원본에서 갱신하고 독자 글은 Discussions와 Issues에서 관리한다.
+
+## 교정 접수와 확인
+
+1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 Issue에 남긴다.
+2. 편집자는 대상 장의 식과 위젯을 대조하고 원본 저장소 PR에서 변경을 검토한다.
+3. 검사 후 병합하고 공개 `release.json`에서 병합 커밋을 확인한다. 적용된 문단 링크와
+   변경 내용을 공개 Issue에 적은 뒤 닫는다. 수정하지 않기로 했으면 이유를 남긴다.
+
+이 과정은 로컬에서 검증할 수 있다. 게시에 실패했으면 원본 main의 최신 **Check textbook**
+실행 또는 실패한 게시 실행을 확인한 뒤 다시 실행한다. 독자의 Issue는 조치할 때까지 남는다.
+
+기존 Sites 주소는 전환 전 메모·답글과 해당 판본을 찾는 데 사용한다.
+새 GitHub 의견에는 공개 원고의 위치와 리비전을 붙인다. 기존 메모를 GitHub에
+옮겨 적는 작업은 별도로 취급한다.

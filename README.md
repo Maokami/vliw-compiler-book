@@ -1,9 +1,10 @@
 # VLIW 컴파일러 교재
 
-한국어 교재 원본, 인터랙티브 위젯, 공개 메모·답글·수정 제안을 관리한다.
+한국어 교재 원본, 인터랙티브 위젯, 공개판 빌드와 검사를 관리한다.
 
-- 공개 교재: https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/
-- Claude Artifact: https://claude.ai/artifact/HzuiP7qaqf9orN8op7vUmj
+- [공개 교재](https://maokami.github.io/vliw-compiler-book-public/) · [독자 이용 안내](https://maokami.github.io/vliw-compiler-book-public/course/reader-guide.html)
+- [공개 질문·교정 저장소](https://github.com/Maokami/vliw-compiler-book-public)
+- [이전 Sites 판본과 메모](https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/) · [Claude Artifact 작업본](https://claude.ai/artifact/HzuiP7qaqf9orN8op7vUmj)
 
 `course/`가 교재의 기준 원본이다. 본문과 브라우저 위젯의 계산을 함께 관리한다. 최초 이전의 커밋·Artifact 해시·충돌 해결은 [migration.json](docs/migration.json)에 기록했다. 문체는 [BOOKSTYLE.md](course/BOOKSTYLE.md)를 따른다.
 
@@ -19,9 +20,11 @@ npm run build
 npm test
 ```
 
-충돌이 있으면 원본을 쓰지 않고 `build/import-review/`에 비교 결과를 남긴다. 검토한 변경을 Git에 커밋하고 Sites로 게시한다. 검사된 본문은 자동 게시된다. 메모 UI·서버 변경은 별도 Sites 배포를 거친다.
+충돌이 있으면 `build/import-review/`에 비교 결과를 남긴다. 사람이 원본 `main`에 병합한 뒤 검사가 통과하면 공개판을 GitHub Pages에 자동 게시한다. 게시본의 원고 커밋은 [release.json](https://maokami.github.io/vliw-compiler-book-public/release.json)에서 확인한다.
 
 ## 개발·연결
+
+- [GitHub Pages 게시 경로와 미리 보기](docs/pages-publication.md)
 
 ```sh
 npm ci
