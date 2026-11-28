@@ -9,6 +9,7 @@ import re
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
+from urllib.parse import urlencode
 
 from prepare_content import ROOT, public_asset
 from refgraph import Page
@@ -94,15 +95,25 @@ def render(name, source, revision):
         return source
     source = add_passages(name, source)
     repo = "https://github.com/" + READER_REPO
+    chapter = name.removesuffix(".html")
+    tag = f"[{chapter}]"
+    discussions = repo + "/discussions?" + urlencode({"discussions_q": f'"{tag}"'})
+    issues = repo + "/issues?" + urlencode({"q": f'is:issue "{tag}" in:title'})
     guide = f"""
-    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}">
+    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}" data-chapter="{chapter}">
       <h2>함께 읽기</h2>
       <p>문장을 선택하거나 문단을 지정해 링크와 인용문을 복사할 수 있습니다.</p>
       <button type="button" id="choose-passage" aria-pressed="false" hidden>문단 고르기</button>
-      <a href="{repo}/discussions">질문·토론</a>
-      <a href="{repo}/issues">수정 제안과 처리 상태</a>
       <a href="reader-guide.html">이용 안내</a>
       <small>원고 리비전 <code title="{revision}">{revision[:7]}</code></small>
+      <details id="chapter-discussion">
+        <summary>이 장의 질문·토론</summary>
+        <p><a href="{discussions}">GitHub에서 질문·토론 보기</a></p>
+        <button type="button" id="refresh-questions" hidden>새로 고침</button>
+        <p id="chapter-questions-status" role="status"></p>
+        <ul id="chapter-questions"></ul>
+      </details>
+      <p><a href="{issues}">이 장의 수정 제안과 처리 상태</a></p>
     </section>
     """
     source = source.replace("</article>", guide + "</article>", 1)
