@@ -158,6 +158,8 @@ turn/시간 제한은 토큰 수나 금액의 절대 상한이 아니다. 이 �
 사람은 배너의 workflow 실행을 승인하거나, 검토한 commit을 push하거나 PR을 다시 열어 `Check textbook`을 실행하고,
 현재 head SHA의 성공과 렌더링 artifact를 확인한 뒤 draft 해제·승인·병합한다.
 
+저장소 소유자가 main 보호를 켜면 병합에는 `Textbook check` 성공이 필요하다. `CODEOWNERS`는 봇과 외부 기여자의 PR에서 해당 경로의 리뷰어를 자동 지정하는 데 쓰인다. `GITHUB_TOKEN`으로 만든 봇 draft PR의 검사가 승인 대기 상태면 필수 검사를 충족할 때까지 병합이 막힌다. 소유자는 PR 배너에서 workflow 실행을 승인하고 현재 head의 검사 결과를 확인한다. 이 승인 대기를 없애는 작업은 봇 PR 생성에 GitHub App 토큰을 쓰는 별도 변경에서 다룬다. 관리자에게 보호 규칙을 강제하지 않는 설정에서는 관리 권한으로 실행하는 로컬 감지기의 main 직접 push가 가능하다.
+
 승인된 HTML 변경이 main에 반영되면 기존 `Check textbook`의 성공한 main push를
 `publish-content.yml`이 받아 그 검사 SHA의 콘텐츠를 기존 API로 게시한다. 이 경로는
 메모·댓글 DB를 초기화하거나 Sites checkout을 요구하지 않는다. AI가 승인하거나 게시하지 않는다.
