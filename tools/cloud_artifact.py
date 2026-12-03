@@ -60,9 +60,12 @@ def git_blob_sha(raw):
 
 def api(path, data=None):
     require(os.environ.get('GITHUB_REPOSITORY', REPO) == REPO, 'This importer is scoped to its fixed repository')
+    token = os.environ['GH_TOKEN']
+    if path == '/pulls' and data is not None:
+        token = os.environ.get('GH_PR_TOKEN', token)
     request = Request('https://api.github.com/repos/' + REPO + path,
                       data=None if data is None else json.dumps(data).encode(),
-                      headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                      headers={'Authorization': 'Bearer ' + token,
                                'Accept': 'application/vnd.github+json',
                                'X-GitHub-Api-Version': '2026-03-10', 'Content-Type': 'application/json'})
     with build_opener(NoRedirect()).open(request, timeout=30) as response:
@@ -325,7 +328,8 @@ def write_draft(base, expected):
     body = (f'{detail}\n\nBase: `{base}`\nInput commit: `{source["commit"]}`\n'
             f'Input SHA-256: `{source["sha256"]}`\nCandidate fingerprint: `{expected}`\n\n'
             f'Original upload: {source_url}\nCandidate/report workflow: {run_url}\n\n'
-            'GitHub may require a maintainer to select Approve workflows to run on bot-created PRs. '
+            'The GitHub App triggers Check textbook automatically. When the workflow uses GITHUB_TOKEN, '
+            'a maintainer may need to select Approve workflows to run. '
             'Check ordinary CI and rendering artifacts for the exact current PR head before merging; '
             'a reviewed human push/reopen can also trigger that check. No automatic approval, merge or publication is performed. '
             'Human merge uses the existing main CI -> exact-source content publication path.')

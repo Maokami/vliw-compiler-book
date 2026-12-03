@@ -13,6 +13,7 @@ PREFIX = 'feedback:'
 STATES = {'needs-review', 'needs-maintainer', 'pr-open', 'applied', 'source-deleted', 'awaiting-publication'}
 FIX = re.compile(r'^<!-- book-feedback-fix:([1-9][0-9]*):([0-9a-f]{64}) -->\n')
 SHA = re.compile(r'^[0-9a-f]{40}$')
+PR_BOTS = {sync.BOT, 'maokami-pl-textbook[bot]'}
 
 
 def release_commit(release):
@@ -36,8 +37,10 @@ def matching_fixes(issue, snapshot, prs):
     matching = []
     for pr in prs:
         marker = FIX.match(pr.get('body') or '')
+        author = pr.get('user') or {}
         if (marker and int(marker[1]) == issue['number'] and marker[2] == digest
-                and sync.bot_issue(pr) and pr.get('base', {}).get('ref') == 'main'
+                and not pr.get('pull_request') and author.get('type') == 'Bot' and author.get('login') in PR_BOTS
+                and pr.get('base', {}).get('ref') == 'main'
                 and pr.get('head', {}).get('ref', '').startswith('continuous-ai/')):
             matching.append(pr)
     return matching

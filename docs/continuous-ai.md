@@ -153,13 +153,20 @@ turn/시간 제한은 토큰 수나 금액의 절대 상한이 아니다. 이 �
 
 ## draft PR 이후 게시
 
-기본 `GITHUB_TOKEN`으로 만든 PR의 CI에는 workflow 실행 승인 배너가 나타날 수 있다.
-따라서 후보 검사의 base SHA + proposal SHA-256 및 screenshot artifact를 PR 본문에 남긴다.
-이는 PR 생성 후 정확한 Git head SHA의 일반 CI 통과와 구별한다.
-사람은 배너의 workflow 실행을 승인하거나, 검토한 commit을 push하거나 PR을 다시 열어 `Check textbook`을 실행하고,
-현재 head SHA의 성공과 렌더링 artifact를 확인한 뒤 draft 해제·승인·병합한다.
+PL 교재와 공유하는 `maokami-pl-textbook` GitHub App을 원고 저장소에 설치하면
+봇 draft PR의 `pull_request` 이벤트에서 `Textbook check`가 별도의 workflow 실행 승인 없이 시작한다.
+저장소 소유자는 App에 **Contents: Read and write**, **Pull requests: Read and write** 권한을 부여하고,
+PL과 같은 `TEXTBOOK_APP_CLIENT_ID`를 Actions variable로, `TEXTBOOK_APP_PRIVATE_KEY`를 Actions secret으로 등록한다.
+두 값 중 하나라도 비어 있으면 기존 `GITHUB_TOKEN`으로 PR을 만들며, 이때 GitHub가 실행 승인을 요청할 수 있다.
+두 값이 설정된 상태에서 토큰 발급이나 App 신원 확인에 실패하면 PR 작성 job이 실패한다.
+App 토큰은 Continuous AI의 `draft`와 [Artifact 가져오기](cloud-artifact.md)의 `review`에서 PR을 생성하는 요청에만 사용한다.
+[GitHub workflow 실행 문서](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
 
-저장소 소유자가 main 보호를 켜면 병합에는 `Textbook check` 성공이 필요하다. `CODEOWNERS`는 봇과 외부 기여자의 PR에서 해당 경로의 리뷰어를 자동 지정하는 데 쓰인다. `GITHUB_TOKEN`으로 만든 봇 draft PR의 검사가 승인 대기 상태면 필수 검사를 충족할 때까지 병합이 막힌다. 소유자는 PR 배너에서 workflow 실행을 승인하고 현재 head의 검사 결과를 확인한다. 이 승인 대기를 없애는 작업은 봇 PR 생성에 GitHub App 토큰을 쓰는 별도 변경에서 다룬다. 관리자에게 보호 규칙을 강제하지 않는 설정에서는 관리 권한으로 실행하는 로컬 감지기의 main 직접 push가 가능하다.
+후보 검사의 base SHA, proposal SHA-256과 screenshot artifact는 PR 본문에서 확인할 수 있다.
+workflow 실행 승인 배너가 있으면 승인하거나, 검토한 commit을 push하거나 PR을 다시 연다.
+main 보호에 필요한 `Textbook check`의 현재 PR head SHA 결과와 렌더링 artifact를 확인한 뒤 draft 해제·승인·병합한다.
+`CODEOWNERS`는 봇과 외부 기여자의 PR에서 해당 경로의 리뷰어를 자동 지정하는 데 쓰인다.
+관리자에게 보호 규칙을 강제하지 않는 설정에서는 관리 권한으로 실행하는 로컬 감지기의 main 직접 push가 가능하다.
 
 사람이 승인한 변경을 main에 병합하면 해당 SHA의 **Check textbook** 성공 후 GitHub Pages에
 게시한다. 공개판의 `release.json`에서 실제 게시된 원고 SHA를 확인한다.

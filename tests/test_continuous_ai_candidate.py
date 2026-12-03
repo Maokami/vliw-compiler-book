@@ -402,7 +402,7 @@ class CandidateWorkflow(unittest.TestCase):
         self.assertIn('\n        with:\n          name: continuous-proposal\n          path: build/continuous-ai\n', downloads[0])
         self.assertNotIn('pattern:', downloads[0])  # a download without one fixed name takes every artifact
         self.assertNotIn('candidate-status', block)
-        self.assertEqual(runs(block), ['python3 tools/continuous_ai.py draft'])
+        self.assertEqual(runs(block), ['|', '|', 'python3 tools/continuous_ai.py draft'])
 
     def test_report_jobs_run_after_failure_with_trusted_code_and_least_privilege(self):
         expected = {'candidate-summary': ({'contents': 'read'}, 'candidate-summary'),

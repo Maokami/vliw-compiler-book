@@ -320,9 +320,32 @@ jobs:
         with:
           name: continuous-proposal
           path: build/continuous-ai
+      - id: pr_app_config
+        env:
+          CONFIGURED: ${{ vars.TEXTBOOK_APP_CLIENT_ID != '' && secrets.TEXTBOOK_APP_PRIVATE_KEY != '' }}
+        run: |
+          echo "configured=$CONFIGURED" >> "$GITHUB_OUTPUT"
+      - id: pr_app
+        if: steps.pr_app_config.outputs.configured == 'true'
+        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        with:
+          client-id: ${{ vars.TEXTBOOK_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TEXTBOOK_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Verify the textbook GitHub App identity
+        if: steps.pr_app.outcome == 'success'
+        env:
+          APP_SLUG: ${{ steps.pr_app.outputs.app-slug }}
+        run: |
+          if [ "$APP_SLUG" != 'maokami-pl-textbook' ]; then
+            echo '::error::The configured GitHub App does not match the trusted textbook App.'
+            exit 1
+          fi
       - name: Revalidate exact base and create at most one draft PR
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_PR_TOKEN: ${{ steps.pr_app.outcome == 'skipped' && github.token || steps.pr_app.outputs.token }}
         run: python3 tools/continuous_ai.py draft
 
   # Reports read the status artifact only after a trusted checkout; they never build the candidate.
