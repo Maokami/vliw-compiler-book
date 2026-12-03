@@ -78,6 +78,7 @@ def reconcile(client):
     release_read = False
     source_commit = None
     release_unreadable = 0
+    compare_missing = 0
     for issue in issues:
         if not sync.bot_issue(issue) or sync.LABEL not in [l['name'] for l in issue.get('labels',[])] or issue.get('state') != 'open' or not sync.MARKER.search(issue.get('body') or ''):
             continue
@@ -101,6 +102,7 @@ def reconcile(client):
             except HTTPError as error:
                 if error.code != 404:
                     raise
+                compare_missing += 1
                 continue
             state, close = classify(issue, current, prs, published)
         if state == 'needs-review':
@@ -114,8 +116,9 @@ def reconcile(client):
             plans.append((issue, snapshot, labels, close, state))
     fresh_sources = sync.public_sources(client, mirrors) if any(p[3] for p in plans) else sources
     sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
+    summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing}
     if getattr(client, 'dry_run', False):
-        return {'planned': len(plans), 'release_unreadable': release_unreadable}
+        return summary
     for issue, snapshot, labels, close, state in plans:
         fresh = fresh_sources.get(snapshot['id'])
         if fresh is None or sync.fingerprint(fresh) != sync.fingerprint(snapshot):
@@ -130,7 +133,7 @@ def reconcile(client):
         if close:
             update.update(state='closed', state_reason='completed' if state == 'applied' else 'not_planned')
         client.request(url, 'PATCH', update)
-    return {'planned': len(plans), 'release_unreadable': release_unreadable}
+    return summary
 
 
 if __name__ == '__main__':
