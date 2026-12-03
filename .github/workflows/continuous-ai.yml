@@ -57,7 +57,7 @@ jobs:
       issues: read
       actions: read
     outputs:
-      configured: ${{ steps.api_key.outputs.configured }}
+      configured: ${{ steps.token.outputs.configured }}
       feedback_ready: ${{ steps.select.outputs.feedback_ready }}
       feedback_issue: ${{ steps.select.outputs.feedback_issue }}
       feedback_sha: ${{ steps.select.outputs.feedback_sha }}
@@ -68,20 +68,20 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Check Anthropic API key without exposing it
-        id: api_key
+      - name: Check subscription token without exposing it
+        id: token
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          if [ -n "$ANTHROPIC_API_KEY" ]; then
+          if [ -n "$CLAUDE_TOKEN" ]; then
             echo 'configured=true' >> "$GITHUB_OUTPUT"
           else
             echo 'configured=false' >> "$GITHUB_OUTPUT"
-            echo 'ANTHROPIC_API_KEY is missing; no AI call or repository write was made.' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Claude subscription token is missing; no AI call or repository write was made.' >> "$GITHUB_STEP_SUMMARY"
           fi
       - name: Select one unreviewed feedback snapshot, with a daily automatic limit
         id: select
-        if: steps.api_key.outputs.configured == 'true'
+        if: steps.token.outputs.configured == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           MODE: ${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode || 'research' }}
@@ -127,7 +127,7 @@ jobs:
         id: claude
         uses: anthropics/claude-code-action@4d75e5f390ee76b2e09c1980ecc99ff3a2e088c8 # v1, checked 2026-11-13
         with:
-          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           prompt: >-
             Read .github/continuous-ai/PROMPT.md and build/continuous-ai/request.json.
@@ -212,7 +212,7 @@ jobs:
         if: steps.apply.outputs.has_edits == 'true'
         with:
           python-version: '3.12'
-      # This job has neither an Anthropic API key nor a write-capable token.
+      # This job has neither subscription credentials nor a write-capable token.
       - name: Install locked packages
         id: npm_ci
         if: steps.apply.outputs.has_edits == 'true'

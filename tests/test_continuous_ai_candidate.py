@@ -266,37 +266,37 @@ class CandidateWorkflow(unittest.TestCase):
         self.workflow = (REPO / '.github/workflows/continuous-ai.yml').read_text()
         self.jobs = jobs(self.workflow)
 
-    def test_claude_action_uses_only_the_api_key(self):
-        for legacy in ('claude_code_oauth_token:', 'secrets.CLAUDE_CODE_OAUTH_TOKEN'):
-            self.assertIsNone(re.search(re.escape(legacy), self.workflow), legacy)
+    def test_claude_action_uses_only_subscription_oauth(self):
+        for forbidden in ('anthropic_api_key:', 'secrets.ANTHROPIC_API_KEY'):
+            self.assertIsNone(re.search(re.escape(forbidden), self.workflow), forbidden)
         claude, = [step for step in steps(self.jobs['propose'])
                    if '        uses: anthropics/claude-code-action@' in step]
-        self.assertEqual(re.findall(r'^          anthropic_api_key: (.+)$', claude, re.MULTILINE),
-                         ['${{ secrets.ANTHROPIC_API_KEY }}'])
+        self.assertEqual(re.findall(r'^          claude_code_oauth_token: (.+)$', claude, re.MULTILINE),
+                         ['${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}'])
 
-    def test_admission_uses_api_key_and_skips_when_missing(self):
+    def test_admission_uses_subscription_token_and_skips_when_missing(self):
         admission = self.jobs['admission']
-        api_key, = [step for step in steps(admission) if '        id: api_key\n' in step]
-        self.assertIn('          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}\n', api_key)
-        self.assertIn('      configured: ${{ steps.api_key.outputs.configured }}\n', admission)
+        token, = [step for step in steps(admission) if '        id: token\n' in step]
+        self.assertIn('          CLAUDE_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}\n', token)
+        self.assertIn('      configured: ${{ steps.token.outputs.configured }}\n', admission)
         select, = [step for step in steps(admission) if '        id: select\n' in step]
-        self.assertIn("        if: steps.api_key.outputs.configured == 'true'\n", select)
+        self.assertIn("        if: steps.token.outputs.configured == 'true'\n", select)
         self.assertIn("    if: needs.admission.outputs.configured == 'true' && "
                       "needs.admission.outputs.feedback_ready == 'true'\n", self.jobs['propose'])
 
-        script = textwrap.dedent(api_key.split('        run: |\n', 1)[1])
-        for key, configured in [('', 'false'), ('synthetic-test-key', 'true')]:
+        script = textwrap.dedent(token.split('        run: |\n', 1)[1])
+        for value, configured in [('', 'false'), ('synthetic-test-token', 'true')]:
             with self.subTest(configured=configured), tempfile.TemporaryDirectory() as directory:
                 output = Path(directory) / 'output'
                 summary = Path(directory) / 'summary'
                 result = subprocess.run(
                     ['bash', '-e', '-c', script], capture_output=True, check=True,
-                    env={**os.environ, 'ANTHROPIC_API_KEY': key,
+                    env={**os.environ, 'CLAUDE_TOKEN': value,
                          'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)},
                 )
                 self.assertEqual(output.read_text(), f'configured={configured}\n')
                 self.assertEqual((result.stdout, result.stderr), (b'', b''))
-                if key:
+                if value:
                     self.assertFalse(summary.exists())
                 else:
                     self.assertIn('no AI call or repository write', summary.read_text())
