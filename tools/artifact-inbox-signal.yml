@@ -1,0 +1,12 @@
+name: Artifact inbox upload signal
+# Install only on artifact-inbox. The importer on main reads the inbox ref.
+on:
+  push:
+    branches: [artifact-inbox]
+permissions: {}
+jobs:
+  signal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: echo "Upload signal only"

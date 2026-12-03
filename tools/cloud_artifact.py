@@ -19,6 +19,8 @@ import artifact_sync
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'Maokami/vliw-compiler-book'
 INBOX = 'artifact-inbox'
+SIGNAL = '.github/workflows/artifact-inbox-signal.yml'
+INFRA = {'README.md', 'inbox/README.md', SIGNAL}
 MAX_BYTES = 5_000_000
 OUT = ROOT / 'build/cloud-artifact'
 RECEIPT = '.sync/cloud-inbox.json'
@@ -52,6 +54,10 @@ def digest(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
+def git_blob_sha(raw):
+    return hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+
+
 def api(path, data=None):
     require(os.environ.get('GITHUB_REPOSITORY', REPO) == REPO, 'This importer is scoped to its fixed repository')
     request = Request('https://api.github.com/repos/' + REPO + path,
@@ -79,10 +85,19 @@ def input_blob(expected=None):
         raise
     if expected is not None:
         require(commit_sha == expected, 'Inbox advanced; start a new run')
-    commit = api('/commits/' + commit_sha + '?per_page=2')
+    # One extra entry lets us distinguish a full infra-only list from a page prefix.
+    page_size = len(INFRA) + 1
+    commit = api(f'/commits/{commit_sha}?per_page={page_size}')
     require(commit['sha'] == commit_sha, 'Commit provenance mismatch')
     files = commit['files']
-    if len(files) == 1 and files[0]['filename'] in ('README.md', 'inbox/README.md'):
+    if 0 < len(files) < page_size and all(item.get('filename') in INFRA for item in files):
+        for item in files:
+            require(item.get('previous_filename') != SIGNAL, 'Inbox signal was removed or renamed away')
+            if item['filename'] == SIGNAL:
+                require(item['status'] != 'removed', 'Inbox signal was removed')
+                reviewed = ROOT / 'tools' / 'artifact-inbox-signal.yml'
+                require(item.get('sha') == git_blob_sha(reviewed.read_bytes()),
+                        'Inbox signal differs from the main review copy (tools/artifact-inbox-signal.yml)')
         return None
     require(len(files) == 1 and len(commit['parents']) == 1, 'Upload exactly one HTML file in one ordinary commit')
     file = files[0]
@@ -112,7 +127,7 @@ def input_blob(expected=None):
     require(blob['sha'] == blob_sha and blob['encoding'] == 'base64' and blob['size'] == entry['size'], 'Blob metadata mismatch')
     raw = base64.b64decode(re.sub(r'\s', '', blob['content']), validate=True)
     require(len(raw) == blob['size'] <= MAX_BYTES, 'Decoded blob size mismatch')
-    require(hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest() == blob_sha, 'Git blob checksum mismatch')
+    require(git_blob_sha(raw) == blob_sha, 'Git blob checksum mismatch')
     raw.decode('utf-8')
     return {'commit': commit_sha, 'path': name, 'blob': blob_sha, 'sha256': digest(raw)}, raw
 
