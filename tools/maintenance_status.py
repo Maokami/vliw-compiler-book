@@ -22,17 +22,18 @@ URL = f'https://github.com/{REPO}'
 LABEL = 'maintenance-dashboard'
 TITLE = '[Maintenance] 교재 운영 현황'
 LABELS_PATH = Path(__file__).resolve().parents[1] / '.github/labels.json'
-WORKFLOWS = (
-    ('독자 의견 동기화', 'feedback-sync.yml', ''),
-    ('Artifact 가져오기', 'artifact-import.yml', ''),
-    ('Continuous AI', 'continuous-ai.yml', ''),
-    ('Pages 게시', 'publish-pages.yml', ''),
-    ('Pages 게시 보정', 'reconcile-pages.yml', ''),
-    ('주간 연구', 'continuous-ai.yml', 'schedule'),
-)
-STALE_AUTOMATION = timedelta(hours=48)
-STALE_RESEARCH = timedelta(days=8)
+STALE_AUTOMATION = (timedelta(hours=48), '48시간')
+STALE_RESEARCH = (timedelta(days=8), '8일')
 STALE_PUBLICATION = timedelta(hours=1)
+WORKFLOWS = (
+    ('독자 의견 동기화', 'feedback-sync.yml', '', STALE_AUTOMATION),
+    ('Artifact 가져오기', 'artifact-import.yml', '', STALE_AUTOMATION),
+    ('Continuous AI', 'continuous-ai.yml', '', STALE_AUTOMATION),
+    # Publication is triggered on demand. Release divergence measures its delay.
+    ('Pages 게시', 'publish-pages.yml', '', None),
+    ('Pages 게시 보정', 'reconcile-pages.yml', '', STALE_AUTOMATION),
+    ('주간 연구', 'continuous-ai.yml', 'schedule', STALE_RESEARCH),
+)
 FAILURES = {'failure', 'startup_failure', 'timed_out', 'action_required'}
 RUN_STATES = {
     'success': '성공', 'failure': '실패', 'startup_failure': '시작 실패', 'timed_out': '시간 초과',
@@ -57,7 +58,7 @@ class Automation:
     last_success: datetime | None
     latest_state: str
     latest_id: int | None
-    weekly: bool
+    success_window: tuple[timedelta, str] | None
 
 
 @dataclass(frozen=True)
@@ -148,13 +149,15 @@ def pull_request_status(api: GitHub, raw: dict) -> PullRequest:
                        run_state(run) if run else 'missing')
 
 
-def automation_status(api: GitHub, name: str, workflow: str, event: str) -> Automation:
+def automation_status(
+    api: GitHub, name: str, workflow: str, event: str, success_window: tuple[timedelta, str] | None,
+) -> Automation:
     query = f'branch=main&event={event}' if event else 'branch=main'
     latest = latest_run(api, workflow, query)
     success = latest_run(api, workflow, query + '&status=success')
     return Automation(name, api_time(success['updated_at']) if success else None,
                       run_state(latest) if latest else 'missing',
-                      positive_number(latest['id']) if latest else None, event == 'schedule')
+                      positive_number(latest['id']) if latest else None, success_window)
 
 
 def label_names(issue: dict) -> set[str]:
@@ -207,11 +210,12 @@ def state_text(state: str) -> str:
 def warnings(data: Snapshot, now: datetime) -> list[str]:
     lines = []
     for workflow in data.automations:
-        if workflow.last_success is None:
-            lines.append(f'{workflow.name} · 성공 기록 없음')
-        elif now - workflow.last_success > (STALE_RESEARCH if workflow.weekly else STALE_AUTOMATION):
-            limit = '8일' if workflow.weekly else '48시간'
-            lines.append(f'{workflow.name} · {limit} 넘게 성공 없음')
+        if workflow.success_window is not None:
+            duration, label = workflow.success_window
+            if workflow.last_success is None:
+                lines.append(f'{workflow.name} · 성공 기록 없음')
+            elif now - workflow.last_success > duration:
+                lines.append(f'{workflow.name} · {label} 넘게 성공 없음')
         if workflow.latest_state in FAILURES:
             lines.append(f'{workflow.name} · 최근 실행 {state_text(workflow.latest_state)} · '
                          f'`{URL}/actions/runs/{workflow.latest_id}`')

@@ -180,6 +180,13 @@ class DashboardTest(unittest.TestCase):
                     self.refresh()
                 self.assertEqual(self.api.writes, [])
 
+    def test_title_without_label_cannot_claim_dashboard(self):
+        self.api.issues = [issue(99, board.TITLE, [], body='existing')]
+        with self.assertRaisesRegex(ValueError, '상태판'):
+            self.refresh()
+        self.assertEqual(self.api.writes, [])
+        self.assertEqual(self.api.issues[0]['body'], 'existing')
+
     def test_unavailable_or_malformed_data_does_not_replace_existing_body(self):
         self.api.issues += [mirror(12)]
         self.api.answers[12] = False
@@ -247,6 +254,31 @@ class DashboardTest(unittest.TestCase):
         preview = self.refresh(dry_run=True)[1]
         self.assertIn('주간 연구 · 8일 넘게 성공 없음', preview)
         self.assertIn('Pages 게시본이 main보다 1시간 넘게 뒤처짐', preview)
+
+    def test_idle_publication_warns_only_if_release_is_behind(self):
+        idle = '2026-11-30T12:00:00Z'
+        self.api.commit_date = idle
+        path = f'repos/{REPO}/actions/workflows/publish-pages.yml/runs?branch=main'
+        self.api.runs[path + '&per_page=1'] = [run(updated=idle)]
+        self.api.runs[path + '&status=success&per_page=1'] = [run(updated=idle)]
+        body = self.refresh(dry_run=True)[1]
+        self.assertIn('Pages 게시 | 2026-11-30 12:00 UTC | 성공', body)
+        self.assertEqual(body.split('### 멈춘 것·결정할 것\n\n')[1], '- 현재 경고 없음\n')
+
+        self.api.release = OLD
+        body = self.refresh(dry_run=True)[1]
+        self.assertIn('- 원고와 게시본 불일치\n', body)
+        self.assertEqual(body.split('### 멈춘 것·결정할 것\n\n')[1],
+                         '- Pages 게시본이 main보다 1시간 넘게 뒤처짐\n')
+
+    def test_publication_failure_warns_even_without_success_history(self):
+        path = f'repos/{REPO}/actions/workflows/publish-pages.yml/runs?branch=main'
+        self.api.runs[path + '&per_page=1'] = [run('failure', number=33)]
+        self.api.runs[path + '&status=success&per_page=1'] = []
+        body = self.refresh(dry_run=True)[1]
+        self.assertIn('Pages 게시 | 없음 | 실패', body)
+        self.assertNotIn('Pages 게시 · 성공 기록 없음', body)
+        self.assertIn('Pages 게시 · 최근 실행 실패', body)
 
     def test_cli_exits_nonzero_on_failed_dry_run(self):
         with patch.object(board, 'GitHub', return_value=self.api), patch('builtins.print') as output:
