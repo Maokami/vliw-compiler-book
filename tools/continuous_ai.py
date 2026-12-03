@@ -27,6 +27,9 @@ MAX_BYTES = 32000
 EDIT_MODES = {'edit', 'feedback'}
 DEFAULT_MAX_TURNS = 12
 RESEARCH_MAX_TURNS = 16
+LOCAL_TOOLS = 'Read,Glob,Grep'
+WEB_TOOLS = 'WebSearch,WebFetch'
+DENIED_TOOLS = 'mcp__*,Bash,Write,Edit,NotebookEdit,Agent,Task'
 # Budget 5 opening reads + 2 searches + 3 fetches + 1 other lookup = 11 calls.
 # At one call per turn, 16 - 11 leaves 5 turns for structured output, the final
 # response, and possible schema retries. A turn can include multiple calls.
@@ -277,6 +280,12 @@ def prepare(request):
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == request['base_sha'],
             'Checkout does not match trusted workflow SHA')
     require_current_main(request['base_sha'])
+    tools = LOCAL_TOOLS
+    disallowed_tools = DENIED_TOOLS
+    if request['mode'] in ('research', 'edit'):
+        tools += ',' + WEB_TOOLS
+    else:
+        disallowed_tools += ',' + WEB_TOOLS
     max_turns = DEFAULT_MAX_TURNS
     if request['mode'] == 'research':
         request = dict(request, research_budget=RESEARCH_BUDGET)
@@ -301,7 +310,7 @@ def prepare(request):
         (OUT / 'pr-snapshot.json').write_text(json.dumps({'limit': 25, 'prs': snapshot}, ensure_ascii=False, indent=2) + '\n')
     outputs(schema=json.dumps(json.loads(SCHEMA.read_text()), separators=(',', ':')),
             base_sha=request['base_sha'], checked_date=request['checked_date'], chapter=request['chapter'],
-            max_turns=max_turns)
+            max_turns=max_turns, tools=tools, disallowed_tools=disallowed_tools)
 
 
 def validate_result(result, request):

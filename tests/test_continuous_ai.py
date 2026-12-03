@@ -17,6 +17,9 @@ spec.loader.exec_module(ai)
 BASE = 'a' * 40
 CHAPTER = 'course/ch01-ilp.html'
 REQUEST = {'mode': 'edit', 'chapter': CHAPTER, 'task': 'Clarify prose', 'base_sha': BASE, 'checked_date': '2026-11-13'}
+LOCAL_TOOLS = 'Read,Glob,Grep'
+WEB_TOOLS = 'WebSearch,WebFetch'
+DENIED_TOOLS = 'mcp__*,Bash,Write,Edit,NotebookEdit,Agent,Task'
 
 
 def result(before='기존 문장이다.', after='명확한 문장이다.'):
@@ -63,6 +66,8 @@ class ResearchBudget(unittest.TestCase):
                 self.assertEqual(request['chapter'], '')
                 self.assertEqual(request['research_budget'], {'tool_calls': 11, 'web_searches': 2, 'web_fetches': 3})
                 self.assertEqual(outputs['max_turns'], '16')
+                self.assertEqual(outputs.get('tools'), f'{LOCAL_TOOLS},{WEB_TOOLS}')
+                self.assertEqual(outputs.get('disallowed_tools'), DENIED_TOOLS)
                 source = {'title': 'LLVM MachinePipeliner', 'url': 'https://llvm.org/docs/CodeGenerator.html',
                           'publication_date': '', 'checked_date': request['checked_date'],
                           'evidence': 'primary-source-checked', 'claim': 'Compare the scheduler with the textbook model.'}
@@ -74,9 +79,14 @@ class ResearchBudget(unittest.TestCase):
                 self.assertEqual(json.loads((out / 'proposal.json').read_text()), partial)
                 self.assertIn(source['url'], (out / 'report.md').read_text())
 
-    def test_edit_organize_and_feedback_keep_existing_turn_limit(self):
+    def test_prepare_tools_and_turn_limit_for_other_modes(self):
         snapshot = {'id': 'example-feedback'}
-        for mode in ('edit', 'organize', 'feedback'):
+        for mode, tools, denied in (
+            ('edit', f'{LOCAL_TOOLS},{WEB_TOOLS}', DENIED_TOOLS),
+            ('organize', LOCAL_TOOLS, f'{DENIED_TOOLS},{WEB_TOOLS}'),
+            ('feedback', LOCAL_TOOLS, f'{DENIED_TOOLS},{WEB_TOOLS}'),
+            ('unknown', LOCAL_TOOLS, f'{DENIED_TOOLS},{WEB_TOOLS}'),
+        ):
             with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
                 out = Path(directory)
                 request = dict(REQUEST, mode=mode, feedback_issue=42, feedback_sha='b' * 64)
@@ -90,6 +100,8 @@ class ResearchBudget(unittest.TestCase):
                 self.assertEqual(json.loads((out / 'request.json').read_text()), request)
                 outputs = dict(line.split('=', 1) for line in (out / 'outputs').read_text().splitlines())
                 self.assertEqual(outputs.get('max_turns'), '12')
+                self.assertEqual(outputs.get('tools'), tools)
+                self.assertEqual(outputs.get('disallowed_tools'), denied)
 
 
 class ProposalPolicy(unittest.TestCase):

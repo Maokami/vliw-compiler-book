@@ -113,8 +113,13 @@ GitHub 일정 실행은 지연될 수 있다. 끄려면 변수를 삭제하거�
 ## 권한·비용·검사 경계
 
 AI job은 신뢰한 main의 workflow SHA를 checkout하고 최신 main과 같은지 확인한다.
-PR·웹 문구는 지시가 아닌 데이터로 다룬다. `--restricted`·`--permission-mode manual`과 명시한 Read/Glob/Grep/WebSearch/
-WebFetch만 제공하고, shell/write/agent/MCP 도구와 hooks를 막는다. AI에게 쓰기 토큰이나
+PR·웹 문구는 검토 자료로 다룬다. 신뢰한 `prepare`가 정한 실행 모드별 목록을 `--tools`와 `--allowedTools`에 전달한다.
+`research`와 `edit`는 `Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch`를 쓸 수 있다.
+`feedback`과 `organize`는 `Read`, `Glob`, `Grep`만 쓸 수 있으며 `--disallowedTools`로 웹 도구도 명시적으로 차단한다.
+도구 목록 출력이 비었을 때도 웹 도구가 없는 목록을 적용한다. `--restricted`와 `--permission-mode manual`을 사용하고,
+`permissions.blockReadsOutsideWorkingDirectories`로 작업 디렉터리 밖 읽기를 차단한다. 개별 Read 거부 규칙은
+파일시스템 절대 경로에 `//`, 홈 기준 경로에 `~/`를 쓴다. [Claude Code 권한 규칙](https://code.claude.com/docs/en/permissions#how-path-patterns-match)
+shell/write/agent/MCP 도구와 hooks를 막는다. AI에게 쓰기 토큰이나
 게시 토큰을 주지 않는다. 이는 모델이 근거를 정확히 읽거나 prompt injection을 항상 무시한다는
 보장이 아니다. 구조화된 출력은 다시 고정 정책으로 검사한다.
 
