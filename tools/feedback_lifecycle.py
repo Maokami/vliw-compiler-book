@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Deterministic lifecycle for authenticated bot mirrors, never AI instructions."""
-import base64
 import json
 import os
 import re
-from urllib.parse import urlencode
+from http.client import HTTPException
+from urllib.error import HTTPError
+from resolve_feedback import SHA, release_commit
 import sync_feedback as sync
 
 PREFIX = 'feedback:'
@@ -36,25 +37,12 @@ def classify(issue, snapshot, prs, published=frozenset()):
     return 'needs-review', False
 
 
-def published_fix(client, pr, page):
-    """A merged bot PR alone is Git evidence, not a successful public publication."""
-    from resolve_feedback import STATUS, VERSION, SHA, PAGE, article_hash
-    commit = pr.get('merge_commit_sha', '')
-    if not SHA.fullmatch(commit) or not PAGE.fullmatch(page):
+def published_fix(client, pr, source_commit):
+    commit = pr.get('merge_commit_sha')
+    if not isinstance(commit, str) or not SHA.fullmatch(commit):
         return False
-    status, _ = client.request(STATUS)
-    current = status.get('source_commit', '')
-    if not SHA.fullmatch(current):
-        return False
-    relation, _ = client.request(sync.API + '/compare/' + commit + '...' + current)
-    if relation.get('status') not in ('ahead','identical'):
-        return False
-    source, _ = client.request(sync.API + '/contents/course/' + page + '?ref=' + commit)
-    if source.get('encoding') != 'base64':
-        return False
-    text = base64.b64decode(source['content']).decode()
-    public, _ = client.request(VERSION + '?' + urlencode({'page':page,'version':current}))
-    return public.get('source_commit') == current and article_hash(text) == article_hash(public['article']) and client.request(STATUS)[0] == status
+    relation, _ = client.request(sync.API + '/compare/' + commit + '...' + source_commit)
+    return relation.get('status') in ('ahead', 'identical')
 
 
 def reconcile(client):
@@ -79,9 +67,22 @@ def reconcile(client):
             continue
         state, close = classify(issue, current, prs)
         if state == 'awaiting-publication':
-            candidates = [p for p in matching_fixes(issue,current,prs) if p.get('merged_at')]
-            published = {p['merge_commit_sha'] for p in candidates if published_fix(client,p,current['page'])}
-            state, close = classify(issue,current,prs,published)
+            try:
+                try:
+                    release, _ = client.request(sync.RELEASE)
+                    source_commit = release_commit(release)
+                except HTTPError:
+                    raise
+                except (ValueError, OSError, HTTPException, RecursionError):
+                    # A missing or unreadable release cannot establish the issue's state.
+                    continue
+                candidates = [p for p in matching_fixes(issue, current, prs) if p.get('merged_at')]
+                published = {p['merge_commit_sha'] for p in candidates if published_fix(client, p, source_commit)}
+            except HTTPError as error:
+                if error.code != 404:
+                    raise
+                continue
+            state, close = classify(issue, current, prs, published)
         if state == 'needs-review':
             comments, _ = client.request(sync.API + f"/issues/{issue['number']}/comments?per_page=100")
             marker = '<!-- book-feedback-ai:' + current['id'] + ':' + sync.fingerprint(current) + ' -->\n'

@@ -1,12 +1,15 @@
 import copy
-import hashlib
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import resolve_feedback as manual
 import sync_feedback as sync
 from test_feedback_ai import snapshot
+from test_feedback_sync import FakeClient, issue
+
+PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
 
 class Resolution(unittest.TestCase):
     def setUp(self):
@@ -16,9 +19,69 @@ class Resolution(unittest.TestCase):
         data=dict(record=self.record,snapshot=self.snapshot,published={'source_commit':'c'*40},local_articles={'index.html':self.html},published_articles={'index.html':self.html},is_ancestor=lambda a,b:True);data.update(kw);return manual.verify(**data)
     def test_reviewed_git_and_live_publication_are_both_required(self):
         self.verify()
-        for changes in [{'is_ancestor':lambda a,b:False},{'published_articles':{'index.html':'<article>다른 판</article>'}},{'local_articles':{'index.html':'<article>검토하지 않은 본문</article>'}}]:
+        for changes in (
+            {'is_ancestor': lambda a, b: False},
+            {'is_ancestor': lambda a, b: b == self.record['reviewed_commit']},
+            {'published': {'source_commit': 'c' * 40, 'another': True}},
+            {'published_articles': {'index.html': '<article>다른 판</article>'}},
+            {'local_articles': {'index.html': '<article>검토하지 않은 본문</article>'}},
+        ):
             with self.subTest(changes=changes):
-                with self.assertRaises(ValueError):self.verify(**changes)
+                with self.assertRaises(ValueError):
+                    self.verify(**changes)
+
+    def test_manual_resolution_uses_pages_release_and_git_article(self):
+        published = 'c' * 40
+        mirror = issue(self.snapshot, number=11)
+        mirror.update(state='open', labels=[{'name': sync.LABEL}])
+
+        class Client(FakeClient):
+            def request(self, url, method='GET', data=None, headers=None):
+                if url == sync.API + '/collaborators/Maokami/permission':
+                    return {'permission': 'admin'}, {}
+                if url == sync.API + '/commits/main':
+                    return {'sha': published}, {}
+                if url == PAGES + '/release.json':
+                    return {'source_commit': self.releases.pop(0)}, {}
+                if url == sync.API + '/issues/11/comments' and method == 'POST':
+                    self.writes.append((url, method, data, headers))
+                    return {}, {}
+                return super().request(url, method, data, headers)
+
+        def git(*args):
+            return {
+                ('rev-parse', 'HEAD'): published,
+                ('diff-tree', '--no-commit-id', '--name-only', '-r', 'a' * 40): 'course/index.html',
+                ('show', 'b' * 40 + ':course/index.html'): self.html,
+                ('show', published + ':course/index.html'): self.html,
+            }[args]
+
+        identity = {'type': 'User', 'login': 'Maokami'}
+        with patch.object(manual, 'git', side_effect=git) as read_git, patch.object(manual, 'ancestor', return_value=True):
+            client = Client([self.snapshot], [mirror])
+            client.releases = [published]
+            result = manual.complete(client, self.record, identity)
+            self.assertEqual(result, {'issue': 11, 'state': 'verified-published', 'changed': False, 'published_commit': published})
+            read_git.assert_any_call('show', published + ':course/index.html')
+            self.assertEqual(client.releases, [])
+            self.assertEqual(client.writes, [])
+
+            client.releases = [published, 'd' * 40]
+            with self.assertRaisesRegex(ValueError, 'Publication changed'):
+                manual.complete(client, self.record, identity, apply=True)
+            self.assertEqual(client.writes, [])
+
+            client.releases = [published, published]
+            result = manual.complete(client, self.record, identity, apply=True)
+            self.assertEqual(result, {'issue': 11, 'state': 'applied', 'changed': True, 'published_commit': published})
+            self.assertEqual(client.releases, [])
+            comment, update = client.writes
+            self.assertEqual(comment[:2], (sync.API + '/issues/11/comments', 'POST'))
+            self.assertIn('Verified public edition: ' + PAGES + '/course/index.html\n', comment[2]['body'])
+            self.assertEqual(update[:3], (sync.API + '/issues/11', 'PATCH', {
+                'labels': [sync.LABEL, 'feedback:applied'], 'state': 'closed', 'state_reason': 'completed',
+            }))
+
     def test_changed_opinion_or_reply_requires_new_review(self):
         changed=copy.deepcopy(self.snapshot);changed['body']='changed'
         with self.assertRaises(ValueError):self.verify(snapshot=changed)
@@ -45,36 +108,57 @@ class Resolution(unittest.TestCase):
     def test_paths_cannot_escape_the_reviewed_course(self):
         self.assertTrue(manual.PAGE.fullmatch('apC-regions.html'))
         self.assertFalse(manual.PAGE.fullmatch('../../private.html'))
-if __name__=='__main__':unittest.main()
-
 class PublicationEvidence(unittest.TestCase):
-    def test_merge_requires_actual_matching_public_article(self):
-        import base64
-        import feedback_lifecycle as life
-        class Client:
-            def __init__(self, relation='ahead', article='<article>reviewed</article>'):
-                self.relation,self.article=relation,article
-            def request(self,url):
-                if url==manual.STATUS:return {'source_commit':'c'*40},{}
-                if '/compare/' in url:return {'status':self.relation},{}
-                if '/contents/' in url:return {'encoding':'base64','content':base64.b64encode(b'<article>reviewed</article>').decode()},{}
-                return {'source_commit':'c'*40,'article':self.article},{}
-        self.assertTrue(life.published_fix(Client(),{'merge_commit_sha':'a'*40},'index.html'))
-        self.assertFalse(life.published_fix(Client('behind'),{'merge_commit_sha':'a'*40},'index.html'))
-        self.assertFalse(life.published_fix(Client(article='<article>unreviewed</article>'),{'merge_commit_sha':'a'*40},'index.html'))
-    def test_public_content_reads_never_receive_github_authorization(self):
+    def test_release_json_is_the_only_pages_read(self):
         class Response:
-            status=200;headers={}
-            def __init__(self,url):self.url=url
-            def __enter__(self):return self
-            def __exit__(self,*a):pass
-            def geturl(self):return self.url
-            def read(self,*a):return b'{}'
+            status = 200
+            headers = {}
+
+            def __init__(self, url):
+                self.url = url
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                pass
+
+            def geturl(self):
+                return self.url
+
+            def read(self, *args):
+                return b'{}'
+
         class Opener:
-            def open(self,req,**kw):
-                if 'Authorization' in req.headers:raise AssertionError('Credential sent to public content origin')
-                return Response(req.full_url)
-        client=sync.Client('synthetic-token',opener=Opener())
-        client.request(manual.STATUS)
-        client.request(manual.VERSION+'?page=index.html&version='+'a'*40)
-        with self.assertRaises(ValueError):client.request(manual.STATUS,'POST',{})
+            def __init__(self):
+                self.requests = []
+
+            def open(self, request, **options):
+                self.requests.append(request)
+                return Response(request.full_url)
+
+        opener = Opener()
+        client = sync.Client('synthetic-token', opener=opener)
+        release = PAGES + '/release.json'
+        allowed = (release, release + '?v=123', sync.EXPORT, sync.EXPORT + '?cursor=next')
+        for url in allowed:
+            client.request(url)
+        for url, method in (
+            (release, 'POST'), (release, 'PATCH'), (release, 'HEAD'),
+            (release + '?v=', 'GET'), (release + '?v=one', 'GET'),
+            (release + '?v=12&other=3', 'GET'), (release + '?commit=' + 'a' * 40, 'GET'),
+            (release + '#anchor', 'GET'), (PAGES + '/course/index.html', 'GET'),
+            (sync.SITE + '/api/content/status', 'GET'),
+            (sync.SITE + '/api/content/version?page=index.html', 'GET'),
+        ):
+            with self.subTest(url=url, method=method):
+                with self.assertRaises(ValueError):
+                    client.request(url, method)
+        self.assertEqual([request.full_url for request in opener.requests], list(allowed))
+        for request in opener.requests:
+            self.assertEqual(request.get_method(), 'GET')
+            self.assertFalse(request.has_header('Authorization'))
+
+
+if __name__ == '__main__':
+    unittest.main()
