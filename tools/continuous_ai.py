@@ -416,13 +416,13 @@ def fenced(text):
     return fence + '\n' + text.replace('@', '@\u200b') + '\n' + fence
 
 
-def report(result, request):
+def report(result, request, *, fence_citations=False):
     entries = []
     for source in result['sources']:
         citation = (f"{source['evidence']}; publication={source['publication_date'] or 'unknown'}; "
                     f"checked={source['checked_date']}: {source['url']}")
         claim = source['title'] + ': ' + source['claim']
-        entries.append(fenced(citation + '\n' + claim) if request['mode'] == 'feedback'
+        entries.append(fenced(citation + '\n' + claim) if fence_citations or request['mode'] == 'feedback'
                        else '- ' + citation + '\n' + fenced(claim))
     sources = '\n'.join(entries)
     origin = (f"Reader feedback: #{request['feedback_issue']}; snapshot `{request['feedback_sha']}`\n\n"

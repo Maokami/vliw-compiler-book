@@ -442,7 +442,8 @@ class CandidateWorkflow(unittest.TestCase):
         writers = {name: {scope for scope, level in permissions(block).items() if level == 'write'}
                    for name, block in self.jobs.items() if '\n    permissions:' in block}
         self.assertEqual({name: scopes for name, scopes in writers.items() if scopes},
-                         {'draft': {'contents', 'pull-requests'}, 'feedback-report': {'issues'}})
+                         {'draft': {'contents', 'pull-requests'}, 'feedback-report': {'issues'},
+                          'research-report': {'issues'}})
 
 
 if __name__ == '__main__':

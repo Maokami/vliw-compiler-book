@@ -47,9 +47,12 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 
 수정 후보는 secret 없는 별도 job의 빌드·검사·데스크톱/모바일 렌더링을 통과한 뒤, 원문 의견 fingerprint와 현재 main을 다시 대조해 draft PR로 만든다. 검토 댓글 자체가 수정의 승인이나 테스트 결과를 뜻하지 않는다. 사람이 PR과 정확한 head의 CI를 검토해 병합하면 기존 main 검사·본문 게시가 이어진다. AI는 승인·병합·게시하거나 이슈를 자동으로 닫지 않는다.
 
-조사·PR 정리는 issue, 댓글, 라벨, PR을 자동 생성하거나 수정하지 않는다. 정리는 PR마다
-최대 50개 파일명과 본문 앞 2,000자만 읽고, 14일 이상 갱신되지 않은 항목을 점검한다.
-결과는 전체 PR 감사나 mergeability 판정이 아니다. 코드·패치·PR branch는 가져오지 않는다.
+주간 또는 수동 조사 결과는 원고 저장소 Issues의 `research-results` 라벨이 붙은
+`[Research] 주간 VLIW 조사` 이슈에서 댓글로 볼 수 있다. 검증된 조사 결과를 별도 작업이
+기록하며, 출처가 없거나 직전 봇 조사 댓글과 출처 URL 집합이 같으면 댓글을 건너뛴다.
+원본 보고서와 제안 데이터는 해당 실행의 `continuous-proposal` artifact에서 14일간 볼 수 있다.
+PR 정리는 PR마다 최대 50개 파일명과 본문 앞 2,000자만 읽고, 14일 이상 갱신되지 않은 항목을
+점검한다. 결과는 전체 PR 감사나 mergeability 판정이 아니다. 코드·패치·PR branch는 가져오지 않는다.
 
 편집 경로는 `course/assets/course.js`의 장 목록에 있는 `course/chNN-이름.html` 한 파일이다.
 본문의 단일 HTML text node에 유일하게 존재하는 인용만 바꾼다. 새 문자열은 HTML escape한다.
