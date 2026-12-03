@@ -3,9 +3,11 @@ import copy
 import importlib.util
 import json
 import os
-from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
@@ -20,6 +22,51 @@ REQUEST = {'mode': 'edit', 'chapter': CHAPTER, 'task': 'Clarify prose', 'base_sh
 def result(before='기존 문장이다.', after='명확한 문장이다.'):
     return {'schema_version': 1, 'mode': 'edit', 'base_sha': BASE, 'title': '문장 교정',
             'summary': '검토용 제안이다.', 'sources': [], 'edits': [{'before': before, 'after': after}]}
+
+
+class ResearchBudget(unittest.TestCase):
+    def test_prepare_and_capture_bounded_weekly_research(self):
+        base = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ai.ROOT, text=True).strip()
+        env = {'MODE': 'research', 'BASE_SHA': base, 'CHECKED_DATE': '2026-11-29',
+               'TASK': 'Recent primary sources relevant to VLIW scheduling and the textbook machine assumptions'}
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            with patch.object(ai, 'OUT', out), patch.object(ai, 'github', return_value={'object': {'sha': base}}):
+                with patch.dict(os.environ, dict(env, GITHUB_OUTPUT=str(out / 'outputs')), clear=True), \
+                        patch.object(sys, 'argv', ['continuous_ai.py', 'prepare']):
+                    ai.main()
+                request = json.loads((out / 'request.json').read_text())
+                outputs = dict(line.split('=', 1) for line in (out / 'outputs').read_text().splitlines())
+                self.assertEqual(request['chapter'], '')
+                self.assertEqual(request['research_budget'], {'tool_calls': 11, 'web_searches': 2, 'web_fetches': 3})
+                self.assertEqual(outputs['max_turns'], '16')
+                source = {'title': 'LLVM MachinePipeliner', 'url': 'https://llvm.org/docs/CodeGenerator.html',
+                          'publication_date': '', 'checked_date': request['checked_date'],
+                          'evidence': 'primary-source-checked', 'claim': 'Compare the scheduler with the textbook model.'}
+                partial = dict(result(), mode='research', base_sha=base, edits=[], sources=[source],
+                               summary='확인한 자료 한 건을 기록한다. 나머지 후보의 확인은 다음 조사로 넘긴다.')
+                with patch.dict(os.environ, dict(env, AI_RESULT=json.dumps(partial)), clear=True), \
+                        patch.object(sys, 'argv', ['continuous_ai.py', 'capture']):
+                    ai.main()
+                self.assertEqual(json.loads((out / 'proposal.json').read_text()), partial)
+                self.assertIn(source['url'], (out / 'report.md').read_text())
+
+    def test_edit_organize_and_feedback_keep_existing_turn_limit(self):
+        snapshot = {'id': 'example-feedback'}
+        for mode in ('edit', 'organize', 'feedback'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory() as directory:
+                out = Path(directory)
+                request = dict(REQUEST, mode=mode, feedback_issue=42, feedback_sha='b' * 64)
+                with patch.object(ai, 'OUT', out), patch.object(ai.subprocess, 'check_output', return_value=BASE + '\n'), \
+                        patch.object(ai, 'require_current_main'), patch.object(ai, 'github', return_value=[]), \
+                        patch.object(ai, 'feedback_issue',
+                                     return_value=({'number': 42}, snapshot, request['feedback_sha'])), \
+                        patch.object(ai, 'feedback_reviewed', return_value=False), \
+                        patch.dict(os.environ, {'GITHUB_OUTPUT': str(out / 'outputs')}):
+                    ai.prepare(request)
+                self.assertEqual(json.loads((out / 'request.json').read_text()), request)
+                outputs = dict(line.split('=', 1) for line in (out / 'outputs').read_text().splitlines())
+                self.assertEqual(outputs.get('max_turns'), '12')
 
 
 class ProposalPolicy(unittest.TestCase):
