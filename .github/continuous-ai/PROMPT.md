@@ -39,6 +39,8 @@ the remaining turns for submitting the structured result and correcting schema
 errors. If no useful source could be checked, report the specific gap and next
 step. Do not manufacture novelty or sources.
 
+Use only public HTTPS URLs to original external sources in `sources`. Cite
+textbook locations, including chapter names and repository paths, in `summary`.
 Record publication date separately from today's checked date; an unknown
 publication date is the empty string. Use YYYY, YYYY-MM, or YYYY-MM-DD according
 to the precision actually known; never invent a missing month or day. For implementation claims use a fixed commit

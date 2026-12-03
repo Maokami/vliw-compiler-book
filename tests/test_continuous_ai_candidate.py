@@ -263,6 +263,13 @@ class CandidateWorkflow(unittest.TestCase):
     def setUp(self):
         self.jobs = jobs((REPO / '.github/workflows/continuous-ai.yml').read_text())
 
+    def test_proposal_uses_the_turn_limit_from_prepare(self):
+        claude_steps = [step for step in steps(self.jobs['propose']) if '        id: claude\n' in step]
+        self.assertEqual(len(claude_steps), 1)
+        args = claude_steps[0].split('          claude_args: >-\n', 1)[1]
+        self.assertEqual(re.findall(r'^\s+--max-turns (.+)$', args, re.MULTILINE),
+                         ['${{ steps.prepare.outputs.max_turns }}'])
+
     def test_candidate_check_stays_read_only_and_always_uploads_its_status(self):
         block = self.jobs['candidate-check']
         self.assertEqual(permissions(block), {'contents': 'read'})
