@@ -8,7 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from continuous_ai import MAX_BYTES, load_json, report, require, validate_result
+from continuous_ai import MAX_BYTES, SCHEMA, load_json, report, require, validate_result
 from maintenance_status import API, LABELS_PATH, GitHub, label_names, positive_number
 from sync_feedback import BOT, MAX_BODY
 
@@ -17,10 +17,11 @@ TITLE = '[Research] 주간 VLIW 조사'
 MARKER = re.compile(r'<!-- book-research:[0-9a-f]{64} -->')
 
 
-def render_comment(proposal: str, captured_report: str, *, base_sha: str, checked_date: str) -> str | None:
+def render_comment(proposal: str, captured_report: str, *, base_sha: str, checked_date: str,
+                   schema: dict) -> str | None:
     """Validate the captured pair and render all model-controlled text inside fences."""
     request = {'mode': 'research', 'base_sha': base_sha, 'checked_date': checked_date}
-    result = validate_result(load_json(proposal), request)
+    result = validate_result(load_json(proposal), request, schema=schema)
     require(captured_report == report(result, request), 'report.md does not match the captured proposal')
     urls = sorted({source['url'] for source in result['sources']})
     if not urls:
@@ -85,9 +86,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('--dry-run', action='store_true', help='render locally without GitHub API calls')
     args = parser.parse_args(argv)
     try:
+        schema = json.loads(SCHEMA.read_text(encoding='utf-8'))
         body = render_comment(artifact_text(args.artifact / 'proposal.json', MAX_BYTES),
                               artifact_text(args.artifact / 'report.md', MAX_BODY),
-                              base_sha=args.base_sha, checked_date=args.checked_date)
+                              base_sha=args.base_sha, checked_date=args.checked_date, schema=schema)
         if args.dry_run and body is not None:
             print(body, end='')
         elif args.dry_run:

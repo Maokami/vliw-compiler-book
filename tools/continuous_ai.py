@@ -316,8 +316,10 @@ def prepare(request):
             max_turns=max_turns, tools=tools, disallowed_tools=disallowed_tools)
 
 
-def validate_result(result, request):
-    schema_check(result, json.loads(SCHEMA.read_text()))
+def validate_result(result, request, *, schema=None):
+    if schema is None:
+        schema = json.loads(SCHEMA.read_text())
+    schema_check(result, schema)
     require(result['mode'] == request['mode'] and result['base_sha'] == request['base_sha'], 'Proposal provenance mismatch')
     require(request['mode'] in EDIT_MODES or not result['edits'], 'Only editing modes can propose changes')
     if request['mode'] == 'feedback':

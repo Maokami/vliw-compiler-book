@@ -22,6 +22,7 @@ import research_report as writer
 BASE = 'a' * 40
 DATE = '2026-12-03'
 REQUEST = {'mode': 'research', 'base_sha': BASE, 'checked_date': DATE}
+SCHEMA = json.loads(ai.SCHEMA.read_text(encoding='utf-8'))
 ISSUES = f'{writer.API}/issues'
 LABELS = f'{writer.API}/labels'
 COMMENTS = f'{ISSUES}/42/comments'
@@ -39,7 +40,7 @@ def proposal(*urls, title='Research result', summary='A concise summary'):
 
 def render(result, report=None):
     return writer.render_comment(json.dumps(result), ai.report(result, REQUEST) if report is None else report,
-                                 base_sha=BASE, checked_date=DATE)
+                                 base_sha=BASE, checked_date=DATE, schema=SCHEMA)
 
 
 def issue(number=42, title='[Research] 주간 VLIW 조사', labels=('research-results',), **fields):
@@ -174,7 +175,12 @@ class ResearchReportTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'report.md'):
             render(proposal(self.url), '<script>unpaired</script>')
         with self.assertRaisesRegex(ValueError, 'byte limit'):
-            writer.render_comment(' ' * (ai.MAX_BYTES + 1), '', base_sha=BASE, checked_date=DATE)
+            writer.render_comment(' ' * (ai.MAX_BYTES + 1), '', base_sha=BASE, checked_date=DATE, schema=SCHEMA)
+
+    def test_render_needs_no_files_or_api(self):
+        with patch.object(Path, 'read_text', side_effect=AssertionError('Unexpected file read')), \
+                patch.object(writer, 'GitHub', side_effect=AssertionError('Unexpected API client')):
+            self.assertIn(self.url, render(proposal(self.url)))
 
     def test_neutralization_and_fences_keep_the_comment_under_the_byte_limit(self):
         url = 'https://example.org/' + '@' * 980
