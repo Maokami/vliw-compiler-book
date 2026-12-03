@@ -213,9 +213,9 @@ AI 호출 대상에서 제외한다. 원문 변경 시 자동 종결했던 이�
 검토하고 검사된 작은 수정안만 draft PR로 만든다.
 
 PR에는 고정된 issue 번호와 원문 fingerprint를 남긴다. 같은 fingerprint의 봇 PR이
-main에 실제 병합됐을 때만 `feedback:applied`로 종결한다. 이것은 Git 반영 상태이며
-사이트 게시 성공과는 다르다. 게시 증거는 Publish textbook content 실행과
-`/api/content/status`에서 별도로 확인한다. 자동 병합하지 않는다.
+main에 병합되면 공개 Pages의 `release.json`에서 원고 커밋을 읽는다. 병합 커밋이
+그 커밋에 포함되면 `feedback:applied`로 종결하고, 게시 대기 중에는
+`feedback:awaiting-publication`으로 열어 둔다. PR 병합은 관리자가 결정한다.
 
 ## 추가 자동화 조사와 우선순위
 

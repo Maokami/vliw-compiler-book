@@ -1,7 +1,7 @@
 """Explicit maintainer completion of a reviewed reader opinion; never an AI job.
 
 Records must already be committed on current main. Verify the live fingerprint,
-Git ancestry, reviewed article hashes and actual published articles before closing.
+Git ancestry and reviewed article hashes at the served Pages release before closing.
 This writes GitHub issue metadata only, never public reader records or replies.
 """
 import argparse
@@ -11,20 +11,17 @@ import os
 from pathlib import Path
 import re
 import subprocess
-from urllib.parse import urlencode
+from feedback_lifecycle import SHA, release_commit
 import sync_feedback as sync
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = 'docs/feedback-resolutions.json'
-STATUS = sync.EXPORT.removesuffix('/api/feedback/export') + '/api/content/status'
-VERSION = STATUS.removesuffix('/status') + '/version'
-SHA = re.compile(r'^[0-9a-f]{40}$')
 HASH = re.compile(r'^[0-9a-f]{64}$')
 PAGE = re.compile(r'^(?:index|ch[0-9]{2}-[a-z-]+|ap[A-Z]-[a-z-]+|glossary|cheatsheet)\.html$')
 
 
-def git(*args):
-    return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+def git(*args, stderr=None):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True, stderr=stderr).strip()
 
 
 def ancestor(base, head):
@@ -52,8 +49,7 @@ def verify(record, snapshot, published, local_articles, published_articles, is_a
     validate(record)
     sync.require(not snapshot.get('deleted_at'), 'Deleted source needs separate maintainer review; replies are preserved')
     sync.require(sync.fingerprint(snapshot) == record['fingerprint'], 'Feedback changed; review the new fingerprint')
-    source = published.get('source_commit','')
-    sync.require(SHA.fullmatch(source), 'Invalid public source commit')
+    source = release_commit(published)
     sync.require(is_ancestor(record['applied_commit'],record['reviewed_commit']), 'Applied commit is outside reviewed history')
     sync.require(is_ancestor(record['reviewed_commit'],source), 'Git change is not yet in the published edition')
     for page, digest in record['pages'].items():
@@ -80,20 +76,22 @@ def complete(client, record, identity, apply=False):
     snapshots = {s['id']:s for s in sync.fetch_snapshots(client)}
     snapshot = snapshots[mirrored['id']]
     sync.require(sync.fingerprint(mirrored) == sync.fingerprint(snapshot), 'Mirror is stale; sync before review')
-    published, _ = client.request(STATUS)
+    published, _ = client.request(sync.RELEASE)
+    source = release_commit(published)
     local = {p:git('show',record['reviewed_commit']+':course/'+p) for p in record['pages']}
-    remote = {}
+    published_articles = {}
     for page in record['pages']:
-        data, _ = client.request(VERSION + '?' + urlencode({'page':page,'version':published['source_commit']}))
-        sync.require(data.get('source_commit') == published['source_commit'], 'Mixed public edition')
-        remote[page] = data['article']
-    verify(record,snapshot,published,local,remote,ancestor)
+        try:
+            published_articles[page] = git('show', source + ':course/' + page, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            sync.require(False, f'Published article {page} is unavailable. Fetch current main and verify the reviewed page exists in the published commit.')
+    verify(record,snapshot,published,local,published_articles,ancestor)
     if not apply:
-        return {'issue':record['issue'],'state':'verified-published','changed':False,'published_commit':published['source_commit']}
+        return {'issue':record['issue'],'state':'verified-published','changed':False,'published_commit':source}
     # Recheck all mutable evidence immediately before writing, not an old AI report.
     current = {s['id']:s for s in sync.fetch_snapshots(client)}[snapshot['id']]
     sync.require(sync.fingerprint(current) == record['fingerprint'], 'Feedback changed during review')
-    sync.require(client.request(STATUS)[0] == published, 'Publication changed during review')
+    sync.require(client.request(sync.RELEASE)[0] == published, 'Publication changed during review')
     latest, _ = client.request(issue_url)
     sync.require(sync.bot_issue(latest) and sync.fingerprint(sync.parse_issue(latest['body'])) == record['fingerprint'], 'Mirror changed during review')
     if latest['state'] != 'open':
@@ -102,11 +100,11 @@ def complete(client, record, identity, apply=False):
     body=('Maintainer-reviewed resolution for fingerprint `'+record['fingerprint']+'`.\n\n'+record['summary']+'\n\n'
           'Applied source: https://github.com/'+sync.REPOSITORY+'/commit/'+record['applied_commit']+'\n'
           'Reviewed source: https://github.com/'+sync.REPOSITORY+'/commit/'+record['reviewed_commit']+'\n'
-          'Verified public edition: '+STATUS.removesuffix('/api/content/status')+'/editions/'+published['source_commit']+'/course/'+next(iter(record['pages']))+'\n\n'
+          'Verified public edition: '+sync.PAGES+'/course/'+next(iter(record['pages']))+'\n\n'
           'This closes the GitHub review item. Public reader notes and replies are retained. Changed feedback requires a new review.')
     client.request(issue_url+'/comments','POST',{'body':body})
     client.request(issue_url,'PATCH',{'labels':labels,'state':'closed','state_reason':'completed'})
-    return {'issue':record['issue'],'state':'applied','changed':True,'published_commit':published['source_commit']}
+    return {'issue':record['issue'],'state':'applied','changed':True,'published_commit':source}
 
 
 def main():
@@ -117,5 +115,9 @@ def main():
     records=[r for r in data['resolutions'] if r['issue'] == args.issue];sync.require(len(records)==1,'Exactly one current reviewed record is required')
     identity=json.loads(subprocess.check_output(['gh','api','user'],text=True))
     token=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN') or subprocess.check_output(['gh','auth','token'],text=True).strip()
-    print(json.dumps(complete(sync.Client(token),records[0],identity,args.apply)))
+    try:
+        result = complete(sync.Client(token), records[0], identity, args.apply)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    print(json.dumps(result))
 if __name__=='__main__':main()

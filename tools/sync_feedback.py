@@ -13,6 +13,8 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 SITE = 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site'
 EXPORT = SITE + '/api/feedback/export'
+PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
+RELEASE = PAGES + '/release.json'
 REPOSITORY = 'Maokami/vliw-compiler-book'
 API = 'https://api.github.com/repos/' + REPOSITORY
 LABEL = 'book-feedback'
@@ -160,9 +162,8 @@ class Client:
         self.last_endpoint, self.last_method = 'none', 'none'
 
     def request(self, url, method='GET', data=None, headers=None):
-        public_content = EXPORT.removesuffix('/feedback/export') + '/content/'
-        content_read = method == 'GET' and (url == public_content + 'status' or url.startswith(public_content + 'version?'))
-        require(url == EXPORT or url.startswith(EXPORT + '?') or url.startswith(API + '/') or content_read, 'Unexpected network destination')
+        release_read = method == 'GET' and re.fullmatch(re.escape(RELEASE) + r'(?:\?v=[0-9]+)?', url)
+        require(url == EXPORT or url.startswith(EXPORT + '?') or url.startswith(API + '/') or release_read, 'Unexpected network destination')
         require(self.requests < MAX_REQUESTS, 'Request budget exhausted')
         self.last_endpoint = 'public-export' if url.startswith(EXPORT) else 'github'
         self.last_method = method if method in ('GET', 'POST', 'PATCH') else 'other'
