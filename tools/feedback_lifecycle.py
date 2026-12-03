@@ -65,8 +65,14 @@ def published_fix(client, pr, source_commit):
 
 def reconcile(client):
     issues = sync.list_issues(client)
-    mirrors = [sync.parse_issue(i['body']) for i in sync.mirror_index(issues).values()]
-    sources = sync.public_sources(client, mirrors)
+    pending = []
+    for issue in sync.mirror_index(issues).values():
+        if issue.get('state') == 'open' and sync.LABEL in [l['name'] for l in issue.get('labels', [])]:
+            snapshot = sync.parse_issue(issue['body'])
+            if snapshot['schema_version'] == 2:
+                pending.append((issue, snapshot))
+    # Sync already checked the listing. Lifecycle only needs the numbered mirrors it can change.
+    sources = sync.collect_sources(client, [snapshot for _, snapshot in pending], listed={})
     prs = []
     for page in range(1, 5):
         batch, _ = client.request(sync.API + f'/pulls?state=all&per_page=100&page={page}')
@@ -81,12 +87,7 @@ def reconcile(client):
     source_commit = None
     release_unreadable = 0
     compare_missing = 0
-    for issue in issues:
-        if not sync.bot_issue(issue) or sync.LABEL not in [l['name'] for l in issue.get('labels',[])] or issue.get('state') != 'open' or not sync.MARKER.search(issue.get('body') or ''):
-            continue
-        snapshot = sync.parse_issue(issue['body'])
-        if snapshot['schema_version'] == 1:
-            continue
+    for issue, snapshot in pending:
         current = sources.get(snapshot['id'])
         if current is None or sync.fingerprint(current) != sync.fingerprint(snapshot):
             continue
@@ -119,14 +120,15 @@ def reconcile(client):
             target.append((issue, snapshot, labels, close, state))
     deletions.sort(key=lambda plan: plan[1]['number'])
     plans.extend(deletions[:MAX_DELETION_CLOSURES])
-    fresh_sources = sync.public_sources(client, mirrors) if any(p[3] for p in plans) else sources
+    closing = [snapshot for _, snapshot, _, close, _ in plans if close]
+    fresh_sources = sync.collect_sources(client, closing, listed={})
     sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
     summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
                'deferred_deletions': max(0, len(deletions) - MAX_DELETION_CLOSURES)}
     if getattr(client, 'dry_run', False):
         return summary
     for issue, snapshot, labels, close, state in plans:
-        fresh = fresh_sources.get(snapshot['id'])
+        fresh = (fresh_sources if close else sources).get(snapshot['id'])
         if fresh is None or sync.fingerprint(fresh) != sync.fingerprint(snapshot):
             continue
         url = sync.API + f"/issues/{issue['number']}"

@@ -83,14 +83,14 @@ class FeedbackContractTests(unittest.TestCase):
         deleted = {'schema_version': 1, 'id': identifier(90), 'updated_at': DELETED,
                    'deleted_at': DELETED, 'replies': []}
         client = FakeClient([deleted])
-        self.assertEqual(sync.synchronize(client), {'created': 0, 'updated': 0, 'unchanged': 0, 'issues': [], 'deferred_creates': 0})
+        self.assertEqual(sync.synchronize(client), {'created': 0, 'updated': 0, 'unchanged': 0, 'issues': [], 'deferred_creates': 0, 'deferred_updates': 0})
         self.assertEqual(client.writes, [])
 
     def test_four_existing_test_threads_upsert_once_and_noop_proposals_are_preserved(self):
         values = [snapshot(1), snapshot(2), snapshot(3, 'proposal'), snapshot(4, 'proposal')]
         client = FakeClient(values)
         counts = sync.synchronize(client)
-        self.assertEqual(counts, {'created': 4, 'updated': 0, 'unchanged': 0, 'issues': [1, 2, 3, 4], 'deferred_creates': 0})
+        self.assertEqual(counts, {'created': 4, 'updated': 0, 'unchanged': 0, 'issues': [1, 2, 3, 4], 'deferred_creates': 0, 'deferred_updates': 0})
         for value in client.issues:
             self.assertEqual(value['labels'], [sync.LABEL])
         client.writes.clear()

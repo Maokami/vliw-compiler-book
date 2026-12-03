@@ -26,6 +26,7 @@ MAX_RECORDS = 2000
 MAX_REQUESTS = 450
 MAX_COMMENT_SAMPLE = 100
 MAX_NEW_MIRRORS = 50
+MAX_UPDATED_MIRRORS = 150
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 MARKER = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->$')
 START = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->\n<!-- book-feedback:begin -->\n<!-- book-feedback:payload:([A-Za-z0-9+/=]+) -->\n<!-- book-feedback:sha256:([0-9a-f]{64}) -->\n')
@@ -288,23 +289,30 @@ LIST_QUERIES = {
 COMMENT = 'id body author { login __typename } authorAssociation isMinimized createdAt'
 FIELDS = 'number title body closed author { login } createdAt'
 END_PAGE = 'pageInfo { hasNextPage }'
-LOOKUP_QUERIES = {
-    'issue': ('''query($n:Int!) { %s { issue(number:$n) {
-        %s labels(first:100) { nodes { name } %s }
-        comments(first:100) { nodes { id } %s }
-    } } }''') % (REPO_FIELD, FIELDS, END_PAGE, END_PAGE),
-    'discussion': ('''query($n:Int!) { %s { discussion(number:$n) {
-        %s category { slug } comments(first:100) {
-            nodes { id replies(first:100) { nodes { id } %s } } %s
-        }
-    } } }''') % (REPO_FIELD, FIELDS, END_PAGE, END_PAGE),
-}
+
+
+def lookup_queries(comment_fields):
+    return {
+        'issue': ('''query($n:Int!) { %s { issue(number:$n) {
+            %s labels(first:100) { nodes { name } %s }
+            comments(first:100) { nodes { %s } %s }
+        } } }''') % (REPO_FIELD, FIELDS, END_PAGE, comment_fields, END_PAGE),
+        'discussion': ('''query($n:Int!) { %s { discussion(number:$n) {
+            %s category { slug } comments(first:100) {
+                nodes { %s replies(first:100) { nodes { %s } %s } } %s
+            }
+        } } }''') % (REPO_FIELD, FIELDS, comment_fields, comment_fields, END_PAGE, END_PAGE),
+    }
+
+
+LOOKUP_QUERIES = lookup_queries(COMMENT)
+LOOKUP_IDS_QUERIES = lookup_queries('id')
 # IDs come only from the fixed public repository's numbered connection.
 COMMENT_QUERY = ('''query($ids:[ID!]!) { nodes(ids:$ids) {
     ... on IssueComment { %s parent:issue { number repository { nameWithOwner } } }
     ... on DiscussionComment { %s parent:discussion { number repository { nameWithOwner } } }
 } }''') % (COMMENT, COMMENT)
-READ_QUERIES = frozenset([COMMENT_QUERY, CATEGORY_QUERY, *LIST_QUERIES.values(), *LOOKUP_QUERIES.values()])
+READ_QUERIES = frozenset([COMMENT_QUERY, CATEGORY_QUERY, *LIST_QUERIES.values(), *LOOKUP_QUERIES.values(), *LOOKUP_IDS_QUERIES.values()])
 
 
 def identity(kind, number):
@@ -421,7 +429,7 @@ def reader_comments(comments):
     return kept
 
 
-def public_snapshot(kind, row, client=None):
+def public_snapshot(kind, row):
     result = identity(kind, row['number'])
     title, body = row['title'], row['body']
     author = public_author(row['author'])
@@ -431,8 +439,6 @@ def public_snapshot(kind, row, client=None):
     )
     listed = eligible(kind, row)
     comments, replies_truncated = comment_prefix(kind, row)
-    if client is not None and comments:
-        comments = read_comment_bodies(client, row['number'], [c['id'] for c in comments])
     if replies_truncated:
         result['replies_truncated'] = True
         print(f"Public feedback #{row['number']}: sampled first {MAX_COMMENT_SAMPLE} comments", file=sys.stderr)
@@ -532,11 +538,26 @@ def listed_numbers(client):
 
 
 def lookup_number(client, kind, number):
-    return public_read(client, LOOKUP_QUERIES[kind], {'n': number}, kind)[kind]
+    variables = {'n': number}
+    try:
+        return public_read(client, LOOKUP_QUERIES[kind], variables, kind)[kind]
+    except ResponseTooLarge:
+        row = public_read(client, LOOKUP_IDS_QUERIES[kind], variables, kind)[kind]
+    if row is not None:
+        require(row['number'] == number, 'Public lookup number mismatch')
+        sample, _ = comment_prefix(kind, row)
+        if sample:
+            nodes = read_comment_bodies(client, number, [c['id'] for c in sample])
+            for comment, node in zip(sample, nodes):
+                comment.update(node)
+    return row
 
 
 def public_sources(client, mirrors):
-    listed = listed_numbers(client)
+    return collect_sources(client, mirrors, listed_numbers(client))
+
+
+def collect_sources(client, mirrors, listed):
     known = {}
     sources = {}
     for mirror in mirrors:
@@ -560,7 +581,7 @@ def public_sources(client, mirrors):
             value = dict(identity(kind, number), status='missing', deleted_at='source-missing', replies=[])
         else:
             require(row['number'] == number, 'Public lookup number mismatch')
-            value = public_snapshot(kind, row, client)
+            value = public_snapshot(kind, row)
             require(number in known or eligible(kind, row), 'Public listing changed')
         sources[value['id']] = value
     return sources
@@ -618,7 +639,7 @@ def apply_snapshots(client, snapshots, mirrors):
     snapshots = [item for item in snapshots if not item.get('deleted_at')
                  or item['id'] in mirrors
                  or any(not reply.get('deleted_at') for reply in item['replies'])]
-    plans = []
+    updates = []
     creates = []
     for snapshot in snapshots:
         body = render(snapshot)  # Validate every outgoing record before any GitHub write.
@@ -628,14 +649,18 @@ def apply_snapshots(client, snapshots, mirrors):
         elif canonical(parse_issue(issue['body'])) != canonical(snapshot):
             start, end, _ = region(issue['body'])
             require(len((issue['body'][:start] + body + issue['body'][end:]).encode('utf-8')) <= MAX_BODY, 'Updated issue body exceeds limit')
-            plans.append(('update', snapshot, body, issue['number']))
+            updates.append(('update', snapshot, body, issue['number']))
+    updates.sort(key=lambda plan: plan[1].get('number', 0))
     creates.sort(key=lambda plan: plan[1].get('number', 0))
-    available = MAX_REQUESTS - client.requests - 2 * len(plans) - 2
+    # Each update needs a fresh GET and a PATCH. Creations also share one label check/create.
+    available = MAX_REQUESTS - client.requests
     require(available >= 0, 'Insufficient request budget; no writes made')
-    batch_size = min(MAX_NEW_MIRRORS, available)
-    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(plans) - len(creates),
-              'issues': [], 'deferred_creates': max(0, len(creates) - batch_size)}
-    plans.extend(creates[:batch_size])
+    update_count = min(len(updates), MAX_UPDATED_MIRRORS, available // 2)
+    create_count = min(len(creates), MAX_NEW_MIRRORS, max(0, available - 2 * update_count - 2))
+    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(updates) - len(creates),
+              'issues': [], 'deferred_updates': len(updates) - update_count,
+              'deferred_creates': len(creates) - create_count}
+    plans = updates[:update_count] + creates[:create_count]
     if getattr(client, 'dry_run', False):
         return dict(counts, planned=len(plans), legacy_mirrors=sum(parse_issue(i['body'])['schema_version']==1 for i in mirrors.values()))
     if any(operation == 'create' for operation, _, _, _ in plans):

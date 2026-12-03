@@ -21,6 +21,11 @@ def connection(nodes):
     return {'nodes': nodes, 'pageInfo': {'hasNextPage': False, 'endCursor': None}}
 
 
+def commented_row(number):
+    comment = dict(record('closed-12')['comments']['nodes'][0], id=f'c{number}')
+    return dict(record(), number=number, comments=connection([comment]))
+
+
 class PublicClient(FakeClient):
     def __init__(self):
         super().__init__([])
@@ -56,10 +61,22 @@ class PublicClient(FakeClient):
                     page['pageInfo'].update(hasNextPage=True, endCursor=str(start + 100))
                 repo = {kind: page}
             else:
-                kind = next(k for k, q in sync.LOOKUP_QUERIES.items() if q == data['query'])
+                queries = (
+                    sync.LOOKUP_IDS_QUERIES
+                    if data['query'] in sync.LOOKUP_IDS_QUERIES.values()
+                    else sync.LOOKUP_QUERIES
+                )
+                kind = next(k for k, q in queries.items() if q == data['query'])
                 self.lookups.append((kind, variables['n']))
                 node = next((r for r in self.rows[kind + 's'] if r['number'] == variables['n']), None)
                 repo = {kind: copy.deepcopy(node)}
+                if node is not None and queries is sync.LOOKUP_IDS_QUERIES:
+                    for root in repo[kind]['comments']['nodes']:
+                        replies = root.get('replies')
+                        if replies is not None:
+                            replies['nodes'] = [{'id': c['id']} for c in replies['nodes']]
+                        for key in set(root) - {'id', 'replies'}:
+                            del root[key]
                 if node is None:
                     return {
                         'data': {'repository': repo},
@@ -537,7 +554,7 @@ class PublicFeedback(unittest.TestCase):
 
     def test_148_new_sources_resume_oldest_first(self):
         client = PublicClient()
-        client.rows['issues'] = [dict(record(), number=n) for n in range(148, 0, -1)]
+        client.rows['issues'] = [commented_row(n) for n in range(148, 0, -1)]
         for created, deferred in [(50, 98), (50, 48), (48, 0)]:
             client.requests = 0
             before = len(client.issues)
@@ -548,17 +565,23 @@ class PublicFeedback(unittest.TestCase):
                 [sync.parse_issue(i['body'])['number'] for i in client.issues[before:]],
                 list(range(before + 1, before + created + 1)),
             )
-            self.assertLessEqual(client.requests, 450)
+            self.assertLessEqual(client.requests, 205)
         self.assertEqual(len(client.issues), 148)
 
     def test_74_deletions_resume_without_rechecking_confirmed_tombstones(self):
         import feedback_lifecycle as life
 
         client = PublicClient()
-        client.rows['issues'] = []
-        for n in range(1, 75):
-            live = sync.public_snapshot('issue', dict(record(), number=n))
+        client.rows['issues'] = [commented_row(n) for n in range(1, 75)]
+        for row in client.rows['issues']:
+            n = row['number']
+            live = sync.public_snapshot('issue', row)
             client.issues.append(dict(issue(live, n), state='open', labels=[{'name': sync.LABEL}]))
+        self.assertEqual(sync.synchronize(client)['unchanged'], 74)
+        self.assertEqual(client.requests, 78)
+        client.rows['issues'].clear()
+        client.lookups.clear()
+        client.requests = 0
         self.assertEqual(sync.synchronize(client)['updated'], 74)
         self.assertEqual(len(client.lookups), 148)
         client.lookups.clear()
@@ -578,6 +601,8 @@ class PublicFeedback(unittest.TestCase):
         groups = []
 
         def split(url, method='GET', data=None):
+            if data and data.get('query') == sync.LOOKUP_QUERIES['issue']:
+                raise sync.ResponseTooLarge('Response exceeds limit')
             if data and data.get('query') == sync.COMMENT_QUERY:
                 groups.append(list(data['variables']['ids']))
                 if len(groups[-1]) > 1:
@@ -590,6 +615,8 @@ class PublicFeedback(unittest.TestCase):
         client.writes.clear()
 
         def transferred(url, method='GET', data=None):
+            if data and data.get('query') == sync.LOOKUP_QUERIES['issue']:
+                raise sync.ResponseTooLarge('Response exceeds limit')
             value, headers = request(url, method, data)
             if data and data.get('query') == sync.COMMENT_QUERY:
                 value['data']['nodes'][0]['parent']['repository']['nameWithOwner'] = 'other/repo'
@@ -632,7 +659,11 @@ class PublicFeedback(unittest.TestCase):
             request = client.request
 
             def unstable(url, method='GET', data=None):
-                if data and data.get('query') == sync.LOOKUP_QUERIES['issue'] and data['variables']['n'] == 149:
+                if (
+                    data
+                    and data.get('query') == sync.LOOKUP_QUERIES['issue']
+                    and data['variables']['n'] == 149
+                ):
                     if scenario == 'disappeared':
                         client.rows['issues'].pop()
                     if scenario == 'ineligible':
@@ -664,3 +695,137 @@ class PublicFeedback(unittest.TestCase):
         value = sync.public_snapshot('issue', dict(record(), body='\x00' * 3700))
         self.assertTrue(value['truncated'])
         self.assertLessEqual(len(sync.canonical(sync.render(value))), sync.MAX_BODY)
+
+    def test_200_commented_sources_apply_120_changes_within_budget(self):
+        client = PublicClient()
+        client.rows['issues'] = []
+        for n in range(200, 0, -1):
+            row = commented_row(n)
+            client.issues.append(issue(sync.public_snapshot('issue', row), n))
+            if n <= 120:
+                row['closed'] = True
+            client.rows['issues'].append(row)
+        self.assertEqual(sync.synchronize(client)['updated'], 120)
+        self.assertLessEqual(client.requests, 450)
+
+    def test_bulk_deletions_fit_remaining_budget_and_converge(self):
+        for count in (111, 112):
+            client = PublicClient()
+            client.rows['issues'] = []
+            for n in range(count, 0, -1):
+                client.issues.append(issue(sync.public_snapshot('issue', commented_row(n)), n))
+            remaining = count
+            while remaining:
+                client.requests = 0
+                result = sync.synchronize(client)
+                self.assertGreater(result['updated'], 0)
+                if count == 112 and remaining == count:
+                    self.assertGreater(result['deferred_updates'], 0)
+                start = count - remaining + 1
+                self.assertEqual(result['issues'], list(range(start, start + result['updated'])))
+                remaining -= result['updated']
+                self.assertEqual(result['deferred_updates'], remaining)
+                self.assertLessEqual(client.requests, 450)
+
+    def test_lifecycle_ignores_closed_mirrors_and_rechecks_only_close_candidates(self):
+        import feedback_lifecycle as life
+
+        client = PublicClient()
+        client.rows['issues'] = [commented_row(n) for n in range(1, 122)]
+        for row in client.rows['issues']:
+            snap = sync.public_snapshot('issue', row)
+            client.issues.append(
+                dict(issue(snap, row['number']), state='closed', labels=[{'name': sync.LABEL}])
+            )
+        client.issues[-2].update(
+            state='open', labels=[{'name': sync.LABEL}, {'name': 'feedback:needs-review'}]
+        )
+        client.issues[-1]['state'] = 'open'
+        snap = sync.parse_issue(client.issues[-1]['body'])
+        pr = {
+            'user': client.issues[-1]['user'],
+            'body': f'<!-- book-feedback-fix:121:{sync.fingerprint(snap)} -->\n',
+            'base': {'ref': 'main'},
+            'head': {'ref': 'continuous-ai/fix'},
+            'merged_at': 'now',
+            'merge_commit_sha': 'a' * 40,
+        }
+        request = client.request
+
+        def published(url, *args):
+            if url.endswith('/comments?per_page=100'):
+                return [], {}
+            if '/pulls?' in url:
+                return [pr], {}
+            if url == sync.RELEASE:
+                return {'source_commit': 'a' * 40}, {}
+            if '/compare/' in url:
+                return {'status': 'identical'}, {}
+            return request(url, *args)
+
+        with patch.object(client, 'request', side_effect=published):
+            self.assertEqual(life.reconcile(client)['planned'], 1)
+        self.assertEqual(client.lookups, [('issue', 120), ('issue', 121), ('issue', 121)])
+        self.assertEqual(client.issues[-1]['state'], 'closed')
+
+    def test_oversize_fallback_retries_missing_comment_on_next_scan(self):
+        client = PublicClient()
+        client.rows['issues'] = [commented_row(1), commented_row(2)]
+        request = client.request
+
+        def deletion(url, method='GET', data=None):
+            if data and data.get('query') == sync.LOOKUP_QUERIES['issue'] and data['variables']['n'] == 2:
+                raise sync.ResponseTooLarge()
+            if data and data.get('query') == sync.COMMENT_QUERY:
+                client.rows['issues'][1]['comments'] = connection([])
+                return {'data': {'nodes': [None]}}, {}
+            return request(url, method, data)
+
+        with (
+            patch.object(client, 'request', side_effect=deletion),
+            self.assertRaisesRegex(ValueError, 'comments changed'),
+        ):
+            sync.synchronize(client)
+        self.assertEqual(client.writes, [])
+        self.assertEqual(sync.synchronize(client)['created'], 2)
+
+    def test_all_changed_sources_are_validated_before_patch_batch(self):
+        client = PublicClient()
+        sources, mirrors = [], {}
+        for n in range(1, 4):
+            snap = sync.public_snapshot('issue', commented_row(n))
+            mirror = issue(snap, n)
+            mirrors[snap['id']] = mirror
+            client.issues.append(mirror)
+            sources.append({**snap, 'body': 'edited'})
+        with patch.object(sync, 'MAX_UPDATED_MIRRORS', 2):
+            invalid = dict(sources[-1], status='invalid')
+            with self.assertRaises(ValueError):
+                sync.apply_snapshots(client, [*sources[:-1], invalid], mirrors)
+            self.assertEqual(client.writes, [])
+            result = sync.apply_snapshots(client, reversed(sources), mirrors)
+            self.assertEqual(
+                (result['updated'], result['issues'], result['deferred_updates']), (2, [1, 2], 1)
+            )
+
+    def test_oversize_retry_observes_empty_or_removed_thread(self):
+        for removed in (False, True):
+            client = PublicClient()
+            request = client.request
+
+            def smaller(url, method='GET', data=None):
+                if data and data.get('query') == sync.LOOKUP_QUERIES['issue']:
+                    if removed:
+                        client.rows['issues'].clear()
+                    raise sync.ResponseTooLarge()
+                if data:
+                    self.assertNotEqual(data.get('query'), sync.COMMENT_QUERY)
+                return request(url, method, data)
+
+            with self.subTest(removed=removed), patch.object(client, 'request', side_effect=smaller):
+                if removed:
+                    with self.assertRaisesRegex(ValueError, 'Listed source disappeared'):
+                        sync.synchronize(client)
+                    self.assertEqual(client.writes, [])
+                else:
+                    self.assertEqual(sync.synchronize(client)['created'], 1)

@@ -71,7 +71,7 @@ class PublicationClient(FakeClient):
 
 class Lifecycle(unittest.TestCase):
     def setUp(self):
-        stub = patch.object(sync,'public_sources', side_effect=lambda c, _: {s['id']:s for s in c.snapshots})
+        stub = patch.object(sync,'collect_sources', side_effect=lambda c, _, listed: {s['id']:s for s in c.snapshots})
         stub.start()
         self.addCleanup(stub.stop)
         self.source = sync.public_snapshot('issue', record())
@@ -189,7 +189,7 @@ class Lifecycle(unittest.TestCase):
         client = PublicationClient(self.source, self.pr, NEW)
         before = {self.source['id']: self.source}
         after = {self.source['id']: {**self.source, 'body': 'reader edit'}}
-        with patch.object(sync, 'public_sources', side_effect=[before, after]):
+        with patch.object(sync, 'collect_sources', side_effect=[before, after]):
             life.reconcile(client)
         self.assertEqual(client.writes, [])
 
