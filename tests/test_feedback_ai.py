@@ -1,5 +1,5 @@
 """Issue/AI trust boundaries with real sync envelopes and synthetic GitHub data."""
-import copy
+import re
 import os
 from pathlib import Path
 import sys
@@ -83,6 +83,21 @@ class FeedbackAI(unittest.TestCase):
                 self.issue.update(change)
                 with self.assertRaises(ValueError): ai.feedback_issue(7)
                 self.issue = original
+
+    def test_select_feedback_accepts_v2_snapshot_and_derived_page(self):
+        from test_feedback_public import record
+        for title, editable in [('[index] feedback','true'), ('reader question','false')]:
+            row = dict(record(), title=title, body='새 질문')
+            self.issue['body'] = sync.render(sync.public_snapshot('issue', row))
+            with patch.dict(os.environ, self.env, clear=True), patch.object(ai, 'github', side_effect=self.api), patch.object(ai, 'outputs') as outputs:
+                ai.select_feedback()
+            self.assertEqual(outputs.call_args.kwargs['feedback_editable'], editable)
+        url = 'https://github.com/Maokami/vliw-compiler-book-public/issues/12'
+        result = dict(self.result(), sources=[dict(url=url,title='~~~',claim='source',checked_date='2026-12-03',evidence='direct',publication_date=None)])
+        report = ai.report(result, dict(mode='feedback',feedback_issue=7,feedback_sha='a'*64,base_sha=BASE))
+        outside = re.sub(r'(?ms)^(~{4,})\n.*?^\1$', '', report)
+        self.assertIn(url, report)
+        self.assertNotIn(url, outside)
 
     def test_queue_classifies_test_and_noop_as_report_only_and_selects_index(self):
         for body, kind, editable in [('Test', 'comment', 'false'), ('테스트', 'comment', 'false'),

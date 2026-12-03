@@ -73,7 +73,8 @@ def complete(client, record, identity, apply=False):
     touched = set(git('diff-tree','--no-commit-id','--name-only','-r',record['applied_commit']).splitlines())
     sync.require(all('course/'+p in touched for p in record['pages']), 'Applied commit does not change the reviewed pages')
     mirrored = sync.parse_issue(issue['body'])
-    snapshots = {s['id']:s for s in sync.fetch_snapshots(client)}
+    sync.require(mirrored['schema_version'] == 2, 'Archived Sites mirror has no live public source')
+    snapshots = sync.public_sources(client, [mirrored])
     snapshot = snapshots[mirrored['id']]
     sync.require(sync.fingerprint(mirrored) == sync.fingerprint(snapshot), 'Mirror is stale; sync before review')
     published, _ = client.request(sync.RELEASE)
@@ -89,7 +90,7 @@ def complete(client, record, identity, apply=False):
     if not apply:
         return {'issue':record['issue'],'state':'verified-published','changed':False,'published_commit':source}
     # Recheck all mutable evidence immediately before writing, not an old AI report.
-    current = {s['id']:s for s in sync.fetch_snapshots(client)}[snapshot['id']]
+    current = sync.public_sources(client, [mirrored])[snapshot['id']]
     sync.require(sync.fingerprint(current) == record['fingerprint'], 'Feedback changed during review')
     sync.require(client.request(sync.RELEASE)[0] == published, 'Publication changed during review')
     latest, _ = client.request(issue_url)

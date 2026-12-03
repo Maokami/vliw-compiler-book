@@ -414,7 +414,14 @@ def fenced(text):
 
 
 def report(result, request):
-    sources = '\n'.join(f"- {s['evidence']}; publication={s['publication_date'] or 'unknown'}; checked={s['checked_date']}: {s['url']}\n{fenced(s['title'] + ': ' + s['claim'])}" for s in result['sources'])
+    entries = []
+    for source in result['sources']:
+        citation = (f"{source['evidence']}; publication={source['publication_date'] or 'unknown'}; "
+                    f"checked={source['checked_date']}: {source['url']}")
+        claim = source['title'] + ': ' + source['claim']
+        entries.append(fenced(citation + '\n' + claim) if request['mode'] == 'feedback'
+                       else '- ' + citation + '\n' + fenced(claim))
+    sources = '\n'.join(entries)
     origin = (f"Reader feedback: #{request['feedback_issue']}; snapshot `{request['feedback_sha']}`\n\n"
               if request['mode'] == 'feedback' else '')
     return (f"# Continuous AI {request['mode']} proposal\n\n{origin}Base: `{request['base_sha']}`\n"

@@ -6,6 +6,8 @@ import sys
 from http.client import IncompleteRead
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+from test_feedback_public import record
 from urllib.error import HTTPError, URLError
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
 import feedback_lifecycle as life
@@ -21,6 +23,8 @@ ANCESTORS = {OLD: {OLD}, MERGE: {OLD, MERGE}, NEW: {OLD, MERGE, NEW}}
 
 
 def ref_fingerprint(source):
+    if source['schema_version'] == 2:
+        source = {k:v for k,v in source.items() if k!='status'}
     data = json.dumps(source, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
     return hashlib.sha256(data.encode('utf-8')).hexdigest()
 
@@ -67,7 +71,10 @@ class PublicationClient(FakeClient):
 
 class Lifecycle(unittest.TestCase):
     def setUp(self):
-        self.source = snapshot()
+        stub = patch.object(sync,'collect_sources', side_effect=lambda c, _, listed: {s['id']:s for s in c.snapshots})
+        stub.start()
+        self.addCleanup(stub.stop)
+        self.source = sync.public_snapshot('issue', record())
         self.issue = {'number': 7}
         self.pr = {'user': BOT, 'body': '<!-- book-feedback-fix:7:' + sync.fingerprint(self.source) + ' -->\nreport',
                    'base': {'ref': 'main'}, 'head': {'ref': 'continuous-ai/123'}, 'state': 'closed', 'merged_at': '2026-11-16', 'merge_commit_sha':'a'*40}
@@ -79,7 +86,7 @@ class Lifecycle(unittest.TestCase):
         ):
             with self.subTest(published=published):
                 client = PublicationClient(self.source, self.pr, published)
-                self.assertEqual(life.reconcile(client), {'planned': 1, 'release_unreadable': 0})
+                self.assertEqual(life.reconcile(client), {'planned': 1, 'release_unreadable': 0, 'compare_missing': 0, 'deferred_deletions': 0})
                 self.assertEqual(client.issues[0]['state'], 'closed' if closed else 'open')
                 self.assertEqual(client.issues[0]['labels'], [sync.LABEL, 'human-label', 'feedback:' + state])
                 self.assertEqual(client.publication_reads, [PAGES + '/release.json', sync.API + '/compare/' + MERGE + '...' + published])
@@ -118,14 +125,15 @@ class Lifecycle(unittest.TestCase):
     def test_unknown_published_sha_404_keeps_awaiting(self):
         client = PublicationClient(self.source, self.pr, NEW)
         client.relations[NEW] = HTTPError(sync.API, 404, 'Not Found', {}, None)
-        self.assert_publication_unavailable(client)
+        client.prs.append({**self.pr, 'merge_commit_sha': 'd' * 40})
+        self.assert_publication_unavailable(client, compare_missing=1)
 
     def test_release_commit_rejects_noncanonical_sha(self):
         for sha in ('A' * 40, MERGE[:-1]):
             with self.subTest(sha=sha), self.assertRaisesRegex(ValueError, 'Invalid public source commit'):
                 life.release_commit({'source_commit': sha})
 
-    def assert_publication_unavailable(self, client, unreadable=0):
+    def assert_publication_unavailable(self, client, unreadable=0, compare_missing=0):
         mirrors = copy.deepcopy(client.issues)
         for labelled_awaiting in (False, True):
             client.issues = copy.deepcopy(mirrors)
@@ -134,7 +142,7 @@ class Lifecycle(unittest.TestCase):
                 client.issues[0]['labels'].append({'name': 'feedback:awaiting-publication'})
             with self.subTest(labelled_awaiting=labelled_awaiting):
                 original = copy.deepcopy(client.issues)
-                self.assertEqual(life.reconcile(client), {'planned': 0, 'release_unreadable': unreadable})
+                self.assertEqual(life.reconcile(client), {'planned': 0, 'release_unreadable': unreadable, 'compare_missing': compare_missing, 'deferred_deletions': 0})
                 self.assertEqual(client.writes, [])
                 self.assertEqual(client.issues, original)
 
@@ -147,7 +155,7 @@ class Lifecycle(unittest.TestCase):
                 self.add_awaiting_mirror(client)
                 awaiting = copy.deepcopy(client.issues)
                 self.add_deleted_mirror(client)
-                self.assertEqual(life.reconcile(client), {'planned': 1, 'release_unreadable': 2})
+                self.assertEqual(life.reconcile(client), {'planned': 1, 'release_unreadable': 2, 'compare_missing': 0, 'deferred_deletions': 0})
                 self.assertEqual(client.publication_reads, [sync.RELEASE])
                 self.assertEqual(client.issues[:2], awaiting)
                 self.assertEqual([write[:2] for write in client.writes], [(sync.API + '/issues/1', 'PATCH')])
@@ -162,6 +170,33 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(HTTPError) as caught:
             life.reconcile(client)
         self.assertIs(caught.exception, error)
+        self.assertEqual(client.writes, [])
+
+    def test_compare_requests_count_toward_prewrite_budget(self):
+        client = PublicationClient(self.source, self.pr, NEW)
+        request = client.request
+
+        def counted(url, *args):
+            if '/compare/' in url:
+                client.requests = sync.MAX_REQUESTS - 1
+            return request(url, *args)
+
+        with patch.object(client, 'request', side_effect=counted), self.assertRaisesRegex(ValueError, 'budget'):
+            life.reconcile(client)
+        self.assertEqual(client.writes, [])
+
+    def test_close_rechecks_the_public_source_before_patching(self):
+        client = PublicationClient(self.source, self.pr, NEW)
+        before = {self.source['id']: self.source}
+        after = {self.source['id']: {**self.source, 'body': 'reader edit'}}
+        with patch.object(sync, 'collect_sources', side_effect=[before, after]):
+            life.reconcile(client)
+        self.assertEqual(client.writes, [])
+
+    def test_dry_lifecycle_plans_without_closing(self):
+        client = PublicationClient(self.source, self.pr, NEW)
+        client.dry_run = True
+        self.assertEqual(life.reconcile(client)['planned'], 1)
         self.assertEqual(client.writes, [])
 
     def test_reads_one_release_for_multiple_awaiting_issues(self):
@@ -184,7 +219,7 @@ class Lifecycle(unittest.TestCase):
                 self.assertIn('feedback:applied', client.issues[0]['labels'])
 
     def add_awaiting_mirror(self, client):
-        source = {**self.source, 'id': identifier(43)}
+        source = {**self.source, **sync.identity('issue', 43)}
         mirror = issue(source, number=8)
         mirror.update(state='open', labels=[{'name': sync.LABEL}, {'name': 'feedback:awaiting-publication'}])
         client.snapshots.append(source)
@@ -192,8 +227,7 @@ class Lifecycle(unittest.TestCase):
         client.prs.append({**self.pr, 'body': f'<!-- book-feedback-fix:8:{sync.fingerprint(source)} -->\nreport'})
 
     def add_deleted_mirror(self, client):
-        deleted = {'schema_version': 1, 'id': identifier(42), 'updated_at': DELETED,
-                   'deleted_at': DELETED, 'replies': []}
+        deleted = dict(sync.identity('issue',42), status='missing', deleted_at='source-missing', replies=[])
         mirror = issue(deleted, number=1)
         mirror.update(state='open', labels=[{'name': sync.LABEL}])
         client.snapshots.append(deleted)
@@ -202,11 +236,11 @@ class Lifecycle(unittest.TestCase):
     def test_eight_closed_mirrors_without_bot_prs_plan_no_writes(self):
         client = PublicationClient(self.source, self.pr, NEW)
         client.prs = []
-        client.issues = [issue({**self.source, 'id': identifier(n)}, number=n) for n in (1, 3, 4, 5, 9, 10, 11, 12)]
+        client.issues = [issue({**snapshot(), 'id': identifier(n)}, number=n) for n in (1, 3, 4, 5, 9, 10, 11, 12)]
         for mirror in client.issues:
             state = 'applied' if mirror['number'] in (11, 12) else 'source-deleted'
             mirror['labels'] = [{'name': sync.LABEL}, {'name': 'feedback:' + state}]
-        self.assertEqual(life.reconcile(client), {'planned': 0, 'release_unreadable': 0})
+        self.assertEqual(life.reconcile(client), {'planned': 0, 'release_unreadable': 0, 'compare_missing': 0, 'deferred_deletions': 0})
         self.assertEqual(client.writes, [])
         self.assertEqual(client.publication_reads, [])
     def test_exact_merged_fix_closes(self):
@@ -236,7 +270,7 @@ class SyncReopen(unittest.TestCase):
             mirror = issue(old)
             if managed: mirror['labels'].append({'name':'feedback:applied'})
             client = FakeClient([new], [mirror])
-            sync.synchronize(client)
+            sync.apply_snapshots(client, [new], {old['id']:mirror})
             self.assertEqual(client.issues[0]['state'], 'open' if managed else 'closed')
 
 if __name__ == '__main__': unittest.main()

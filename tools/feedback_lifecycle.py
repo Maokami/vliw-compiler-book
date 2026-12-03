@@ -3,10 +3,12 @@
 import json
 import os
 import re
+import sys
 from http.client import HTTPException
 from urllib.error import HTTPError
 import sync_feedback as sync
 
+MAX_DELETION_CLOSURES = 50
 PREFIX = 'feedback:'
 STATES = {'needs-review', 'needs-maintainer', 'pr-open', 'applied', 'source-deleted', 'awaiting-publication'}
 FIX = re.compile(r'^<!-- book-feedback-fix:([1-9][0-9]*):([0-9a-f]{64}) -->\n')
@@ -62,9 +64,15 @@ def published_fix(client, pr, source_commit):
 
 
 def reconcile(client):
-    # Fetch live export first; an old tombstone in GitHub alone cannot close anything.
-    sources = {s['id']: s for s in sync.fetch_snapshots(client)}
     issues = sync.list_issues(client)
+    pending = []
+    for issue in sync.mirror_index(issues).values():
+        if issue.get('state') == 'open' and sync.LABEL in [l['name'] for l in issue.get('labels', [])]:
+            snapshot = sync.parse_issue(issue['body'])
+            if snapshot['schema_version'] == 2:
+                pending.append((issue, snapshot))
+    # Sync already checked the listing. Lifecycle only needs the numbered mirrors it can change.
+    sources = sync.collect_sources(client, [snapshot for _, snapshot in pending], listed={})
     prs = []
     for page in range(1, 5):
         batch, _ = client.request(sync.API + f'/pulls?state=all&per_page=100&page={page}')
@@ -74,13 +82,12 @@ def reconcile(client):
     else:
         raise ValueError('PR scan truncated')
     plans = []
+    deletions = []
     release_read = False
     source_commit = None
     release_unreadable = 0
-    for issue in issues:
-        if not sync.bot_issue(issue) or sync.LABEL not in [l['name'] for l in issue.get('labels',[])] or issue.get('state') != 'open' or not sync.MARKER.search(issue.get('body') or ''):
-            continue
-        snapshot = sync.parse_issue(issue['body'])
+    compare_missing = 0
+    for issue, snapshot in pending:
         current = sources.get(snapshot['id'])
         if current is None or sync.fingerprint(current) != sync.fingerprint(snapshot):
             continue
@@ -98,6 +105,7 @@ def reconcile(client):
             except HTTPError as error:
                 if error.code != 404:
                     raise
+                compare_missing += 1
                 continue
             state, close = classify(issue, current, prs, published)
         if state == 'needs-review':
@@ -108,10 +116,19 @@ def reconcile(client):
         labels = [l['name'] for l in issue.get('labels', []) if not l['name'].startswith(PREFIX)]
         labels.append(PREFIX + state)
         if close or set(labels) != {l['name'] for l in issue.get('labels', [])}:
-            plans.append((issue, snapshot, labels, close, state))
-    fresh_sources = {s['id']:s for s in sync.fetch_snapshots(client)} if any(p[3] for p in plans) else sources
+            target = deletions if state == 'source-deleted' else plans
+            target.append((issue, snapshot, labels, close, state))
+    deletions.sort(key=lambda plan: plan[1]['number'])
+    plans.extend(deletions[:MAX_DELETION_CLOSURES])
+    closing = [snapshot for _, snapshot, _, close, _ in plans if close]
+    fresh_sources = sync.collect_sources(client, closing, listed={})
+    sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
+    summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
+               'deferred_deletions': max(0, len(deletions) - MAX_DELETION_CLOSURES)}
+    if getattr(client, 'dry_run', False):
+        return summary
     for issue, snapshot, labels, close, state in plans:
-        fresh = fresh_sources.get(snapshot['id'])
+        fresh = (fresh_sources if close else sources).get(snapshot['id'])
         if fresh is None or sync.fingerprint(fresh) != sync.fingerprint(snapshot):
             continue
         url = sync.API + f"/issues/{issue['number']}"
@@ -124,9 +141,10 @@ def reconcile(client):
         if close:
             update.update(state='closed', state_reason='completed' if state == 'applied' else 'not_planned')
         client.request(url, 'PATCH', update)
-    return {'planned': len(plans), 'release_unreadable': release_unreadable}
+    return summary
 
 
 if __name__ == '__main__':
     sync.require(os.environ.get('GITHUB_REPOSITORY') == sync.REPOSITORY and os.environ.get('GITHUB_REF') == 'refs/heads/main', 'Trusted main only')
-    print(json.dumps(reconcile(sync.Client(os.environ['GH_TOKEN']))))
+    sync.require(sys.argv[1:] in ([], ['--dry-run']), 'Expected optional --dry-run')
+    print(json.dumps(reconcile(sync.Client(os.environ['GH_TOKEN'], dry_run=bool(sys.argv[1:])))))

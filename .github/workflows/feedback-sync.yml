@@ -2,7 +2,7 @@ name: Sync reader feedback
 on:
   workflow_dispatch:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7 3 * * *'
 permissions:
   contents: read
   issues: write
@@ -12,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   sync:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.READER_FEEDBACK_SYNC == 'true')
+    if: github.ref == 'refs/heads/main' && vars.READER_FEEDBACK_SYNC == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

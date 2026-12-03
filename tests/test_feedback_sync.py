@@ -1,11 +1,10 @@
 """In-memory source/GitHub contracts; no external requests or issue writes."""
-import base64
 import contextlib
 import copy
 import importlib.util
 import io
-import json
 import os
+import re
 from pathlib import Path
 import unittest
 from unittest.mock import patch
@@ -30,11 +29,6 @@ def snapshot(value=1, kind='comment'):
             'created_at': STAMP, 'updated_at': STAMP, 'deleted_at': None, 'replies': []}
 
 
-def export_page(value, replies=None, complete=True, cursor=None):
-    return {'schema_version': 1, 'thread': {key: item for key, item in value.items() if key not in ('schema_version', 'replies')},
-            'replies': value['replies'] if replies is None else replies, 'complete': complete, 'next_cursor': cursor}
-
-
 def issue(value, number=1, human=False):
     return {'number': number, 'title': 'Human maintained title', 'body': sync.render(value), 'state': 'closed',
             'labels': [{'name': 'human-label'}], 'comments': 7,
@@ -46,7 +40,6 @@ class FakeClient:
         self.snapshots = snapshots
         self.issues = copy.deepcopy(issues or [])
         self.calls, self.writes, self.requests = [], [], 0
-        self.pages = None
         self.fresh_body = None
 
     def request(self, url, method='GET', data=None, headers=None):
@@ -54,14 +47,6 @@ class FakeClient:
         self.calls.append((url, method, copy.deepcopy(data), headers))
         if method != 'GET':
             self.writes.append((url, method, copy.deepcopy(data), headers))
-        if url.startswith(sync.EXPORT):
-            if self.pages is not None:
-                return self.pages.pop(0), {}
-            if not self.snapshots:
-                return {'schema_version': 1, 'thread': None, 'replies': [], 'complete': True, 'next_cursor': None}, {}
-            # The actual API has one thread per page; use deterministic cursor tokens.
-            index = int(url.split('cursor=')[1][1:]) if 'cursor=' in url else 0
-            return export_page(self.snapshots[index], cursor='c' + str(index + 1) if index + 1 < len(self.snapshots) else None), {}
         if '/issues?' in url:
             return copy.deepcopy(self.issues), {}
         if '/labels/' in url:
@@ -88,18 +73,24 @@ class FakeClient:
 
 
 class FeedbackContractTests(unittest.TestCase):
+    def setUp(self):
+        # Exercise the preserved v1 envelope and upsert logic with historical snapshots.
+        stub = patch.object(sync, 'public_sources', side_effect=lambda c, _: {s['id']: s for s in c.snapshots})
+        stub.start()
+        self.addCleanup(stub.stop)
+
     def test_never_mirrored_deleted_notes_without_live_replies_are_not_resurrected(self):
         deleted = {'schema_version': 1, 'id': identifier(90), 'updated_at': DELETED,
                    'deleted_at': DELETED, 'replies': []}
         client = FakeClient([deleted])
-        self.assertEqual(sync.synchronize(client), {'created': 0, 'updated': 0, 'unchanged': 0, 'issues': []})
+        self.assertEqual(sync.synchronize(client), {'created': 0, 'updated': 0, 'unchanged': 0, 'issues': [], 'deferred_creates': 0, 'deferred_updates': 0})
         self.assertEqual(client.writes, [])
 
     def test_four_existing_test_threads_upsert_once_and_noop_proposals_are_preserved(self):
         values = [snapshot(1), snapshot(2), snapshot(3, 'proposal'), snapshot(4, 'proposal')]
         client = FakeClient(values)
         counts = sync.synchronize(client)
-        self.assertEqual(counts, {'created': 4, 'updated': 0, 'unchanged': 0, 'issues': [1, 2, 3, 4]})
+        self.assertEqual(counts, {'created': 4, 'updated': 0, 'unchanged': 0, 'issues': [1, 2, 3, 4], 'deferred_creates': 0, 'deferred_updates': 0})
         for value in client.issues:
             self.assertEqual(value['labels'], [sync.LABEL])
         client.writes.clear()
@@ -172,20 +163,6 @@ class FeedbackContractTests(unittest.TestCase):
             sync.synchronize(client)
         self.assertEqual(client.writes, [])
 
-    def test_reply_pagination_completes_and_changed_or_repeated_pages_abort_before_writes(self):
-        value = snapshot()
-        reply = {'id': identifier(20), 'body': 'reply', 'author': value['author'], 'created_at': STAMP, 'updated_at': STAMP, 'deleted_at': None}
-        client = FakeClient([])
-        client.pages = [export_page(value, [reply], False, 'next'), export_page(value, [], True)]
-        self.assertEqual(sync.fetch_snapshots(client)[0]['replies'], [reply])
-        changed = copy.deepcopy(value); changed['body'] = 'concurrent edit'
-        for second in [export_page(changed), export_page(value, [reply], True), export_page(value, [], False, 'next')]:
-            client = FakeClient([])
-            client.pages = [export_page(value, [reply], False, 'next'), second]
-            with self.assertRaises(ValueError):
-                sync.synchronize(client)
-            self.assertEqual(client.writes, [])
-
     def test_human_copied_markers_and_pull_requests_are_never_modified_duplicates_fail_closed(self):
         value = snapshot()
         human = issue(value, 8, True)
@@ -239,22 +216,22 @@ class NetworkBoundsTests(unittest.TestCase):
                 inner.calls.append((request, timeout))
                 return NetworkBoundsTests.Response(request.full_url)
         opener = Opener(); client = sync.Client('test-secret', opener=opener)
-        client.request(sync.EXPORT)
+        client.request(sync.RELEASE)
         self.assertIsNone(opener.calls[0][0].get_header('Authorization'))
         self.assertEqual(opener.calls[0][1], 20)
         client.request(sync.API + '/issues')
         self.assertEqual(opener.calls[1][0].get_header('Authorization'), 'Bearer test-secret')
-        for url in ['http://localhost/', 'https://attacker.test/', sync.EXPORT + '/unexpected', 'https://api.github.com/repos/other/repo/issues']:
+        for url in ['http://localhost/', 'https://attacker.test/', sync.RELEASE + '/unexpected', 'https://api.github.com/repos/other/repo/issues']:
             with self.assertRaises(ValueError): client.request(url)
         client.requests = sync.MAX_REQUESTS
-        with self.assertRaises(ValueError): client.request(sync.EXPORT)
+        with self.assertRaises(ValueError): client.request(sync.RELEASE)
         self.assertIsNone(sync.NoRedirect().redirect_request(None, None, 302, '', {}, 'https://attacker.test'))
 
     def test_response_bytes_redirects_http_errors_and_missing_label(self):
-        for response in [self.Response('https://attacker.test'), self.Response(sync.EXPORT, status=302), self.Response(sync.EXPORT, b' ' * (sync.MAX_RESPONSE + 1))]:
+        for response in [self.Response('https://attacker.test'), self.Response(sync.RELEASE, status=302), self.Response(sync.RELEASE, b' ' * (sync.MAX_RESPONSE + 1))]:
             class Opener:
                 def open(self, *args, **kwargs): return response
-            with self.assertRaises(ValueError): sync.Client('test', opener=Opener()).request(sync.EXPORT)
+            with self.assertRaises(ValueError): sync.Client('test', opener=Opener()).request(sync.RELEASE)
         calls = []
         class Labels:
             def request(self, url, method='GET', data=None):
@@ -267,9 +244,9 @@ class NetworkBoundsTests(unittest.TestCase):
     def test_workflow_is_main_pinned_gated_and_has_only_required_permissions(self):
         workflow = (Path(__file__).resolve().parents[1] / '.github/workflows/feedback-sync.yml').read_text()
         self.assertIn('name: Sync reader feedback\n', workflow)
-        self.assertIn("cron: '7 * * * *'", workflow)
+        self.assertIn("cron: '7 3 * * *'", workflow)
         self.assertIn("github.ref == 'refs/heads/main'", workflow)
-        self.assertIn("vars.READER_FEEDBACK_SYNC == 'true'", workflow)
+        self.assertEqual(re.findall(r"(?m)^    if: (.*)$", workflow), ["github.ref == 'refs/heads/main' && vars.READER_FEEDBACK_SYNC == 'true'"])
         self.assertIn('ref: ${{ github.sha }}', workflow)
         self.assertIn('persist-credentials: false', workflow)
         self.assertNotIn('pull_request_target:', workflow)
