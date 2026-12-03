@@ -175,9 +175,13 @@ watcher·게시·Sites 배포를 실행하지 않는다.
 
 ## 로컬 검증
 
+플랫폼에 맞는 actionlint v1.7.12 배포 파일의 SHA-256을 릴리스에서 확인하고 설치한다.
+CI는 `check.yml`에 기록한 SHA-256으로 Linux x86-64용 배포 파일을 검증하고
+아래와 같이 모든 workflow YAML을 검사한다.
+
 ```sh
 python3 -m unittest discover -s tests -p 'test_continuous_ai*.py' -v
-actionlint .github/workflows/continuous-ai.yml
+actionlint .github/workflows/*.yml
 python3 -m py_compile tools/continuous_ai.py
 node --check tools/continuous_render.mjs
 ```
