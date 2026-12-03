@@ -57,6 +57,7 @@ jobs:
         env:
           SOURCE_SHA: ${{ steps.source.outputs.sha }}
           PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test -n "$PAGES_DEPLOY_KEY"
@@ -64,7 +65,8 @@ jobs:
           trap 'rm -rf "$deploy_dir"' EXIT
           umask 077
           printf '%s\n' "$PAGES_DEPLOY_KEY" > "$deploy_dir/key"
-          curl -fsS https://api.github.com/meta | jq -er '.ssh_keys[] | "github.com " + .' > "$deploy_dir/known_hosts"
+          env -u PAGES_DEPLOY_KEY python3 tools/pages_host_keys.py > "$deploy_dir/known_hosts"
+          unset GITHUB_TOKEN
           export GIT_SSH_COMMAND="ssh -i $deploy_dir/key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$deploy_dir/known_hosts"
           git clone --branch main --single-branch git@github.com:Maokami/vliw-compiler-book-public.git "$deploy_dir/repo"
           rsync -a --delete --exclude=/.git/ build/pages/ "$deploy_dir/repo/"

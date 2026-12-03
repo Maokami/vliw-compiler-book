@@ -28,6 +28,11 @@ Actions Secret `PAGES_DEPLOY_KEY`로 등록한다. `BOOK_PUBLISH_TARGET=pages`�
 설정한 이후의 검사 성공 커밋부터 Pages만 갱신한다.
 공개 저장소의 생성물은 원본에서 갱신하고 독자 글은 Discussions와 Issues에서 관리한다.
 
+게시 작업은 기본 Actions 토큰으로 [GitHub `/meta`](https://docs.github.com/en/rest/meta/meta#get-github-meta-information)에서
+현재 SSH 호스트 키를 받아 `known_hosts`를 만들고 엄격한 호스트 키 검증을 켠다.
+403·429·5xx 또는 연결 오류가 나면 1초, 2초 간격으로 최대 세 번 호출한다. 조회에 실패하면
+게시를 중단하고 URL, 인증 여부, HTTP 상태, curl 종료 코드와 응답에 있는 남은 호출 한도를 기록한다.
+
 ## 교정 접수와 확인
 
 1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 Issue에 남긴다.
