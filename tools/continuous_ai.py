@@ -316,8 +316,10 @@ def prepare(request):
             max_turns=max_turns, tools=tools, disallowed_tools=disallowed_tools)
 
 
-def validate_result(result, request):
-    schema_check(result, json.loads(SCHEMA.read_text()))
+def validate_result(result, request, *, schema=None):
+    if schema is None:
+        schema = json.loads(SCHEMA.read_text())
+    schema_check(result, schema)
     require(result['mode'] == request['mode'] and result['base_sha'] == request['base_sha'], 'Proposal provenance mismatch')
     require(request['mode'] in EDIT_MODES or not result['edits'], 'Only editing modes can propose changes')
     if request['mode'] == 'feedback':
@@ -416,13 +418,13 @@ def fenced(text):
     return fence + '\n' + text.replace('@', '@\u200b') + '\n' + fence
 
 
-def report(result, request):
+def report(result, request, *, fence_citations=False):
     entries = []
     for source in result['sources']:
         citation = (f"{source['evidence']}; publication={source['publication_date'] or 'unknown'}; "
                     f"checked={source['checked_date']}: {source['url']}")
         claim = source['title'] + ': ' + source['claim']
-        entries.append(fenced(citation + '\n' + claim) if request['mode'] == 'feedback'
+        entries.append(fenced(citation + '\n' + claim) if fence_citations or request['mode'] == 'feedback'
                        else '- ' + citation + '\n' + fenced(claim))
     sources = '\n'.join(entries)
     origin = (f"Reader feedback: #{request['feedback_issue']}; snapshot `{request['feedback_sha']}`\n\n"

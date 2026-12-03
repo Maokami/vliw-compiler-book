@@ -171,6 +171,70 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # A private checkout needs contents: read. Package only trusted files for the issue-only job.
+  research-writer-source:
+    needs: propose
+    if: >-
+      github.repository == 'Maokami/vliw-compiler-book' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'research'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: research-writer-source
+          path: |
+            tools/research_report.py
+            tools/continuous_ai.py
+            tools/maintenance_status.py
+            tools/pages_reconcile.py
+            tools/sync_feedback.py
+            course/tools/chapters.py
+            .github/continuous-ai/schema.json
+            .github/labels.json
+          if-no-files-found: error
+          include-hidden-files: true
+          overwrite: true
+          retention-days: 14
+
+  research-report:
+    needs: [propose, research-writer-source]
+    if: >-
+      github.repository == 'Maokami/vliw-compiler-book' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'schedule' ||
+       (github.event_name == 'workflow_dispatch' && inputs.mode == 'research'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: research-writer-source
+          path: ${{ runner.temp }}/research-writer
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: continuous-proposal
+          path: ${{ runner.temp }}/research-proposal
+      - name: Post the captured research result if the sources changed
+        working-directory: ${{ runner.temp }}/research-writer
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.sha }}
+          CHECKED_DATE: ${{ needs.propose.outputs.checked_date }}
+        run: >-
+          python3 tools/research_report.py --base-sha "$BASE_SHA"
+          --checked-date "$CHECKED_DATE" "$RUNNER_TEMP/research-proposal"
+
   candidate-check:
     needs: propose
     if: inputs.mode == 'edit' || inputs.mode == 'feedback' || github.event_name == 'workflow_run'

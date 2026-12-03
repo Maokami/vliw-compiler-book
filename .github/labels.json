@@ -38,5 +38,10 @@
     "name": "maintenance-dashboard",
     "color": "0366D6",
     "description": "교재 운영 상태판 고정 이슈"
+  },
+  {
+    "name": "research-results",
+    "color": "1D76DB",
+    "description": "주간 VLIW 조사 결과 고정 이슈"
   }
 ]
