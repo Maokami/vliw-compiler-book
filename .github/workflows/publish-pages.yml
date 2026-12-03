@@ -4,7 +4,9 @@ on:
     workflows: [Check textbook]
     types: [completed]
     branches: [main]
+  workflow_dispatch:
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: textbook-pages
@@ -13,32 +15,47 @@ jobs:
   publish:
     if: >-
       vars.BOOK_PUBLISH_TARGET == 'pages' &&
+      (
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.path == '.github/workflows/check.yml'
+      )
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || 'refs/heads/main' }}
           persist-credentials: false
       - name: Check the current accepted source
         id: source
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          candidate=$(git rev-parse HEAD)
           latest=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [ "$(git rev-parse HEAD)" = "$latest" ]; then
-            echo "current=true" >> "$GITHUB_OUTPUT"
+          if [ "$candidate" != "$latest" ]; then
+            echo "Skipping publication because main has moved"
+            exit 0
           fi
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            check=$(python3 tools/pages_reconcile.py --check-sha "$candidate")
+            if [ "$check" != success ]; then
+              echo "Skipping publication because Check textbook is $check"
+              exit 0
+            fi
+          fi
+          echo "sha=$candidate" >> "$GITHUB_OUTPUT"
       - name: Build public files
-        if: steps.source.outputs.current == 'true'
+        if: steps.source.outputs.sha != ''
         run: python3 tools/build_pages.py
       - name: Update the public reader repository
-        if: steps.source.outputs.current == 'true'
+        if: steps.source.outputs.sha != ''
         env:
+          SOURCE_SHA: ${{ steps.source.outputs.sha }}
           PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}
         run: |
           set -euo pipefail
@@ -55,12 +72,12 @@ jobs:
           git add -A
           if git diff --cached --quiet; then exit 0; fi
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Publish textbook source ${{ github.event.workflow_run.head_sha }}"
+            commit -m "Publish textbook source $SOURCE_SHA"
           git push origin HEAD:main
       - name: Verify the public textbook revision
-        if: steps.source.outputs.current == 'true'
+        if: steps.source.outputs.sha != ''
         env:
-          EXPECTED: ${{ github.event.workflow_run.head_sha }}
+          EXPECTED: ${{ steps.source.outputs.sha }}
         run: |
           url=https://maokami.github.io/vliw-compiler-book-public/release.json
           for attempt in $(seq 1 36); do
