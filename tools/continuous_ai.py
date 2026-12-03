@@ -25,6 +25,10 @@ OUT = ROOT / 'build/continuous-ai'
 SCHEMA = ROOT / '.github/continuous-ai/schema.json'
 MAX_BYTES = 32000
 EDIT_MODES = {'edit', 'feedback'}
+DEFAULT_MAX_TURNS = 12
+RESEARCH_MAX_TURNS = 16
+# Include the opening reads and leave turns for the structured proposal and schema corrections.
+RESEARCH_BUDGET = {'tool_calls': 11, 'web_searches': 2, 'web_fetches': 3}
 FEEDBACK_TASK = '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.'
 # Editable pages: a numbered chapter (edit) or also the first page (feedback), and only
 # if the current edition lists it in this trusted checkout's course/assets/course.js.
@@ -271,6 +275,10 @@ def prepare(request):
     require(subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip() == request['base_sha'],
             'Checkout does not match trusted workflow SHA')
     require_current_main(request['base_sha'])
+    max_turns = DEFAULT_MAX_TURNS
+    if request['mode'] == 'research':
+        request = dict(request, research_budget=RESEARCH_BUDGET)
+        max_turns = RESEARCH_MAX_TURNS
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / 'request.json').write_text(json.dumps(request, ensure_ascii=False, indent=2) + '\n')
     if request['mode'] == 'feedback':
@@ -290,7 +298,8 @@ def prepare(request):
                                  'files_may_be_truncated': len(files) == 50})
         (OUT / 'pr-snapshot.json').write_text(json.dumps({'limit': 25, 'prs': snapshot}, ensure_ascii=False, indent=2) + '\n')
     outputs(schema=json.dumps(json.loads(SCHEMA.read_text()), separators=(',', ':')),
-            base_sha=request['base_sha'], checked_date=request['checked_date'], chapter=request['chapter'])
+            base_sha=request['base_sha'], checked_date=request['checked_date'], chapter=request['chapter'],
+            max_turns=max_turns)
 
 
 def validate_result(result, request):

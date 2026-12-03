@@ -23,16 +23,29 @@ You cannot run tests; never report that you did. Human review is required.
 
 ## research
 
-Find at most six relevant primary sources for the explicit task, favoring recent
-papers and official implementation/documentation. Check original sources on the
-web. Record publication date separately from today's checked date; an unknown
+Choose one question within the explicit task. Use the `research_budget` in
+`request.json` as a ceiling: count every tool call from the start, including
+the opening reads, parallel calls, and failed calls. Search once for recent papers
+or official implementations, then check the strongest original sources with
+WebFetch. Use a second search only if the first leaves a specific evidence gap.
+Consult a targeted textbook passage if needed. Do not chase more results,
+redirects, or citations when any needed lookup would exceed its budget.
+
+As soon as there is enough evidence for a useful result, or you reach the lookup
+budget, stop using tools and submit the schema result with the evidence already
+checked. One relevant checked source is enough. Keep confirmed findings even if
+other leads remain open, and state what remains unchecked in the summary. Reserve
+the remaining turns for submitting the structured result and correcting schema
+errors. If no useful source could be checked, report the specific gap and next
+step. Do not manufacture novelty or sources.
+
+Record publication date separately from today's checked date; an unknown
 publication date is the empty string. Use YYYY, YYYY-MM, or YYYY-MM-DD according
 to the precision actually known; never invent a missing month or day. For implementation claims use a fixed commit
 URL and function when available. Distinguish preprint from accepted/published work,
 author-reported measurements from independent reproduction, and proposed textbook
 changes from established facts. Explain fit or mismatch with the current book,
-and suggest at most three focused follow-ups. If nothing useful is found, say so.
-Do not manufacture novelty or sources. `edits` must be empty.
+and suggest at most three focused follow-ups. `edits` must be empty.
 
 ## edit
 

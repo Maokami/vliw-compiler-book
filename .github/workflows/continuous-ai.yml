@@ -137,7 +137,7 @@ jobs:
           settings: .github/continuous-ai/settings.json
           claude_args: >-
             --model ${{ inputs.model != '' && inputs.model != 'auto' && inputs.model || (github.event_name == 'schedule' || inputs.mode == 'research') && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
-            --max-turns 12
+            --max-turns ${{ steps.prepare.outputs.max_turns }}
             --restricted
             --permission-mode manual
             --setting-sources user
