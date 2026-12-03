@@ -2,6 +2,8 @@
 
 import io
 import json
+import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -94,6 +96,13 @@ class ResearchReportTest(unittest.TestCase):
         self.assertEqual(writer.publish(api, render(proposal())), 'no-sources')
         self.assertEqual(api.reads, [])
         self.assertEqual(api.writes, [])
+
+    def test_posts_to_the_existing_issue_when_it_is_closed(self):
+        api = FakeGitHub(issues=[issue(state='closed')])
+        body = render(proposal(self.url))
+        self.assertEqual(writer.publish(api, body), 'posted')
+        self.assertEqual(api.reads, [f'{ISSUES}?state=all', COMMENTS])
+        self.assertEqual(api.writes, [(COMMENTS, 'POST', {'body': body})])
 
     def test_creates_issue_when_missing_with_or_without_existing_label(self):
         for labels, expected_paths in (([], [LABELS, ISSUES, COMMENTS]),
@@ -232,6 +241,37 @@ class ResearchReportTest(unittest.TestCase):
 
 
 class ResearchWriterWorkflowTest(unittest.TestCase):
+    def test_source_artifact_is_self_contained(self):
+        workflow = (ROOT / '.github/workflows/continuous-ai.yml').read_text(encoding='utf-8')
+        upload, = [step for step in steps(jobs(workflow)['research-writer-source'])
+                   if step.startswith('uses: actions/upload-artifact@')]
+        paths = re.findall(r'^          path: \|\n((?: {12}\S[^\n]*\n)+)', upload, re.MULTILINE)
+        self.assertEqual(len(paths), 1, 'Expected one literal YAML path list for the writer source artifact')
+        self.assertIn('          include-hidden-files: true\n', upload)
+        fixture = ROOT / 'tests/fixtures/research-run-47110558270'
+        with tempfile.TemporaryDirectory() as directory:
+            staged = Path(directory)
+            for line in paths[0].splitlines():
+                entry = line.strip()
+                path = Path(entry)
+                self.assertRegex(entry, r'^[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+$')
+                self.assertNotIn('..', path.parts)
+                target = staged / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / path, target)
+            result = subprocess.run(
+                [sys.executable, 'tools/research_report.py', '--dry-run',
+                 '--base-sha', 'ada570bdf394adc2e4d3a43662a2024638e291cf',
+                 '--checked-date', '2026-12-03', str(fixture)],
+                cwd=staged, env={}, capture_output=True, encoding='utf-8', timeout=30, check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stderr, '')
+            self.assertTrue(result.stdout.startswith('<!-- book-research:c996a8876743c7221849f78f298eb8e175a'
+                                                      '533664408aefe5a5256374c5c279c -->\n'))
+            self.assertIn('https://arxiv.org/abs/2601.21842', result.stdout)
+            self.assertIn('https://doi.org/10.1145/3797905.3807840', result.stdout)
+
     def test_only_research_on_main_uses_the_secret_free_issue_writer(self):
         workflow = (ROOT / '.github/workflows/continuous-ai.yml').read_text()
         blocks = jobs(workflow)

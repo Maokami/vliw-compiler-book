@@ -50,6 +50,7 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 주간 또는 수동 조사 결과는 원고 저장소 Issues의 `research-results` 라벨이 붙은
 `[Research] 주간 VLIW 조사` 이슈에서 댓글로 볼 수 있다. 검증된 조사 결과를 별도 작업이
 기록하며, 출처가 없거나 직전 봇 조사 댓글과 출처 URL 집합이 같으면 댓글을 건너뛴다.
+이슈를 닫아도 같은 이슈에 계속 댓글을 단다. 이슈를 찾을 때 열린 이슈와 닫힌 이슈를 함께 조회한다.
 원본 보고서와 제안 데이터는 해당 실행의 `continuous-proposal` artifact에서 14일간 볼 수 있다.
 PR 정리는 PR마다 최대 50개 파일명과 본문 앞 2,000자만 읽고, 14일 이상 갱신되지 않은 항목을
 점검한다. 결과는 전체 PR 감사나 mergeability 판정이 아니다. 코드·패치·PR branch는 가져오지 않는다.
