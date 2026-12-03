@@ -39,7 +39,8 @@
 - 최신 inbox commit 하나의 변경 파일을 확인하고 root/inbox Git tree를 따라 `100644` blob인지
   검증한다. SHA-1 Git blob checksum, 크기, UTF-8 및 SHA-256으로 입력을 고정한다.
   최신 commit이 `README.md`, `inbox/README.md`, 신호 workflow만 바꿨거나 inbox가 아직 없으면
-  `idle`로 끝난다. 신호 파일과 HTML을 함께 바꾼 commit은 업로드 정책에 따라 거부한다.
+  `idle`로 끝난다. 신호 파일을 바꾼 경우에는 main 검토본과 같은 Git blob이어야 한다.
+  신호 파일과 HTML을 함께 바꾼 commit은 업로드 정책에 따라 거부한다.
 - 최신 commit만 처리한다. 연속 업로드로 덮인 이전 commit을 자동으로 따라가지는 않는다.
   이전 업로드는 Git history에 남으므로 필요하면 사람이 확인해 다시 업로드한다.
 - 기존 `.sync/artifact-base.json`·현재 main·업로드의 3방향 병합을 재사용한다. 퇴역한
@@ -96,6 +97,7 @@ gh api --method PUT repos/Maokami/vliw-compiler-book/contents/.github/workflows/
 `workflow_run`으로 성공하는지 확인한다. importer의 stage 로그에는
 `No new native HTML upload in the latest inbox commit.`이 나오고 candidate와 review는 건너뛴다.
 새 검토 브랜치와 draft PR이 생기지 않아야 한다.
+importer가 확인한 commit에서 신호 blob이 main 검토본과 다르거나 신호가 삭제됐으면 실패로 알린다.
 
 inbox가 없는 저장소를 초기화할 때는 아래 명령으로 parent 없는 commit을 만든다.
 독립 tree에는 `inbox/README.md`와 검토한 신호 파일만 넣는다.
