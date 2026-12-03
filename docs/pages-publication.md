@@ -26,16 +26,23 @@ python3 -m http.server 9166 --bind 127.0.0.1 --directory build/pages
 공개 저장소 전용 쓰기 deploy key의 비밀키를 원본 저장소의
 Actions Secret `PAGES_DEPLOY_KEY`로 등록한다. `BOOK_PUBLISH_TARGET=pages`를
 설정한 이후의 검사 성공 커밋부터 Pages만 갱신한다.
+Sites의 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN` 게시 경로는 Pages 전환 후
+휴면 상태로 보존하며 Sites 롤백에 사용한다.
+
 공개 저장소의 생성물은 원본에서 갱신하고 독자 글은 Discussions와 Issues에서 관리한다.
 
 ## 교정 접수와 확인
 
-1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 Issue에 남긴다.
-2. 편집자는 대상 장의 식과 위젯을 대조하고 원본 저장소 PR에서 변경을 검토한다.
-3. 검사 후 병합하고 공개 `release.json`에서 병합 커밋을 확인한다. 적용된 문단 링크와
-   변경 내용을 공개 Issue에 적은 뒤 닫는다. 수정하지 않기로 했으면 이유를 남긴다.
-
-이 과정은 로컬에서 검증할 수 있다. 독자의 Issue는 조치할 때까지 남는다.
+1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 `textbook feedback` Issue에
+   남긴다. 질문은 공개 Discussions의 Q&A에서 받는다.
+2. 동기화 봇은 공개 원문과 출처 링크를 비공개 원고 저장소의 `book-feedback` 이슈에
+   보관한다. 공개 원문이 닫히면 `closed`로 표시하고 열린 미러는 열어 둔다. [동기화 운영](feedback-sync.md)
+3. Continuous AI는 미러를 검토하고, 작은 본문 수정이 필요하면 검사 후 draft PR을 제안한다.
+   편집자는 해당 장의 식과 위젯 및 PR 검사 결과를 확인한 뒤 병합을 결정한다.
+4. 공개 `release.json`의 `source_commit`에 같은 fingerprint의 봇 PR 병합 커밋이 포함되면
+   다음 동기화에서 미러를 `feedback:applied`로 닫는다. 게시를 기다리는 미러는 열린 상태로 둔다.
+5. 편집자는 게시를 확인한 뒤 적용된 문단 링크와 변경 내용을 공개 Issue에 적고 직접 닫는다.
+   수정하지 않기로 결정한 경우에도 공개 Issue에 이유를 남긴다.
 
 ## 게시 실패 복구
 

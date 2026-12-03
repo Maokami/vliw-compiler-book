@@ -1,0 +1,37 @@
+[
+  {
+    "name": "book-feedback",
+    "color": "537A5A",
+    "description": "Mirrored public textbook reader feedback"
+  },
+  {
+    "name": "feedback:needs-review",
+    "color": "FBCA04",
+    "description": "독자 의견: 검토 대기"
+  },
+  {
+    "name": "feedback:needs-maintainer",
+    "color": "D93F0B",
+    "description": "AI 보고서 있음 또는 삭제된 원문에 답글 남음: 사람 판단 필요"
+  },
+  {
+    "name": "feedback:pr-open",
+    "color": "1D76DB",
+    "description": "같은 fingerprint의 봇 draft PR이 열려 있음"
+  },
+  {
+    "name": "feedback:awaiting-publication",
+    "color": "C5DEF5",
+    "description": "수정이 main에 병합됨, Pages release.json 게시 대기"
+  },
+  {
+    "name": "feedback:applied",
+    "color": "0E8A16",
+    "description": "병합 커밋이 Pages 게시본에 포함됨"
+  },
+  {
+    "name": "feedback:source-deleted",
+    "color": "CFD3D7",
+    "description": "공개 원문이 삭제됨"
+  }
+]

@@ -14,7 +14,7 @@ Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 �
 
 ## 현재 상태
 
-- 워크플로: `.github/workflows/continuous-ai.yml`. main에서 수동 실행한다.
+- 워크플로: `.github/workflows/continuous-ai.yml`. main에서 수동으로 실행할 수 있다. 설정을 켜면 주간 조사와 성공한 의견 동기화 후 검토도 자동 실행한다.
 - `ANTHROPIC_API_KEY`가 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다.
 - 주간 조사는 `CONTINUOUS_AI_WEEKLY_RESEARCH=true`를 명시적으로 등록할 때만 실행한다.
   변수가 없으면 예약 이벤트의 job을 실행하지 않는다. 2026-11-13 첫 수동 조사 실행 성공 후 이 변수를 등록했다.
@@ -31,11 +31,11 @@ Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 �
 | `research` | 좁은 조사 질문 | 예산 안에서 확인한 원 출처, 교재와의 전제 차이, 후속 제안 최대 3개를 담은 artifact |
 | `edit` | 한 장의 경로와 구체적인 문장 교정 과제 | 검증된 문장 치환 최대 4개, 후보 검사, 사람 검토용 draft PR 최대 1개 |
 | `organize` | PR 점검의 초점 | 열린 PR 최대 25개의 메타데이터로 오래된 항목·파일 겹침·누락 근거를 보고하는 artifact |
-| `feedback` | 사이트에서 동기화한 이슈 한 건 | 이슈에 검토 보고서를 남기고, 필요한 경우 검사된 작은 수정의 draft PR |
+| `feedback` | 공개판에서 비공개 원고 저장소로 미러한 이슈 한 건 | 이슈에 검토 보고서를 남기고, 필요한 경우 검사된 작은 수정의 draft PR |
 
 ## 독자 의견에서 검토·수정안까지
 
-`Sync reader feedback`가 사이트의 공개 메모·수정 제안·답글을 같은 비공개 GitHub 저장소의 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
+`Sync reader feedback`가 공개판에서 `textbook feedback` 라벨이 붙은 Issue와 Q&A Discussion을 읽어 비공개 원고 저장소의 봇 소유 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
 
 동기화 성공 후에는 `CONTINUOUS_AI_FEEDBACK=true`일 때 Continuous AI workflow가 대기열에서 한 건을 선택한다. 같은 저장소 main의 지정된 동기화 workflow가 완료된 이벤트만 받으며, 그 실행의 SHA가 현재 신뢰한 main과 같아야 한다. 업로드 브랜치·PR의 workflow나 artifact는 인증 권한이 있는 작업으로 실행하지 않는다.
 
@@ -161,15 +161,14 @@ Claude Console에서 API 지출을 확인한다. turn과 실행 시간 제한은
 
 저장소 소유자가 main 보호를 켜면 병합에는 `Textbook check` 성공이 필요하다. `CODEOWNERS`는 봇과 외부 기여자의 PR에서 해당 경로의 리뷰어를 자동 지정하는 데 쓰인다. `GITHUB_TOKEN`으로 만든 봇 draft PR의 검사가 승인 대기 상태면 필수 검사를 충족할 때까지 병합이 막힌다. 소유자는 PR 배너에서 workflow 실행을 승인하고 현재 head의 검사 결과를 확인한다. 이 승인 대기를 없애는 작업은 봇 PR 생성에 GitHub App 토큰을 쓰는 별도 변경에서 다룬다. 관리자에게 보호 규칙을 강제하지 않는 설정에서는 관리 권한으로 실행하는 로컬 감지기의 main 직접 push가 가능하다.
 
-승인된 HTML 변경이 main에 반영되면 기존 `Check textbook`의 성공한 main push를
-`publish-content.yml`이 받아 그 검사 SHA의 콘텐츠를 기존 API로 게시한다. 이 경로는
-메모·댓글 DB를 초기화하거나 Sites checkout을 요구하지 않는다. AI가 승인하거나 게시하지 않는다.
+사람이 승인한 변경을 main에 병합하면 해당 SHA의 **Check textbook** 성공 후 GitHub Pages에
+게시한다. 공개판의 `release.json`에서 실제 게시된 원고 SHA를 확인한다.
+Sites 게시 워크플로 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN`은 Pages 전환 후 휴면
+상태로 보존하며 Sites 롤백에 사용한다.
 
-Artifact 편집 수집은 기존 `docs/authoring.md`의 native HTML 한 번 내보내기 →
-`~/VLIW-교재-동기화` inbox → 기존 watcher의 3방향 병합·검사·commit →
-canonical GitHub 변경의 정확한 소스 게시 경로를 쓴다. Continuous AI는 그 주변에서
-검토·수정 제안을 제공한다. 저장소를 직접 편집하면 export 단계가 필요 없다.
-이 워크플로는 Artifact를 polling하거나 기존 watcher를 복제하지 않는다.
+[편집 안내](authoring.md)의 기본 Artifact 경로는 native HTML 내보내기 → 비공개
+`artifact-inbox` 업로드 → 클라우드 3방향 비교·검사 → 검토용 draft PR이다. 저장소를
+직접 편집하면 export 단계가 필요 없다. Continuous AI는 별도로 검토와 수정안을 제안한다.
 
 [공식 CLI 문서](https://code.claude.com/docs/en/artifacts#read-an-artifact-shared-with-you)에는
 Artifact 읽기와 전체 소스 저장 기능이 기술되어 있으나,
@@ -197,7 +196,8 @@ node --check tools/continuous_render.mjs
 정책 테스트는 악성 경로·심볼릭 링크·중복/겹친 인용·코드 영역·HTML 주입·숫자 변경·출력 크기·
 스키마·출처 날짜·오래된 main·후보 fingerprint와 한 파일 draft API 호출을 네트워크 없이 검사한다.
 실제 API 키 인증과 조사 보고서 생성은 전환 후 첫 수동 `research` 실행으로 검증한다.
-편집·의견 경로의 원격 PR 생성·candidate rendering은 해당 모드에서 별도로 검증한다.
+편집·의견 경로의 원격 PR 생성과 후보 렌더링은 각 모드에서 확인한다. 병합 뒤 공개 Pages의
+`release.json`에서 게시 SHA를 확인하고, 다음 의견 동기화에서 미러의 적용 상태를 확인한다.
 편집·의견 경로를 검증할 때는 다음 세 가지도 확인한다.
 취소한 run에서 보고 job이 돌지 않는지, 후보 검사 중 main이 움직였을 때 compare API 판정으로 의견 댓글이
 게시되는지, 그리고 후보 검사 job이 시간 한도(job timeout)에 걸렸을 때 보고 job이 도는지와
@@ -214,10 +214,11 @@ PR로 검토한다. 주기는 `.github/workflows/*.yml`, AI 판단 규칙은
 Markdown만으로 실행 권한을 제한하지 않는다. 현재 구현은 Claude Code Action을
 이용한 직접 GitHub Actions 구성이지 gh-aw Markdown 컴파일 방식은 아니다.
 
-매시간 의견 동기화 직후 `feedback_lifecycle.py`가 공개 export와 봇 소유 미러를
-다시 대조한다. 삭제된 원문에 살아 있는 답글도 없으면 `feedback:source-deleted`로
+의견 동기화 직후 `feedback_lifecycle.py`가 공개 Issues·Q&A Discussion과 봇 소유
+미러를 다시 대조한다. 공개 원문이 닫히면 미러에 `closed`로 표시하며, 열린 미러는
+그 상태로 두고 AI 검토 대상에서 제외한다. 삭제된 원문에 살아 있는 답글도 없으면 `feedback:source-deleted`로
 종결한다. 답글이 남으면 `feedback:needs-maintainer`로 보존한다. 삭제된 의견은
-AI 호출 대상에서 제외한다. 원문 변경 시 자동 종결했던 이슈만 다시 연다.
+AI 호출 대상에서 제외한다. 열린 공개 원문의 fingerprint가 바뀌면 자동 종결했던 미러를 다시 검토할 수 있다.
 
 실제 의견은 `feedback:needs-review`, 현재 fingerprint의 AI 보고서가 있으면
 `feedback:needs-maintainer`, 연결된 draft PR이 있으면 `feedback:pr-open`으로
