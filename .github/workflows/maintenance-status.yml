@@ -1,0 +1,43 @@
+name: Refresh textbook maintenance status
+on:
+  workflow_run:
+    workflows:
+      - Sync reader feedback
+      - Review cloud Artifact inbox
+      - Continuous textbook proposals
+      - Publish GitHub Pages edition
+      - Reconcile GitHub Pages publication
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '53 4 * * *' # Daily fallback at 13:53 KST.
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  actions: read
+  pull-requests: read
+  contents: read
+
+concurrency:
+  group: textbook-maintenance-status
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: >-
+      github.repository == 'Maokami/vliw-compiler-book' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Refresh the fixed maintenance issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/maintenance_status.py

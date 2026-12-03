@@ -74,3 +74,31 @@ python3 tools/pages_reconcile.py --repo Maokami/vliw-compiler-book --dry-run
 기존 Sites 주소는 전환 전 메모·답글과 해당 판본을 찾는 데 사용한다.
 새 GitHub 의견에는 공개 원고의 위치와 리비전을 붙인다. 기존 메모를 GitHub에
 옮겨 적는 작업은 별도로 취급한다.
+
+## 교재 운영 상태판
+
+원고 저장소 Issues의 `maintenance-dashboard` 라벨에서 **[Maintenance] 교재 운영 현황**을
+찾을 수 있다. **Refresh textbook maintenance status**는 독자 의견 동기화, Artifact
+가져오기, Continuous AI, Pages 게시·보정이 끝날 때와 매일 13:53 KST에 상태를 읽는다.
+Actions의 수동 실행도 `main`에서 지원한다.
+
+상태판은 열린 PR의 현재 head에 대한 **Textbook check** 실행, 열린·닫힌 독자 의견
+미러의 상태별 합계, 공개 Q&A 미답 건수, 자동화의 최근 실행 결과와 마지막 성공 시각,
+원고 `main`과 공개 `release.json`의 SHA를 보여 준다. 미답 건수는 열린 봇 미러에
+기록된 공개 Q&A 가운데 공개 API에서도 열린 Q&A이며 채택된 답변이 없는 항목을 센다.
+주간 연구의 실행 이력은 Continuous AI의 예약 실행만 집계한다.
+
+마지막 성공이 48시간을 넘긴 자동화, 8일을 넘긴 주간 연구, 최근 실패, 운영자 판단
+대기 의견을 경고한다. 게시 SHA가 다르면 불일치를 표시하고, 현재 `main` 커밋의
+committer 시각으로부터 1시간이 넘으면 지연 경고를 추가한다.
+
+첫 쓰기 실행은 라벨이 없으면 만든 뒤 이슈를 하나 만들고, 이후 실행은 같은 이슈의
+본문을 관리한다. 상태가 같으면 쓰기가 없고 조회가 실패하면 기존 본문이 보존된다.
+같은 제목이나 라벨을 쓰는 이슈가 더 있거나 제목과 라벨이 서로 다른 이슈를 가리키면
+실패한다. Actions에서 오류를 확인하고 이슈의 제목과 라벨을 정리한 뒤 다시 실행한다.
+운영 메모는 이슈 댓글에 남긴다. GitHub CLI에 로그인한 pod에서는 아래 명령으로
+쓰기 없이 실제 조회 결과를 확인한다.
+
+```sh
+python3 tools/maintenance_status.py --dry-run
+```
