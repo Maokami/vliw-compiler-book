@@ -1,17 +1,42 @@
 name: Check textbook
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  # A shared main group would replace pending checks and lose their publication handoff.
+  group: textbook-check-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 jobs:
   check:
+    name: Textbook check
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Lint GitHub Actions workflows
+        shell: bash
+        run: |
+          lint_dir=$(mktemp -d)
+          trap 'rm -rf "$lint_dir"' EXIT
+          version=1.7.12
+          archive="actionlint_${version}_linux_amd64.tar.gz"
+          checksum=8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          (
+            cd "$lint_dir"
+            curl --fail --silent --show-error --location --retry 3 --output "$archive" \
+              "https://github.com/rhysd/actionlint/releases/download/v${version}/${archive}"
+            printf '%s  %s\n' "$checksum" "$archive" | sha256sum --check
+            tar -xzf "$archive" actionlint
+          )
+          "$lint_dir/actionlint" .github/workflows/*.yml
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: '22'
           cache: npm
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
       - run: npm ci
@@ -24,7 +49,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: sudo apt-get install -y fonts-noto-cjk
       - run: npm run test:ui
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: textbook-rendering
