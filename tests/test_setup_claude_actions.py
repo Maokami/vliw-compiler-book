@@ -40,6 +40,7 @@ class SetupTests(unittest.TestCase):
         existing = result([{'name': 'CLAUDE_CODE_OAUTH_TOKEN'}])
         registered = result([{'name': 'ANTHROPIC_API_KEY'}])
         with patch.dict(os.environ, {'ANTHROPIC_API_KEY': KEY, 'CLAUDE_CODE_OAUTH_TOKEN': KEY}), \
+                patch('builtins.open', side_effect=AssertionError('registration opened a file')), \
                 patch.object(subprocess, 'run', side_effect=[existing, result(), registered]) as run, \
                 patch.object(getpass, 'getpass', return_value=KEY) as prompt:
             status, output = self.run_main()
@@ -72,6 +73,7 @@ class SetupTests(unittest.TestCase):
     def test_missing_input_echo_fallback_and_cancellation_do_not_write(self):
         def echo_fallback(*args, **kwargs):
             warnings.warn('echo fallback', getpass.GetPassWarning)
+            return KEY
 
         for value, error in [('', None), ('two words', None), (None, EOFError()),
                              (None, KeyboardInterrupt()), (None, echo_fallback)]:

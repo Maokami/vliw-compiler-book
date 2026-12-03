@@ -39,8 +39,8 @@ npm run dev
 - [사이트 의견 → GitHub 동기화](docs/feedback-sync.md): 공개 메모·답글·제안을 이슈에서 검토하고 Continuous AI의 보고서·수정안과 연결한다.
 - [클라우드 HTML 가져오기](docs/cloud-artifact.md): main과 분리된 데이터 전용 보관함, 3방향 병합·검사·draft PR.
 - [GitHub 선택 로그인 설정](docs/github-login.md): 공개 열람과 이름으로 참여를 유지하며, 연결한 계정으로 다른 기기에서도 본인 메모를 관리한다. 실제 로그인은 GitHub 앱 등록과 서버 환경 변수 설정 후 사용할 수 있다.
-- [Continuous AI 운영](docs/continuous-ai.md): Claude 구독을 쓰는 문헌 조사·본문 수정안·PR 현황 보고. AI의 수정안은 검사 후 draft PR로 검토하며 자동 병합하지 않는다. 별도의 Actions 인증 설정이 필요하다.
+- [Continuous AI 운영](docs/continuous-ai.md): Anthropic API 키를 쓰는 문헌 조사·본문 수정안·PR 현황 보고. AI의 수정안은 검사 후 draft PR로 검토하며 자동 병합하지 않는다. 별도의 Actions 인증 설정이 필요하다.
 - `public/`: 교재 첫 화면으로 이동하는 루트 리디렉션.
 - `drizzle/`: 댓글·답글 DB의 추가 전용 마이그레이션. 교재 배포 때 기존 댓글을 초기화하지 않는다.
 
-메모와 답글은 공개이며 표시 이름은 본인 인증을 의미하지 않는다. GitHub 연결 표시는 해당 계정을 인증했다는 뜻이다. 수정 제안은 저자가 Git에서 검토해 반영한다. 독자용 AI 질문 기능은 없으며, 유지보수용 Continuous AI는 저장소 관리자가 설정한 구독으로 GitHub Actions에서 별도로 실행한다.
+메모와 답글은 공개이며 표시 이름은 본인 인증을 의미하지 않는다. GitHub 연결 표시는 해당 계정을 인증했다는 뜻이다. 수정 제안은 저자가 Git에서 검토해 반영한다. 독자용 AI 질문 기능은 없으며, 유지보수용 Continuous AI는 저장소 관리자가 등록한 Anthropic API 키로 GitHub Actions에서 별도로 실행한다.
