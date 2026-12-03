@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from datetime import timedelta
+from http.client import IncompleteRead
 from pathlib import Path
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
@@ -97,13 +98,14 @@ class ReconcileTests(unittest.TestCase):
         release_url = 'https://maokami.github.io/vliw-compiler-book-public/release.json'
         for response, error in (
             (HTTPError(release_url, 404, 'Not Found', {}, None), '404'),
+            (IncompleteRead(b'partial response'), 'IncompleteRead'),
             (io.BytesIO(b'not json'), 'Expecting value'),
             (io.BytesIO(b'{"source_commit":"bad"}'), 'source_commit'),
             (io.BytesIO(b'[]'), 'source_commit'),
         ):
             with self.subTest(error=error), patch.object(reconcile, 'urlopen') as fetch:
                 api = FakeGitHub()
-                if isinstance(response, HTTPError):
+                if isinstance(response, Exception):
                     fetch.side_effect = response
                 else:
                     fetch.return_value = response

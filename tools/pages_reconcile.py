@@ -6,6 +6,7 @@ import os
 import re
 import subprocess
 from datetime import datetime, timedelta, timezone
+from http.client import HTTPException
 from typing import Any
 from urllib.request import urlopen
 
@@ -67,7 +68,7 @@ def decide(
 def reconcile(repo: str, dry_run: bool) -> dict[str, str]:
     try:
         published_sha = read_release()
-    except (OSError, ValueError) as error:
+    except (HTTPException, OSError, ValueError) as error:
         return {'decision': 'skip', 'reason': 'release_unavailable', 'detail': str(error)}
 
     commit = github_api(f'repos/{repo}/commits/main')
