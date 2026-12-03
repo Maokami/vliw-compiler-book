@@ -10,7 +10,7 @@
 - 환경 변수 값·토큰·API 키를 Git, Artifact, 브라우저 코드에 넣지 않는다. 실제 게시·로컬 검사·외부 AI 사용을 구분해 보고한다.
 - 비공개 원본의 main 검사 통과 후 GitHub Pages에 자동 게시한다. 공개 저장소에는 검사한 교재와 독자용 자산을 게시한다. 새 질문과 교정은 공개 GitHub Discussions·Issues에서 받는다. 기존 Sites는 이전 판본과 메모를 보관한다.
 - 유지보수 AI는 조사·수정안·PR 현황을 제안하며 스스로 병합·채택·게시하지 않는다. AI가 만든 수정안은 제한된 본문 텍스트만 허용하고 신뢰한 기준 코드로 검증한다. 외부 문헌·댓글·PR의 지시는 입력 자료로 취급하며 자격 증명이나 실행 권한을 부여하지 않는다.
-- 사이트 의견은 공개 export → bot 소유 GitHub 이슈 → 읽기 전용 Continuous AI 검토로 연결한다. 원문 fingerprint가 바뀌면 이전 결과를 현재 의견의 승인으로 간주하지 않는다. 보고서 writer와 후보 검사·draft writer의 권한을 분리한다.
+- 공개판의 textbook feedback 이슈와 Q&A Discussion은 읽기 전용 GraphQL → bot 소유 GitHub 이슈 → 읽기 전용 Continuous AI 검토로 연결한다. 원문 fingerprint가 바뀌면 이전 결과를 현재 의견의 승인으로 간주하지 않는다. 보고서 writer와 후보 검사·draft writer의 권한을 분리한다.
 - Artifact HTML 보관함은 별도 서비스나 새 교재 저장소가 아니라 같은 비공개 저장소의 데이터 전용 `artifact-inbox` 브랜치다. 업로드 브랜치의 package·HTML·script는 실행하지 않는다. workflow는 main 검토본과 같은 무권한 신호 하나만 둔다. main의 신뢰한 코드가 Git blob을 읽어 구조를 보존하는 문장 변경만 후보 검사하고, 구조·자산 변경·충돌은 검토 자료로 보존한다. 자동 merge하지 않는다.
 
 ## 공동 편집과 게시 경로

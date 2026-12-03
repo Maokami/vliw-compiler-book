@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import sys
 from http.client import HTTPException
 from urllib.error import HTTPError
 import sync_feedback as sync
@@ -62,9 +63,9 @@ def published_fix(client, pr, source_commit):
 
 
 def reconcile(client):
-    # Fetch live export first; an old tombstone in GitHub alone cannot close anything.
-    sources = {s['id']: s for s in sync.fetch_snapshots(client)}
     issues = sync.list_issues(client)
+    mirrors = [sync.parse_issue(i['body']) for i in sync.mirror_index(issues).values()]
+    sources = sync.public_sources(client, mirrors)
     prs = []
     for page in range(1, 5):
         batch, _ = client.request(sync.API + f'/pulls?state=all&per_page=100&page={page}')
@@ -81,6 +82,8 @@ def reconcile(client):
         if not sync.bot_issue(issue) or sync.LABEL not in [l['name'] for l in issue.get('labels',[])] or issue.get('state') != 'open' or not sync.MARKER.search(issue.get('body') or ''):
             continue
         snapshot = sync.parse_issue(issue['body'])
+        if snapshot['schema_version'] == 1:
+            continue
         current = sources.get(snapshot['id'])
         if current is None or sync.fingerprint(current) != sync.fingerprint(snapshot):
             continue
@@ -109,7 +112,10 @@ def reconcile(client):
         labels.append(PREFIX + state)
         if close or set(labels) != {l['name'] for l in issue.get('labels', [])}:
             plans.append((issue, snapshot, labels, close, state))
-    fresh_sources = {s['id']:s for s in sync.fetch_snapshots(client)} if any(p[3] for p in plans) else sources
+    fresh_sources = sync.public_sources(client, mirrors) if any(p[3] for p in plans) else sources
+    sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
+    if getattr(client, 'dry_run', False):
+        return {'planned': len(plans), 'release_unreadable': release_unreadable}
     for issue, snapshot, labels, close, state in plans:
         fresh = fresh_sources.get(snapshot['id'])
         if fresh is None or sync.fingerprint(fresh) != sync.fingerprint(snapshot):
@@ -129,4 +135,5 @@ def reconcile(client):
 
 if __name__ == '__main__':
     sync.require(os.environ.get('GITHUB_REPOSITORY') == sync.REPOSITORY and os.environ.get('GITHUB_REF') == 'refs/heads/main', 'Trusted main only')
-    print(json.dumps(reconcile(sync.Client(os.environ['GH_TOKEN']))))
+    sync.require(sys.argv[1:] in ([], ['--dry-run']), 'Expected optional --dry-run')
+    print(json.dumps(reconcile(sync.Client(os.environ['GH_TOKEN'], dry_run=bool(sys.argv[1:])))))

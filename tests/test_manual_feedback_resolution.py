@@ -7,14 +7,17 @@ from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import resolve_feedback as manual
 import sync_feedback as sync
-from test_feedback_ai import snapshot
+from test_feedback_public import record as public_issue
 from test_feedback_sync import FakeClient, issue
 
 PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
 
 class Resolution(unittest.TestCase):
     def setUp(self):
-        self.snapshot=snapshot();self.html='<article><p>실제로 검토한 본문</p></article>'
+        self.snapshot=sync.public_snapshot('issue',public_issue());self.html='<article><p>실제로 검토한 본문</p></article>'
+        stub = patch.object(sync,'public_sources', side_effect=lambda c, _: {s['id']:s for s in c.snapshots})
+        stub.start()
+        self.addCleanup(stub.stop)
         self.record={'issue':11,'fingerprint':sync.fingerprint(self.snapshot),'applied_commit':'a'*40,'reviewed_commit':'b'*40,'pages':{'index.html':manual.article_hash(self.html)},'summary':'여덟 시기를 비교하는 도식을 실제 공개판에서 확인했다.'}
     def verify(self,**kw):
         data=dict(record=self.record,snapshot=self.snapshot,published={'source_commit':'c'*40},local_articles={'index.html':self.html},published_articles={'index.html':self.html},is_ancestor=lambda a,b:True);data.update(kw);return manual.verify(**data)
@@ -188,7 +191,7 @@ class PublicationEvidence(unittest.TestCase):
         opener = Opener()
         client = sync.Client('synthetic-token', opener=opener)
         release = PAGES + '/release.json'
-        allowed = (release, release + '?v=123', sync.EXPORT, sync.EXPORT + '?cursor=next')
+        allowed = (release, release + '?v=123')
         for url in allowed:
             client.request(url)
         for url, method in (
@@ -196,6 +199,7 @@ class PublicationEvidence(unittest.TestCase):
             (release + '?v=', 'GET'), (release + '?v=one', 'GET'),
             (release + '?v=12&other=3', 'GET'), (release + '?commit=' + 'a' * 40, 'GET'),
             (release + '#anchor', 'GET'), (PAGES + '/course/index.html', 'GET'),
+            (sync.SITE + '/api/feedback/export', 'GET'),
             (sync.SITE + '/api/content/status', 'GET'),
             (sync.SITE + '/api/content/version?page=index.html', 'GET'),
         ):

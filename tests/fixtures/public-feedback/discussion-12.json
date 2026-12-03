@@ -1,0 +1,19 @@
+{
+  "number": 12,
+  "title": "[ch03-contract] 지연 값",
+  "body": "https://maokami.github.io/vliw-compiler-book-public/course/ch03-contract.html#eq\n식 (3.2)의 지연이 2가 아니라 3입니다.",
+  "author": {
+    "login": "reader1"
+  },
+  "createdAt": "2026-12-03T00:00:00Z",
+  "closed": false,
+  "comments": {
+    "nodes": [],
+    "pageInfo": {
+      "hasNextPage": false
+    }
+  },
+  "category": {
+    "slug": "q-a"
+  }
+}

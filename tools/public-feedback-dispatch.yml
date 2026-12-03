@@ -1,0 +1,18 @@
+name: Notify manuscript of public feedback
+on:
+  issues:
+    types: [opened, edited, closed, reopened, labeled, unlabeled, deleted, transferred]
+  issue_comment:
+    types: [created, edited, deleted]
+  discussion:
+  discussion_comment:
+    types: [created, edited, deleted]
+permissions: {}
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch the feedback scan
+        env:
+          GH_TOKEN: ${{ secrets.MANUSCRIPT_FEEDBACK_DISPATCH }}
+        run: gh api --silent --method POST repos/Maokami/vliw-compiler-book/actions/workflows/feedback-sync.yml/dispatches -f ref=main 2>/dev/null
