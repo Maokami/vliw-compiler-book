@@ -117,9 +117,9 @@ PR·웹 문구는 검토 자료로 다룬다. 신뢰한 `prepare`가 정한 실�
 `research`와 `edit`는 `Read`, `Glob`, `Grep`, `WebSearch`, `WebFetch`를 쓸 수 있다.
 `feedback`과 `organize`는 `Read`, `Glob`, `Grep`만 쓸 수 있으며 `--disallowedTools`로 웹 도구도 명시적으로 차단한다.
 도구 목록 출력이 비었을 때도 웹 도구가 없는 목록을 적용한다. `--restricted`와 `--permission-mode manual`을 사용하고,
-`permissions.blockReadsOutsideWorkingDirectories`로 작업 디렉터리 밖 읽기를 차단한다. 개별 Read 거부 규칙은
-파일시스템 절대 경로에 `//`, 홈 기준 경로에 `~/`를 쓴다. [Claude Code 권한 규칙](https://code.claude.com/docs/en/permissions#how-path-patterns-match)
-shell/write/agent/MCP 도구와 hooks를 막는다. AI에게 쓰기 토큰이나
+`--settings .github/continuous-ai/settings.json`으로 읽기 거부 규칙과 작업 디렉터리 밖 읽기 제한, Claude Code 훅 비활성화를 적용한다.
+개별 Read 거부 규칙은 파일시스템 절대 경로에 `//`, 홈 기준 경로에 `~/`를 쓴다. [Claude Code 권한 규칙](https://code.claude.com/docs/en/permissions#how-path-patterns-match)
+도구 목록은 셸·쓰기·에이전트·MCP 도구를 차단한다. AI에게 쓰기 토큰이나
 게시 토큰을 주지 않는다. 이는 모델이 근거를 정확히 읽거나 prompt injection을 항상 무시한다는
 보장이 아니다. 구조화된 출력은 다시 고정 정책으로 검사한다.
 

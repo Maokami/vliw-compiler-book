@@ -270,6 +270,16 @@ class CandidateWorkflow(unittest.TestCase):
         self.assertEqual(re.findall(r'^\s+--max-turns (.+)$', args, re.MULTILINE),
                          ['${{ steps.prepare.outputs.max_turns }}'])
 
+    def test_restricted_proposal_loads_explicit_settings(self):
+        claude, = [step for step in steps(self.jobs['propose']) if '        id: claude\n' in step]
+        args = claude.split('          claude_args: >-\n', 1)[1]
+        self.assertEqual(re.findall(r'^\s+--settings (.+)$', args, re.MULTILINE),
+                         ['.github/continuous-ai/settings.json'])
+
+    def test_proposal_settings_block_reads_outside_working_directories(self):
+        settings = json.loads((REPO / '.github/continuous-ai/settings.json').read_text())
+        self.assertIs(settings['permissions'].get('blockReadsOutsideWorkingDirectories'), True)
+
     def test_proposal_uses_the_tool_policy_from_prepare(self):
         mode = "${{ github.event_name == 'workflow_run' && 'feedback' || inputs.mode || 'research' }}"
         for job in ('admission', 'propose'):
