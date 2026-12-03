@@ -102,8 +102,11 @@ python3 -m unittest discover -s tests -p 'test_feedback_sync.py' -v
 별도의 `feedback_lifecycle.py` 단계는 같은 fingerprint의 봇 PR이 병합됐는지 확인한다.
 병합 뒤에는 [공개 Pages의 `release.json`](https://maokami.github.io/vliw-compiler-book-public/release.json)에서
 `source_commit`을 읽는다. 병합 커밋이 게시 커밋과 같거나 그 조상이면 `feedback:applied`로 닫고,
-아직 포함되지 않았으면 `feedback:awaiting-publication`으로 열어 둔다. 게시 정보를 읽을 수 없거나
-형식이 잘못됐거나 GitHub 커밋 비교가 404를 반환하면 해당 이슈의 상태를 유지한다.
+아직 포함되지 않았으면 `feedback:awaiting-publication`으로 열어 둔다. 실행 중 게시 확인이 필요한
+첫 이슈에서 `release.json`을 한 번 읽는다. Pages 요청이 실패하거나 형식이 잘못되면 해당 이슈들의
+상태를 유지하고, 건너뛴 이슈 수를 `release_unreadable`로 출력한 뒤 다른 이슈는 계속 처리한다.
+GitHub 커밋 비교가 404를 반환해도 해당 이슈의 상태를 유지한다. 비교 중 다른 HTTP 오류가
+발생하면 쓰기 계획을 적용하기 전에 실행을 중단한다.
 AI 보고서만 있으면 관리자 검토가 필요하며, 보고서는 채택이나 게시의 증거가 아니다.
 이 단계도 PR을 스스로 병합하거나 사이트 본문을 쓰지 않는다.
 
@@ -114,6 +117,7 @@ AI 보고서만 있으면 관리자 검토가 필요하며, 보고서는 채택�
 의견 번호·정확한 fingerprint·실제 반영 커밋·검토한 본문 커밋·페이지별 article hash·판단 이유를 남긴다.
 반영 커밋은 해당 페이지를 실제로 바꿨어야 한다. 검토 커밋이 Pages의 게시 커밋에 포함되는지 확인하고,
 `git show <source_commit>:course/<page>`로 읽은 원본 article의 hash를 검토 기록과 대조한다.
+게시 커밋의 article을 읽을 수 없으면 최신 main을 가져오고 해당 게시 커밋에 검토 페이지가 있는지 확인한다.
 과거 기록은 Git에 남기고, 원문이나 답글이 바뀌면 새 fingerprint로 다시 검토한다.
 
 ```sh

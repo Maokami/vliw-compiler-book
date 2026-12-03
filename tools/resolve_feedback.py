@@ -11,17 +11,17 @@ import os
 from pathlib import Path
 import re
 import subprocess
+from feedback_lifecycle import SHA, release_commit
 import sync_feedback as sync
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORDS = 'docs/feedback-resolutions.json'
-SHA = re.compile(r'^[0-9a-f]{40}$')
 HASH = re.compile(r'^[0-9a-f]{64}$')
 PAGE = re.compile(r'^(?:index|ch[0-9]{2}-[a-z-]+|ap[A-Z]-[a-z-]+|glossary|cheatsheet)\.html$')
 
 
-def git(*args):
-    return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
+def git(*args, stderr=None):
+    return subprocess.check_output(['git', *args], cwd=ROOT, text=True, stderr=stderr).strip()
 
 
 def ancestor(base, head):
@@ -32,13 +32,6 @@ def article_hash(html):
     article = re.search(r'<article\b[^>]*>[\s\S]*?</article>', html)
     sync.require(article is not None, 'Missing reviewed article')
     return hashlib.sha256(article[0].encode()).hexdigest()
-
-
-def release_commit(release):
-    sync.require(isinstance(release, dict) and set(release) == {'source_commit'}, 'Invalid Pages release fields')
-    source = release['source_commit']
-    sync.require(isinstance(source, str) and SHA.fullmatch(source), 'Invalid public source commit')
-    return source
 
 
 def validate(record):
@@ -86,7 +79,12 @@ def complete(client, record, identity, apply=False):
     published, _ = client.request(sync.RELEASE)
     source = release_commit(published)
     local = {p:git('show',record['reviewed_commit']+':course/'+p) for p in record['pages']}
-    published_articles = {p: git('show', source + ':course/' + p) for p in record['pages']}
+    published_articles = {}
+    for page in record['pages']:
+        try:
+            published_articles[page] = git('show', source + ':course/' + page, stderr=subprocess.DEVNULL)
+        except subprocess.CalledProcessError:
+            sync.require(False, f'Published article {page} is unavailable. Fetch current main and verify the reviewed page exists in the published commit.')
     verify(record,snapshot,published,local,published_articles,ancestor)
     if not apply:
         return {'issue':record['issue'],'state':'verified-published','changed':False,'published_commit':source}
@@ -117,5 +115,9 @@ def main():
     records=[r for r in data['resolutions'] if r['issue'] == args.issue];sync.require(len(records)==1,'Exactly one current reviewed record is required')
     identity=json.loads(subprocess.check_output(['gh','api','user'],text=True))
     token=os.environ.get('GH_TOKEN') or os.environ.get('GITHUB_TOKEN') or subprocess.check_output(['gh','auth','token'],text=True).strip()
-    print(json.dumps(complete(sync.Client(token),records[0],identity,args.apply)))
+    try:
+        result = complete(sync.Client(token), records[0], identity, args.apply)
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
+    print(json.dumps(result))
 if __name__=='__main__':main()

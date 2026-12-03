@@ -5,12 +5,28 @@ import os
 import re
 from http.client import HTTPException
 from urllib.error import HTTPError
-from resolve_feedback import SHA, release_commit
 import sync_feedback as sync
 
 PREFIX = 'feedback:'
 STATES = {'needs-review', 'needs-maintainer', 'pr-open', 'applied', 'source-deleted', 'awaiting-publication'}
 FIX = re.compile(r'^<!-- book-feedback-fix:([1-9][0-9]*):([0-9a-f]{64}) -->\n')
+SHA = re.compile(r'^[0-9a-f]{40}$')
+
+
+def release_commit(release):
+    sync.require(isinstance(release, dict) and set(release) == {'source_commit'}, 'Invalid Pages release fields')
+    source = release['source_commit']
+    sync.require(isinstance(source, str) and SHA.fullmatch(source), 'Invalid public source commit')
+    return source
+
+
+def read_release(client):
+    try:
+        release, _ = client.request(sync.RELEASE)
+        return release_commit(release)
+    except (ValueError, OSError, HTTPException, RecursionError):
+        # HTTP errors are OSErrors here. A failed Pages read cannot establish publication.
+        return None
 
 
 def matching_fixes(issue, snapshot, prs):
@@ -58,6 +74,9 @@ def reconcile(client):
     else:
         raise ValueError('PR scan truncated')
     plans = []
+    release_read = False
+    source_commit = None
+    release_unreadable = 0
     for issue in issues:
         if not sync.bot_issue(issue) or sync.LABEL not in [l['name'] for l in issue.get('labels',[])] or issue.get('state') != 'open' or not sync.MARKER.search(issue.get('body') or ''):
             continue
@@ -67,15 +86,13 @@ def reconcile(client):
             continue
         state, close = classify(issue, current, prs)
         if state == 'awaiting-publication':
+            if not release_read:
+                source_commit = read_release(client)
+                release_read = True
+            if source_commit is None:
+                release_unreadable += 1
+                continue
             try:
-                try:
-                    release, _ = client.request(sync.RELEASE)
-                    source_commit = release_commit(release)
-                except HTTPError:
-                    raise
-                except (ValueError, OSError, HTTPException, RecursionError):
-                    # A missing or unreadable release cannot establish the issue's state.
-                    continue
                 candidates = [p for p in matching_fixes(issue, current, prs) if p.get('merged_at')]
                 published = {p['merge_commit_sha'] for p in candidates if published_fix(client, p, source_commit)}
             except HTTPError as error:
@@ -107,7 +124,7 @@ def reconcile(client):
         if close:
             update.update(state='closed', state_reason='completed' if state == 'applied' else 'not_planned')
         client.request(url, 'PATCH', update)
-    return {'planned': len(plans)}
+    return {'planned': len(plans), 'release_unreadable': release_unreadable}
 
 
 if __name__ == '__main__':

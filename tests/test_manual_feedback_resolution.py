@@ -1,5 +1,6 @@
 import copy
 from pathlib import Path
+import subprocess
 import sys
 import unittest
 from unittest.mock import patch
@@ -48,7 +49,7 @@ class Resolution(unittest.TestCase):
                     return {}, {}
                 return super().request(url, method, data, headers)
 
-        def git(*args):
+        def git(*args, **kwargs):
             return {
                 ('rev-parse', 'HEAD'): published,
                 ('diff-tree', '--no-commit-id', '--name-only', '-r', 'a' * 40): 'course/index.html',
@@ -62,7 +63,7 @@ class Resolution(unittest.TestCase):
             client.releases = [published]
             result = manual.complete(client, self.record, identity)
             self.assertEqual(result, {'issue': 11, 'state': 'verified-published', 'changed': False, 'published_commit': published})
-            read_git.assert_any_call('show', published + ':course/index.html')
+            read_git.assert_any_call('show', published + ':course/index.html', stderr=subprocess.DEVNULL)
             self.assertEqual(client.releases, [])
             self.assertEqual(client.writes, [])
 
@@ -81,6 +82,53 @@ class Resolution(unittest.TestCase):
             self.assertEqual(update[:3], (sync.API + '/issues/11', 'PATCH', {
                 'labels': [sync.LABEL, 'feedback:applied'], 'state': 'closed', 'state_reason': 'completed',
             }))
+
+    def test_missing_published_commit_or_page_stops_with_recovery_message(self):
+        git = manual.git
+        head = git('rev-parse', 'HEAD')
+        page = 'ch99-missing.html'
+        record = {**self.record, 'pages': {page: manual.article_hash(self.html)}}
+        mirror = issue(self.snapshot, number=11)
+        mirror.update(state='open', labels=[{'name': sync.LABEL}])
+
+        class Client(FakeClient):
+            def request(self, url, method='GET', data=None, headers=None):
+                if url.endswith('/permission'):
+                    return {'permission': 'admin'}, {}
+                if url == sync.API + '/commits/main':
+                    return {'sha': head}, {}
+                if url == PAGES + '/release.json':
+                    return {'source_commit': self.published}, {}
+                return super().request(url, method, data, headers)
+
+        def git_with_reviewed_record(*args, **kwargs):
+            if args[0] == 'diff-tree':
+                return 'course/' + page
+            if args == ('show', record['reviewed_commit'] + ':course/' + page):
+                return self.html
+            return git(*args, **kwargs)
+
+        for published in ('f' * 40, head):
+            with self.subTest(published=published), patch.object(manual, 'git', side_effect=git_with_reviewed_record):
+                client = Client([self.snapshot], [mirror])
+                client.published = published
+                with self.assertRaisesRegex(ValueError, r'Published article .*Fetch current main.*reviewed page'):
+                    manual.complete(client, record, {'type': 'User', 'login': 'Maokami'}, apply=True)
+                self.assertEqual(client.writes, [])
+
+    def test_cli_prints_recovery_message_without_traceback(self):
+        message = 'Published article is unavailable. Fetch current main and verify the reviewed page.'
+        with patch.object(sys, 'argv', ['resolve_feedback.py', '--issue', '11']), \
+                patch.object(manual, 'git', side_effect=['main', 'main', '', sync.canonical({
+                    'schema_version': 1, 'resolutions': [self.record],
+                }).decode()]), \
+                patch.dict(manual.os.environ, {'GH_TOKEN': 'synthetic-token'}), \
+                patch.object(manual.subprocess, 'check_output', return_value='{}'), \
+                patch.object(manual, 'complete', side_effect=ValueError(message)):
+            with self.assertRaises(SystemExit) as caught:
+                manual.main()
+        self.assertEqual(caught.exception.code, message)
+        self.assertTrue(caught.exception.__suppress_context__)
 
     def test_changed_opinion_or_reply_requires_new_review(self):
         changed=copy.deepcopy(self.snapshot);changed['body']='changed'
