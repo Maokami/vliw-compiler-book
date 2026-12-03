@@ -1,10 +1,8 @@
 # 교재 Continuous AI 운영
 
 Continuous AI는 조사·편집·검토 같은 작업을 반복 가능한 자동화로 묶는 방식이다.
-이 저장소의 첫 구현은 **공식 Claude Code Action + 개인 Claude 구독 OAuth**를 쓴다.
-GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지원하지 않아
-선택하지 않았다. gh-aw의 격리와 safe outputs가 필요해지면 API/WIF 등 별도 인증·과금
-경로를 검토한다. Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 호출하지 않는다.
+이 저장소는 **공식 Claude Code Action + 개인 Claude 구독 OAuth**를 쓴다.
+Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 호출하지 않는다.
 
 공식 근거(2026-11-13 확인): [Claude GitHub Actions](https://code.claude.com/docs/en/github-actions),
 [Claude CLI 도구·제한 옵션](https://code.claude.com/docs/en/cli-reference),
@@ -13,16 +11,10 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 
 ## 현재 상태
 
-- 워크플로: `.github/workflows/continuous-ai.yml`. main에서 수동으로 실행할 수 있다. 설정을 켜면 주간 조사와 성공한 의견 동기화 후 검토도 자동 실행한다.
-- `CLAUDE_CODE_OAUTH_TOKEN`이 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다.
-- API 키 전환은 원인 조사 중 임시 보류한다.
-- 주간 조사는 `CONTINUOUS_AI_WEEKLY_RESEARCH=true`를 명시적으로 등록할 때만 실행한다.
-  변수가 없으면 예약 이벤트의 job을 실행하지 않는다. 2026-11-13 첫 수동 조사 실행 성공 후 이 변수를 등록했다.
-- 공식 `claude setup-token`에서 새 토큰을 받아 GitHub secret에 직접 등록했고,
-  [첫 실제 조사](https://github.com/Maokami/vliw-compiler-book/actions/runs/43440888961)에서
-  보고서 생성을 확인했다. 이 실행은 본문을 바꾸거나 PR을 만들지 않았다.
-- 이 설정을 추가한 사실과 GitHub에서 실행을 검증한 사실은 다르다. 토큰 등록, 외부 AI 실행,
-  원격 issue/PR 생성, 게시, Sites 배포를 로컬 정책 검사만으로 검증했다고 말하지 않는다.
+- **Continuous textbook proposals** (`.github/workflows/continuous-ai.yml`)는 원고 `main`에서 수동으로 실행한다. `mode`는 `research`, `edit`, `organize`, `feedback` 중 하나다.
+- 월요일 07:23 KST 예약 실행은 `CONTINUOUS_AI_WEEKLY_RESEARCH=true`일 때 `research`를 실행한다.
+- `CONTINUOUS_AI_FEEDBACK=true`이면 **Sync reader feedback**의 완료 이벤트에서 자동 의견 검토를 시도한다. 같은 저장소의 `main`에서 예약 또는 dispatch로 시작한 `feedback-sync.yml` 실행이어야 하며, 성공했고 실행 SHA가 현재 신뢰한 main과 일치해야 한다. 공개판의 이벤트는 원고 동기화를 dispatch하므로 이 경로를 거친다.
+- `CLAUDE_CODE_OAUTH_TOKEN`이 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다. [#59](https://github.com/Maokami/vliw-compiler-book/pull/59) 이후 Actions의 잔액 오류 조사 중 [#64](https://github.com/Maokami/vliw-compiler-book/pull/64)로 구독 OAuth를 복원했다. [운영 복구](recovery.md)에서 실패와 재실행 경로를 확인한다.
 
 ## 한 번의 실행 범위
 
@@ -69,9 +61,7 @@ script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토�
 
 ## 사용자 설정과 첫 실행
 
-워크플로는 main `8342bf947b75302d31e275d26fd13bd09062c96b`에 반영했고,
-해당 본문 검사·게시와 Sites v13 배포를 확인했다. 실제 Claude AI 인증과 보고서 생성은 위의
-제한된 첫 수동 실행으로 확인했다. 재설정이 필요하면 다음 절차로 인증을 연결한다.
+[첫 수동 조사](https://github.com/Maokami/vliw-compiler-book/actions/runs/43440888961)에서 인증과 보고서 생성을 확인했다. 재설정이 필요하면 다음 절차를 따른다.
 
 1. Claude 구독과 GitHub CLI에 로그인한 대화형 터미널에서 아래 보조도구를 실행한다.
    도구가 공식 `claude setup-token`을 새로 실행한다. 사용자는 열린 브라우저에서 승인만 한다.
@@ -103,7 +93,7 @@ script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토�
    편집 후보가 없으면 PR을 만들지 않는다. 실패·한도 초과도 완료된 연구로 취급하지 않는다.
 
 Action에는 읽기 권한의 `github.token`을 직접 전달하므로 이 경로를 위해 Claude GitHub App이나
-PAT를 추가할 필요는 없다. writer는 별도 job의 단기 `GITHUB_TOKEN`만 쓴다.
+PAT를 추가할 필요는 없다. 보고서 writer는 별도 job의 단기 `GITHUB_TOKEN`을 쓰며 PR 생성에는 아래 App 설정을 적용한다.
 
 주간 조사는 설정을 확인한 뒤 repository variable `CONTINUOUS_AI_WEEKLY_RESEARCH`를 문자열
 `true`로 등록하면 켜진다. 월요일 07:23 KST(일요일 22:23 UTC)에 research만 실행한다.
@@ -186,11 +176,6 @@ Artifact 읽기와 전체 소스 저장 기능이 기술되어 있으나,
 2026-11-13의 설치본 2.1.323·Max 로그인 제한 탐색에서는 Artifact 도구가 노출되지 않았다.
 따라서 export 없는 자동 읽기·polling은 현재 검증되지 않았다. 공식 도구가 실제로 제공되고
 읽기 검증이 끝난 뒤 선택적인 입력 adapter로 검토할 수 있다. 비공개 API는 추가하지 않는다.
-본문 게시와 Sites v13 배포는 승인된 원본으로 재개했다. 이전 export의 퇴역 페이지
-호환성 수정 `7ad9d31`의 검사·본문 게시 후 Artifact watcher도 재개했다. watcher는 미커밋
-편집이 있으면 깨끗한 canonical main이 될 때까지 기다리는 보호를 유지한다. 인증 보조도구는
-watcher·게시·Sites 배포를 실행하지 않는다.
-
 ## 로컬 검증
 
 플랫폼에 맞는 actionlint v1.7.12 배포 파일의 SHA-256을 릴리스에서 확인하고 설치한다.
@@ -247,16 +232,14 @@ main에 병합되면 공개 Pages의 `release.json`에서 원고 커밋을 읽�
 1. 교재/Lean 대응 검토: 매주 공개 교재의 source commit과 Lean SHA를 묶어,
    가정 누락·숫자 불일치·형식화되지 않은 주장만 최대 세 개 보고한다.
    Lean 저장소의 주간 workflow로 구현하며 증명 변경이나 자동 채택은 하지 않는다.
-2. 배포 불일치 감시: 성공한 main 검사 SHA와 공개 source_commit이 다르면
-   지연 시간을 둔 뒤 기존 운영 이슈 하나를 갱신한다. 자동 복원은 하지 않는다.
-3. CI 실패 요약: 같은 실패 signature를 묶어 재현 명령·처음 실패한 SHA를 보고한다.
+2. CI 실패 요약: 같은 실패 signature를 묶어 재현 명령·처음 실패한 SHA를 보고한다.
    자격 증명 제거와 로그 크기 제한 후 읽기 전용 분석을 한다.
-4. 교재 예제/위젯 회귀 검사: 기존 결정적 검사를 먼저 실행하고 AI는 실패 의미만
+3. 교재 예제/위젯 회귀 검사: 기존 결정적 검사를 먼저 실행하고 AI는 실패 의미만
    설명한다. 숫자를 자동 수정해서 검사를 통과시키지 않는다.
-5. Lean 증명 범위 검토: 정리 statement/가정의 diff를 검토하고 README의 완료
+4. Lean 증명 범위 검토: 정리 statement/가정의 diff를 검토하고 README의 완료
    주장과 대조한다. `lake build`와 금지 표식 검사는 기본 CI로 먼저 시행한다.
 
-2~5의 새 AI 기능은 이 변경에서 활성화하지 않는다. 보고서가 유용한지 확인한 뒤
+2~4의 새 AI 기능은 이 변경에서 활성화하지 않는다. 보고서가 유용한지 확인한 뒤
 작은 범위로 추가하며, 주간 이슈를 계속 새로 만들거나 무의미한 no-op 보고를 쌓지 않는다.
 공식 참고(2026-11-16 확인):
 - https://code.claude.com/docs/en/model-config
