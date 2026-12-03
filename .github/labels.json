@@ -33,5 +33,10 @@
     "name": "feedback:source-deleted",
     "color": "CFD3D7",
     "description": "공개 원문이 삭제됨"
+  },
+  {
+    "name": "maintenance-dashboard",
+    "color": "0366D6",
+    "description": "교재 운영 상태판 고정 이슈"
   }
 ]
