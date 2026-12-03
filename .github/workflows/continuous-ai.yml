@@ -134,16 +134,16 @@ jobs:
             Follow the bounded mode and return the required structured proposal.
           show_full_output: 'false'
           display_report: 'false'
-          settings: .github/continuous-ai/settings.json
           claude_args: >-
             --model ${{ inputs.model != '' && inputs.model != 'auto' && inputs.model || (github.event_name == 'schedule' || inputs.mode == 'research') && 'claude-opus-5-5' || 'claude-sonnet-5-5' }}
             --max-turns ${{ steps.prepare.outputs.max_turns }}
             --restricted
+            --settings .github/continuous-ai/settings.json
             --permission-mode manual
             --setting-sources user
-            --tools Read,Glob,Grep,WebSearch,WebFetch
-            --allowedTools Read,Glob,Grep,WebSearch,WebFetch
-            --disallowedTools "mcp__*,Bash,Write,Edit,NotebookEdit,Agent,Task"
+            --tools "${{ steps.prepare.outputs.tools || 'Read,Glob,Grep' }}"
+            --allowedTools "${{ steps.prepare.outputs.tools || 'Read,Glob,Grep' }}"
+            --disallowedTools "${{ steps.prepare.outputs.disallowed_tools || 'mcp__*,Bash,Write,Edit,NotebookEdit,Agent,Task,WebSearch,WebFetch' }}"
             --strict-mcp-config
             --mcp-config '{"mcpServers":{}}'
             --json-schema '${{ steps.prepare.outputs.schema }}'

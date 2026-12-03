@@ -2,6 +2,7 @@
   "disableAllHooks": true,
   "enableAllProjectMcpServers": false,
   "permissions": {
+    "blockReadsOutsideWorkingDirectories": true,
     "deny": [
       "Read(./.git/**)",
       "Read(./.env*)",
