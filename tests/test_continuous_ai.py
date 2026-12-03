@@ -25,6 +25,29 @@ def result(before='기존 문장이다.', after='명확한 문장이다.'):
 
 
 class ResearchBudget(unittest.TestCase):
+    def test_research_prompt_and_docs_match_the_budget(self):
+        prompt = (ai.ROOT / '.github/continuous-ai/PROMPT.md').read_text()
+        research = prompt.partition('\n## research\n')[2].partition('\n## ')[0]
+        budget_key = 'research_budget'
+        self.assertIn(f'`{budget_key}`', research)
+
+        with tempfile.TemporaryDirectory() as directory:
+            out = Path(directory)
+            with patch.object(ai, 'OUT', out), patch.object(ai.subprocess, 'check_output', return_value=BASE + '\n'), \
+                    patch.object(ai, 'require_current_main'), patch.object(ai, 'outputs'):
+                ai.prepare(dict(REQUEST, mode='research', chapter=''))
+            request = json.loads((out / 'request.json').read_text())
+            self.assertIn(budget_key, request)
+
+        budget = ai.RESEARCH_BUDGET
+        docs = (ai.ROOT / 'docs/continuous-ai.md').read_text()
+        self.assertIn(
+            f'\n예약·수동 research는 전체 도구 호출 {budget["tool_calls"]}회'
+            f'(검색 최대 {budget["web_searches"]}회, 원문 조회 최대 {budget["web_fetches"]}회)를\n',
+            docs,
+        )
+        self.assertIn(f'\n남은 질문은 요약에 적는다. 전체 {ai.RESEARCH_MAX_TURNS}턴 중 조사 뒤의 여유는', docs)
+
     def test_prepare_and_capture_bounded_weekly_research(self):
         base = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ai.ROOT, text=True).strip()
         env = {'MODE': 'research', 'BASE_SHA': base, 'CHECKED_DATE': '2026-11-29',

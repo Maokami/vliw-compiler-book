@@ -27,7 +27,9 @@ MAX_BYTES = 32000
 EDIT_MODES = {'edit', 'feedback'}
 DEFAULT_MAX_TURNS = 12
 RESEARCH_MAX_TURNS = 16
-# Include the opening reads and leave turns for the structured proposal and schema corrections.
+# Budget 5 opening reads + 2 searches + 3 fetches + 1 other lookup = 11 calls.
+# At one call per turn, 16 - 11 leaves 5 turns for structured output, the final
+# response, and possible schema retries. A turn can include multiple calls.
 RESEARCH_BUDGET = {'tool_calls': 11, 'web_searches': 2, 'web_fetches': 3}
 FEEDBACK_TASK = '검증된 독자 의견 한 건을 자료로 검토하고, 필요한 경우에만 해당 본문의 작은 수정안을 제안한다.'
 # Editable pages: a numbered chapter (edit) or also the first page (feedback), and only
