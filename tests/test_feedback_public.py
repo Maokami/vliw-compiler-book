@@ -708,6 +708,25 @@ class PublicFeedback(unittest.TestCase):
         self.assertEqual(sync.synchronize(client)['updated'], 120)
         self.assertLessEqual(client.requests, 450)
 
+    def test_creates_use_budget_remaining_after_updates_and_label_reserve(self):
+        client = PublicClient()
+        client.rows["issues"] = []
+        for number in range(1, 181):
+            row = commented_row(number)
+            if number <= 130:
+                client.issues.append(issue(sync.public_snapshot("issue", row), number))
+                row["closed"] = True
+            client.rows["issues"].append(row)
+
+        result = sync.synchronize(client)
+
+        self.assertEqual(result["updated"], 130)
+        self.assertEqual(result["created"], 2)
+        self.assertEqual(result["deferred_updates"], 0)
+        self.assertEqual(result["deferred_creates"], 48)
+        self.assertEqual(result["issues"], list(range(1, 133)))
+        self.assertEqual(client.requests, 449)
+
     def test_bulk_deletions_fit_remaining_budget_and_converge(self):
         for count in (111, 112):
             client = PublicClient()

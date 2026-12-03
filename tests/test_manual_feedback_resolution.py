@@ -27,12 +27,15 @@ class Resolution(unittest.TestCase):
             {'is_ancestor': lambda a, b: False},
             {'is_ancestor': lambda a, b: b == self.record['reviewed_commit']},
             {'published': {'source_commit': 'c' * 40, 'another': True}},
-            {'published_articles': {'index.html': '<article>다른 판</article>'}},
             {'local_articles': {'index.html': '<article>검토하지 않은 본문</article>'}},
         ):
             with self.subTest(changes=changes):
                 with self.assertRaises(ValueError):
                     self.verify(**changes)
+
+    def test_published_article_hash_mismatch_identifies_the_comparison(self):
+        with self.assertRaisesRegex(ValueError, "^Article at the published commit differs from the reviewed hash$"):
+            self.verify(published_articles={"index.html": "<article>다른 판</article>"})
 
     def test_manual_resolution_uses_pages_release_and_git_article(self):
         published = 'c' * 40
@@ -81,7 +84,7 @@ class Resolution(unittest.TestCase):
             self.assertEqual(client.releases, [])
             comment, update = client.writes
             self.assertEqual(comment[:2], (sync.API + '/issues/11/comments', 'POST'))
-            self.assertIn('Verified public edition: ' + PAGES + '/course/index.html\n', comment[2]['body'])
+            self.assertIn('Verified public edition: ' + PAGES + '/course/index.html (source_commit ' + published + ')\n', comment[2]['body'])
             self.assertEqual(update[:3], (sync.API + '/issues/11', 'PATCH', {
                 'labels': [sync.LABEL, 'feedback:applied'], 'state': 'closed', 'state_reason': 'completed',
             }))

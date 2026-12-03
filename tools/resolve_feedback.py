@@ -54,7 +54,7 @@ def verify(record, snapshot, published, local_articles, published_articles, is_a
     sync.require(is_ancestor(record['reviewed_commit'],source), 'Git change is not yet in the published edition')
     for page, digest in record['pages'].items():
         sync.require(article_hash(local_articles[page]) == digest, 'Reviewed Git article changed')
-        sync.require(article_hash(published_articles[page]) == digest, 'Published article differs; review the actual edition')
+        sync.require(article_hash(published_articles[page]) == digest, 'Article at the published commit differs from the reviewed hash')
 
 
 def complete(client, record, identity, apply=False):
@@ -101,7 +101,7 @@ def complete(client, record, identity, apply=False):
     body=('Maintainer-reviewed resolution for fingerprint `'+record['fingerprint']+'`.\n\n'+record['summary']+'\n\n'
           'Applied source: https://github.com/'+sync.REPOSITORY+'/commit/'+record['applied_commit']+'\n'
           'Reviewed source: https://github.com/'+sync.REPOSITORY+'/commit/'+record['reviewed_commit']+'\n'
-          'Verified public edition: '+sync.PAGES+'/course/'+next(iter(record['pages']))+'\n\n'
+          'Verified public edition: '+sync.PAGES+'/course/'+next(iter(record['pages']))+' (source_commit '+source+')'+'\n\n'
           'This closes the GitHub review item. Public reader notes and replies are retained. Changed feedback requires a new review.')
     client.request(issue_url+'/comments','POST',{'body':body})
     client.request(issue_url,'PATCH',{'labels':labels,'state':'closed','state_reason':'completed'})
