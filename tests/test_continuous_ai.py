@@ -287,7 +287,8 @@ class ProposalPolicy(unittest.TestCase):
         self.assertEqual(writes[-2][1]['ref'], 'refs/heads/continuous-ai/123')
         self.assertTrue(writes[-1][1]['draft'])
         self.assertEqual(writes[-1][1]['base'], 'main')
-        self.assertIn('not an ordinary exact-PR-head CI result', writes[-1][1]['body'])
+        self.assertIn('checked this base + proposal fingerprint before PR creation', writes[-1][1]['body'])
+        self.assertIn('Check the current PR head SHA', writes[-1][1]['body'])
 
 
 if __name__ == '__main__':

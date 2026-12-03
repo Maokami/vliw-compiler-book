@@ -21,9 +21,10 @@
    도식 구조·속성·위젯·JS/CSS 자산 변경, 새/삭제 페이지, 충돌, 검사 실패는
    **incoming HTML의 `.txt` 사본 + report만 있는 검토용 draft PR**로 보존한다.
    충돌 마커를 `course/`에 쓰거나 자동 병합하지 않는다.
-5. 본문 PR은 사람이 문장과 검사 근거를 검토해 채택한다. GitHub가 bot PR에
-   **Approve workflows to run** 배너를 표시하면 승인하고, 현재 PR head SHA의 일반 CI와
-   데스크톱·모바일 artifact를 확인한다. 검토한 사람의 push/reopen으로 CI를 유발할 수도 있다.
+5. 본문 PR은 사람이 문장과 검사 근거를 검토해 채택한다. [교재 GitHub App](continuous-ai.md#draft-pr-이후-게시)으로
+   만든 draft PR에는 `Textbook check`가 실행 승인 없이 시작한다. 기본 `GITHUB_TOKEN` 경로에서
+   **Approve workflows to run** 배너가 나타나면 승인한다. 현재 PR head SHA의 검사 결과와
+   데스크톱·모바일 artifact를 확인한다. 사람이 검토한 commit을 push하거나 PR을 다시 열어도 CI가 시작한다.
    사람의 main 병합 뒤 기존 main 검사 → 그 검사 SHA의 콘텐츠 게시 경로가 공개 사이트에 반영한다.
 
 검토 자료만 있는 충돌 PR은 해결된 본문으로 간주해 병합하지 않는다. 필요한 수정을 현재 장에

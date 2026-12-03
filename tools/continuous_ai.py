@@ -148,9 +148,12 @@ def request_from_env():
 def github(path, data=None):
     repo = os.environ['GITHUB_REPOSITORY']
     require(re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+', repo), 'Invalid repository')
+    token = os.environ['GH_TOKEN']
+    if path == '/pulls' and data is not None:
+        token = os.environ.get('GH_PR_TOKEN', token)
     req = Request('https://api.github.com/repos/' + repo + path,
                   data=None if data is None else json.dumps(data).encode(),
-                  headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'],
+                  headers={'Authorization': 'Bearer ' + token,
                            'Accept': 'application/vnd.github+json',
                            'X-GitHub-Api-Version': '2022-11-28',
                            'Content-Type': 'application/json'})
@@ -653,9 +656,9 @@ def draft(result, request, proposed):
     run_url = f'https://github.com/{repo}/actions/runs/{run}'
     body = (report(result, request) + f'\nCandidate build/tests and desktop/mobile screenshots: {run_url}\n\n'
             'The secret-free candidate job checked this base + proposal fingerprint before PR creation. '
-            'This is not an ordinary exact-PR-head CI result. Bot-created PR workflows may need a maintainer to approve the workflow run. '
-            'Before merge, approve the pending Check textbook run, or trigger it with a reviewed push or reopen, '
-            'then check the current head SHA and rendering artifacts. Keep this PR draft until review is complete. '
+            'The GitHub App triggers Check textbook automatically. When the workflow uses GITHUB_TOKEN, '
+            'a maintainer may need to select Approve workflows to run or trigger CI with a reviewed push or reopen. '
+            'Check the current PR head SHA and rendering artifacts before merging. Keep this PR draft until review is complete. '
             'No approval, merge, or publication was performed by this workflow.\n')
     if request['mode'] == 'feedback':
         body = f"<!-- book-feedback-fix:{request['feedback_issue']}:{request['feedback_sha']} -->\n" + body

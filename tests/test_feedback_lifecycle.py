@@ -260,6 +260,18 @@ class Lifecycle(unittest.TestCase):
     def test_open_pr_and_closed_unmerged_differ(self):
         self.pr.update(state='open', merged_at=None)
         self.assertEqual(life.classify(self.issue,self.source,[self.pr]),('pr-open',False))
+    def test_only_trusted_bot_pr_authors_count_as_fixes(self):
+        for login, account_type, expected in (
+            ('github-actions[bot]', 'Bot', 'pr-open'),
+            ('maokami-pl-textbook[bot]', 'Bot', 'pr-open'),
+            ('maokami-pl-textbook[bot]', 'User', 'needs-review'),
+            ('reader', 'User', 'needs-review'),
+            ('other-app[bot]', 'Bot', 'needs-review'),
+        ):
+            with self.subTest(login=login, account_type=account_type):
+                pr = {**self.pr, 'user': {'login': login, 'type': account_type}, 'state': 'open', 'merged_at': None}
+                self.assertEqual(life.classify(self.issue, self.source, [pr]), (expected, False))
+
     def test_deleted_root_with_live_reply_is_preserved(self):
         self.source['deleted_at']='2026-11-16'
         self.assertEqual(life.classify(self.issue,self.source,[]),('source-deleted',True))
