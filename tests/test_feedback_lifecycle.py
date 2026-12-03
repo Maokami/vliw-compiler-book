@@ -71,7 +71,11 @@ class PublicationClient(FakeClient):
 
 class Lifecycle(unittest.TestCase):
     def setUp(self):
-        stub = patch.object(sync,'collect_sources', side_effect=lambda c, _, listed: {s['id']:s for s in c.snapshots})
+        def collect_requested(client, mirrors, listed):
+            numbers = {mirror["number"] for mirror in mirrors} | listed.keys()
+            return {source["id"]: source for source in client.snapshots if source.get("number") in numbers}
+
+        stub = patch.object(sync, "collect_sources", side_effect=collect_requested)
         stub.start()
         self.addCleanup(stub.stop)
         self.source = sync.public_snapshot('issue', record())

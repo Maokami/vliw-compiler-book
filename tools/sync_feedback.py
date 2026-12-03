@@ -26,6 +26,7 @@ MAX_RECORDS = 2000
 MAX_REQUESTS = 450
 MAX_COMMENT_SAMPLE = 100
 MAX_NEW_MIRRORS = 50
+# Upper bound when the request budget permits. Source reads usually leave room for fewer updates.
 MAX_UPDATED_MIRRORS = 150
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 MARKER = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->$')
