@@ -25,18 +25,39 @@ class PublicClient(FakeClient):
     def __init__(self):
         super().__init__([])
         self.rows = {'issues': [record()], 'discussions': []}
+        self.lookups = []
 
     def request(self, url, method='GET', data=None, headers=None):
         if url == 'https://api.github.com/graphql':
             self.requests += 1
             variables = data['variables']
+            if data['query'] == sync.COMMENT_QUERY:
+                rows = {}
+                for group in self.rows.values():
+                    for row in group:
+                        for root in row['comments']['nodes']:
+                            for c in [root, *root.get('replies', {}).get('nodes', [])]:
+                                rows[c['id']] = {
+                                    **c,
+                                    'parent': {
+                                        'number': row['number'],
+                                        'repository': {'nameWithOwner': sync.REPOSITORY + '-public'},
+                                    },
+                                }
+                return {'data': {'nodes': [rows[i] for i in variables['ids']]}}, {}
             if data['query'] == sync.CATEGORY_QUERY:
                 repo = {'discussionCategory': {'id': 'qa'}}
             elif data['query'] in sync.LIST_QUERIES.values():
                 kind = next(k for k, q in sync.LIST_QUERIES.items() if q == data['query'])
-                repo = {kind: connection([{'number': r['number']} for r in self.rows[kind]])}
+                start = int(variables['cursor'] or 0)
+                rows = self.rows[kind]
+                page = connection([{'number': r['number']} for r in rows[start : start + 100]])
+                if start + 100 < len(rows):
+                    page['pageInfo'].update(hasNextPage=True, endCursor=str(start + 100))
+                repo = {kind: page}
             else:
                 kind = next(k for k, q in sync.LOOKUP_QUERIES.items() if q == data['query'])
+                self.lookups.append((kind, variables['n']))
                 node = next((r for r in self.rows[kind + 's'] if r['number'] == variables['n']), None)
                 repo = {kind: copy.deepcopy(node)}
                 if node is None:
@@ -46,7 +67,15 @@ class PublicClient(FakeClient):
                     }, {}
             return {'data': {'repository': repo}}, {}
         if '/pulls?' in url:
+            self.requests += 1
             return [], {}
+        if '/issues?' in url:
+            self.requests += 1
+            start = (int(url.rsplit('page=', 1)[1]) - 1) * 100
+            page = copy.deepcopy(self.issues[start : start + 100])
+            for row in page:
+                row['labels'] = [{'name': l} if isinstance(l, str) else l for l in row['labels']]
+            return page, {}
         value, meta = super().request(url, method, data, headers)
         if method == 'POST' and url == sync.API + '/issues':
             self.issues[-1].update(state='open', labels=[{'name': n} for n in data['labels']])
@@ -323,6 +352,16 @@ class PublicFeedback(unittest.TestCase):
             set(re.findall(r'^  (\w+):$', sample, re.M)),
             {'issues', 'issue_comment', 'discussion', 'discussion_comment', 'notify'},
         )
+        guard = sample.split('    if: >-\n')[1].split('    runs-on:')[0]
+        self.assertEqual(
+            ' '.join(guard.split()),
+            (
+                "((github.event_name == 'issues' || github.event_name == 'issue_comment') && "
+                "!github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'textbook feedback')) || "
+                "((github.event_name == 'discussion' || github.event_name == 'discussion_comment') && "
+                "github.event.discussion.category.slug == 'q-a')"
+            ),
+        )
         self.assertNotIn('uses:', sample)
         self.assertEqual(re.findall(r'\$\{\{(.*?)\}\}', sample), [' secrets.MANUSCRIPT_FEEDBACK_DISPATCH '])
         self.assertEqual(
@@ -452,3 +491,176 @@ class PublicFeedback(unittest.TestCase):
             self.assertRaisesRegex(SystemExit, 'Expected optional'),
         ):
             runpy.run_path(script, run_name='__main__')
+
+    def test_issue_101_and_discussion_120_comments_do_not_block_other_sources(self):
+        import contextlib
+        import io
+
+        reader = dict(record('closed-12')['comments']['nodes'][0], authorAssociation='NONE')
+        comments = [dict(reader, id=f'c{i}', body=f'body-{i}') for i in range(120)]
+        issue_row = dict(record(), number=31, comments=connection(comments[:100]))
+        issue_row['comments']['pageInfo']['hasNextPage'] = True
+        discussion = dict(
+            record('discussion-12'),
+            number=32,
+            comments=connection(
+                [
+                    dict(
+                        comments[i],
+                        id='d' + comments[i]['id'],
+                        replies=connection([dict(c, id='d' + c['id']) for c in comments[i + 1 : i + 3]]),
+                    )
+                    for i in range(0, 120, 3)
+                ]
+            ),
+        )
+        client = PublicClient()
+        client.rows['issues'].append(issue_row)
+        client.rows['discussions'].append(discussion)
+        output = io.StringIO()
+        with contextlib.redirect_stderr(output):
+            self.assertEqual(sync.synchronize(client)['created'], 3)
+        for row in client.issues[1:]:
+            snap = sync.parse_issue(row['body'])
+            self.assertTrue(snap['replies_truncated'])
+            self.assertIn(str(snap['number']), output.getvalue())
+            content = [
+                snap['title'],
+                snap['body'],
+                'reader1',
+                [
+                    [('d' if snap['number'] == 32 else '') + c['id'], 'Maokami', c['body']]
+                    for c in comments[:100]
+                ],
+            ]
+            self.assertEqual(snap['source_sha256'], hashlib.sha256(sync.canonical(content)).hexdigest())
+
+    def test_148_new_sources_resume_oldest_first(self):
+        client = PublicClient()
+        client.rows['issues'] = [dict(record(), number=n) for n in range(148, 0, -1)]
+        for created, deferred in [(50, 98), (50, 48), (48, 0)]:
+            client.requests = 0
+            before = len(client.issues)
+            result = sync.synchronize(client)
+            self.assertEqual(result['created'], created)
+            self.assertEqual(result['deferred_creates'], deferred)
+            self.assertEqual(
+                [sync.parse_issue(i['body'])['number'] for i in client.issues[before:]],
+                list(range(before + 1, before + created + 1)),
+            )
+            self.assertLessEqual(client.requests, 450)
+        self.assertEqual(len(client.issues), 148)
+
+    def test_74_deletions_resume_without_rechecking_confirmed_tombstones(self):
+        import feedback_lifecycle as life
+
+        client = PublicClient()
+        client.rows['issues'] = []
+        for n in range(1, 75):
+            live = sync.public_snapshot('issue', dict(record(), number=n))
+            client.issues.append(dict(issue(live, n), state='open', labels=[{'name': sync.LABEL}]))
+        self.assertEqual(sync.synchronize(client)['updated'], 74)
+        self.assertEqual(len(client.lookups), 148)
+        client.lookups.clear()
+        for planned, deferred in [(50, 24), (24, 0)]:
+            client.requests = 0
+            result = life.reconcile(client)
+            self.assertEqual((result['planned'], result['deferred_deletions']), (planned, deferred))
+            self.assertEqual(client.lookups, [])
+            self.assertLessEqual(client.requests, 450)
+        self.assertTrue(all(i['state'] == 'closed' for i in client.issues))
+
+    def test_large_comment_read_splits_and_checks_the_parent_before_writes(self):
+        client = PublicClient()
+        reader = dict(record('closed-12')['comments']['nodes'][0], authorAssociation='NONE')
+        client.rows['issues'][0]['comments'] = connection([dict(reader, id=str(i)) for i in range(3)])
+        request = client.request
+        groups = []
+
+        def split(url, method='GET', data=None):
+            if data and data.get('query') == sync.COMMENT_QUERY:
+                groups.append(list(data['variables']['ids']))
+                if len(groups[-1]) > 1:
+                    raise sync.ResponseTooLarge('Response exceeds limit')
+            return request(url, method, data)
+
+        with patch.object(client, 'request', side_effect=split):
+            sync.synchronize(client)
+        self.assertEqual([g for g in groups if len(g) == 1], [['0'], ['1'], ['2']])
+        client.writes.clear()
+
+        def transferred(url, method='GET', data=None):
+            value, headers = request(url, method, data)
+            if data and data.get('query') == sync.COMMENT_QUERY:
+                value['data']['nodes'][0]['parent']['repository']['nameWithOwner'] = 'other/repo'
+            return value, headers
+
+        with (
+            patch.object(client, 'request', side_effect=transferred),
+            self.assertRaisesRegex(ValueError, 'parent'),
+        ):
+            sync.synchronize(client)
+        self.assertEqual(client.writes, [])
+
+    def test_indivisible_comment_response_still_enforces_network_limit(self):
+        client = PublicClient()
+        with patch.object(client, 'request', side_effect=sync.ResponseTooLarge('Response exceeds limit')):
+            with self.assertRaises(sync.ResponseTooLarge):
+                sync.read_comment_bodies(client, 12, ['one'])
+
+    def test_sampling_metadata_alone_does_not_reopen_an_applied_mirror(self):
+        row = record('closed-12')
+        row['closed'] = False
+        admin = row['comments']['nodes'][0]
+        row['comments'] = connection([dict(admin, id=str(i)) for i in range(100)])
+        client = PublicClient()
+        client.rows['issues'] = [row]
+        sync.synchronize(client)
+        old = sync.parse_issue(client.issues[0]['body'])
+        client.issues[0].update(state='closed', labels=[{'name': 'feedback:applied'}])
+        row['comments']['pageInfo']['hasNextPage'] = True
+        sync.synchronize(client)
+        new = sync.parse_issue(client.issues[0]['body'])
+        self.assertEqual(new, dict(old, replies_truncated=True))
+        self.assertEqual(sync.fingerprint(old), sync.fingerprint(new))
+        self.assertEqual(client.issues[0]['state'], 'closed')
+
+    def test_all_sources_checked_even_when_last_create_is_deferred(self):
+        for scenario in ('disappeared', 'ineligible', 'cursor'):
+            client = PublicClient()
+            client.rows['issues'] = [dict(record(), number=n) for n in range(1, 150)]
+            request = client.request
+
+            def unstable(url, method='GET', data=None):
+                if data and data.get('query') == sync.LOOKUP_QUERIES['issue'] and data['variables']['n'] == 149:
+                    if scenario == 'disappeared':
+                        client.rows['issues'].pop()
+                    if scenario == 'ineligible':
+                        client.rows['issues'][-1]['labels'] = connection([])
+                value, headers = request(url, method, data)
+                if (
+                    scenario == 'cursor'
+                    and data
+                    and data.get('query') == sync.LIST_QUERIES['issues']
+                    and data['variables']['cursor']
+                ):
+                    page = value['data']['repository']['issues']
+                    page['pageInfo'] = {'hasNextPage': True, 'endCursor': '100'}
+                return value, headers
+
+            message = {
+                'cursor': 'Incomplete public listing',
+                'disappeared': 'Listed source disappeared',
+                'ineligible': 'Public listing changed',
+            }[scenario]
+            with (
+                patch.object(client, 'request', side_effect=unstable),
+                self.assertRaisesRegex(ValueError, message),
+            ):
+                sync.synchronize(client)
+            self.assertEqual(client.writes, [])
+
+    def test_json_encoded_issue_body_fits_the_transport_budget(self):
+        value = sync.public_snapshot('issue', dict(record(), body='\x00' * 3700))
+        self.assertTrue(value['truncated'])
+        self.assertLessEqual(len(sync.canonical(sync.render(value))), sync.MAX_BODY)

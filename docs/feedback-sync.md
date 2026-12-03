@@ -6,15 +6,17 @@
 
 번호, 코드가 만든 공개 URL, 종류, 상태, 제목(200자), 본문(6,000자), 작성자 GitHub login, 생성 시각과 유도한 교재 페이지를 보관한다. Discussion 답글을 포함한 독자 댓글의 ID, login, 생성 시각, 본문(각 2,000자, 최대 50개)도 포함한다. 관리자(OWNER·MEMBER·COLLABORATOR), 봇, 숨김 댓글은 본문과 전체 해시에서 제외한다. 이메일·반응·편집 이력·첨부 파일 자체는 수집하지 않는다. 첨부 URL은 텍스트로만 남는다.
 
-전체 제목·본문·작성자 login과 선별된 전체 댓글의 ID·login·본문을 절단 전에 해시한다. 표시 상한을 넘기거나 인코딩과 미리보기를 포함한 이슈 본문이 50,000바이트를 넘으면 `truncated`를 기록한다. 이때 뒤쪽 댓글부터 제외하고 필요한 경우 본문도 줄인다. 표시되지 않은 뒷부분의 수정도 새 검토 대상이다. 공개판 교재 URL이나 제목의 장 태그에서 유도한 페이지가 편집 허용 목록에 들어야 AI가 그 페이지 수정안을 제안할 수 있다.
+한 항목에서 댓글·답글을 앞 100개까지 읽는다. Discussion은 각 댓글 바로 뒤에 그 답글을 놓는다. 범위 안에서 선별한 독자 댓글의 ID·login·원문과 전체 제목·본문·작성자 login을 해시한다. 100개를 넘으면 snapshot에 `replies_truncated: true`를 남기고 로그에 공개 번호를 출력한다. 101번째 이후에만 생긴 수정은 fingerprint에 반영되지 않는다. 표시 상한을 넘기거나 인코딩과 미리보기를 포함한 이슈 본문이 50,000바이트를 넘으면 `truncated`를 기록한다. 이때 뒤쪽 댓글부터 제외하고 필요한 경우 본문도 줄인다. 읽은 범위 안에서 표시만 생략된 부분의 수정도 새 검토 대상이다. 한글은 인코딩과 미리보기를 합쳐 약 7,000자 분량이므로 본문이 6,000자면 답글이 하나도 표시되지 않을 수 있다. 공개판 교재 URL이나 제목의 장 태그에서 유도한 페이지가 편집 허용 목록에 들어야 AI가 그 페이지 수정안을 제안할 수 있다.
 
 공개 번호에서 만든 UUIDv5가 미러의 키다. 같은 번호의 issue가 Discussion으로 전환돼도 같은 미러를 갱신한다. 본문에는 검증한 schema v2 JSON을 base64로 담고 독자 텍스트·출처 URL은 가변 길이 코드 블록 안에 표시한다. base64는 암호화가 아니다. 제목·라벨·상태에 독자의 명령문을 사용하지 않는다. AI 보고서에서도 feedback 출처를 코드 블록 안에 둔다. 원고 쪽 이슈나 보고서를 공개판에 쓰는 API 호출은 없다. Pages는 교재 소스와 독자용 자산만 게시한다. 사람이 내용을 직접 복사하는 행위는 이 자동화 밖이다.
 
 ## 갱신과 실패 처리
 
-공개판 전체 목록과 이미 미러된 번호의 현재 상태를 확인한 뒤 계획을 적용한다. 라벨·범주에서 빠진 미러는 `unlisted`, 공개판이 닫히면 `closed`로 표시한다. 공개판 종결만으로 원고 이슈를 닫지 않는다. 두 종류 모두 번호 조회가 명시적인 NOT_FOUND를 반환해야 삭제 기록을 만든다. 목록·댓글이 불완전하거나 상한(항목 200개, 항목당 댓글 100개, 응답 2MB, 도구 실행당 요청 450회)을 넘으면 쓰기 전에 실패한다. lifecycle 요청에는 게시 커밋 비교와 쓰기 직전 재조회도 포함된다.
+공개판 전체 목록과 이미 미러된 번호의 현재 상태를 확인한 뒤 계획을 적용한다. 라벨·범주에서 빠진 미러는 `unlisted`, 공개판이 닫히면 `closed`로 표시한다. 공개판 종결만으로 원고 이슈를 닫지 않는다. 두 종류 모두 번호 조회가 명시적인 NOT_FOUND를 반환해야 삭제 기록을 만든다. 이미 삭제가 확정된 미러가 목록에도 없으면 저장된 tombstone을 사용한다. 댓글은 먼저 공개판 번호에서 확인한 ID 중 앞 100개만 읽고 항목과 저장소를 다시 대조한다. 본문 응답이 2MB를 넘으면 ID 묶음을 나눠 읽는다. 공개 목록이 불완전하거나 조회 대상 200개 또는 실행당 요청 450회 한도를 충족할 수 없으면 쓰기 전에 중단한다.
 
-정규화한 payload가 달라지면 봇 영역만 교체한다. fingerprint는 status를 제외하므로 종결이나 관리자 답글만으로 재검토하지 않는다. 관리 종결(`feedback:applied`, `feedback:source-deleted`) 후 내용 fingerprint가 바뀌고 공개 원천이 open이면 미러를 다시 연다. 수동 종결은 보존한다. 업데이트 직전 원고 이슈를 다시 읽어 사람이 덧붙인 텍스트를 보존한다. GitHub issue PATCH에는 원자적인 비교 후 쓰기가 없어 마지막 조회 직후 편집과 경합할 수 있다. 쓰기 도중 API 실패가 발생하면 다음 전체 스캔에서 다시 대조한다.
+전체 원천 검증 뒤 새 미러는 공개 번호가 작은 순서로 실행당 최대 50개 생성한다. `deferred_creates`는 요청 예산 또는 상한으로 다음 실행에 남긴 생성 수다. lifecycle은 원천 삭제로 인한 종결을 번호순으로 최대 50건 처리하고 나머지를 `deferred_deletions`에 기록한다. lifecycle 요청에는 게시 커밋 비교와 쓰기 직전 재조회도 포함된다.
+
+정규화한 payload가 달라지면 봇 영역만 교체한다. fingerprint는 status와 댓글 수집 범위 표시를 제외하므로 종결이나 관리자 답글만으로 재검토하지 않는다. 관리 종결(`feedback:applied`, `feedback:source-deleted`) 후 내용 fingerprint가 바뀌고 공개 원천이 open이면 미러를 다시 연다. 수동 종결은 보존한다. 업데이트 직전 원고 이슈를 다시 읽어 사람이 덧붙인 텍스트를 보존한다. GitHub issue PATCH에는 원자적인 비교 후 쓰기가 없어 마지막 조회 직후 편집과 경합할 수 있다. 쓰기 도중 API 실패가 발생하면 다음 전체 스캔에서 다시 대조한다.
 
 기존 Sites 메모는 이전 판본에 보관한다. v1 미러의 파싱과 검증은 유지하며 sync와 lifecycle의 갱신 대상에서 제외한다. 이전 Sites export·게시 endpoint는 Pages 운영에서 휴면 상태다.
 
@@ -23,9 +25,9 @@
 공개판 읽기는 `https://api.github.com/graphql`로 보내는 고정 query뿐이다. 원고 REST API는 미러·라벨·PR·커밋 검증에 사용한다. 쓰기는 고정 원고 저장소에서만 수행한다. Pages에서는 `release.json`만 GET하며 인증을 보내지 않는다. 리디렉션을 따르지 않는다.
 
 - 병합 후 owner가 원고 main의 **Preview reader feedback sync**를 한 번 실행한다. 권한은 contents·issues read다. 기본 GITHUB_TOKEN으로 공개판 Q&A까지 읽을 수 있는지, 계획 건수와 legacy_mirrors를 확인한다. 이 워크플로 이름은 AI 후속 작업을 깨우지 않는다.
-- 확인 후 owner가 원고 저장소 하나로 한정한 fine-grained PAT를 발급한다. 이름 예시는 `public-feedback-wakeup`이며 저장소 권한은 Actions write다. 유효 기간은 예를 들어 30일로 설정하고 만료 전에 교체한다. 이 권한은 해당 저장소의 다른 Actions 작업에도 적용된다. repository_dispatch에는 Contents write가 필요하므로 원고 파일 쓰기 권한이 필요 없는 workflow_dispatch를 사용한다. [워크플로 실행 권한](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) · [저장소 이벤트 권한](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)
-- owner가 공개판 Actions secret `MANUSCRIPT_FEEDBACK_DISPATCH`에 토큰을 등록하고 검토본 `tools/public-feedback-dispatch.yml`을 공개판 기본 브랜치의 `.github/workflows/public-feedback-dispatch.yml`로 설치한다. 이벤트 본문 전달과 checkout 없이 원고 main의 고정 워크플로를 호출한다.
-- 토큰 만료·권한 오류 시 공개판 Actions에서 notify 단계가 실패한다. 출력에 응답 본문을 싣지 않는다. 토큰을 교체한 뒤 원고 main의 **Sync reader feedback**을 실행하면 누락된 이벤트도 다시 읽는다. 예비 cron은 UTC 03:07에 하루 한 번 동작하며 원고 저장소 변수 `READER_FEEDBACK_SYNC=true`일 때 실행한다. 수동 실행과 공개판 dispatch는 같은 concurrency 그룹을 사용한다.
+- 확인 후 owner가 원고 저장소 하나로 한정한 fine-grained PAT를 발급한다. 이름 예시는 `public-feedback-wakeup`이며 저장소 권한은 Actions write다. 유효 기간은 예를 들어 30일로 설정하고 만료 전에 교체한다. 이 토큰으로 비공개 원고의 실행 로그와 artifact를 읽고, 다른 workflow_dispatch(Continuous AI·Artifact 가져오기·게시 등)를 호출하고, 실행을 재시도·취소·삭제할 수 있다. 해당되는 포크 PR의 실행 승인과 워크플로 비활성화·활성화도 가능하다. [GitHub Actions 권한 표](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-actions) repository_dispatch에는 Contents write가 필요하므로 원고 파일 쓰기 권한이 필요 없는 workflow_dispatch를 사용한다. [워크플로 실행 권한](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) · [저장소 이벤트 권한](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)
+- owner가 공개판 Actions secret `MANUSCRIPT_FEEDBACK_DISPATCH`에 토큰을 등록하고 검토본 `tools/public-feedback-dispatch.yml`을 공개판 기본 브랜치의 `.github/workflows/public-feedback-dispatch.yml`로 설치한다. 부모 issue에 지정 라벨이 있거나 Discussion 범주 slug가 q-a일 때만 호출한다. 라벨·범주에서 빠진 항목은 다음 전체 스캔에서 확인한다. 이벤트 본문 전달과 checkout 없이 원고 main의 고정 워크플로를 호출한다.
+- 토큰 만료·권한 오류 시 공개판 Actions에서 notify 단계가 실패한다. 출력에 응답 본문을 싣지 않는다. 토큰을 교체한 뒤 원고 main의 **Sync reader feedback**을 실행하면 누락된 이벤트도 다시 읽는다. 원고 저장소 변수 `READER_FEEDBACK_SYNC=true`여야 공개판 이벤트, owner 수동 실행과 UTC 03:07 예비 cron에서 동기화 작업이 실행된다. false로 전환하면 세 경로 모두 멈춘다. 수동 실행과 공개판 dispatch는 같은 concurrency 그룹을 사용한다.
 
 ## Git 반영과 공개 게시 구별하기
 

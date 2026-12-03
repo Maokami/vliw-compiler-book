@@ -24,6 +24,8 @@ MAX_RESPONSE = 2_000_000
 MAX_THREADS = 200
 MAX_RECORDS = 2000
 MAX_REQUESTS = 450
+MAX_COMMENT_SAMPLE = 100
+MAX_NEW_MIRRORS = 50
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 MARKER = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->$')
 START = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->\n<!-- book-feedback:begin -->\n<!-- book-feedback:payload:([A-Za-z0-9+/=]+) -->\n<!-- book-feedback:sha256:([0-9a-f]{64}) -->\n')
@@ -41,7 +43,7 @@ def canonical(snapshot):
 
 def fingerprint(snapshot):
     if snapshot.get('schema_version') == 2:
-        snapshot = {k: v for k, v in snapshot.items() if k != 'status'}
+        snapshot = {k: v for k, v in snapshot.items() if k not in ('status', 'replies_truncated')}
     return hashlib.sha256(canonical(snapshot)).hexdigest()
 
 
@@ -100,7 +102,7 @@ def validate_public(snapshot):
         )
         return snapshot
     require(
-        set(snapshot)
+        set(snapshot) - {'replies_truncated'}
         == set(base)
         | {
             'title',
@@ -120,6 +122,7 @@ def validate_public(snapshot):
     require(
         snapshot['kind'] == ('issue' if kind == 'issue' else 'question')
         and snapshot['status'] in ('open', 'closed', 'unlisted')
+        and snapshot.get('replies_truncated', True) is True
         and type(snapshot['truncated']) is bool
         and re.fullmatch(r'[0-9a-f]{64}', snapshot['source_sha256'])
         and text(snapshot['title'], 200)
@@ -229,6 +232,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
+class ResponseTooLarge(ValueError):
+    pass
+
+
 class Client:
     def __init__(self, token, opener=None, pause=time.sleep, dry_run=False):
         self.dry_run = dry_run
@@ -262,7 +269,8 @@ class Client:
         with self.opener.open(Request(url, data=payload, headers=values, method=method), timeout=20) as response:
             require(200 <= response.status < 300 and response.geturl() == url, 'Unexpected HTTP response or redirect')
             raw = response.read(MAX_RESPONSE + 1)
-            require(len(raw) <= MAX_RESPONSE, 'Response exceeds limit')
+            if len(raw) > MAX_RESPONSE:
+                raise ResponseTooLarge('Response exceeds limit')
             return load_json(raw), dict(response.headers)
 
 
@@ -283,15 +291,20 @@ END_PAGE = 'pageInfo { hasNextPage }'
 LOOKUP_QUERIES = {
     'issue': ('''query($n:Int!) { %s { issue(number:$n) {
         %s labels(first:100) { nodes { name } %s }
-        comments(first:100) { nodes { %s } %s }
-    } } }''') % (REPO_FIELD, FIELDS, END_PAGE, COMMENT, END_PAGE),
+        comments(first:100) { nodes { id } %s }
+    } } }''') % (REPO_FIELD, FIELDS, END_PAGE, END_PAGE),
     'discussion': ('''query($n:Int!) { %s { discussion(number:$n) {
         %s category { slug } comments(first:100) {
-            nodes { %s replies(first:100) { nodes { %s } %s } } %s
+            nodes { id replies(first:100) { nodes { id } %s } } %s
         }
-    } } }''') % (REPO_FIELD, FIELDS, COMMENT, COMMENT, END_PAGE, END_PAGE),
+    } } }''') % (REPO_FIELD, FIELDS, END_PAGE, END_PAGE),
 }
-READ_QUERIES = frozenset([CATEGORY_QUERY, *LIST_QUERIES.values(), *LOOKUP_QUERIES.values()])
+# IDs come only from the fixed public repository's numbered connection.
+COMMENT_QUERY = ('''query($ids:[ID!]!) { nodes(ids:$ids) {
+    ... on IssueComment { %s parent:issue { number repository { nameWithOwner } } }
+    ... on DiscussionComment { %s parent:discussion { number repository { nameWithOwner } } }
+} }''') % (COMMENT, COMMENT)
+READ_QUERIES = frozenset([COMMENT_QUERY, CATEGORY_QUERY, *LIST_QUERIES.values(), *LOOKUP_QUERIES.values()])
 
 
 def identity(kind, number):
@@ -327,15 +340,51 @@ def eligible(kind, row):
     return row['category']['slug'] == 'q-a'
 
 
-def reader_comments(kind, row):
-    comments = []
-    for comment in complete_nodes(row['comments']):
-        comments.append(comment)
+def comment_page(connection):
+    nodes = connection['nodes']
+    more = connection['pageInfo']['hasNextPage']
+    require(type(nodes) is list and len(nodes) <= MAX_COMMENT_SAMPLE and type(more) is bool
+            and (not more or len(nodes) == MAX_COMMENT_SAMPLE), 'Invalid comment page')
+    return nodes, more
+
+
+def comment_prefix(kind, row):
+    roots, truncated = comment_page(row['comments'])
+    sample = []
+    for root in roots:
+        group = [root]
         if kind == 'discussion':
-            comments.extend(complete_nodes(comment['replies']))
-    require(
-        len(comments) <= 100 and len({c['id'] for c in comments}) == len(comments), 'Invalid comment count'
-    )
+            replies, more = comment_page(root['replies'])
+            group.extend(replies)
+            truncated |= more
+        remaining = MAX_COMMENT_SAMPLE - len(sample)
+        sample.extend(group[:remaining])
+        if len(group) > remaining:
+            truncated = True
+            break
+    ids = [comment['id'] for comment in sample]
+    require(all(text(i, 200, False) for i in ids) and len(set(ids)) == len(ids), 'Invalid comment IDs')
+    return sample, truncated
+
+
+def read_comment_bodies(client, number, ids):
+    # An entire thread can exceed the HTTP byte limit. Split only this read, before any writes.
+    try:
+        response, _ = client.request(GRAPHQL, 'POST', {'query': COMMENT_QUERY, 'variables': {'ids': ids}})
+    except ResponseTooLarge:
+        if len(ids) == 1:
+            raise
+        midpoint = len(ids) // 2
+        return read_comment_bodies(client, number, ids[:midpoint]) + read_comment_bodies(client, number, ids[midpoint:])
+    require(not response.get('errors'), 'Incomplete public comments')
+    nodes = response['data']['nodes']
+    require([c['id'] for c in nodes if c] == ids and len(nodes) == len(ids), 'Public comments changed')
+    require(all(c['parent']['number'] == number and c['parent']['repository']['nameWithOwner'] == REPOSITORY + '-public'
+                for c in nodes), 'Public comment parent changed')
+    return nodes
+
+
+def reader_comments(comments):
     kept = []
     for comment in comments:
         actor = comment['author']
@@ -372,7 +421,7 @@ def reader_comments(kind, row):
     return kept
 
 
-def public_snapshot(kind, row):
+def public_snapshot(kind, row, client=None):
     result = identity(kind, row['number'])
     title, body = row['title'], row['body']
     author = public_author(row['author'])
@@ -381,7 +430,13 @@ def public_snapshot(kind, row):
         'Invalid public record',
     )
     listed = eligible(kind, row)
-    kept = reader_comments(kind, row)
+    comments, replies_truncated = comment_prefix(kind, row)
+    if client is not None and comments:
+        comments = read_comment_bodies(client, row['number'], [c['id'] for c in comments])
+    if replies_truncated:
+        result['replies_truncated'] = True
+        print(f"Public feedback #{row['number']}: sampled first {MAX_COMMENT_SAMPLE} comments", file=sys.stderr)
+    kept = reader_comments(comments)
     content = [
         title,
         body,
@@ -482,10 +537,17 @@ def lookup_number(client, kind, number):
 
 def public_sources(client, mirrors):
     listed = listed_numbers(client)
-    known = {s['number']: s['source'].removeprefix('public-') for s in mirrors if s['schema_version'] == 2}
+    known = {}
+    sources = {}
+    for mirror in mirrors:
+        if mirror['schema_version'] != 2:
+            continue
+        if mirror['deleted_at'] and mirror['number'] not in listed:
+            sources[mirror['id']] = mirror
+        else:
+            known[mirror['number']] = mirror['source'].removeprefix('public-')
     numbers = known | listed
     require(len(numbers) <= MAX_THREADS, 'Too many public sources')
-    sources = {}
     for number, kind in numbers.items():
         row = lookup_number(client, kind, number)
         if row is None and number not in listed:
@@ -498,7 +560,7 @@ def public_sources(client, mirrors):
             value = dict(identity(kind, number), status='missing', deleted_at='source-missing', replies=[])
         else:
             require(row['number'] == number, 'Public lookup number mismatch')
-            value = public_snapshot(kind, row)
+            value = public_snapshot(kind, row, client)
             require(number in known or eligible(kind, row), 'Public listing changed')
         sources[value['id']] = value
     return sources
@@ -557,17 +619,23 @@ def apply_snapshots(client, snapshots, mirrors):
                  or item['id'] in mirrors
                  or any(not reply.get('deleted_at') for reply in item['replies'])]
     plans = []
+    creates = []
     for snapshot in snapshots:
         body = render(snapshot)  # Validate every outgoing record before any GitHub write.
         issue = mirrors.get(snapshot['id'])
         if issue is None:
-            plans.append(('create', snapshot, body, None))
+            creates.append(('create', snapshot, body, None))
         elif canonical(parse_issue(issue['body'])) != canonical(snapshot):
             start, end, _ = region(issue['body'])
             require(len((issue['body'][:start] + body + issue['body'][end:]).encode('utf-8')) <= MAX_BODY, 'Updated issue body exceeds limit')
             plans.append(('update', snapshot, body, issue['number']))
-    require(client.requests + 2 * len(plans) + 2 <= MAX_REQUESTS, 'Insufficient request budget; no writes made')
-    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(plans), 'issues': []}
+    creates.sort(key=lambda plan: plan[1].get('number', 0))
+    available = MAX_REQUESTS - client.requests - 2 * len(plans) - 2
+    require(available >= 0, 'Insufficient request budget; no writes made')
+    batch_size = min(MAX_NEW_MIRRORS, available)
+    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(plans) - len(creates),
+              'issues': [], 'deferred_creates': max(0, len(creates) - batch_size)}
+    plans.extend(creates[:batch_size])
     if getattr(client, 'dry_run', False):
         return dict(counts, planned=len(plans), legacy_mirrors=sum(parse_issue(i['body'])['schema_version']==1 for i in mirrors.values()))
     if any(operation == 'create' for operation, _, _, _ in plans):

@@ -8,6 +8,7 @@ from http.client import HTTPException
 from urllib.error import HTTPError
 import sync_feedback as sync
 
+MAX_DELETION_CLOSURES = 50
 PREFIX = 'feedback:'
 STATES = {'needs-review', 'needs-maintainer', 'pr-open', 'applied', 'source-deleted', 'awaiting-publication'}
 FIX = re.compile(r'^<!-- book-feedback-fix:([1-9][0-9]*):([0-9a-f]{64}) -->\n')
@@ -75,6 +76,7 @@ def reconcile(client):
     else:
         raise ValueError('PR scan truncated')
     plans = []
+    deletions = []
     release_read = False
     source_commit = None
     release_unreadable = 0
@@ -113,10 +115,14 @@ def reconcile(client):
         labels = [l['name'] for l in issue.get('labels', []) if not l['name'].startswith(PREFIX)]
         labels.append(PREFIX + state)
         if close or set(labels) != {l['name'] for l in issue.get('labels', [])}:
-            plans.append((issue, snapshot, labels, close, state))
+            target = deletions if state == 'source-deleted' else plans
+            target.append((issue, snapshot, labels, close, state))
+    deletions.sort(key=lambda plan: plan[1]['number'])
+    plans.extend(deletions[:MAX_DELETION_CLOSURES])
     fresh_sources = sync.public_sources(client, mirrors) if any(p[3] for p in plans) else sources
     sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
-    summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing}
+    summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
+               'deferred_deletions': max(0, len(deletions) - MAX_DELETION_CLOSURES)}
     if getattr(client, 'dry_run', False):
         return summary
     for issue, snapshot, labels, close, state in plans:
