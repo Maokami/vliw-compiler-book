@@ -19,6 +19,8 @@ import artifact_sync
 ROOT = Path(__file__).resolve().parents[1]
 REPO = 'Maokami/vliw-compiler-book'
 INBOX = 'artifact-inbox'
+SIGNAL = '.github/workflows/artifact-inbox-signal.yml'
+INFRA = {'README.md', 'inbox/README.md', SIGNAL}
 MAX_BYTES = 5_000_000
 OUT = ROOT / 'build/cloud-artifact'
 RECEIPT = '.sync/cloud-inbox.json'
@@ -82,7 +84,8 @@ def input_blob(expected=None):
     commit = api('/commits/' + commit_sha + '?per_page=2')
     require(commit['sha'] == commit_sha, 'Commit provenance mismatch')
     files = commit['files']
-    if len(files) == 1 and files[0]['filename'] in ('README.md', 'inbox/README.md'):
+    names = {item.get('filename') for item in files}
+    if names and names <= INFRA:
         return None
     require(len(files) == 1 and len(commit['parents']) == 1, 'Upload exactly one HTML file in one ordinary commit')
     file = files[0]

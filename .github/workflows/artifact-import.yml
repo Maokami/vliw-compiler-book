@@ -1,8 +1,12 @@
 name: Review cloud Artifact inbox
 on:
   workflow_dispatch:
+  workflow_run:
+    workflows: [Artifact inbox upload signal]
+    types: [completed]
+    branches: [artifact-inbox]
   schedule:
-    - cron: '22 * * * *'
+    - cron: '22 4 * * *' # Daily fallback at 13:22 KST.
 permissions:
   contents: read
 concurrency:
@@ -12,7 +16,14 @@ jobs:
   stage:
     if: >-
       github.ref == 'refs/heads/main' && github.repository == 'Maokami/vliw-compiler-book' &&
-      (github.event_name == 'workflow_dispatch' || vars.CLOUD_ARTIFACT_IMPORT == 'true')
+      (github.event_name == 'workflow_dispatch' ||
+       (vars.CLOUD_ARTIFACT_IMPORT == 'true' &&
+        (github.event_name == 'schedule' ||
+         (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.head_branch == 'artifact-inbox' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.head_repository.full_name == github.repository &&
+          github.event.workflow_run.path == '.github/workflows/artifact-inbox-signal.yml'))))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     env:

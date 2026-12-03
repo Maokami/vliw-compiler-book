@@ -2,13 +2,14 @@
 import base64
 import copy
 import hashlib
-import importlib.util
 import json
 import os
-from pathlib import Path
+import re
 import sys
 import tempfile
 import unittest
+from itertools import combinations, product
+from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
@@ -17,10 +18,24 @@ sys.path.insert(0, str(TOOLS))
 import cloud_artifact as cloud
 
 BASE, COMMIT, TREE, INBOX_TREE = 'a' * 40, 'b' * 40, 'c' * 40, 'd' * 40
+SIGNAL_PATH = '.github/workflows/artifact-inbox-signal.yml'
+IMPORT_WORKFLOW = TOOLS.parent / '.github/workflows/artifact-import.yml'
 
 
 def git_blob(raw):
     return hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
+
+
+def classify_before_signal(files, parents):
+    if len(files) != 1:
+        return 'reject'
+    name, status = files[0]
+    if name in ('README.md', 'inbox/README.md'):
+        return 'idle'
+    if (parents == 1 and re.fullmatch(r'inbox/[^/]+\.html', name, re.IGNORECASE)
+            and status in ('added', 'modified')):
+        return 'upload'
+    return 'reject'
 
 
 class CloudTests(unittest.TestCase):
@@ -105,6 +120,65 @@ class CloudTests(unittest.TestCase):
         graph['/commits/' + COMMIT + '?per_page=2']['files'] = [{'filename': 'README.md'}]
         with patch.object(cloud, 'api', side_effect=lambda path: graph[path]):
             self.assertIsNone(cloud.input_blob())
+
+    def test_signal_install_reports_idle_at_stage(self):
+        graph = self.graph()
+        graph['/git/ref/heads/main'] = {'object': {'sha': BASE}}
+        graph['/commits/' + COMMIT + '?per_page=2']['files'] = [
+            {'filename': SIGNAL_PATH, 'status': 'added'},
+        ]
+        with patch.object(cloud, 'api', side_effect=graph.__getitem__), \
+                patch.object(cloud, 'outputs') as outputs:
+            cloud.stage(BASE)
+        outputs.assert_called_once_with(status='idle')
+
+    def test_infra_only_commits_are_idle_and_upload_acceptance_is_unchanged(self):
+        infra = {'README.md', 'inbox/README.md', SIGNAL_PATH}
+        paths = sorted(infra | {'inbox/a.html', 'inbox/b.HTML', '.github/workflows/x.yml',
+                                'inbox/sub/a.html', 'other.txt'})
+        statuses = ('added', 'modified', 'removed')
+        blob = git_blob(self.raw)
+        graph = self.graph()
+        commit = graph['/commits/' + COMMIT + '?per_page=2']
+        tree = graph['/git/trees/' + INBOX_TREE]['tree']
+        entry = tree[0]
+        cases = 0
+        with patch.object(cloud, 'api', side_effect=graph.__getitem__):
+            for size in range(3):
+                for names in combinations(paths, size):
+                    for file_statuses, parents in product(product(statuses, repeat=size), range(3)):
+                        files = tuple(zip(names, file_statuses))
+                        before = classify_before_signal(files, parents)
+                        expected = 'idle' if names and infra.issuperset(names) else before
+                        commit['parents'] = [{'sha': BASE}, {'sha': TREE}][:parents]
+                        commit['files'] = [{'filename': name, 'status': status, 'sha': blob}
+                                           for name, status in files]
+                        if expected == 'upload':
+                            entry['path'] = names[0].split('/')[1]
+                        with self.subTest(files=files, parents=parents):
+                            if expected == 'reject':
+                                with self.assertRaises(cloud.PolicyError):
+                                    cloud.input_blob()
+                            else:
+                                result = cloud.input_blob()
+                                if expected == 'idle':
+                                    self.assertIsNone(result)
+                                else:
+                                    self.assertEqual(result[0]['path'], names[0])
+                                    self.assertEqual(result[1], self.raw)
+                            self.assertEqual(expected == 'upload', before == 'upload')
+                        cases += 1
+        self.assertEqual(cases, 831)
+
+    def test_signal_and_upload_in_one_commit_are_rejected(self):
+        graph = self.graph()
+        graph['/commits/' + COMMIT + '?per_page=2']['files'] = [
+            {'filename': SIGNAL_PATH, 'status': 'modified'},
+            {'filename': 'inbox/x.html', 'status': 'added', 'sha': git_blob(self.raw)},
+        ]
+        with patch.object(cloud, 'api', side_effect=graph.__getitem__), \
+                self.assertRaisesRegex(cloud.PolicyError, 'Upload exactly one HTML file'):
+            cloud.input_blob()
 
     def test_prose_merge_preserves_wrapper_and_tracks_exact_incoming_base(self):
         current = self.root / 'course' / self.active
@@ -236,6 +310,67 @@ class CloudTests(unittest.TestCase):
             self.assertEqual(pr['base'], 'main')
             self.assertIn('Approve workflows to run', pr['body'])
             self.assertFalse(any(path.endswith('/merge') for path, _ in calls))
+
+
+class WorkflowTests(unittest.TestCase):
+    def test_artifact_import_wakes_only_from_inbox_signal_on_main(self):
+        workflow = IMPORT_WORKFLOW.read_text()
+        self.assertIn('  workflow_dispatch:\n', workflow)
+        self.assertIn('  workflow_run:\n'
+                      '    workflows: [Artifact inbox upload signal]\n'
+                      '    types: [completed]\n'
+                      '    branches: [artifact-inbox]\n', workflow)
+        self.assertIn("cron: '22 4 * * *'", workflow)
+        self.assertNotIn("cron: '22 * * * *'", workflow)
+        self.assertNotIn('pull_request_target', workflow)
+
+        before_gate, marker, tail = workflow.partition('  stage:\n    if: >-\n')
+        self.assertTrue(marker)
+        gate, marker, after_gate = tail.partition('    runs-on:')
+        self.assertTrue(marker)
+        # Check the whole expression so each guard and its AND/OR scope are fixed.
+        self.assertEqual(' '.join(gate.split()), ' '.join(f"""
+            github.ref == 'refs/heads/main' && github.repository == 'Maokami/vliw-compiler-book' &&
+            (github.event_name == 'workflow_dispatch' ||
+             (vars.CLOUD_ARTIFACT_IMPORT == 'true' &&
+              (github.event_name == 'schedule' ||
+               (github.event_name == 'workflow_run' &&
+                github.event.workflow_run.head_branch == 'artifact-inbox' &&
+                github.event.workflow_run.event == 'push' &&
+                github.event.workflow_run.head_repository.full_name == github.repository &&
+                github.event.workflow_run.path == '{SIGNAL_PATH}'))))
+        """.split()))
+        self.assertNotRegex(before_gate + after_gate, r'github\.event\b')
+        self.assertEqual(workflow.count('ref: ${{ github.sha }}\n          persist-credentials: false'), 3)
+        self.assertNotIn('ref: artifact-inbox', workflow)
+
+    def test_inbox_signal_has_no_permissions_checkout_secrets_or_expressions(self):
+        source = TOOLS / 'artifact-inbox-signal.yml'
+        lines = [line for line in source.read_text().splitlines()
+                 if line.strip() and not line.lstrip().startswith('#')]
+        name = lines[0].removeprefix('name: ')
+        self.assertEqual(lines, [
+            f'name: {name}',
+            'on:',
+            '  push:',
+            '    branches: [artifact-inbox]',
+            'permissions: {}',
+            'jobs:',
+            '  signal:',
+            '    runs-on: ubuntu-latest',
+            '    timeout-minutes: 1',
+            '    steps:',
+            '      - run: echo "Upload signal only"',
+        ])
+        workflow = IMPORT_WORKFLOW.read_text()
+        self.assertIn(f'    workflows: [{name}]\n', workflow)
+        self.assertEqual(f'.github/workflows/{source.name}', SIGNAL_PATH)
+        self.assertEqual(cloud.SIGNAL, SIGNAL_PATH)
+        self.assertIn(f"github.event.workflow_run.path == '{SIGNAL_PATH}'", workflow)
+        self.assertFalse((TOOLS.parent / SIGNAL_PATH).exists())
+
+    def test_importer_never_reads_event_payload(self):
+        self.assertNotIn('GITHUB_EVENT', (TOOLS / 'cloud_artifact.py').read_text())
 
 
 if __name__ == '__main__':
