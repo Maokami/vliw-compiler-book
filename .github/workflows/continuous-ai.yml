@@ -147,6 +147,13 @@ jobs:
             --strict-mcp-config
             --mcp-config '{"mcpServers":{}}'
             --json-schema '${{ steps.prepare.outputs.schema }}'
+      - name: Report bounded Claude failure details
+        id: claude-diagnostics
+        if: ${{ failure() && steps.claude.outcome == 'failure' && steps.claude.outputs.structured_output == '' }}
+        continue-on-error: true
+        env:
+          CLAUDE_EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
+        run: python3 tools/claude_failure_diagnostics.py
       - name: Validate data and save one reviewable result
         env:
           AI_RESULT: ${{ steps.claude.outputs.structured_output }}

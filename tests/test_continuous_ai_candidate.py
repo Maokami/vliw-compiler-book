@@ -308,6 +308,24 @@ class CandidateWorkflow(unittest.TestCase):
         self.assertEqual(re.findall(r'^\s+--max-turns (.+)$', args, re.MULTILINE),
                          ['${{ steps.prepare.outputs.max_turns }}'])
 
+    def test_claude_diagnostics_runs_only_after_failed_action_without_structured_output(self):
+        propose = steps(self.jobs['propose'])
+        claude, = [step for step in propose if '        id: claude\n' in step]
+        diagnostic, = [step for step in propose if '        id: claude-diagnostics\n' in step]
+        capture, = [step for step in propose if 'python3 tools/continuous_ai.py capture' in step]
+        self.assertLess(propose.index(claude), propose.index(diagnostic))
+        self.assertLess(propose.index(diagnostic), propose.index(capture))
+        self.assertEqual(diagnostic.splitlines()[1:], [
+            '        id: claude-diagnostics',
+            "        if: ${{ failure() && steps.claude.outcome == 'failure' && steps.claude.outputs.structured_output == '' }}",
+            '        continue-on-error: true',
+            '        env:',
+            '          CLAUDE_EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}',
+            '        run: python3 tools/claude_failure_diagnostics.py',
+        ])
+        self.assertIn("          show_full_output: 'false'\n", claude)
+        self.assertIn("          display_report: 'false'\n", claude)
+
     def test_restricted_proposal_loads_explicit_settings(self):
         claude, = [step for step in steps(self.jobs['propose']) if '        id: claude\n' in step]
         args = claude.split('          claude_args: >-\n', 1)[1]
