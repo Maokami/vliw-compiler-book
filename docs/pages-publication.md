@@ -35,8 +35,29 @@ Actions Secret `PAGES_DEPLOY_KEY`로 등록한다. `BOOK_PUBLISH_TARGET=pages`�
 3. 검사 후 병합하고 공개 `release.json`에서 병합 커밋을 확인한다. 적용된 문단 링크와
    변경 내용을 공개 Issue에 적은 뒤 닫는다. 수정하지 않기로 했으면 이유를 남긴다.
 
-이 과정은 로컬에서 검증할 수 있다. 게시에 실패했으면 원본 main의 최신 **Check textbook**
-실행 또는 실패한 게시 실행을 확인한 뒤 다시 실행한다. 독자의 Issue는 조치할 때까지 남는다.
+이 과정은 로컬에서 검증할 수 있다. 독자의 Issue는 조치할 때까지 남는다.
+
+## 게시 실패 복구
+
+공개 [`release.json`](https://maokami.github.io/vliw-compiler-book-public/release.json)의
+`source_commit`을 원고 저장소 `main`의 현재 SHA와 비교한다. 로컬에서 GitHub CLI에
+로그인한 상태라면 아래 명령으로 보정기의 판정과 이유를 JSON 한 줄로 확인할 수 있다.
+
+```sh
+python3 tools/pages_reconcile.py --repo Maokami/vliw-compiler-book --dry-run
+```
+
+**Reconcile GitHub Pages publication**은 매일 13:41 KST에 예약되어 있으며 Actions에서
+`main`을 선택해 수동으로도 시작할 수 있다. 두 SHA가 다르고, 현재 `main`의 push에서
+**Check textbook**이 성공했고, 커밋 후 10분이 지났으며, 진행 중이거나 대기 중인 게시
+실행이 없으면 게시를 한 번 요청한다. 공개 `release.json`을 읽을 수 없으면 이유를 기록하고
+건너뛴다.
+
+직접 복구하려면 Actions에서 **Publish GitHub Pages edition**의 **Run workflow**를 열고
+`main`을 선택한다. 현재 `main`의 push 검사 결과가 성공일 때 게시하며, 게시 실행에서
+같은 SHA가 공개 `release.json`에 제공되는지 확인한다. 검사가 실패했다면 먼저 검사
+실행을 확인한다. 독자 의견의 상태는 별도의 **Sync reader feedback** 실행마다
+다시 계산한다.
 
 기존 Sites 주소는 전환 전 메모·답글과 해당 판본을 찾는 데 사용한다.
 새 GitHub 의견에는 공개 원고의 위치와 리비전을 붙인다. 기존 메모를 GitHub에
