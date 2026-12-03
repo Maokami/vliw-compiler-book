@@ -156,11 +156,12 @@ class PublicFeedback(unittest.TestCase):
         client = PublicClient()
         sync.synchronize(client)
         mirror = client.issues[0]
+        previous = sync.parse_issue(mirror['body'])
         mirror.update(state='closed', labels=[{'name': 'feedback:applied'}])
         client.rows['issues'] = [record('closed-12')]
         sync.synchronize(client)
         self.assertEqual(set(client.writes[-1][2]), {'body'})
-        self.assertEqual(sync.parse_issue(mirror['body'])['status'], 'closed')
+        self.assertEqual(sync.parse_issue(mirror['body']), {**previous, 'status': 'closed'})
 
     def test_public_instructions_and_markers_are_data_only(self):
         client = PublicClient()
