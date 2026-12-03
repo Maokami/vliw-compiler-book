@@ -1,12 +1,13 @@
 # 교재 Continuous AI 운영
 
 Continuous AI는 조사·편집·검토 같은 작업을 반복 가능한 자동화로 묶는 방식이다.
-이 저장소의 첫 구현은 **공식 Claude Code Action + 개인 Claude 구독 OAuth**를 쓴다.
-GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지원하지 않아
-선택하지 않았다. gh-aw의 격리와 safe outputs가 필요해지면 API/WIF 등 별도 인증·과금
-경로를 검토한다. Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 호출하지 않는다.
+이 저장소는 **공식 Claude Code Action + Anthropic API 키**를 쓴다.
+CI 추론은 VLIW 전용 Claude Console workspace에 과금하고 Claude 구독은 Orca 작업에 쓴다.
+기존 GitHub Actions 구성에서 인증만 전환한다. GitHub Agentic Workflows(gh-aw) 도입은
+격리와 safe outputs가 필요할 때 별도로 검토한다.
+Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 호출하지 않는다.
 
-공식 근거(2026-11-13 확인): [Claude GitHub Actions](https://code.claude.com/docs/en/github-actions),
+공식 근거는 [Claude GitHub Actions의 `anthropic_api_key` 입력](https://code.claude.com/docs/en/github-actions#action-parameters),
 [Claude CLI 도구·제한 옵션](https://code.claude.com/docs/en/cli-reference),
 [공식 Action의 고정 소스](https://github.com/anthropics/claude-code-action/tree/4d75e5f390ee76b2e09c1980ecc99ff3a2e088c8),
 [gh-aw Claude 인증 범위](https://github.github.com/gh-aw/reference/engines/claude/).
@@ -14,14 +15,14 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 ## 현재 상태
 
 - 워크플로: `.github/workflows/continuous-ai.yml`. main에서 수동 실행한다.
-- `CLAUDE_CODE_OAUTH_TOKEN`이 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다.
+- `ANTHROPIC_API_KEY`가 없으면 안내만 남기고 AI 호출과 저장소 쓰기를 건너뛴다.
 - 주간 조사는 `CONTINUOUS_AI_WEEKLY_RESEARCH=true`를 명시적으로 등록할 때만 실행한다.
   변수가 없으면 예약 이벤트의 job을 실행하지 않는다. 2026-11-13 첫 수동 조사 실행 성공 후 이 변수를 등록했다.
-- 공식 `claude setup-token`에서 새 토큰을 받아 GitHub secret에 직접 등록했고,
-  [첫 실제 조사](https://github.com/Maokami/vliw-compiler-book/actions/runs/43440888961)에서
-  보고서 생성을 확인했다. 이 실행은 본문을 바꾸거나 PR을 만들지 않았다.
-- 이 설정을 추가한 사실과 GitHub에서 실행을 검증한 사실은 다르다. 토큰 등록, 외부 AI 실행,
-  원격 issue/PR 생성, 게시, Sites 배포를 로컬 정책 검사만으로 검증했다고 말하지 않는다.
+- 2026-11-13 첫 수동 조사는 이전 구독 OAuth로 보고서 생성을 확인했다. 이 실행은 본문을 바꾸거나
+  PR을 만들지 않았다. API 키 인증은 전환 후 첫 수동 조사로 검증한다.
+  [2026-11-13 첫 조사](https://github.com/Maokami/vliw-compiler-book/actions/runs/43440888961)
+- 최초 워크플로를 main `8342bf947b75302d31e275d26fd13bd09062c96b`에 반영한 뒤
+  해당 본문 검사·게시와 Sites v13 배포를 확인했다.
 
 ## 한 번의 실행 범위
 
@@ -36,11 +37,11 @@ GitHub Agentic Workflows(gh-aw)의 Claude engine은 현재 구독 OAuth를 지�
 
 `Sync reader feedback`가 사이트의 공개 메모·수정 제안·답글을 같은 비공개 GitHub 저장소의 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
 
-동기화 성공 후에는 `CONTINUOUS_AI_FEEDBACK=true`일 때 기존 Claude 구독 workflow가 대기열에서 한 건을 선택한다. 같은 저장소 main의 지정된 동기화 workflow가 완료된 이벤트만 받으며, 그 실행의 SHA가 현재 신뢰한 main과 같아야 한다. 업로드 브랜치·PR의 workflow나 artifact는 인증 권한이 있는 작업으로 실행하지 않는다.
+동기화 성공 후에는 `CONTINUOUS_AI_FEEDBACK=true`일 때 Continuous AI workflow가 대기열에서 한 건을 선택한다. 같은 저장소 main의 지정된 동기화 workflow가 완료된 이벤트만 받으며, 그 실행의 SHA가 현재 신뢰한 main과 같아야 한다. 업로드 브랜치·PR의 workflow나 artifact는 인증 권한이 있는 작업으로 실행하지 않는다.
 
 이슈는 동기화 bot의 작성 여부, `book-feedback` 라벨, 고정 JSON 외피와 원문 fingerprint를 대조한다. 본문·인용·이름·답글·제안은 자료다. AI에는 읽기 도구만 주고, 검토 결과는 별도 writer가 변경되지 않은 원래 이슈에 한 번만 댓글로 남긴다. 이름이 같은 다른 이슈나 사람이 만든 이슈에는 기록하지 않는다. 원본 의견이 바뀌면 새 fingerprint로 다시 검토할 수 있다.
 
-자동 검토는 한 실행에 한 건이며, UTC 실행 생성일 기준으로 하루 최대 두 번의 제안 job 시도를 허용한다. 보고서 게시가 실패해도 해당 시도는 예산에 포함한다. 같은 fingerprint의 성공한 재검토는 AI 호출을 건너뛴다. 대기열은 최대 200건의 열린 이슈를 살펴본다. 저장소 관리자는 수동 `feedback` 실행에서 `feedback_issue` 번호를 지정해 별도로 검토할 수 있다. 수동으로 번호를 지정한 실행에는 자동 일일 한도를 적용하지 않으므로 구독 사용량을 고려한다.
+자동 검토는 한 실행에 한 건이며, UTC 실행 생성일 기준으로 하루 최대 두 번의 제안 job 시도를 허용한다. 보고서 게시가 실패해도 해당 시도는 예산에 포함한다. 같은 fingerprint의 성공한 재검토는 AI 호출을 건너뛴다. 대기열은 최대 200건의 열린 이슈를 살펴본다. 저장소 관리자는 수동 `feedback` 실행에서 `feedback_issue` 번호를 지정해 별도로 검토할 수 있다. 수동으로 번호를 지정한 실행에는 자동 일일 한도를 적용하지 않으므로 API 지출을 고려한다.
 
 `Test`·`테스트`, 원문과 같은 대체문, 삭제된 글과 편집 허용 범위 밖의 페이지는 보고서만 만든다. 나머지도 한 페이지의 짧은 본문 치환 최대 네 개만 허용하고 숫자·코드·마크업 변경은 거부한다. feedback 모드는 첫 화면 `course/index.html`과 번호 붙은 장만 수정 후보로 삼고, 수동 edit 모드는 번호 붙은 장만 고친다. 번호 붙은 장은 `course/assets/course.js`의 장 목록(`CHAPTERS`)에서 현재 판에 있는 `chNN-이름.html`이다. 이 목록은 edit와 feedback이 고칠 페이지를 고를 때만 읽는다. 목록을 읽지 못하면 그 단계가 멈추고, research와 organize는 목록 없이 그대로 돈다.
 
@@ -64,37 +65,39 @@ script/style, 속성, 주석, code/pre, SVG/math, template 영역과 숫자 토�
 
 ## 사용자 설정과 첫 실행
 
-워크플로는 main `8342bf947b75302d31e275d26fd13bd09062c96b`에 반영했고,
-해당 본문 검사·게시와 Sites v13 배포를 확인했다. 실제 Claude AI 인증과 보고서 생성은 위의
-제한된 첫 수동 실행으로 확인했다. 재설정이 필요하면 다음 절차로 인증을 연결한다.
+**새 secret을 등록하기 전에 전환 PR을 병합하면 주간 research(일요일 22:23 UTC)와
+feedback 검토를 건너뛴다.** 저장소 소유자가 아래 순서로 전환한다.
 
-1. Claude 구독과 GitHub CLI에 로그인한 대화형 터미널에서 아래 보조도구를 실행한다.
-   도구가 공식 `claude setup-token`을 새로 실행한다. 사용자는 열린 브라우저에서 승인만 한다.
-   브라우저에 코드가 나오면 같은 터미널에 붙여 넣고 Enter를 누른다. 입력은 표시되지 않는다.
+1. Claude Console에 VLIW 전용 workspace를 만들고 API 키를 발급한다.
+   workspace 월 지출 한도는 $25를 권고한다.
+2. `Maokami/vliw-compiler-book`에 Actions repository secret `ANTHROPIC_API_KEY`를 등록한다.
+   GitHub에 로그인한 대화형 터미널에서 다음 보조도구를 사용할 수 있다.
 
    ```sh
    python3 tools/setup_claude_actions.py
    ```
 
-2. 새 토큰은 자식 CLI가 성공 종료한 뒤 process memory에서만 읽어
-   `Maokami/vliw-compiler-book`의 `CLAUDE_CODE_OAUTH_TOKEN` secret에 stdin으로 전달한다.
-   토큰 복사·GitHub 설정 화면 입력은 필요 없다. 보조도구는 기존 CLI credential 파일을 직접
-   읽거나 토큰을 재사용하지 않으며 API 키 환경도 제거한다. 원문 CLI 출력과 토큰은 표시하지
-   않고 공식 claude.ai 승인 URL·고정 상태만 보여 준다. 파일·명령행 인자·환경 변수에 새 토큰을
-   넣지 않는다. 15분 제한과 취소 시 자식 정리를 적용한다. 기존 secret이 있으면 덮어쓰지 않고
-   건너뛴다. 등록 후에는 secret 이름의 존재만 확인하며 토큰의 실제 AI 사용 가능성은 첫 workflow로
-   별도 검증한다. CLI 출력 형식이 달라 안전하게 식별할 수 없으면 등록하지 않고 중단한다.
-3. 편집 모드를 쓸 때는 Settings → Actions → General → Workflow permissions의
+   키를 붙여 넣고 Enter를 누르면 화면에 표시하지 않고 `gh secret set`의 stdin으로 전달한다.
+   보조도구는 이미 등록된 키가 있으면 건너뛰고, 등록 결과는 secret 이름 목록으로 확인한다.
+3. 전환 PR을 병합한다.
+4. Actions → Continuous textbook proposals → Run workflow에서 main의 `research`를 한 번
+   수동 실행한다. `propose` job의 성공과 `continuous-proposal` artifact의 `report.md`를 확인한다.
+5. 검증에 성공하면 기존 `CLAUDE_CODE_OAUTH_TOKEN` secret을 삭제하고 claude.ai에서 해당
+   `claude setup-token` 토큰을 폐기한다.
+
+편집 모드를 운영할 때의 설정과 검토 절차는 다음과 같다.
+
+1. Settings → Actions → General → Workflow permissions의
    “Allow GitHub Actions to create and approve pull requests”가 허용되어야 한다.
    이 UI 설정명에 approve가 포함되어 있어도 이 워크플로는 승인하지 않는다.
    조직 정책이 PR 생성을 막으면 patch artifact를 내려받아 사람이 검토 후 draft PR을 만든다.
    2026-11-13 실제 설정에서 이 옵션을 허용했다. 기본 workflow 권한은 `read`로 유지하고,
    draft writer job에만 `contents: write`·`pull-requests: write`를 부여한다.
    GitHub의 UI는 생성과 승인을 한 옵션으로 묶지만 이 워크플로는 승인 API를 호출하지 않는다.
-4. Actions → Continuous textbook proposals → Run workflow에서 main과 mode를 선택한다.
+2. Actions → Continuous textbook proposals → Run workflow에서 main과 mode를 선택한다.
    예: `edit`, `chapter=course/ch02-machine.html`,
    `task=지연과 점유를 구분하는 기존 문장 하나를 더 명확히 한다. 숫자는 보존한다.`
-5. `continuous-proposal` artifact의 `report.md`, `proposal.json`, `proposal.patch`를 검토한다.
+3. `continuous-proposal` artifact의 `report.md`, `proposal.json`, `proposal.patch`를 검토한다.
    편집 후보가 없으면 PR을 만들지 않는다. 실패·한도 초과도 완료된 연구로 취급하지 않는다.
 
 Action에는 읽기 권한의 `github.token`을 직접 전달하므로 이 경로를 위해 Claude GitHub App이나
@@ -125,11 +128,11 @@ PR·웹 문구는 검토 자료로 다룬다. 신뢰한 `prepare`가 정한 실�
 
 편집은 다음 세 job으로 나뉜다.
 
-1. `propose`: 읽기 전용 조사와 구조화된 제안. OAuth는 이 job에서만 사용한다.
+1. `propose`: API 키로 인증해 읽기 전용 조사와 구조화된 제안을 생성한다. `admission`은 키의 존재만 확인한다.
 2. `candidate-check`: 새 checkout에서 제안을 재검증·적용하고 build, 전체 테스트,
    HTML 검사, core/accel 위젯 검사, 기존 데스크톱/모바일 UI 검사와 선택한 장의
    데스크톱 1440×1000·모바일 390×844 Chromium 검사·전체 페이지 screenshot을 실행한다.
-   OAuth·게시 secret·쓰기 token은 없다. 모바일은 touch emulation이며 실제 기기 검사는 아니다.
+   API 키·게시 secret·쓰기 token은 없다. 모바일은 touch emulation이며 실제 기기 검사는 아니다.
 3. `draft`: 새 checkout에서 동일 제안 fingerprint와 최신 main을 다시 확인하고,
    GitHub REST API로 한 파일의 tree·commit·별도 branch·draft PR을 만든다.
    HTML·제안 script·package script를 실행하지 않는다. main에 push하거나 merge하지 않는다.
@@ -145,10 +148,8 @@ PR·웹 문구는 검토 자료로 다룬다. 신뢰한 `prepare`가 정한 실�
 중복 생성하지 않는다. main이 진행되면 draft는 만들지 않으며 새 실행을 시작한다(의견 보고 댓글은 위의 조상 조건으로 게시한다). API 실패로 branch만 남으면
 해당 실행을 확인하고 사람이 처리한다. 자동 재시도·자동 branch 삭제는 하지 않는다.
 
-구독 인증은 사용자의 Claude 구독 사용량을 함께 소비하고 세션·주간 한도 등에 걸릴 수 있다.
-turn/시간 제한은 토큰 수나 금액의 절대 상한이 아니다. 이 설정은 API key나 API 과금 경로를
-추가하지 않지만, 계정의 extra usage 설정과 GitHub Actions 실행 시간·artifact 비용은 별개다.
-실제 계정 한도와 약관을 확인한 뒤 활성화한다.
+Claude Console에서 API 지출을 확인한다. turn과 실행 시간 제한은 토큰 수나 금액의 절대
+상한이 아니다. GitHub Actions 실행 시간과 artifact 저장 비용은 GitHub에서 별도로 집계한다.
 
 ## draft PR 이후 게시
 
@@ -193,8 +194,9 @@ node --check tools/continuous_render.mjs
 
 정책 테스트는 악성 경로·심볼릭 링크·중복/겹친 인용·코드 영역·HTML 주입·숫자 변경·출력 크기·
 스키마·출처 날짜·오래된 main·후보 fingerprint와 한 파일 draft API 호출을 네트워크 없이 검사한다.
-실제 OAuth 인증·Action runtime·GitHub 정책·원격 PR 생성·원격 candidate rendering은
-등록 후 첫 제한된 수동 실행으로 별도 검증해야 한다. 첫 실행에서는 다음 세 가지도 확인한다.
+실제 API 키 인증과 조사 보고서 생성은 전환 후 첫 수동 `research` 실행으로 검증한다.
+편집·의견 경로의 원격 PR 생성·candidate rendering은 해당 모드에서 별도로 검증한다.
+편집·의견 경로를 검증할 때는 다음 세 가지도 확인한다.
 취소한 run에서 보고 job이 돌지 않는지, 후보 검사 중 main이 움직였을 때 compare API 판정으로 의견 댓글이
 게시되는지, 그리고 후보 검사 job이 시간 한도(job timeout)에 걸렸을 때 보고 job이 도는지와
 `check-cancelled` 코드가 나오는지다. 마지막 항목은 공식 문서에 명시가 없는 가정이다. 15분 한도를 실제 run에서

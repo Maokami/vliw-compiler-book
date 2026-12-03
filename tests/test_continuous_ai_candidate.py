@@ -2,11 +2,13 @@
 import importlib.util
 import json
 import os
-from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -261,7 +263,43 @@ def steps(block):
 
 class CandidateWorkflow(unittest.TestCase):
     def setUp(self):
-        self.jobs = jobs((REPO / '.github/workflows/continuous-ai.yml').read_text())
+        self.workflow = (REPO / '.github/workflows/continuous-ai.yml').read_text()
+        self.jobs = jobs(self.workflow)
+
+    def test_claude_action_uses_only_the_api_key(self):
+        for legacy in ('claude_code_oauth_token:', 'secrets.CLAUDE_CODE_OAUTH_TOKEN'):
+            self.assertIsNone(re.search(re.escape(legacy), self.workflow), legacy)
+        claude, = [step for step in steps(self.jobs['propose'])
+                   if '        uses: anthropics/claude-code-action@' in step]
+        self.assertEqual(re.findall(r'^          anthropic_api_key: (.+)$', claude, re.MULTILINE),
+                         ['${{ secrets.ANTHROPIC_API_KEY }}'])
+
+    def test_admission_uses_api_key_and_skips_when_missing(self):
+        admission = self.jobs['admission']
+        api_key, = [step for step in steps(admission) if '        id: api_key\n' in step]
+        self.assertIn('          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}\n', api_key)
+        self.assertIn('      configured: ${{ steps.api_key.outputs.configured }}\n', admission)
+        select, = [step for step in steps(admission) if '        id: select\n' in step]
+        self.assertIn("        if: steps.api_key.outputs.configured == 'true'\n", select)
+        self.assertIn("    if: needs.admission.outputs.configured == 'true' && "
+                      "needs.admission.outputs.feedback_ready == 'true'\n", self.jobs['propose'])
+
+        script = textwrap.dedent(api_key.split('        run: |\n', 1)[1])
+        for key, configured in [('', 'false'), ('synthetic-test-key', 'true')]:
+            with self.subTest(configured=configured), tempfile.TemporaryDirectory() as directory:
+                output = Path(directory) / 'output'
+                summary = Path(directory) / 'summary'
+                result = subprocess.run(
+                    ['bash', '-e', '-c', script], capture_output=True, check=True,
+                    env={**os.environ, 'ANTHROPIC_API_KEY': key,
+                         'GITHUB_OUTPUT': str(output), 'GITHUB_STEP_SUMMARY': str(summary)},
+                )
+                self.assertEqual(output.read_text(), f'configured={configured}\n')
+                self.assertEqual((result.stdout, result.stderr), (b'', b''))
+                if key:
+                    self.assertFalse(summary.exists())
+                else:
+                    self.assertIn('no AI call or repository write', summary.read_text())
 
     def test_proposal_uses_the_turn_limit_from_prepare(self):
         claude_steps = [step for step in steps(self.jobs['propose']) if '        id: claude\n' in step]
