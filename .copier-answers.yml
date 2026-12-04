@@ -1,0 +1,7 @@
+_commit: v0.1.0
+_src_path: https://scaffold.invalid/source.git
+code_owner: '@Maokami'
+default_branch: main
+profile: html-split
+public_repository: Maokami/vliw-compiler-book-public
+repository: Maokami/vliw-compiler-book
