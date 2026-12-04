@@ -15,6 +15,7 @@
 
 ## 공동 편집과 게시 경로
 
-- 사용자가 2026-11-13 GitHub 로그인·Continuous AI 설정과 push·배포·감지기 재개를 승인했다. 기존 `/Users/jaeho/projects/vliw-lab/sites/vliw-compiler-book` 작업 트리는 계속 건드리지 않고, 별도로 연 배포 checkout을 사용한다.
+- 모든 저장소 작업에서 현재 단계, 변경과 검증 결과, 다음에 실행될 자동화, 사용자가 해야 할 남은 동작을 한국어로 보고한다. 남은 동작이 없으면 그렇게 적는다.
+- 로컬 검사, 현재 커밋의 GitHub CI, main 병합, GitHub Pages 게시 성공을 구분한다. 워크플로 변경이 기본 브랜치에 병합되면 실제 실행을 확인해 활성 상태를 보고한다.
 - 공개 Pages의 `release.json`이 게시 대상 원고 커밋과 일치하는지 확인한다. 과거 Sites 작업이 명시적으로 필요하면 별도 배포 checkout에서 기존 프로젝트 ID와 audience를 보존한다.
-- 클라우드 가져오기를 검증한 뒤 `local.vliw-book.artifact-sync`는 중지 상태로 유지한다. 로컬 방식으로 전환할 때만 명시적으로 재개하고, 두 감지기를 동시에 운영하지 않는다. 충돌이나 다른 편집자의 미커밋 변경은 덮어쓰지 않는다.
+- 편집·운영 문서는 [문서 목차](docs/README.md), 장애 대응은 [운영 복구](docs/recovery.md)를 따른다.

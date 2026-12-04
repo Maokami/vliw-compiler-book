@@ -154,3 +154,8 @@ Artifact 내보내기, Continuous AI의 편집 허용 범위, UI 시험은 `cour
 (`npm test`와 CI에서도 실행). 실패하면 고치는 법이 함께 나온다. 특히 다른 책의 번호를 가리는 제외 조각
 (`docs/renumber-exclusions.json`) 안의 낱말을 고치면 조각도 함께 고친다. 다른 책·이전 판의 번호와 장 재구성 때
 쓰는 번호 변환(`npm run restructure:check`, 전환 때만)은 [참조 무결성 검사와 장 번호 변환](restructure.md)에 있다.
+
+## 배포 checkout과 로컬 감지기
+
+- 사용자가 2026-11-13 GitHub 로그인·Continuous AI 설정과 push·배포·감지기 재개를 승인했다. 기존 `/Users/jaeho/projects/vliw-lab/sites/vliw-compiler-book` 작업 트리는 계속 건드리지 않고, 별도로 연 배포 checkout을 사용한다.
+- 클라우드 가져오기를 검증한 뒤 `local.vliw-book.artifact-sync`는 중지 상태로 유지한다. 로컬 방식으로 전환할 때만 명시적으로 재개하고, 두 감지기를 동시에 운영하지 않는다. 충돌이나 다른 편집자의 미커밋 변경은 덮어쓰지 않는다.
