@@ -152,7 +152,7 @@ function issuePayload(submission, marker) {
     body: [location.href, 'Revision: ' + revision, 'Kind: ' + mode, 'Language: ' + language,
       text, quote && '> ' + quote.replaceAll('\n', '\n> '), marker]
       .filter(Boolean).join('\n\n'),
-    labels: [LABEL],
+    labels: mode === 'question' ? [LABEL, 'question'] : [LABEL],
   };
 }
 

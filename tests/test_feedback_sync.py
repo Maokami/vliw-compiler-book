@@ -75,9 +75,13 @@ class FakeClient:
 class FeedbackContractTests(unittest.TestCase):
     def setUp(self):
         # Exercise the preserved v1 envelope and upsert logic with historical snapshots.
-        stub = patch.object(sync, 'public_sources', side_effect=lambda c, _: {s['id']: s for s in c.snapshots})
-        stub.start()
-        self.addCleanup(stub.stop)
+        stubs = [
+            patch.object(sync, 'listed_numbers', return_value={}),
+            patch.object(sync, 'collect_sources', side_effect=lambda c, _mirrors, _listed: {s['id']: s for s in c.snapshots}),
+        ]
+        for stub in stubs:
+            stub.start()
+            self.addCleanup(stub.stop)
 
     def test_never_mirrored_deleted_notes_without_live_replies_are_not_resurrected(self):
         deleted = {'schema_version': 1, 'id': identifier(90), 'updated_at': DELETED,

@@ -52,6 +52,22 @@ try {
       }
       return route.fulfill({json: {status: 'received', number: 18, url: repo + '/issues/18'}});
     });
+    const api = 'https://api.github.com/repos/Maokami/vliw-compiler-book-public';
+    const questionLabels = [{name: 'textbook feedback'}, {name: 'question'}];
+    await context.route(api + '/issues?*', route => {
+      assert.equal(new URL(route.request().url()).searchParams.get('labels'), 'textbook feedback,question');
+      const receipt = {number: 18, title: '[ch02-machine] ' + (mobile ? '표기 정정' : 'Scheduling question'),
+        labels: mobile ? [{name: 'textbook feedback'}] : questionLabels};
+      return route.fulfill({json: [
+        ...(requests.length >= 2 ? [receipt] : []),
+        {number: 19, title: '[ch02-machine] 다음 질문', labels: questionLabels},
+        {number: 21, title: '[ch02-machine] Correct spelling', labels: [{name: 'textbook feedback'}]},
+        {number: 22, title: '[ch01-ilp] Different chapter', labels: questionLabels},
+      ]});
+    });
+    await context.route(api + '/discussions?*', route => route.fulfill({json: [
+      {number: 20, title: '[ch02-machine] Existing GitHub Q&A', category: {slug: 'q-a'}},
+    ]}));
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -59,6 +75,8 @@ try {
     const visibleForm = page.locator('.reader-intake[open]');
     const button = visibleForm.locator('[type="submit"]');
     const tapOrClick = locator => mobile ? locator.tap() : locator.click();
+    const discussion = page.locator('#chapter-discussion');
+    const recent = discussion.locator('#chapter-questions');
     if (mobile) {
       await page.locator('#choose-passage').tap();
       await page.locator('#overlap-reservations').tap();
@@ -66,6 +84,9 @@ try {
       assert.match(await visibleForm.locator('.intake-location').getAttribute('href'), /#overlap-reservations$/);
       assert.ok((await visibleForm.locator('blockquote').textContent()).trim());
     } else {
+      await tapOrClick(discussion.locator('summary'));
+      await recent.getByRole('link', {name: 'Existing GitHub Q&A'}).waitFor();
+      assert.equal(await recent.getByRole('link', {name: 'Scheduling question'}).count(), 0);
       const chapterButton = page.locator('.reader-compose [data-compose="question"]');
       await tapOrClick(chapterButton);
       await visibleForm.locator('select').selectOption('en');
@@ -108,6 +129,18 @@ try {
     assert.equal(requests[1].retry, mobile);
     assert.equal(await page.evaluate(() => Object.keys(sessionStorage).some(key => key.startsWith('vliw-feedback:'))), false);
     assert.deepEqual(errors, []);
+    await tapOrClick(visibleForm.locator('.intake-close'));
+    if (mobile) await tapOrClick(discussion.locator('summary'));
+    await recent.getByRole('link', {name: 'Existing GitHub Q&A'}).waitFor();
+    await recent.getByRole('link', {name: '다음 질문'}).waitFor();
+    if (!mobile) {
+      const newQuestion = recent.getByRole('link', {name: 'Scheduling question'});
+      await newQuestion.waitFor();
+      assert.equal(await newQuestion.getAttribute('href'), repo + '/issues/18');
+    }
+    assert.equal(await recent.getByText(/표기 정정|Correct spelling|Different chapter/).count(), 0);
+    const issueSearch = new URL(await discussion.getByRole('link', {name: 'GitHub에서 교재 접수 질문 보기'}).getAttribute('href'));
+    assert.equal(issueSearch.searchParams.get('q'), 'is:issue "[ch02-machine]" in:title label:"textbook feedback" label:question');
 
     await page.route(chapter, route => route.fulfill({contentType: 'text/html', body: fallback}));
     await page.goto(chapter);

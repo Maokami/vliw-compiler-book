@@ -134,7 +134,8 @@ def render(name, source, revision, intake=""):
     chapter = name.removesuffix(".html")
     tag = f"[{chapter}]"
     discussions = repo + "/discussions?" + urlencode({"discussions_q": f'"{tag}"'})
-    issues = repo + "/issues?" + urlencode({"q": f'is:issue "{tag}" in:title'})
+    questions = repo + "/issues?" + urlencode({"q": f'is:issue "{tag}" in:title label:"textbook feedback" label:question'})
+    issues = repo + "/issues?" + urlencode({"q": f'is:issue "{tag}" in:title -label:question'})
     jumps = [
         (anchor, label) for anchor, label in (("exercises", "연습문제"), ("solutions", "풀이"))
         if f'id="{anchor}"' in source
@@ -158,7 +159,8 @@ def render(name, source, revision, intake=""):
       <small>원고 리비전 <code title="{revision}">{revision[:7]}</code></small>
       <details id="chapter-discussion">
         <summary>이 장의 질문·토론</summary>
-        <p><a href="{discussions}">GitHub에서 질문·토론 보기</a></p>
+        <p><a href="{questions}">GitHub에서 교재 접수 질문 보기</a> ·
+          <a href="{discussions}">GitHub Discussions 보기</a></p>
         <button type="button" id="refresh-questions" hidden>새로 고침</button>
         <p id="chapter-questions-status" role="status"></p>
         <ul id="chapter-questions"></ul>

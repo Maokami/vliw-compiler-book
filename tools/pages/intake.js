@@ -195,6 +195,7 @@
         receipt = reply;
         attempt = undefined;
         try { sessionStorage.removeItem(key()); } catch {}
+        if (mode === 'question') tools.dispatchEvent(new Event('feedback-question-received'));
       } else if (response.status === 422 && reply.status === 'not_sent' && reply.reason === 'location') {
         stale = attempt.revision === revision;
         attempt = undefined;

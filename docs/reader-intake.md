@@ -1,6 +1,6 @@
 # 공개 교재 의견 접수
 
-공개 Pages의 장과 부록에서 질문과 수정 제안을 작성할 수 있다. 작성 창은 한국어와 영어를 지원하며 두 언어 모두 VLIW 원문의 같은 위치를 인용한다. 공개에 동의하고 Turnstile 확인을 마치면 전용 봇이 [공개 교재 저장소](https://github.com/Maokami/vliw-compiler-book-public)에 `textbook feedback` Issue를 만든다. GitHub가 발급한 번호와 링크는 같은 창에 표시한다. GitHub의 직접 교정 요청과 Q&A도 기존 수신 대상으로 남는다.
+공개 Pages의 장과 부록에서 질문과 수정 제안을 작성할 수 있다. 작성 창은 한국어와 영어를 지원하며 두 언어 모두 VLIW 원문의 같은 위치를 인용한다. 공개에 동의하고 Turnstile 확인을 마치면 전용 봇이 [공개 교재 저장소](https://github.com/Maokami/vliw-compiler-book-public)에 `textbook feedback` Issue를 만든다. 질문에는 `question` 라벨도 붙고 해당 장의 최근 질문에서 GitHub Q&A와 함께 조회된다. GitHub가 발급한 번호와 링크는 같은 창에 표시한다. GitHub의 직접 교정 요청과 Q&A도 기존 수신 대상으로 남는다.
 
 ## 게시와 수신 경로
 
@@ -10,7 +10,7 @@
 
 ## 계정 담당자의 활성화 순서
 
-1. 독립 리뷰와 CI 후 정본을 병합하고 [공개 리비전](https://maokami.github.io/vliw-compiler-book-public/release.json)을 확인한다. **Sync reader feedback**의 `READER_FEEDBACK_SYNC=true`와 공개 저장소의 `textbook feedback` 라벨을 확인한다.
+1. 독립 리뷰와 CI 후 정본을 병합하고 [공개 리비전](https://maokami.github.io/vliw-compiler-book-public/release.json)을 확인한다. **Sync reader feedback**의 `READER_FEEDBACK_SYNC=true`와 공개 저장소의 `textbook feedback`, `question` 라벨을 확인한다.
 2. Webhook을 끄고 Issues read/write 및 자동 부여된 Metadata read만 갖는 VLIW 전용 GitHub App을 만든다. 설치 범위를 `Maokami/vliw-compiler-book-public` 한 곳으로 제한한다. PL 키와 정본의 draft PR App 또는 게시 deploy key는 별도로 관리한다. Worker는 설치 토큰의 저장소와 Issues 권한도 명시적으로 제한한다. [GitHub 설치 토큰](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/authenticating-as-a-github-app-installation)
 3. Workers Free 계정에 VLIW용 Managed Turnstile 위젯을 만들고 `maokami.github.io`를 추가한다. Pre-clearance는 끈다. Worker는 이 위젯의 Secret으로 호스트와 `vliw-feedback` 액션을 확인한다. 같은 호스트에 게시된 프로젝트마다 별도 위젯과 자격 증명을 사용한다. [Turnstile 위젯 설정](https://developers.cloudflare.com/turnstile/get-started/widget-management/dashboard/)
 4. 검토한 정본에서 `npx --yes wrangler@4.171.0 deploy --config reader-intake/wrangler.toml`로 전용 `vliw-reader-intake` Worker와 SQLite Durable Object를 배포한다. Worker의 Text 변수에 `GITHUB_APP_CLIENT_ID`, `GITHUB_INSTALLATION_ID`, `GITHUB_APP_SLUG`를, Secrets에 `TURNSTILE_SECRET`, `GITHUB_APP_PRIVATE_KEY`를 등록한다. Worker는 PKCS#8 PEM을 읽는다. GitHub 키가 PKCS#1이면 비밀을 관리하는 장치에서 `openssl pkcs8 -topk8 -nocrypt`로 변환한다. [Workers Secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
@@ -31,3 +31,5 @@ PL의 가정과 같은 프로젝트당 일 20회 제출·5회 재확인을 적�
 | GitHub | 설치 토큰 발급 포함 최대 320 요청/UTC일. 영수증이 확인된 ID의 재확인은 GitHub를 호출하지 않음 | 설치 토큰 기본 5,000 요청/시간. 콘텐츠 생성과 엔드포인트에 별도 제한 적용 |
 
 IP당 8회/분은 Cloudflare 위치별 근사 제한이다. 프로젝트 배포자는 공개 전후 Worker 요청과 CPU, Durable Object 요청·저장량, Turnstile 사용량을 계정 대시보드에서 합산한다. 위 가정은 로컬 추산이다. 실제 계정 여유, 운영 CPU, 서비스 간 전송은 활성화 때 측정한다. [Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Turnstile](https://developers.cloudflare.com/turnstile/plans/) · [GitHub API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+
+정본 동기화와 lifecycle의 요청 상한은 각각 450회다. 이는 위 표의 접수 전용 GitHub App 및 Cloudflare 호출과 별도로 정본의 Actions 토큰을 사용한다. 최근 질문을 열거나 다시 불러올 때는 브라우저에서 공개 GitHub API를 최대 두 번 읽는다. 최근 질문을 이미 열어 둔 상태에서 질문이 접수되면 그 목록도 다시 읽는다. [동기화의 요청 예산과 체크포인트](feedback-sync.md#갱신과-실패-처리)

@@ -279,34 +279,62 @@
   const questionStatus = document.querySelector('#chapter-questions-status');
   const refresh = document.querySelector('#refresh-questions');
   refresh.hidden = false;
+  let refreshAfterLoad = false;
+  const questionFeeds = [
+    {
+      path: '/issues',
+      query: 'labels=textbook%20feedback%2Cquestion&state=all&per_page=100&sort=updated&direction=desc',
+      accepts: row => !row.pull_request && ['textbook feedback', 'question']
+        .every(name => row.labels?.some(label => label.name === name)),
+    },
+    {
+      path: '/discussions',
+      query: 'per_page=100&sort=updated&direction=desc',
+      accepts: row => row.category?.slug === 'q-a',
+    },
+  ];
   async function loadQuestions() {
     if (!discussionPanel.open || refresh.disabled) return;
     refresh.disabled = true;
     questionStatus.textContent = '최근 질문을 불러오는 중입니다.';
     const endpoint = repo.replace('https://github.com/', 'https://api.github.com/repos/');
     try {
-      const response = await fetch(endpoint + '/discussions?per_page=100&sort=updated&direction=desc', { cache: 'no-store' });
-      if (!response.ok) throw new Error(response.status);
-      const all = await response.json();
-      const rows = all.filter(row => Number.isSafeInteger(row.number) && row.category?.slug === 'q-a' && row.title?.startsWith(tag));
-      questions.replaceChildren(...rows.map(row => {
+      const results = await Promise.allSettled(questionFeeds.map(async feed => {
+        const response = await fetch(endpoint + feed.path + '?' + feed.query, { cache: 'no-store' });
+        if (!response.ok) throw new Error(response.status);
+        const rows = await response.json();
+        return rows.filter(row => Number.isSafeInteger(row?.number) && row.number > 0
+          && typeof row.title === 'string' && row.title.startsWith(tag) && feed.accepts(row))
+          .map(row => ({row, path: feed.path}));
+      }));
+      const rows = results.flatMap(result => result.status === 'fulfilled' ? result.value : []);
+      rows.sort((a, b) => (Date.parse(b.row.updated_at) || 0) - (Date.parse(a.row.updated_at) || 0));
+      questions.replaceChildren(...rows.map(({row, path}) => {
         const item = document.createElement('li');
         const question = document.createElement('a');
-        question.href = repo + '/discussions/' + row.number;
+        question.href = repo + path + '/' + row.number;
         question.textContent = row.title.slice(tag.length).trim() || '질문 #' + row.number;
         item.append(question);
         if (row.answer_chosen_at) item.append(' · 답변 채택됨');
         return item;
       }));
-      questionStatus.textContent = rows.length ? '' : '최근 토론에서 이 장의 질문을 찾지 못했습니다.';
-    } catch {
-      questionStatus.textContent = '질문 목록을 불러오지 못했습니다. GitHub에서 확인할 수 있습니다.';
+      questionStatus.textContent = results.some(result => result.status === 'rejected')
+        ? '일부 질문 목록을 불러오지 못했습니다. GitHub에서 확인할 수 있습니다.'
+        : rows.length ? '' : '이 장의 최근 질문을 찾지 못했습니다.';
     } finally {
       refresh.disabled = false;
+      if (refreshAfterLoad) {
+        refreshAfterLoad = false;
+        void loadQuestions();
+      }
     }
   }
   refresh.addEventListener('click', loadQuestions);
   discussionPanel.addEventListener('toggle', loadQuestions);
+  tools.addEventListener('feedback-question-received', () => {
+    if (refresh.disabled) refreshAfterLoad = true;
+    else void loadQuestions();
+  });
   window.addEventListener('focus', loadQuestions);
   window.addEventListener('pageshow', event => { if (event.persisted) loadQuestions(); });
 })();

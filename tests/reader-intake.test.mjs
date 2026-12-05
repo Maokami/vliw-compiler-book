@@ -15,14 +15,14 @@ const submission = overrides => ({
   quote: '원문의 식', consent: true, token: 'test-token', ...overrides,
 });
 
-function setup({create, verify, rate = true, manifest, signingKey, mint = 201, runtime} = {}) {
+function setup({create, verify, rate = true, manifest, signingKey, mint = 201, runtime, sync} = {}) {
   const database = new DatabaseSync(':memory:');
   const sql = {exec(query, ...bindings) {
     const statement = database.prepare(query);
     const rows = statement.columns().length ? statement.all(...bindings) : (statement.run(...bindings), []);
     return {toArray: () => rows};
   }};
-  const storage = {sql, sync: async () => {}};
+  const storage = {sql, sync: sync ?? (async () => {})};
   const issues = [], calls = [];
   const env = {
     TURNSTILE_SECRET: 'test-secret', GITHUB_APP_CLIENT_ID: 'test-client',
@@ -234,6 +234,52 @@ test('a lost GitHub response can be recovered, without issuing a second POST', a
   assert.deepEqual(await uncertain.json(), {status: 'unknown'});
   assert.equal((await (await post(payload)).json()).number, 1);
   assert.equal(issues.length, 1);
+});
+
+test('no Issue write starts before the reservation is durable', async () => {
+  const flushing = Promise.withResolvers();
+  const fsync = Promise.withResolvers();
+  const payload = submission();
+  const {post, issues} = setup({sync: () => {
+    flushing.resolve();
+    return fsync.promise;
+  }});
+  const initial = post(payload);
+  const first = await Promise.race([flushing.promise.then(() => 'flushing'), initial.then(() => 'sent')]);
+  assert.equal(first, 'flushing');
+  assert.equal(issues.length, 0);
+  const pending = await post({...payload, retry: true});
+  assert.equal(pending.status, 503);
+  assert.equal(issues.length, 0);
+  fsync.resolve();
+  assert.equal((await initial).status, 200);
+  assert.equal(issues.length, 1);
+});
+
+test('a rejected durability barrier leaves GitHub untouched even on recheck', async () => {
+  let attempts = 0;
+  const {post, issues} = setup({sync: async () => {
+    attempts++;
+    throw new Error('synthetic storage failure');
+  }});
+  const payload = submission();
+  assert.equal((await post(payload)).status, 503);
+  assert.equal((await post({...payload, retry: true})).status, 503);
+  assert.equal(attempts, 1);
+  assert.equal(issues.length, 0);
+});
+
+test('question and correction labels follow kind in either language', async () => {
+  const {post, issues} = setup();
+  for (const language of ['en', 'ko']) {
+    for (const mode of ['question', 'correction']) {
+      assert.equal((await post(submission({language, mode}))).status, 200);
+      const {body, labels} = issues.at(-1);
+      assert.ok(body.includes('\n\nKind: ' + mode + '\n\nLanguage: ' + language + '\n\n'));
+      assert.deepEqual(labels.map(label => label.name),
+        mode === 'question' ? ['textbook feedback', 'question'] : ['textbook feedback']);
+    }
+  }
 });
 
 test('absence in the issue list leaves an uncertain request locked', async () => {

@@ -9,6 +9,8 @@ from urllib.error import HTTPError
 import sync_feedback as sync
 
 MAX_DELETION_CLOSURES = 50
+LIFECYCLE_WINDOW = 45
+FULL_SCAN_PENDING = 100
 PREFIX = 'feedback:'
 STATES = {'needs-review', 'needs-maintainer', 'pr-open', 'applied', 'source-deleted', 'awaiting-publication'}
 FIX = re.compile(r'^<!-- book-feedback-fix:([1-9][0-9]*):([0-9a-f]{64}) -->\n')
@@ -74,8 +76,26 @@ def reconcile(client):
             snapshot = sync.parse_issue(issue['body'])
             if snapshot['schema_version'] == 2:
                 pending.append((issue, snapshot))
-    # Sync already checked the listing. Lifecycle only needs the numbered mirrors it can change.
-    sources = sync.collect_sources(client, [snapshot for _, snapshot in pending], listed={})
+    # Lifecycle only needs the numbered mirrors it can change.
+    windowed = len(pending) > FULL_SCAN_PENDING
+    unscanned = 0
+    if windowed:
+        checkpoint, cursors = sync.scan_checkpoint(issues)
+        by_number = {snapshot['number']: (issue, snapshot) for issue, snapshot in pending}
+        numbers = sync.rotating_window(by_number, cursors['lifecycle'], LIFECYCLE_WINDOW)
+        reader = sync.BoundedReads(client, sync.MAX_REQUESTS - 5 * LIFECYCLE_WINDOW - 5)
+        pending, sources = [], {}
+        for number in numbers:
+            candidate = by_number[number]
+            try:
+                sources.update(sync.collect_sources(reader, [candidate[1]], listed={}))
+            except sync.ScanBudgetExhausted:
+                break
+            pending.append(candidate)
+        sync.require(pending, 'Insufficient budget to read the next lifecycle source')
+        unscanned = len(by_number) - len(pending)
+    else:
+        sources = sync.collect_sources(client, [snapshot for _, snapshot in pending], listed={})
     prs = []
     for page in range(1, 5):
         batch, _ = client.request(sync.API + f'/pulls?state=all&per_page=100&page={page}')
@@ -125,9 +145,11 @@ def reconcile(client):
     plans.extend(deletions[:MAX_DELETION_CLOSURES])
     closing = [snapshot for _, snapshot, _, close, _ in plans if close]
     fresh_sources = sync.collect_sources(client, closing, listed={})
-    sync.require(client.requests + 2 * len(plans) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
+    sync.require(client.requests + 2 * len(plans) + int(windowed) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
     summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
                'deferred_deletions': max(0, len(deletions) - MAX_DELETION_CLOSURES)}
+    if windowed:
+        summary['unscanned_existing'] = unscanned
     if getattr(client, 'dry_run', False):
         return summary
     for issue, snapshot, labels, close, state in plans:
@@ -144,6 +166,8 @@ def reconcile(client):
         if close:
             update.update(state='closed', state_reason='completed' if state == 'applied' else 'not_planned')
         client.request(url, 'PATCH', update)
+    if windowed:
+        sync.record_checkpoint(client, checkpoint, cursors, 'lifecycle', pending[-1][1]['number'])
     return summary
 
 
