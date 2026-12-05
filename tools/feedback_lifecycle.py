@@ -77,10 +77,10 @@ def reconcile(client):
             if snapshot['schema_version'] == 2:
                 pending.append((issue, snapshot))
     # Lifecycle only needs the numbered mirrors it can change.
-    windowed = len(pending) > FULL_SCAN_PENDING
+    checkpoint, cursors = sync.scan_checkpoint(issues)
+    windowed = bool(pending) and (checkpoint is not None or len(pending) > FULL_SCAN_PENDING)
     unscanned = 0
     if windowed:
-        checkpoint, cursors = sync.scan_checkpoint(issues)
         by_number = {snapshot['number']: (issue, snapshot) for issue, snapshot in pending}
         numbers = sync.rotating_window(by_number, cursors['lifecycle'], LIFECYCLE_WINDOW)
         reader = sync.BoundedReads(client, sync.MAX_REQUESTS - 5 * LIFECYCLE_WINDOW - 5)
@@ -146,7 +146,8 @@ def reconcile(client):
     closing = [snapshot for _, snapshot, _, close, _ in plans if close]
     fresh_sources = sync.collect_sources(client, closing, listed={})
     sync.require(client.requests + 2 * len(plans) + int(windowed) <= sync.MAX_REQUESTS, 'Insufficient lifecycle request budget')
-    summary = {'planned': len(plans), 'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
+    summary = {'planned': len(plans), 'updated': 0, 'checkpoint_writes': 0,
+               'release_unreadable': release_unreadable, 'compare_missing': compare_missing,
                'deferred_deletions': max(0, len(deletions) - MAX_DELETION_CLOSURES)}
     if windowed:
         summary['unscanned_existing'] = unscanned
@@ -166,8 +167,9 @@ def reconcile(client):
         if close:
             update.update(state='closed', state_reason='completed' if state == 'applied' else 'not_planned')
         client.request(url, 'PATCH', update)
+        summary['updated'] += 1
     if windowed:
-        sync.record_checkpoint(client, checkpoint, cursors, 'lifecycle', pending[-1][1]['number'])
+        summary['checkpoint_writes'] = sync.record_checkpoint(client, checkpoint, cursors, 'lifecycle', pending[-1][1]['number'])
     return summary
 
 

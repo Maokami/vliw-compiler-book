@@ -592,10 +592,17 @@ def read_source(client, number, kind, listed, known):
     return public_snapshot(kind, row)
 
 
-def collect_sources(client, mirrors, listed):
+def collect_sources(client, mirrors, listed, *, bounded=None):
     known, sources = source_index(mirrors, listed)
-    for number, kind in (known | listed).items():
-        value = read_source(client, number, kind, number in listed, number in known)
+    numbers = known | listed
+    order = sorted(numbers) if bounded is not None else numbers
+    for number in order:
+        try:
+            value = read_source(bounded or client, number, numbers[number], number in listed, number in known)
+        except ScanBudgetExhausted:
+            if bounded is None:
+                raise
+            break
         sources[value['id']] = value
     return sources
 
@@ -607,9 +614,11 @@ class ScanBudgetExhausted(Exception):
 class BoundedReads:
     def __init__(self, client, limit):
         self.client, self.limit = client, limit
+        self.exhausted = False
 
     def request(self, *args):
         if self.client.requests >= self.limit:
+            self.exhausted = True
             raise ScanBudgetExhausted()
         return self.client.request(*args)
 
@@ -631,13 +640,14 @@ def scan_checkpoint(issues):
 
 
 def record_checkpoint(client, issue, cursors, step, number):
-    if getattr(client, 'dry_run', False) or number == cursors[step]:
-        return
+    if getattr(client, 'dry_run', False) or (issue is not None and number == cursors[step]):
+        return 0
     body = SCAN_MARKER + canonical({**cursors, step: number}).decode()
     if issue is None:
         client.request(API + '/issues', 'POST', {'title': SCAN_TITLE, 'body': body, 'labels': []})
     else:
         client.request(API + f'/issues/{issue}', 'PATCH', {'body': body})
+    return 1
 
 
 def rotating_window(numbers, cursor, size):
@@ -699,9 +709,16 @@ def synchronize(client):
     previous = [parse_issue(i['body']) for i in mirrors.values()]
     listed = listed_numbers(client)
     known, _ = source_index(previous, listed)
-    if len(known | listed) > FULL_SCAN_THREADS:
-        return synchronize_window(client, issues, mirrors, previous, listed, known)
-    return apply_public_snapshots(client, collect_sources(client, previous, listed).values(), mirrors, previous)
+    checkpoint, cursors = scan_checkpoint(issues)
+    # Reserve requests for a label lookup/create, up to 50 new mirrors, and the checkpoint.
+    reader = BoundedReads(client, MAX_REQUESTS - MAX_NEW_MIRRORS - 3)
+    if checkpoint is not None or len(known | listed) > FULL_SCAN_THREADS:
+        snapshots = collect_window(reader, listed, known, cursors['mirror'])
+    else:
+        snapshots = collect_sources(client, previous, listed, bounded=reader)
+        if not reader.exhausted:
+            return apply_public_snapshots(client, snapshots.values(), mirrors, previous)
+    return apply_window(client, mirrors, previous, listed, known, snapshots, checkpoint, cursors)
 
 
 def apply_public_snapshots(client, snapshots, mirrors, previous, **options):
@@ -710,39 +727,40 @@ def apply_public_snapshots(client, snapshots, mirrors, previous, **options):
     return apply_snapshots(client, snapshots, mirrors, **options)
 
 
-def synchronize_window(client, issues, mirrors, previous, listed, known):
-    checkpoint, cursors = scan_checkpoint(issues)
-    new = sorted(listed.keys() - known.keys())
-    existing = rotating_window(known, cursors['mirror'], EXISTING_WINDOW)
-    # Keep room for the oldest new Issues even when existing source reads are expensive.
-    reader = BoundedReads(client, MAX_REQUESTS - MAX_NEW_MIRRORS - 3)
+def collect_window(reader, listed, known, cursor):
+    new = sorted(listed.keys() - known.keys())[:MAX_NEW_MIRRORS]
+    existing = rotating_window(known, cursor, EXISTING_WINDOW)
     snapshots = {}
-    processed_existing = []
-    for number in new[:MAX_NEW_MIRRORS] + existing:
+    for number in new + existing:
         try:
             value = read_source(reader, number, listed.get(number) or known[number], number in listed, number in known)
         except ScanBudgetExhausted:
             break
-        snapshots[number] = value
-        if number in known:
-            processed_existing.append(number)
-    require(snapshots, 'Insufficient budget to read the next feedback source')
-    new_read = len(snapshots) - len(processed_existing)
+        snapshots[value['id']] = value
+    return snapshots
+
+
+def apply_window(client, mirrors, previous, listed, known, snapshots, checkpoint, cursors):
+    existing = [value for value in snapshots.values() if value['number'] in known]
+    new = listed.keys() - known.keys()
+    read_new = sum(value['number'] in new for value in snapshots.values())
+    require(existing or read_new, 'Insufficient budget to read the next feedback source')
     needed_updates = {
-        number: mirrors[snapshots[number]['id']]['number'] for number in processed_existing
-        if parse_issue(mirrors[snapshots[number]['id']]['body']) != snapshots[number]
+        value['number']: mirrors[value['id']]['number'] for value in existing
+        if parse_issue(mirrors[value['id']]['body']) != value
     }
     result = apply_public_snapshots(client, snapshots.values(), mirrors, previous, reserve=1, prioritize_creates=True)
     # Advance past validated sources only after their changes have been applied.
     applied = set(result['issues'])
     last = cursors['mirror']
-    for number in processed_existing:
+    for value in existing:
+        number = value['number']
         if number in needed_updates and needed_updates[number] not in applied:
             break
         last = number
-    record_checkpoint(client, checkpoint, cursors, 'mirror', last)
-    result['deferred_creates'] += len(new) - new_read
-    result['unscanned_existing'] = len(known) - len(processed_existing)
+    result['checkpoint_writes'] = record_checkpoint(client, checkpoint, cursors, 'mirror', last)
+    result['deferred_creates'] += len(new) - read_new
+    result['unscanned_existing'] = len(known) - len(existing)
     return result
 
 
@@ -772,7 +790,7 @@ def apply_snapshots(client, snapshots, mirrors, *, reserve=0, prioritize_creates
     reserved_creates = min(len(creates), MAX_NEW_MIRRORS) + 2 if prioritize_creates and creates else 0
     update_count = min(len(updates), MAX_UPDATED_MIRRORS, max(0, available - reserved_creates) // 2)
     create_count = min(len(creates), MAX_NEW_MIRRORS, max(0, available - 2 * update_count - 2))
-    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(updates) - len(creates),
+    counts = {'created': 0, 'updated': 0, 'checkpoint_writes': 0, 'unchanged': len(snapshots) - len(updates) - len(creates),
               'issues': [], 'deferred_updates': len(updates) - update_count,
               'deferred_creates': len(creates) - create_count}
     updates, creates = updates[:update_count], creates[:create_count]

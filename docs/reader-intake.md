@@ -32,4 +32,4 @@ PL의 가정과 같은 프로젝트당 일 20회 제출·5회 재확인을 적�
 
 IP당 8회/분은 Cloudflare 위치별 근사 제한이다. 프로젝트 배포자는 공개 전후 Worker 요청과 CPU, Durable Object 요청·저장량, Turnstile 사용량을 계정 대시보드에서 합산한다. 위 가정은 로컬 추산이다. 실제 계정 여유, 운영 CPU, 서비스 간 전송은 활성화 때 측정한다. [Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Turnstile](https://developers.cloudflare.com/turnstile/plans/) · [GitHub API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-정본 동기화와 lifecycle의 요청 상한은 각각 450회다. 이는 위 표의 접수 전용 GitHub App 및 Cloudflare 호출과 별도로 정본의 Actions 토큰을 사용한다. 최근 질문을 열거나 다시 불러올 때는 브라우저에서 공개 GitHub API를 최대 두 번 읽는다. 최근 질문을 이미 열어 둔 상태에서 질문이 접수되면 그 목록도 다시 읽는다. [동기화의 요청 예산과 체크포인트](feedback-sync.md#갱신과-실패-처리)
+정본 동기화와 lifecycle의 요청 상한은 각각 450회다. 이는 위 표의 접수 전용 GitHub App 및 Cloudflare 호출과 별도로 정본의 Actions 토큰을 사용한다. 최근 질문을 열거나 다시 불러오면 브라우저가 공개 Issue와 Discussions를 각각 최대 두 페이지 읽는다. 조회 범위가 더 넓으면 GitHub에서 이전 질문을 찾을 수 있다고 표시한다. 목록을 펼친 상태에서 질문이 접수되면 새로 읽는다. [동기화의 요청 예산과 체크포인트](feedback-sync.md#갱신과-실패-처리)

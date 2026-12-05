@@ -54,20 +54,53 @@ try {
     });
     const api = 'https://api.github.com/repos/Maokami/vliw-compiler-book-public';
     const questionLabels = [{name: 'textbook feedback'}, {name: 'question'}];
+    const issuePages = [];
+    const nextPageHeaders = url => ({
+      link: '<' + url.href + '>; rel="next"',
+      'access-control-allow-origin': origin,
+      'access-control-expose-headers': 'Link',
+    });
     await context.route(api + '/issues?*', route => {
-      assert.equal(new URL(route.request().url()).searchParams.get('labels'), 'textbook feedback,question');
+      const url = new URL(route.request().url());
+      assert.equal(url.searchParams.get('labels'), 'textbook feedback,question');
+      const pageNumber = Number(url.searchParams.get('page') || 1);
+      issuePages.push(pageNumber);
+      if (pageNumber === 1) {
+        url.searchParams.set('page', '2');
+        return route.fulfill({
+          headers: nextPageHeaders(url),
+          json: Array.from({length: 100}, (_, i) => ({
+            number: i + 100, title: '[ch01-ilp] Different chapter ' + i, labels: questionLabels,
+          })),
+        });
+      }
+      assert.equal(pageNumber, 2);
       const receipt = {number: 18, title: '[ch02-machine] ' + (mobile ? '표기 정정' : 'Scheduling question'),
         labels: mobile ? [{name: 'textbook feedback'}] : questionLabels};
-      return route.fulfill({json: [
+      url.searchParams.set('page', '3');
+      const headers = mobile ? {} : nextPageHeaders(url);
+      return route.fulfill({headers, json: [
         ...(requests.length >= 2 ? [receipt] : []),
         {number: 19, title: '[ch02-machine] 다음 질문', labels: questionLabels},
         {number: 21, title: '[ch02-machine] Correct spelling', labels: [{name: 'textbook feedback'}]},
         {number: 22, title: '[ch01-ilp] Different chapter', labels: questionLabels},
       ]});
     });
-    await context.route(api + '/discussions?*', route => route.fulfill({json: [
-      {number: 20, title: '[ch02-machine] Existing GitHub Q&A', category: {slug: 'q-a'}},
-    ]}));
+    await context.route(api + '/discussions?*', route => {
+      const url = new URL(route.request().url());
+      if (!mobile && url.searchParams.get('page') !== '2') {
+        url.searchParams.set('page', '2');
+        return route.fulfill({
+          headers: nextPageHeaders(url),
+          json: Array.from({length: 100}, (_, i) => ({
+            number: i + 300, title: '[ch01-ilp] Different chapter ' + i, category: {slug: 'q-a'},
+          })),
+        });
+      }
+      return route.fulfill({json: [
+        {number: 20, title: '[ch02-machine] Existing GitHub Q&A', category: {slug: 'q-a'}},
+      ]});
+    });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -133,10 +166,13 @@ try {
     if (mobile) await tapOrClick(discussion.locator('summary'));
     await recent.getByRole('link', {name: 'Existing GitHub Q&A'}).waitFor();
     await recent.getByRole('link', {name: '다음 질문'}).waitFor();
+    assert.ok(issuePages.includes(2));
+    assert.ok(issuePages.every(number => number <= 2));
     if (!mobile) {
       const newQuestion = recent.getByRole('link', {name: 'Scheduling question'});
       await newQuestion.waitFor();
       assert.equal(await newQuestion.getAttribute('href'), repo + '/issues/18');
+      assert.match(await discussion.locator('[role="status"]').textContent(), /최근 두 페이지/);
     }
     assert.equal(await recent.getByText(/표기 정정|Correct spelling|Different chapter/).count(), 0);
     const issueSearch = new URL(await discussion.getByRole('link', {name: 'GitHub에서 교재 접수 질문 보기'}).getAttribute('href'));

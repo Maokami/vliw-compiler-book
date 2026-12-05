@@ -759,6 +759,53 @@ class PublicFeedback(unittest.TestCase):
                 result = sync.synchronize(client)
                 self.assertEqual((result['created'], result['updated']), (0, 0))
 
+    def test_199_sources_with_split_comments_converge_within_each_request_budget(self):
+        for heavy_count in (61, 62):
+            with self.subTest(heavy_count=heavy_count):
+                client = PublicClient()
+                client.rows['issues'] = [dict(record(), number=n) for n in range(1, 200)]
+                long_comment = 'x' * 21_000
+                for row in client.rows['issues'][:heavy_count]:
+                    template = commented_row(row['number'])['comments']['nodes'][0]
+                    row['comments'] = connection([
+                        dict(template, id=f"{row['number']}-{i}", body=long_comment) for i in range(100)
+                    ])
+                request = client.request
+                split_responses = 0
+
+                def bounded(url, method='GET', data=None, headers=None):
+                    nonlocal split_responses
+                    self.assertLess(client.requests, 450)
+                    response = request(url, method, data, headers)
+                    if url == sync.GRAPHQL and len(sync.canonical(response[0])) > sync.MAX_RESPONSE:
+                        split_responses += 1
+                        raise sync.ResponseTooLarge()
+                    return response
+
+                with patch.object(client, 'request', side_effect=bounded):
+                    for _ in range(6):
+                        client.requests = 0
+                        existing = len(sync.mirror_index(client.issues))
+                        client.writes.clear()
+                        result = sync.synchronize(client)
+                        self.assertLessEqual(client.requests, 450)
+                        checkpoint = [write for write in client.writes
+                                      if (write[2].get('body') or '').startswith(sync.SCAN_MARKER)]
+                        self.assertEqual(result['checkpoint_writes'], len(checkpoint))
+                        if existing == 199:
+                            self.assertEqual((result['created'], result['updated']), (0, 0))
+                            self.assertEqual(result['checkpoint_writes'], 1)
+                            break
+                        self.assertGreater(result['created'], 0)
+                        self.assertEqual(result['created'], len(client.writes) - len(checkpoint))
+                    snapshots = [sync.parse_issue(row['body']) for row in sync.mirror_index(client.issues).values()]
+                    self.assertEqual(sorted(snapshot['number'] for snapshot in snapshots), list(range(1, 200)))
+                    by_number = {snapshot['number']: snapshot for snapshot in snapshots}
+                    for index in (0, heavy_count - 1, 198):
+                        source = client.rows['issues'][index]
+                        self.assertEqual(by_number[source['number']], sync.public_snapshot('issue', source))
+                    self.assertGreaterEqual(split_responses, heavy_count)
+
     def test_private_issue_pages_split_at_the_same_offset_after_a_large_response(self):
         client = PublicClient()
         client.issues = [issue(sync.public_snapshot('issue', dict(record(), number=n)), n) for n in range(1, 224)]
@@ -794,12 +841,24 @@ class PublicFeedback(unittest.TestCase):
         with patch.object(client, 'request', side_effect=answer):
             for _ in range(5):
                 client.requests = 0
-                life.reconcile(client)
+                client.writes.clear()
+                result = life.reconcile(client)
+                self.assertEqual(result['checkpoint_writes'], 1)
+                self.assertEqual(result['updated'], len(client.writes) - 1)
                 self.assertLessEqual(client.requests, 450)
         mirrors = sync.mirror_index(client.issues)
         self.assertEqual(len(mirrors), 201)
         for row in mirrors.values():
             self.assertEqual(set(row['labels']), {sync.LABEL, 'feedback:needs-review'})
+        for row in client.issues:
+            if row['number'] > 50:
+                row['state'] = 'closed'
+        client.requests = 0
+        with patch.object(client, 'request', side_effect=answer):
+            result = life.reconcile(client)
+        self.assertEqual(result['unscanned_existing'], 5)
+        self.assertEqual(result['updated'], 0)
+        self.assertEqual(result['checkpoint_writes'], 1)
 
     def test_replay_after_lost_checkpoint_write_keeps_one_mirror_per_source(self):
         client = PublicClient()
