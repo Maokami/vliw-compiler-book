@@ -708,8 +708,10 @@ def synchronize(client):
     mirrors = mirror_index(issues)
     previous = [parse_issue(i['body']) for i in mirrors.values()]
     listed = listed_numbers(client)
-    known, _ = source_index(previous, listed)
+    known, tombstones = source_index(previous, listed)
     checkpoint, cursors = scan_checkpoint(issues)
+    if checkpoint is not None and not (known or listed):
+        return apply_public_snapshots(client, tombstones.values(), mirrors, previous)
     # Reserve requests for a label lookup/create, up to 50 new mirrors, and the checkpoint.
     reader = BoundedReads(client, MAX_REQUESTS - MAX_NEW_MIRRORS - 3)
     if checkpoint is not None or len(known | listed) > FULL_SCAN_THREADS:

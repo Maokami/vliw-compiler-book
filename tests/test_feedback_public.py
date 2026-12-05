@@ -1,13 +1,17 @@
+import contextlib
+import io
 import itertools
 import hashlib
 import re
 from unittest.mock import patch
 import copy
+import os
 import sys
 import json
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import unittest
+from urllib.error import HTTPError
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -110,6 +114,80 @@ class PublicClient(FakeClient):
 
 
 class PublicFeedback(unittest.TestCase):
+    def test_empty_checkpoint_listing_exits_zero_and_allows_lifecycle(self):
+        import feedback_lifecycle as life
+
+        client = self.empty_checkpoint_client()
+        original = copy.deepcopy(client.issues)
+        for _ in range(2):
+            client.requests = 0
+            status, output, errors = self.run_sync_main(client)
+            self.assertEqual(status, 0, errors)
+            self.assertEqual(errors, '')
+            self.assertEqual(client.requests, 4)
+            result = json.loads(output)
+            self.assertEqual((result['created'], result['updated'], result['checkpoint_writes']), (0, 0, 0))
+            self.assertEqual(result['unchanged'], 1)
+
+            # A successful sync exit allows the workflow to run this next step.
+            client.requests = 0
+            lifecycle = life.reconcile(client)
+            self.assertEqual((lifecycle['planned'], lifecycle['updated'], lifecycle['checkpoint_writes']), (0, 0, 0))
+            self.assertEqual(client.requests, 2)
+            self.assertEqual(client.lookups, [])
+            self.assertEqual(client.writes, [])
+            self.assertEqual(client.issues, original)
+
+    def test_empty_checkpoint_listing_does_not_hide_lookup_failures(self):
+        for failure in ('http', 'graphql', 'read-budget'):
+            with self.subTest(failure=failure):
+                client = self.empty_checkpoint_client()
+                request = client.request
+
+                def fail_listing(url, method='GET', data=None, headers=None):
+                    if data and data.get('query') == sync.LIST_QUERIES['discussions']:
+                        if failure == 'http':
+                            raise HTTPError(url, 503, 'Fixture outage', {}, None)
+                        if failure == 'graphql':
+                            response, meta = request(url, method, data, headers)
+                            response['errors'] = [{'type': 'FORBIDDEN', 'path': ['repository', 'discussions']}]
+                            return response, meta
+                    return request(url, method, data, headers)
+
+                limit = sync.MAX_REQUESTS
+                if failure == 'read-budget':
+                    client.rows['issues'].append(record())
+                    limit = sync.MAX_NEW_MIRRORS + 3 + 4
+                with patch.object(client, 'request', side_effect=fail_listing), patch.object(sync, 'MAX_REQUESTS', limit):
+                    status, output, errors = self.run_sync_main(client)
+                self.assertEqual((status, output), (1, ''))
+                diagnostic = json.loads(errors.split(': ', 1)[1])
+                self.assertEqual(diagnostic['error_type'], 'HTTPError' if failure == 'http' else 'ValueError')
+                if failure == 'http':
+                    self.assertEqual(diagnostic['http_status'], 503)
+                self.assertEqual(client.writes, [])
+
+    @staticmethod
+    def empty_checkpoint_client():
+        client = PublicClient()
+        client.rows['issues'] = []
+        client.last_endpoint, client.last_method = 'public-graphql', 'POST'
+        deleted = dict(sync.identity('issue', 12), status='missing', deleted_at='source-missing', replies=[])
+        client.issues = [
+            dict(issue(deleted, 1), labels=[{'name': sync.LABEL}, {'name': 'feedback:source-deleted'}]),
+            dict(issue(deleted, 2), title=sync.SCAN_TITLE, body=sync.SCAN_MARKER + '{"mirror":12,"lifecycle":12}', labels=[]),
+        ]
+        return client
+
+    @staticmethod
+    def run_sync_main(client):
+        output, errors = io.StringIO(), io.StringIO()
+        env = {'GITHUB_REPOSITORY': sync.REPOSITORY, 'GITHUB_REF': 'refs/heads/main', 'GH_TOKEN': 'fixture'}
+        with patch.dict(os.environ, env, clear=True), patch.object(sync, 'Client', return_value=client), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            status = sync.main()
+        return status, output.getvalue(), errors.getvalue()
+
     def test_intake_bot_issue_enters_existing_mirror_with_cited_page(self):
         source = record()
         source['author'] = {'__typename': 'Bot', 'login': 'vliw-reader-intake[bot]'}
