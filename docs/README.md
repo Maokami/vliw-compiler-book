@@ -4,6 +4,6 @@
 - [집필과 Artifact 가져오기](authoring.md) · [클라우드 Artifact 운영](cloud-artifact.md)
 - [공동 편집](collaboration.md) · [GitHub 로그인](github-login.md)
 - [Continuous AI](continuous-ai.md) · [독자 의견 동기화](feedback-sync.md)
-- [GitHub Pages 게시](pages-publication.md)
+- [GitHub Pages 게시](pages-publication.md) · [공개 교재 의견 접수](reader-intake.md)
 - [교재 재구성 도구](restructure.md) · [정본과 판본 이력](version-history.md)
 - [과거 작업 보고서](archive/README.md)

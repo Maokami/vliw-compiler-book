@@ -7,7 +7,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
-from build_pages import add_passages, render
+from build_pages import add_passages, intake_attributes, reader_location, render
 
 
 class Anchors(HTMLParser):
@@ -73,3 +73,27 @@ class PagesEditionTest(unittest.TestCase):
                 self.assertTrue(all(anchors.ids[key] == 1 for key in new))
                 self.assertTrue(all(section in anchors.ids for section in anchors.passages.values()))
                 self.assertGreater(len(anchors.passages), 30)
+                location = reader_location(path.name, output, "0" * 40)
+                self.assertIn("hexagon-lab" if path.name == "apB-hexagon.html" else "chapter-start", location["anchors"])
+                self.assertEqual(set(location["anchors"]), anchors.passages.keys() | set(anchors.passages.values()))
+
+    def test_configured_chapter_exposes_review_controls_and_public_location(self):
+        endpoint = "https://vliw-reader-intake.example.workers.dev/submit"
+        settings = {"READER_INTAKE_ENDPOINT": endpoint, "READER_INTAKE_SITEKEY": "site_test"}
+        source = (ROOT / "course" / "ch01-ilp.html").read_text()
+        revision = "a" * 40
+        output = render("ch01-ilp.html", source, revision, intake_attributes(settings))
+        self.assertIn(f'data-intake-endpoint="{endpoint}"', output)
+        self.assertIn('data-intake-sitekey="site_test"', output)
+        self.assertIn('data-compose="question"', output)
+        self.assertIn('data-compose="correction"', output)
+        self.assertIn('src="assets/intake.js"', output)
+        self.assertNotIn("data-intake-endpoint", render("ch01-ilp.html", source, revision))
+        self.assertEqual(intake_attributes({"READER_INTAKE_ENDPOINT": endpoint}), "")
+        with self.assertRaises(ValueError):
+            intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("vliw-", "pl-")})
+        location = reader_location("ch01-ilp.html", output, revision)
+        self.assertEqual(location["revision"], revision)
+        self.assertEqual(set(location), {"revision", "anchors"})
+        self.assertIn("chapter-start", location["anchors"])
+        self.assertTrue(set(location["anchors"]) <= Anchors(output).ids.keys())

@@ -21,13 +21,16 @@ LABEL = 'book-feedback'
 BOT = 'github-actions[bot]'
 MAX_BODY = 50000
 MAX_RESPONSE = 2_000_000
-MAX_THREADS = 200
+FULL_SCAN_THREADS = 200
+EXISTING_WINDOW = 100
 MAX_RECORDS = 2000
 MAX_REQUESTS = 450
 MAX_COMMENT_SAMPLE = 100
 MAX_NEW_MIRRORS = 50
 # Upper bound when the request budget permits. Source reads usually leave room for fewer updates.
 MAX_UPDATED_MIRRORS = 150
+SCAN_TITLE = '[Maintenance] reader feedback scan cursor'
+SCAN_MARKER = '<!-- book-feedback-scan:v1 -->\n'
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 MARKER = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->$')
 START = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->\n<!-- book-feedback:begin -->\n<!-- book-feedback:payload:([A-Za-z0-9+/=]+) -->\n<!-- book-feedback:sha256:([0-9a-f]{64}) -->\n')
@@ -518,8 +521,8 @@ def listed_numbers(client):
                 number = row['number']
                 identity(name[:-1], number)
                 require(
-                    number not in listed and len(listed) < MAX_THREADS,
-                    'Duplicate or excessive public listing',
+                    number not in listed,
+                    'Duplicate public listing',
                 )
                 listed[number] = name[:-1]
             info = page['pageInfo']
@@ -555,10 +558,13 @@ def lookup_number(client, kind, number):
 
 
 def public_sources(client, mirrors):
-    return collect_sources(client, mirrors, listed_numbers(client))
+    """Recheck only the specified mirrors for the maintainer resolution command."""
+    selected = {mirror['number'] for mirror in mirrors if mirror['schema_version'] == 2}
+    listed = {number: kind for number, kind in listed_numbers(client).items() if number in selected}
+    return collect_sources(client, mirrors, listed)
 
 
-def collect_sources(client, mirrors, listed):
+def source_index(mirrors, listed):
     known = {}
     sources = {}
     for mirror in mirrors:
@@ -568,36 +574,108 @@ def collect_sources(client, mirrors, listed):
             sources[mirror['id']] = mirror
         else:
             known[mirror['number']] = mirror['source'].removeprefix('public-')
+    return known, sources
+
+
+def read_source(client, number, kind, listed, known):
+    row = lookup_number(client, kind, number)
+    if row is None and not listed:
+        other = 'discussion' if kind == 'issue' else 'issue'
+        row = lookup_number(client, other, number)
+        if row is not None:
+            kind = other
+    if row is None:
+        require(not listed, 'Listed source disappeared')
+        return dict(identity(kind, number), status='missing', deleted_at='source-missing', replies=[])
+    require(row['number'] == number, 'Public lookup number mismatch')
+    require(known or eligible(kind, row), 'Public listing changed')
+    return public_snapshot(kind, row)
+
+
+def collect_sources(client, mirrors, listed, *, bounded=None):
+    known, sources = source_index(mirrors, listed)
     numbers = known | listed
-    require(len(numbers) <= MAX_THREADS, 'Too many public sources')
-    for number, kind in numbers.items():
-        row = lookup_number(client, kind, number)
-        if row is None and number not in listed:
-            other = 'discussion' if kind == 'issue' else 'issue'
-            row = lookup_number(client, other, number)
-            if row is not None:
-                kind = other
-        if row is None:
-            require(number not in listed, 'Listed source disappeared')
-            value = dict(identity(kind, number), status='missing', deleted_at='source-missing', replies=[])
-        else:
-            require(row['number'] == number, 'Public lookup number mismatch')
-            value = public_snapshot(kind, row)
-            require(number in known or eligible(kind, row), 'Public listing changed')
+    order = sorted(numbers) if bounded is not None else numbers
+    for number in order:
+        try:
+            value = read_source(bounded or client, number, numbers[number], number in listed, number in known)
+        except ScanBudgetExhausted:
+            if bounded is None:
+                raise
+            break
         sources[value['id']] = value
     return sources
+
+
+class ScanBudgetExhausted(Exception):
+    pass
+
+
+class BoundedReads:
+    def __init__(self, client, limit):
+        self.client, self.limit = client, limit
+        self.exhausted = False
+
+    def request(self, *args):
+        if self.client.requests >= self.limit:
+            self.exhausted = True
+            raise ScanBudgetExhausted()
+        return self.client.request(*args)
+
+
+def scan_checkpoint(issues):
+    rows = [row for row in issues if bot_issue(row) and row.get('title') == SCAN_TITLE]
+    require(len(rows) <= 1, 'Duplicate feedback scan cursor')
+    if not rows:
+        return None, {'mirror': 0, 'lifecycle': 0}
+    row = rows[0]
+    body = row.get('body') or ''
+    require(body.startswith(SCAN_MARKER), 'Invalid feedback scan cursor')
+    cursors = load_json(body[len(SCAN_MARKER):])
+    require(type(cursors) is dict and set(cursors) == {'mirror', 'lifecycle'}
+            and all(type(value) is int and 0 <= value < 2**31 for value in cursors.values()),
+            'Invalid feedback scan cursor')
+    require(type(row.get('number')) is int and row['number'] > 0, 'Invalid feedback scan cursor issue')
+    return row['number'], cursors
+
+
+def record_checkpoint(client, issue, cursors, step, number):
+    if getattr(client, 'dry_run', False) or (issue is not None and number == cursors[step]):
+        return 0
+    body = SCAN_MARKER + canonical({**cursors, step: number}).decode()
+    if issue is None:
+        client.request(API + '/issues', 'POST', {'title': SCAN_TITLE, 'body': body, 'labels': []})
+    else:
+        client.request(API + f'/issues/{issue}', 'PATCH', {'body': body})
+    return 1
+
+
+def rotating_window(numbers, cursor, size):
+    ordered = sorted(numbers)
+    return ([number for number in ordered if number > cursor]
+            + [number for number in ordered if number <= cursor])[:size]
 
 
 def list_issues(client):
     result = []
     # Scan all issues, including closed and manually unlabelled mirrors; no search-index lag.
-    for page in range(1, 21):
-        issues, _ = client.request(API + '/issues?' + urlencode({'state': 'all', 'sort': 'created', 'direction': 'asc', 'per_page': 100, 'page': page}))
-        require(type(issues) is list and len(issues) <= 100, 'Invalid GitHub issue page')
+    page_size = 100
+    smaller = {100: 50, 50: 25, 25: 5, 5: 1}
+    while True:
+        require(client.requests < MAX_REQUESTS, 'Private issue listing exceeded request budget')
+        query = urlencode({'state': 'all', 'sort': 'created', 'direction': 'asc',
+                           'per_page': page_size, 'page': len(result) // page_size + 1})
+        try:
+            issues, _ = client.request(API + '/issues?' + query)
+        except ResponseTooLarge:
+            if page_size == 1:
+                raise
+            page_size = smaller[page_size]
+            continue
+        require(type(issues) is list and len(issues) <= page_size, 'Invalid GitHub issue page')
         result.extend(issues)
-        if len(issues) < 100:
+        if len(issues) < page_size:
             return result
-    raise ValueError('Issue scan limit exceeded; no writes made')
 
 
 def bot_issue(issue):
@@ -626,15 +704,69 @@ def mirror_index(issues):
 
 
 def synchronize(client):
-    mirrors = mirror_index(list_issues(client))
+    issues = list_issues(client)
+    mirrors = mirror_index(issues)
     previous = [parse_issue(i['body']) for i in mirrors.values()]
-    snapshots = public_sources(client, previous).values()
+    listed = listed_numbers(client)
+    known, tombstones = source_index(previous, listed)
+    checkpoint, cursors = scan_checkpoint(issues)
+    if checkpoint is not None and not (known or listed):
+        return apply_public_snapshots(client, tombstones.values(), mirrors, previous)
+    # Reserve requests for a label lookup/create, up to 50 new mirrors, and the checkpoint.
+    reader = BoundedReads(client, MAX_REQUESTS - MAX_NEW_MIRRORS - 3)
+    if checkpoint is not None or len(known | listed) > FULL_SCAN_THREADS:
+        snapshots = collect_window(reader, listed, known, cursors['mirror'])
+    else:
+        snapshots = collect_sources(client, previous, listed, bounded=reader)
+        if not reader.exhausted:
+            return apply_public_snapshots(client, snapshots.values(), mirrors, previous)
+    return apply_window(client, mirrors, previous, listed, known, snapshots, checkpoint, cursors)
+
+
+def apply_public_snapshots(client, snapshots, mirrors, previous, **options):
     legacy_ids = {s['id'] for s in previous if s['schema_version'] == 1}
     require(not any(s['schema_version'] == 2 and s['id'] in legacy_ids for s in snapshots), 'Public identity collides with archived mirror')
-    return apply_snapshots(client, snapshots, mirrors)
+    return apply_snapshots(client, snapshots, mirrors, **options)
 
 
-def apply_snapshots(client, snapshots, mirrors):
+def collect_window(reader, listed, known, cursor):
+    new = sorted(listed.keys() - known.keys())[:MAX_NEW_MIRRORS]
+    existing = rotating_window(known, cursor, EXISTING_WINDOW)
+    snapshots = {}
+    for number in new + existing:
+        try:
+            value = read_source(reader, number, listed.get(number) or known[number], number in listed, number in known)
+        except ScanBudgetExhausted:
+            break
+        snapshots[value['id']] = value
+    return snapshots
+
+
+def apply_window(client, mirrors, previous, listed, known, snapshots, checkpoint, cursors):
+    existing = [value for value in snapshots.values() if value['number'] in known]
+    new = listed.keys() - known.keys()
+    read_new = sum(value['number'] in new for value in snapshots.values())
+    require(existing or read_new, 'Insufficient budget to read the next feedback source')
+    needed_updates = {
+        value['number']: mirrors[value['id']]['number'] for value in existing
+        if parse_issue(mirrors[value['id']]['body']) != value
+    }
+    result = apply_public_snapshots(client, snapshots.values(), mirrors, previous, reserve=1, prioritize_creates=True)
+    # Advance past validated sources only after their changes have been applied.
+    applied = set(result['issues'])
+    last = cursors['mirror']
+    for value in existing:
+        number = value['number']
+        if number in needed_updates and needed_updates[number] not in applied:
+            break
+        last = number
+    result['checkpoint_writes'] = record_checkpoint(client, checkpoint, cursors, 'mirror', last)
+    result['deferred_creates'] += len(new) - read_new
+    result['unscanned_existing'] = len(known) - len(existing)
+    return result
+
+
+def apply_snapshots(client, snapshots, mirrors, *, reserve=0, prioritize_creates=False):
     # Do not resurrect a previously deleted, never-mirrored test/note as a new
     # issue. Existing mirrors still receive tombstones; live replies survive.
     snapshots = [item for item in snapshots if not item.get('deleted_at')
@@ -651,17 +783,20 @@ def apply_snapshots(client, snapshots, mirrors):
             start, end, _ = region(issue['body'])
             require(len((issue['body'][:start] + body + issue['body'][end:]).encode('utf-8')) <= MAX_BODY, 'Updated issue body exceeds limit')
             updates.append(('update', snapshot, body, issue['number']))
-    updates.sort(key=lambda plan: plan[1].get('number', 0))
-    creates.sort(key=lambda plan: plan[1].get('number', 0))
+    if not prioritize_creates:
+        updates.sort(key=lambda plan: plan[1].get('number', 0))
+        creates.sort(key=lambda plan: plan[1].get('number', 0))
     # Each update needs a fresh GET and a PATCH. Creations also share one label check/create.
-    available = MAX_REQUESTS - client.requests
+    available = MAX_REQUESTS - client.requests - reserve
     require(available >= 0, 'Insufficient request budget; no writes made')
-    update_count = min(len(updates), MAX_UPDATED_MIRRORS, available // 2)
+    reserved_creates = min(len(creates), MAX_NEW_MIRRORS) + 2 if prioritize_creates and creates else 0
+    update_count = min(len(updates), MAX_UPDATED_MIRRORS, max(0, available - reserved_creates) // 2)
     create_count = min(len(creates), MAX_NEW_MIRRORS, max(0, available - 2 * update_count - 2))
-    counts = {'created': 0, 'updated': 0, 'unchanged': len(snapshots) - len(updates) - len(creates),
+    counts = {'created': 0, 'updated': 0, 'checkpoint_writes': 0, 'unchanged': len(snapshots) - len(updates) - len(creates),
               'issues': [], 'deferred_updates': len(updates) - update_count,
               'deferred_creates': len(creates) - create_count}
-    plans = updates[:update_count] + creates[:create_count]
+    updates, creates = updates[:update_count], creates[:create_count]
+    plans = creates + updates if prioritize_creates else updates + creates
     if getattr(client, 'dry_run', False):
         return dict(counts, planned=len(plans), legacy_mirrors=sum(parse_issue(i['body'])['schema_version']==1 for i in mirrors.values()))
     if any(operation == 'create' for operation, _, _, _ in plans):

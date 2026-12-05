@@ -1,12 +1,17 @@
+import contextlib
+import io
 import itertools
 import hashlib
 import re
 from unittest.mock import patch
 import copy
+import os
 import sys
 import json
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 import unittest
+from urllib.error import HTTPError
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'tools'))
@@ -88,11 +93,20 @@ class PublicClient(FakeClient):
             return [], {}
         if '/issues?' in url:
             self.requests += 1
-            start = (int(url.rsplit('page=', 1)[1]) - 1) * 100
-            page = copy.deepcopy(self.issues[start : start + 100])
+            query = parse_qs(urlsplit(url).query)
+            size = int(query['per_page'][0])
+            start = (int(query['page'][0]) - 1) * size
+            page = copy.deepcopy(self.issues[start : start + size])
             for row in page:
                 row['labels'] = [{'name': l} if isinstance(l, str) else l for l in row['labels']]
             return page, {}
+        if url == sync.API + '/issues' and method == 'POST' and data['title'] == sync.SCAN_TITLE:
+            self.requests += 1
+            number = max((row['number'] for row in self.issues), default=0) + 1
+            row = {'number': number, **data, 'state': 'open', 'user': {'login': sync.BOT, 'type': 'Bot'}}
+            self.issues.append(row)
+            self.writes.append((url, method, copy.deepcopy(data), headers))
+            return copy.deepcopy(row), {}
         value, meta = super().request(url, method, data, headers)
         if method == 'POST' and url == sync.API + '/issues':
             self.issues[-1].update(state='open', labels=[{'name': n} for n in data['labels']])
@@ -100,6 +114,98 @@ class PublicClient(FakeClient):
 
 
 class PublicFeedback(unittest.TestCase):
+    def test_empty_checkpoint_listing_exits_zero_and_allows_lifecycle(self):
+        import feedback_lifecycle as life
+
+        client = self.empty_checkpoint_client()
+        original = copy.deepcopy(client.issues)
+        for _ in range(2):
+            client.requests = 0
+            status, output, errors = self.run_sync_main(client)
+            self.assertEqual(status, 0, errors)
+            self.assertEqual(errors, '')
+            self.assertEqual(client.requests, 4)
+            result = json.loads(output)
+            self.assertEqual((result['created'], result['updated'], result['checkpoint_writes']), (0, 0, 0))
+            self.assertEqual(result['unchanged'], 1)
+
+            # A successful sync exit allows the workflow to run this next step.
+            client.requests = 0
+            lifecycle = life.reconcile(client)
+            self.assertEqual((lifecycle['planned'], lifecycle['updated'], lifecycle['checkpoint_writes']), (0, 0, 0))
+            self.assertEqual(client.requests, 2)
+            self.assertEqual(client.lookups, [])
+            self.assertEqual(client.writes, [])
+            self.assertEqual(client.issues, original)
+
+    def test_empty_checkpoint_listing_does_not_hide_lookup_failures(self):
+        for failure in ('http', 'graphql', 'read-budget'):
+            with self.subTest(failure=failure):
+                client = self.empty_checkpoint_client()
+                request = client.request
+
+                def fail_listing(url, method='GET', data=None, headers=None):
+                    if data and data.get('query') == sync.LIST_QUERIES['discussions']:
+                        if failure == 'http':
+                            raise HTTPError(url, 503, 'Fixture outage', {}, None)
+                        if failure == 'graphql':
+                            response, meta = request(url, method, data, headers)
+                            response['errors'] = [{'type': 'FORBIDDEN', 'path': ['repository', 'discussions']}]
+                            return response, meta
+                    return request(url, method, data, headers)
+
+                limit = sync.MAX_REQUESTS
+                if failure == 'read-budget':
+                    client.rows['issues'].append(record())
+                    limit = sync.MAX_NEW_MIRRORS + 3 + 4
+                with patch.object(client, 'request', side_effect=fail_listing), patch.object(sync, 'MAX_REQUESTS', limit):
+                    status, output, errors = self.run_sync_main(client)
+                self.assertEqual((status, output), (1, ''))
+                diagnostic = json.loads(errors.split(': ', 1)[1])
+                self.assertEqual(diagnostic['error_type'], 'HTTPError' if failure == 'http' else 'ValueError')
+                if failure == 'http':
+                    self.assertEqual(diagnostic['http_status'], 503)
+                self.assertEqual(client.writes, [])
+
+    @staticmethod
+    def empty_checkpoint_client():
+        client = PublicClient()
+        client.rows['issues'] = []
+        client.last_endpoint, client.last_method = 'public-graphql', 'POST'
+        deleted = dict(sync.identity('issue', 12), status='missing', deleted_at='source-missing', replies=[])
+        client.issues = [
+            dict(issue(deleted, 1), labels=[{'name': sync.LABEL}, {'name': 'feedback:source-deleted'}]),
+            dict(issue(deleted, 2), title=sync.SCAN_TITLE, body=sync.SCAN_MARKER + '{"mirror":12,"lifecycle":12}', labels=[]),
+        ]
+        return client
+
+    @staticmethod
+    def run_sync_main(client):
+        output, errors = io.StringIO(), io.StringIO()
+        env = {'GITHUB_REPOSITORY': sync.REPOSITORY, 'GITHUB_REF': 'refs/heads/main', 'GH_TOKEN': 'fixture'}
+        with patch.dict(os.environ, env, clear=True), patch.object(sync, 'Client', return_value=client), \
+                contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
+            status = sync.main()
+        return status, output.getvalue(), errors.getvalue()
+
+    def test_intake_bot_issue_enters_existing_mirror_with_cited_page(self):
+        source = record()
+        source['author'] = {'__typename': 'Bot', 'login': 'vliw-reader-intake[bot]'}
+        source['title'] = '[ch02-machine] Scheduling question'
+        source['body'] = (
+            sync.PAGES + '/course/ch02-machine.html#overlap-reservations\n\n'
+            'Revision: ' + 'a' * 40 + '\n\nKind: question\n\nLanguage: en\n\n'
+            'How does this differ from ' + sync.PAGES + '/course/ch01-ilp.html?\n\n'
+            '<!-- reader-intake: synthetic-receipt -->'
+        )
+        client = PublicClient()
+        client.rows['issues'] = [source]
+        self.assertEqual(sync.synchronize(client)['created'], 1)
+        mirror = sync.parse_issue(client.issues[0]['body'])
+        self.assertEqual(mirror['page'], 'ch02-machine.html')
+        self.assertEqual(mirror['author']['github_login'], 'vliw-reader-intake[bot]')
+        self.assertEqual(mirror['status'], 'open')
+
     def test_public_issue_creates_one_mirror_and_rerun_writes_nothing(self):
         client = PublicClient()
         self.assertEqual(sync.synchronize(client)['created'], 1)
@@ -707,6 +813,173 @@ class PublicFeedback(unittest.TestCase):
             client.rows['issues'].append(row)
         self.assertEqual(sync.synchronize(client)['updated'], 120)
         self.assertLessEqual(client.requests, 450)
+
+    def test_new_and_existing_sources_converge_across_the_old_200_boundary(self):
+        for count in (199, 200, 201, 262):
+            with self.subTest(count=count):
+                client = PublicClient()
+                client.rows['issues'] = [dict(record(), number=n) for n in range(1, count + 1)]
+                for row in client.rows['issues'][:min(200, count - 1)]:
+                    snap = sync.public_snapshot('issue', row)
+                    client.issues.append(issue(snap, row['number']))
+                    row['body'] += '\nEdited after the first mirror.'
+                for _ in range(9):
+                    client.requests = 0
+                    sync.synchronize(client)
+                    self.assertLessEqual(client.requests, 450)
+                mirrors = sync.mirror_index(client.issues)
+                self.assertEqual(len(mirrors), count)
+                for row in client.rows['issues']:
+                    snap = sync.public_snapshot('issue', row)
+                    self.assertEqual(sync.parse_issue(mirrors[snap['id']]['body']), snap)
+                client.writes.clear()
+                client.requests = 0
+                result = sync.synchronize(client)
+                self.assertEqual((result['created'], result['updated']), (0, 0))
+
+    def test_199_sources_with_split_comments_converge_within_each_request_budget(self):
+        for heavy_count in (61, 62):
+            with self.subTest(heavy_count=heavy_count):
+                client = PublicClient()
+                client.rows['issues'] = [dict(record(), number=n) for n in range(1, 200)]
+                long_comment = 'x' * 21_000
+                for row in client.rows['issues'][:heavy_count]:
+                    template = commented_row(row['number'])['comments']['nodes'][0]
+                    row['comments'] = connection([
+                        dict(template, id=f"{row['number']}-{i}", body=long_comment) for i in range(100)
+                    ])
+                request = client.request
+                split_responses = 0
+
+                def bounded(url, method='GET', data=None, headers=None):
+                    nonlocal split_responses
+                    self.assertLess(client.requests, 450)
+                    response = request(url, method, data, headers)
+                    if url == sync.GRAPHQL and len(sync.canonical(response[0])) > sync.MAX_RESPONSE:
+                        split_responses += 1
+                        raise sync.ResponseTooLarge()
+                    return response
+
+                with patch.object(client, 'request', side_effect=bounded):
+                    for _ in range(6):
+                        client.requests = 0
+                        existing = len(sync.mirror_index(client.issues))
+                        client.writes.clear()
+                        result = sync.synchronize(client)
+                        self.assertLessEqual(client.requests, 450)
+                        checkpoint = [write for write in client.writes
+                                      if (write[2].get('body') or '').startswith(sync.SCAN_MARKER)]
+                        self.assertEqual(result['checkpoint_writes'], len(checkpoint))
+                        if existing == 199:
+                            self.assertEqual((result['created'], result['updated']), (0, 0))
+                            self.assertEqual(result['checkpoint_writes'], 1)
+                            break
+                        self.assertGreater(result['created'], 0)
+                        self.assertEqual(result['created'], len(client.writes) - len(checkpoint))
+                    snapshots = [sync.parse_issue(row['body']) for row in sync.mirror_index(client.issues).values()]
+                    self.assertEqual(sorted(snapshot['number'] for snapshot in snapshots), list(range(1, 200)))
+                    by_number = {snapshot['number']: snapshot for snapshot in snapshots}
+                    for index in (0, heavy_count - 1, 198):
+                        source = client.rows['issues'][index]
+                        self.assertEqual(by_number[source['number']], sync.public_snapshot('issue', source))
+                    self.assertGreaterEqual(split_responses, heavy_count)
+
+    def test_private_issue_pages_split_at_the_same_offset_after_a_large_response(self):
+        client = PublicClient()
+        client.issues = [issue(sync.public_snapshot('issue', dict(record(), number=n)), n) for n in range(1, 224)]
+        request = client.request
+
+        def oversized(url, method='GET', data=None, headers=None):
+            if '/issues?' in url and 'per_page=100&page=2' in url:
+                client.requests += 1
+                raise sync.ResponseTooLarge()
+            return request(url, method, data, headers)
+
+        with patch.object(client, 'request', side_effect=oversized):
+            listed = sync.list_issues(client)
+        self.assertEqual([row['number'] for row in listed], list(range(1, 224)))
+        self.assertEqual(client.requests, 5)
+
+    def test_lifecycle_windows_reach_201_open_mirrors_within_each_request_budget(self):
+        import feedback_lifecycle as life
+
+        client = PublicClient()
+        client.rows['issues'] = [dict(record(), number=n) for n in range(1, 202)]
+        for row in client.rows['issues']:
+            entry = issue(sync.public_snapshot('issue', row), row['number'])
+            client.issues.append(dict(entry, state='open', labels=[{'name': sync.LABEL}]))
+        request = client.request
+
+        def answer(url, method='GET', data=None, headers=None):
+            if '/comments?' in url:
+                client.requests += 1
+                return [], {}
+            return request(url, method, data, headers)
+
+        with patch.object(client, 'request', side_effect=answer):
+            for _ in range(5):
+                client.requests = 0
+                client.writes.clear()
+                result = life.reconcile(client)
+                self.assertEqual(result['checkpoint_writes'], 1)
+                self.assertEqual(result['updated'], len(client.writes) - 1)
+                self.assertLessEqual(client.requests, 450)
+        mirrors = sync.mirror_index(client.issues)
+        self.assertEqual(len(mirrors), 201)
+        for row in mirrors.values():
+            self.assertEqual(set(row['labels']), {sync.LABEL, 'feedback:needs-review'})
+        for row in client.issues:
+            if row['number'] > 50:
+                row['state'] = 'closed'
+        client.requests = 0
+        with patch.object(client, 'request', side_effect=answer):
+            result = life.reconcile(client)
+        self.assertEqual(result['unscanned_existing'], 5)
+        self.assertEqual(result['updated'], 0)
+        self.assertEqual(result['checkpoint_writes'], 1)
+
+    def test_replay_after_lost_checkpoint_write_keeps_one_mirror_per_source(self):
+        client = PublicClient()
+        client.rows['issues'] = [dict(record(), number=n) for n in range(1, 202)]
+        for row in client.rows['issues'][:200]:
+            client.issues.append(issue(sync.public_snapshot('issue', row), row['number']))
+        with patch.object(sync, 'record_checkpoint', side_effect=RuntimeError('checkpoint response lost')):
+            with self.assertRaisesRegex(RuntimeError, 'checkpoint response lost'):
+                sync.synchronize(client)
+        self.assertEqual(len(sync.mirror_index(client.issues)), 201)
+        client.requests = 0
+        self.assertEqual(sync.synchronize(client)['created'], 0)
+        self.assertEqual(len(sync.mirror_index(client.issues)), 201)
+
+    def test_window_stops_at_read_budget_and_resumes_from_last_completed_source(self):
+        client = PublicClient()
+        client.rows['issues'] = [dict(record(), number=n) for n in range(1, 202)]
+        for row in client.rows['issues'][:200]:
+            client.issues.append(issue(sync.public_snapshot('issue', row), row['number']))
+        with patch.object(sync, 'MAX_REQUESTS', 110):
+            first = sync.synchronize(client)
+            self.assertEqual(first['created'], 1)
+            self.assertGreater(first['unscanned_existing'], 100)
+            self.assertLessEqual(client.requests, 110)
+            _, cursors = sync.scan_checkpoint(client.issues)
+            self.assertEqual(cursors['mirror'], 200 - first['unscanned_existing'])
+            client.requests = 0
+            client.lookups.clear()
+            self.assertEqual(sync.synchronize(client)['created'], 0)
+            self.assertEqual(client.lookups[0], ('issue', cursors['mirror'] + 1))
+            self.assertLessEqual(client.requests, 110)
+
+    def test_duplicate_listing_in_later_page_stops_without_creating_duplicate_mirrors(self):
+        client = PublicClient()
+        client.rows['issues'] = [dict(record(), number=n) for n in range(1, 202)]
+        client.rows['issues'].append(dict(record(), number=199))
+        with self.assertRaisesRegex(ValueError, 'Duplicate public listing'):
+            sync.synchronize(client)
+        self.assertEqual(client.writes, [])
+        client.rows['issues'].pop()
+        client.requests = 0
+        self.assertEqual(sync.synchronize(client)['created'], 50)
+        self.assertEqual(len(sync.mirror_index(client.issues)), 50)
 
     def test_creates_use_budget_remaining_after_updates_and_label_reserve(self):
         client = PublicClient()
