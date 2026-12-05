@@ -38,6 +38,8 @@ Sites의 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN` 게시 경로는 Pages �
 
 ## 교정 접수와 확인
 
+공개 Pages에서 질문·수정 제안 작성 창을 활성화하는 절차는 [의견 접수 운영](reader-intake.md)을 따른다.
+
 1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 `textbook feedback` Issue에
    남긴다. 질문은 공개 Discussions의 Q&A에서 받는다.
 2. 동기화 봇은 공개 원문과 출처 링크를 비공개 원고 저장소의 `book-feedback` 이슈에

@@ -9,7 +9,7 @@
     "restructure:check": "REFS_CONVERT=1 python3 -m unittest discover -s tests -p 'test_refgraph.py' && python3 tools/restructure.py --dry-run --report build/restructure-dry-run.md",
     "dev": "node tools/dev.mjs",
     "artifact:export": "python3 tools/export_artifact.py",
-    "test:ui": "node tests/ui.mjs && node tests/github-ui.mjs && node tests/proposal-ui.mjs && node tests/history-ui.mjs && node tests/alias-ui.mjs"
+    "test:ui": "node tests/ui.mjs && node tests/github-ui.mjs && node tests/proposal-ui.mjs && node tests/history-ui.mjs && node tests/alias-ui.mjs && node tests/pages-intake-ui.mjs"
   },
   "devDependencies": {
     "esbuild": "0.28.2",

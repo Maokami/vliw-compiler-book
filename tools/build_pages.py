@@ -4,6 +4,7 @@ from collections import Counter
 import hashlib
 import html
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -22,6 +23,30 @@ EXCLUDED_CLASSES = {"widget", "bibliography", "pager"}
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")
 GENERATED_ID = re.compile(r"passage-[A-Za-z0-9_-]+--[a-f0-9]{16}")
 READER_REPO = "Maokami/vliw-compiler-book-public"
+READER_CHAPTER = re.compile(r"(?:ch\d\d-[a-z0-9-]+|ap[A-Z]-[a-z0-9-]+)\.html")
+
+
+def intake_attributes(settings):
+    endpoint = settings.get("READER_INTAKE_ENDPOINT", "")
+    sitekey = settings.get("READER_INTAKE_SITEKEY", "")
+    if not endpoint or not sitekey:
+        return ""
+    if not re.fullmatch(r"https://vliw-reader-intake\.[a-z0-9-]+\.workers\.dev/submit", endpoint):
+        raise ValueError("Expected the VLIW reader intake endpoint")
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", sitekey):
+        raise ValueError("Invalid public reader intake site key")
+    return f' data-intake-endpoint="{endpoint}" data-intake-sitekey="{sitekey}"'
+
+
+def reader_location(name, source, revision):
+    page = Page(name, source)
+    anchors = {
+        anchor
+        for element in page.elements if "data-passage" in element.attrs
+        for anchor in (element.attrs.get("id", ""), element.attrs["data-passage"])
+        if SAFE_ID.fullmatch(anchor)
+    }
+    return {"revision": revision, "anchors": sorted(anchors)}
 
 
 def tracked(*paths):
@@ -92,7 +117,7 @@ def add_passages(name, source):
     return source
 
 
-def render(name, source, revision):
+def render(name, source, revision, intake=""):
     if re.search(r"carmen|hyperaccel|bertha|confluence|atlassian|/Users/", source, re.I):
         raise ValueError(f"Non-public material in {name}")
     edition = f'<meta name="book-source-commit" content="{revision}">'
@@ -102,7 +127,7 @@ def render(name, source, revision):
             "</h1>", '</h1><p><a href="ch01-ilp.html">1장부터 읽기</a> · '
             '<a href="#how">목적별 읽기 순서</a> · <a href="reader-guide.html">교재 이용 안내</a></p>', 1,
         )
-    if not re.fullmatch(r"(?:ch\d\d-[\w-]+|ap[A-Z]-[\w-]+)\.html", name):
+    if not READER_CHAPTER.fullmatch(name):
         return source
     source = add_passages(name, source)
     repo = "https://github.com/" + READER_REPO
@@ -118,9 +143,15 @@ def render(name, source, revision):
     source = source.replace(
         "</h1>", f'</h1><nav class="reader-jumps" aria-label="이 장의 학습 도구">{jump_links}</nav>', 1,
     )
+    compose = """
+      <div class="reader-compose" hidden>
+        <button type="button" data-compose="question">질문하기</button>
+        <button type="button" data-compose="correction">수정 제안</button>
+      </div>""" if intake else ""
     guide = f"""
-    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}" data-chapter="{chapter}">
+    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}" data-chapter="{chapter}"{intake}>
       <h2>함께 읽기</h2>
+      {compose}
       <p>문장을 선택하거나 문단을 지정해 링크와 인용문을 복사할 수 있습니다.</p>
       <button type="button" id="choose-passage" aria-pressed="false" hidden>문단 고르기</button>
       <a href="reader-guide.html">이용 안내</a>
@@ -142,11 +173,14 @@ def render(name, source, revision):
     """
     source = source.replace("</article>", guide + "</article>", 1)
     assets = '<link rel="stylesheet" href="assets/reader.css"><script defer src="assets/reader.js"></script>'
+    if intake:
+        assets = '<script defer src="assets/intake.js"></script>' + assets
     return source.replace("</head>", assets + "</head>", 1)
 
 
 def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    intake = intake_attributes(os.environ)
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=build) as temp:
@@ -164,10 +198,15 @@ def main():
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if relative.parts[0] == "course" and path.suffix == ".html":
-                target.write_text(render(path.name, path.read_text(), revision))
+                rendered = render(path.name, path.read_text(), revision, intake)
+                target.write_text(rendered)
+                if READER_CHAPTER.fullmatch(path.name):
+                    location = stage / "course" / "locations" / f"{path.stem}.json"
+                    location.parent.mkdir(exist_ok=True)
+                    location.write_text(json.dumps(reader_location(path.name, rendered, revision)) + "\n")
             else:
                 target.write_bytes(path.read_bytes())
-        for asset in ("reader.css", "reader.js"):
+        for asset in ("reader.css", "reader.js", "intake.js"):
             shutil.copyfile(ROOT / "tools" / "pages" / asset, stage / "course" / "assets" / asset)
         shutil.copyfile(ROOT / "tools" / "pages" / "reader-guide.html", stage / "course" / "reader-guide.html")
         shutil.copyfile(ROOT / "tools" / "pages" / "README.md", stage / "README.md")

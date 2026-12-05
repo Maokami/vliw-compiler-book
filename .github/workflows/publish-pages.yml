@@ -51,6 +51,9 @@ jobs:
           echo "sha=$candidate" >> "$GITHUB_OUTPUT"
       - name: Build public files
         if: steps.source.outputs.sha != ''
+        env:
+          READER_INTAKE_ENDPOINT: ${{ vars.READER_INTAKE_ENDPOINT }}
+          READER_INTAKE_SITEKEY: ${{ vars.READER_INTAKE_SITEKEY }}
         run: python3 tools/build_pages.py
       - name: Update the public reader repository
         if: steps.source.outputs.sha != ''

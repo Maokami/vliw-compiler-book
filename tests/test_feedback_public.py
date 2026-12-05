@@ -100,6 +100,24 @@ class PublicClient(FakeClient):
 
 
 class PublicFeedback(unittest.TestCase):
+    def test_intake_bot_issue_enters_existing_mirror_with_cited_page(self):
+        source = record()
+        source['author'] = {'__typename': 'Bot', 'login': 'vliw-reader-intake[bot]'}
+        source['title'] = '[ch02-machine] Scheduling question'
+        source['body'] = (
+            sync.PAGES + '/course/ch02-machine.html#overlap-reservations\n\n'
+            'Revision: ' + 'a' * 40 + '\n\nKind: question\n\nLanguage: en\n\n'
+            'How does this differ from ' + sync.PAGES + '/course/ch01-ilp.html?\n\n'
+            '<!-- reader-intake: synthetic-receipt -->'
+        )
+        client = PublicClient()
+        client.rows['issues'] = [source]
+        self.assertEqual(sync.synchronize(client)['created'], 1)
+        mirror = sync.parse_issue(client.issues[0]['body'])
+        self.assertEqual(mirror['page'], 'ch02-machine.html')
+        self.assertEqual(mirror['author']['github_login'], 'vliw-reader-intake[bot]')
+        self.assertEqual(mirror['status'], 'open')
+
     def test_public_issue_creates_one_mirror_and_rerun_writes_nothing(self):
         client = PublicClient()
         self.assertEqual(sync.synchronize(client)['created'], 1)

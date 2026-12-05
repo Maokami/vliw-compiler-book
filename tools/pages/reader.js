@@ -84,6 +84,15 @@
   const saveButton = button('문단 저장', savePassage);
   const question = link('질문하기');
   const correction = link('수정 제안');
+  for (const [entry, mode] of [[question, 'question'], [correction, 'correction']]) {
+    entry.addEventListener('click', event => {
+      if (!tools.dataset.intakeReady || !selection || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+      event.preventDefault();
+      tools.dispatchEvent(new CustomEvent('compose', {detail: {
+        mode, anchor: selection.hash.slice(1), quote: selection.fullQuote,
+      }}));
+    });
+  }
   button('닫기', close);
   menu.append(fallback);
   document.body.append(menu, status);
@@ -168,7 +177,7 @@
     const context = quoted + '\n\n' + url.href + '\n원고 리비전 ' + revision;
     const excerpt = quote.trim().replace(/\s+/g, ' ');
     const shortQuote = excerpt.length > 112 ? excerpt.slice(0, 112) + '…' : excerpt;
-    selection = { url: url.href, hash: url.hash, quote: shortQuote, context, block };
+    selection = { url: url.href, hash: url.hash, quote: shortQuote, fullQuote: quote.trim().slice(0, 1200), context, block };
     preview.textContent = shortQuote;
     saveButton.textContent = block === end ? '문단 저장' : '절 저장';
     question.href = repo + '/discussions/new?' + new URLSearchParams({
@@ -231,6 +240,7 @@
   article.addEventListener('keydown', pick);
   document.addEventListener('keydown', event => {
     if (event.key === 'Escape') {
+      if (document.querySelector('.reader-intake[open]')) return;
       const wasPicking = picking;
       close();
       if (wasPicking) picker.focus({ preventScroll: true });
