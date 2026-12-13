@@ -1,4 +1,4 @@
-name = "vliw-reader-intake-pages"
+name = "vliw-reader-intake"
 main = "worker.mjs"
 compatibility_date = "2026-07-01"
 workers_dev = true
@@ -15,5 +15,5 @@ new_sqlite_classes = ["ReaderIntake"]
 
 [[ratelimits]]
 name = "INTAKE_RATE"
-namespace_id = "228"
+namespace_id = "107"
 simple = { limit = 8, period = 60 }

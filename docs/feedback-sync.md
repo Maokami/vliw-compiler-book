@@ -28,7 +28,7 @@
 
 공개판 읽기는 `https://api.github.com/graphql`로 보내는 고정 query뿐이다. 원고 REST API는 미러·라벨·PR·커밋 검증에 사용한다. 쓰기는 고정 원고 저장소에서만 수행한다. Pages에서는 `release.json`만 GET하며 인증을 보내지 않는다. 리디렉션을 따르지 않는다.
 
-- 병합 후 owner가 원고 main의 **Preview reader feedback sync**를 한 번 실행한다. 권한은 contents·issues read다. 기본 GITHUB_TOKEN으로 공개판 Q&A까지 읽을 수 있는지, 계획 건수와 legacy_mirrors를 확인한다. 이 워크플로 이름은 AI 후속 작업을 깨우지 않는다.
+- 병합 후 owner가 원고 main의 **Preview reader feedback sync**를 한 번 실행한다. 권한은 `contents: read`, `issues: read`, `discussions: read`다. 기본 GITHUB_TOKEN으로 공개판 Q&A까지 읽을 수 있는지, 계획 건수와 legacy_mirrors를 확인한다. 이 워크플로 이름은 AI 후속 작업을 깨우지 않는다.
 - `READER_FEEDBACK_SYNC=true`이면 매일 UTC 03:07 또는 main의 수동 실행에서 의견을 읽는다. GitHub 토큰은 이 저장소의 Discussions 읽기와 Issues 쓰기에 사용한다.
 
 ## Git 반영과 공개 게시 구별하기

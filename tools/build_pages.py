@@ -32,7 +32,7 @@ def intake_attributes(settings):
     sitekey = settings.get("READER_INTAKE_SITEKEY", "")
     if not endpoint or not sitekey:
         return ""
-    if not re.fullmatch(r"https://vliw-reader-intake-pages\.[a-z0-9-]+\.workers\.dev/submit", endpoint):
+    if not re.fullmatch(r"https://vliw-reader-intake\.[a-z0-9-]+\.workers\.dev/submit", endpoint):
         raise ValueError("Expected the VLIW reader intake endpoint")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", sitekey):
         raise ValueError("Invalid public reader intake site key")

@@ -82,6 +82,18 @@ function setup({create, verify, rate = true, manifest, signingKey, mint = 201, r
     changes: () => database.prepare('SELECT total_changes() AS count').get().count};
 }
 
+test('submissions use the source repository receipt store', async () => {
+  const {env, post} = setup();
+  const names = [];
+  const getByName = env.INTAKE.getByName;
+  env.INTAKE.getByName = name => {
+    names.push(name);
+    return getByName(name);
+  };
+  assert.equal((await post(submission())).status, 200);
+  assert.deepEqual(names, ['vliw-compiler-book']);
+});
+
 test('a recheck cannot declare an original request still waiting at Siteverify unsent', async () => {
   const started = Promise.withResolvers();
   const finish = Promise.withResolvers();

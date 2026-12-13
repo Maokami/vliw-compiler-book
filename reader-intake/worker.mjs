@@ -91,7 +91,7 @@ export default {
       } catch {
         return blocked(503);
       }
-      return env.INTAKE.getByName('textbook').fetch(new Request('https://intake.internal/', {
+      return env.INTAKE.getByName('vliw-compiler-book').fetch(new Request('https://intake.internal/', {
         method: 'POST', body: JSON.stringify({...submission, retry: input.retry === true}),
       }));
     }

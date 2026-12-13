@@ -9,7 +9,7 @@
 
 ## Claude로 계속 개선하기
 
-Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 웹/앱 Artifact에서 수정했다면 HTML을 내보내 [공개 HTML 보관함](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. 클라우드가 3방향 병합·검사 후 검토용 draft PR을 만들고, 사람이 병합하면 GitHub 검사 통과 후 본문이 게시된다. 이 경로는 Mac이 꺼져 있어도 동작한다. 기존 로컬 폴더를 쓰는 방법과 수동 가져오기는 [편집 안내](docs/authoring.md)에 정리했다.
+Claude Code에서는 이 저장소를 열고 `course/`를 수정한다. 저장소 쓰기 권한이 있는 유지보수자는 웹/앱 Artifact에서 수정한 HTML을 내보내 [공개 HTML 보관함](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. 클라우드가 3방향 병합·검사 후 검토용 draft PR을 만들고, 사람이 병합하면 GitHub 검사 통과 후 본문이 게시된다. 이 경로는 Mac이 꺼져 있어도 동작한다. 기존 로컬 폴더를 쓰는 방법과 수동 가져오기는 [편집 안내](docs/authoring.md)에 정리했다.
 
 ```sh
 python3 tools/artifact_sync.py "내보낸 교재.html"

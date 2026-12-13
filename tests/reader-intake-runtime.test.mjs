@@ -11,7 +11,7 @@ test('workerd and SQLite confirm one issue after concurrent requests and a reche
   const revision = 'a'.repeat(40);
   const anchor = 'overlap-reservations';
   const issueURL = 'https://github.com/Maokami/vliw-compiler-book/issues/18';
-  const slug = 'vliw-reader-intake-pages-synthetic';
+  const slug = 'vliw-reader-intake-synthetic';
   const config = await readFile(new URL('../reader-intake/wrangler.toml', import.meta.url), 'utf8');
   const {privateKey} = await crypto.subtle.generateKey({
     name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: Uint8Array.of(1, 0, 1), hash: 'SHA-256',
@@ -55,7 +55,7 @@ test('workerd and SQLite confirm one issue after concurrent requests and a reche
     const submission = {id: crypto.randomUUID(), mode: 'question', language: 'en', chapter: 'ch02-machine',
       anchor, revision, title: 'Synthetic issue', text: 'Do the intervals overlap?', quote: '', consent: true};
     const submit = async (token, retry = false) => {
-      const res = await runtime.dispatchFetch('https://vliw-reader-intake-pages.example.workers.dev/submit', {
+      const res = await runtime.dispatchFetch('https://vliw-reader-intake.example.workers.dev/submit', {
         method: 'POST', headers: {'Origin': origin, 'Content-Type': 'application/json', 'CF-Connecting-IP': '192.0.2.1'},
         body: JSON.stringify({...submission, token, retry}),
       });
