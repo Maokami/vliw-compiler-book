@@ -124,7 +124,7 @@ class DashboardTest(unittest.TestCase):
         self.assertIn('| `feedback:applied` | 1 |', body)
         self.assertIn('| `feedback:source-deleted` | 0 |', body)
         self.assertIn('### 미답 공개판 Q&A · 1개', body)
-        self.assertIn('`#12` · `https://github.com/Maokami/vliw-compiler-book-public/discussions/12`', body)
+        self.assertIn('`#12` · `https://github.com/Maokami/vliw-compiler-book/discussions/12`', body)
         self.assertNotIn('/discussions/13', body)
         self.assertNotIn(READER_TEXT, body)
         self.assertEqual(body.count('| 2026-12-03 11:00 UTC |'), 6)
@@ -345,7 +345,7 @@ class GitHubAdapterTest(unittest.TestCase):
         open_request.return_value.__enter__.return_value.read.return_value = json.dumps(response).encode()
         self.assertEqual(board.GitHub(dry_run=True).discussion(12), response)
         request = open_request.call_args.args[0]
-        self.assertEqual(request.full_url, 'https://api.github.com/repos/Maokami/vliw-compiler-book-public/discussions/12')
+        self.assertEqual(request.full_url, 'https://api.github.com/repos/Maokami/vliw-compiler-book/discussions/12')
         self.assertFalse(request.has_header('Authorization'))
 
 

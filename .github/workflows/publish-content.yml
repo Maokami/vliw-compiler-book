@@ -1,9 +1,5 @@
 name: Publish textbook content
 on:
-  workflow_run:
-    workflows: [Check textbook]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -12,15 +8,12 @@ concurrency:
   cancel-in-progress: false
 jobs:
   publish:
-    if: >-
-      vars.BOOK_PUBLISH_TARGET != 'pages' &&
-      (github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository))
+    if: vars.BOOK_PUBLISH_TARGET == 'sites' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
@@ -33,6 +26,7 @@ jobs:
       - run: npm run build
       - name: Publish validated content
         env:
+          BOOK_ORIGIN: ${{ vars.ARCHIVE_ORIGIN }}
           BOOK_PUBLISH_TOKEN: ${{ secrets.BOOK_PUBLISH_TOKEN }}
         run: |
           if [ -z "$BOOK_PUBLISH_TOKEN" ]; then

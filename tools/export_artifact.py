@@ -9,7 +9,7 @@ OUT.mkdir(parents=True,exist_ok=True)
 SNAPSHOT=OUT/'snapshot'
 SNAPSHOT.mkdir(exist_ok=True)
 (SNAPSHOT/'assets').mkdir(exist_ok=True)
-PUBLIC='https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/'
+PUBLIC='https://maokami.github.io/vliw-compiler-book/course/'
 # Current-edition pages come from the sidebar list (course/tools/chapters.py). The reference
 # pages keep their earlier export order so that an unchanged book exports byte-identically.
 sp=importlib.util.spec_from_file_location('chapters',SOURCE/'tools/chapters.py');chapters=importlib.util.module_from_spec(sp);sp.loader.exec_module(chapters)
@@ -105,7 +105,7 @@ router='''<script>
   var page = "";
   var ready = false;
   var host = document.getElementById("book-page");
-  var publicCourse = "https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/";
+  var publicCourse = "https://maokami.github.io/vliw-compiler-book/course/";
   function route() {
     var hash = location.hash.slice(1), slash = hash.indexOf("/");
     var key = slash < 0 ? hash : hash.slice(0, slash);

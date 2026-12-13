@@ -6,11 +6,11 @@ import { Miniflare } from 'miniflare';
 
 test('workerd and SQLite confirm one issue after concurrent requests and a recheck', async () => {
   const origin = 'https://maokami.github.io';
-  const originPath = '/vliw-compiler-book-public/course/locations/ch02-machine.json';
-  const issuePath = '/repos/Maokami/vliw-compiler-book-public/issues';
+  const originPath = '/vliw-compiler-book/course/locations/ch02-machine.json';
+  const issuePath = '/repos/Maokami/vliw-compiler-book/issues';
   const revision = 'a'.repeat(40);
   const anchor = 'overlap-reservations';
-  const issueURL = 'https://github.com/Maokami/vliw-compiler-book-public/issues/18';
+  const issueURL = 'https://github.com/Maokami/vliw-compiler-book/issues/18';
   const slug = 'vliw-reader-intake-synthetic';
   const config = await readFile(new URL('../reader-intake/wrangler.toml', import.meta.url), 'utf8');
   const {privateKey} = await crypto.subtle.generateKey({

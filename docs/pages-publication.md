@@ -1,7 +1,7 @@
 # GitHub Pages 교재 게시
 
 기준 원고는 이 저장소의 `course/`다. 공개 저장소
-[`vliw-compiler-book-public`](https://github.com/Maokami/vliw-compiler-book-public)에는
+[`vliw-compiler-book`](https://github.com/Maokami/vliw-compiler-book)에는
 빌드한 교재와 위젯을 게시하고 독자 질문과 교정 요청을 받는다.
 
 ## 게시본 미리 보기
@@ -19,22 +19,10 @@ python3 -m http.server 9166 --bind 127.0.0.1 --directory build/pages
 
 ## 자동 게시
 
-`main`의 **Check textbook**이 성공하면 **Publish GitHub Pages edition**이 검사한 커밋의
-공개 파일을 빌드해 공개 저장소의 `main`에 전달한다. 공개 저장소의 Pages는 `main` 루트를
-게시한다. 공개본의 `release.json`과 각 장의 원고 리비전으로 실제 배포본을 확인한다.
-
-공개 저장소 전용 쓰기 deploy key의 비밀키를 원본 저장소의
-Actions Secret `PAGES_DEPLOY_KEY`로 등록한다. `BOOK_PUBLISH_TARGET=pages`를
-설정한 이후의 검사 성공 커밋부터 Pages만 갱신한다.
-Sites의 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN` 게시 경로는 Pages 전환 후
-휴면 상태로 보존하며 Sites 롤백에 사용한다.
-
-공개 저장소의 생성물은 원본에서 갱신하고 독자 글은 Discussions와 Issues에서 관리한다.
-
-게시 작업은 기본 Actions 토큰으로 [GitHub `/meta`](https://docs.github.com/en/rest/meta/meta#get-github-meta-information)에서
-현재 SSH 호스트 키를 받아 `known_hosts`를 만들고 엄격한 호스트 키 검증을 켠다.
-403·429·5xx 또는 연결 오류가 나면 1초, 2초 간격으로 최대 세 번 호출한다. 조회에 실패하면
-게시를 중단하고 URL, 인증 여부, HTTP 상태, curl 종료 코드와 응답에 있는 남은 호출 한도를 기록한다.
+저장소 Settings → Pages → Source에서 GitHub Actions를 선택하고 `PAGES_ENABLED=true`를 설정한다.
+같은 저장소의 최신 main push가 **Check textbook**을 통과하면 **Publish GitHub Pages edition**이
+`build/pages`를 Pages artifact로 올린다. `github-pages` 환경의 deploy job만 Pages와 OIDC 쓰기 권한을 받는다.
+게시 후 공식 URL의 `release.json`과 검사한 원고 SHA를 대조한다.
 
 ## 교정 접수와 확인
 
@@ -42,7 +30,7 @@ Sites의 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN` 게시 경로는 Pages �
 
 1. 독자는 장·절 링크, 인용문, 원고 리비전과 변경 이유를 공개 `textbook feedback` Issue에
    남긴다. 질문은 공개 Discussions의 Q&A에서 받는다.
-2. 동기화 봇은 공개 원문과 출처 링크를 비공개 원고 저장소의 `book-feedback` 이슈에
+2. 동기화 봇은 공개 원문과 출처 링크를 같은 저장소의 `book-feedback` 이슈에
    보관한다. 공개 원문이 닫히면 `closed`로 표시하고 열린 미러는 열어 둔다. [동기화 운영](feedback-sync.md)
 3. Continuous AI는 미러를 검토하고, 작은 본문 수정이 필요하면 검사 후 draft PR을 제안한다.
    편집자는 해당 장의 식과 위젯 및 PR 검사 결과를 확인한 뒤 병합을 결정한다.
@@ -53,7 +41,7 @@ Sites의 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN` 게시 경로는 Pages �
 
 ## 게시 실패 복구
 
-공개 [`release.json`](https://maokami.github.io/vliw-compiler-book-public/release.json)의
+공개 [`release.json`](https://maokami.github.io/vliw-compiler-book/release.json)의
 `source_commit`을 원고 저장소 `main`의 현재 SHA와 비교한다. 로컬에서 GitHub CLI에
 로그인한 상태라면 아래 명령으로 보정기의 판정과 이유를 JSON 한 줄로 확인할 수 있다.
 

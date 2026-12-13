@@ -2,7 +2,7 @@
 
 ## 기준 원본
 
-현재 공개판은 [GitHub Pages](https://maokami.github.io/vliw-compiler-book-public/)에 게시한다.
+현재 공개판은 [GitHub Pages](https://maokami.github.io/vliw-compiler-book/)에 게시한다.
 원고 검토와 게시, 새 교정 처리 방법은 [GitHub Pages 교재 게시](pages-publication.md)를 따른다.
 아래 Sites 메모와 R2 안내는 이전 판본을 확인할 때 사용한다.
 
@@ -20,12 +20,12 @@ Claude Code에서 다음처럼 요청할 수 있다.
 
 | 시작점 | 할 일 | 자동 처리와 채택 |
 | --- | --- | --- |
-| 공개판 Issues·Q&A Discussion | 교정은 `textbook feedback` 라벨이 붙은 Issue에, 질문은 Q&A에 장·절 링크와 함께 남긴다. | 비공개 원고 저장소의 봇 소유 이슈로 동기화한다. AI가 한 번에 한 의견을 검토하고, 필요한 작은 본문 수정은 검사 후 draft PR로 제안한다. 사람이 검토·병합한다. |
+| 공개판 Issues·Q&A Discussion | 교정은 `textbook feedback` 라벨이 붙은 Issue에, 질문은 Q&A에 장·절 링크와 함께 남긴다. | 같은 저장소의 봇 소유 이슈로 동기화한다. AI가 한 번에 한 의견을 검토하고, 필요한 작은 본문 수정은 검사 후 draft PR로 제안한다. 사람이 검토·병합한다. |
 | GitHub PR | 변경 이유와 대상 장을 적고, 현재 PR head의 검사 결과를 확인한다. | PR 검사는 자동이다. 사람이 main에 병합하면 main 검사 뒤 본문을 자동 게시한다. 일반 PR 전체에 대한 AI 자동 심사는 설정하지 않았다. |
-| Claude Artifact | HTML 하나를 [비공개 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. | 업로드 직후 3방향 비교·검사 후 draft PR을 만들며, 하루 한 번 예비 검사도 실행한다. 구조 변경·충돌·검사 실패는 원본 HTML과 보고서만 보존하므로 본문으로 바로 병합하지 않는다. |
+| Claude Artifact | HTML 하나를 [교재 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)에 올린다. | 업로드 직후 3방향 비교·검사 후 draft PR을 만들며, 하루 한 번 예비 검사도 실행한다. 구조 변경·충돌·검사 실패는 원본 HTML과 보고서만 보존하므로 본문으로 바로 병합하지 않는다. |
 
-편집자는 공개 독자에게 전달할 답변을 원래 Issue나 Discussion에 남긴다. 비공개 저장소의
-AI 검토와 편집 기록은 접근 권한이 있는 사람만 볼 수 있다. [의견 동기화 안내](feedback-sync.md)에
+편집자는 공개 독자에게 전달할 답변을 원래 Issue나 Discussion에 남긴다. 같은 저장소의
+AI 검토와 편집 기록은 공개된다. [의견 동기화 안내](feedback-sync.md)에
 보관하는 자료와 상태 갱신 기준을 정리했다.
 
 AI 의견 검토는 자동 실행 하루 최대 두 건이다. 즉시 확인하려면 Actions의 **Sync reader feedback**을
@@ -49,7 +49,7 @@ Git에서 채택한 내용을 Artifact로 자동 역반영하지는 않는다. A
 ## Mac 없이 HTML을 올리는 클라우드 경로
 
 [GitHub HTML 보관함과 클라우드 가져오기](cloud-artifact.md)를 사용하면 Mac이 꺼져 있어도
-native HTML 하나를 비공개 `artifact-inbox/inbox/`에 웹으로 업로드해 3방향 병합·검사·draft PR을
+native HTML 하나를 공개 `artifact-inbox/inbox/`에 웹으로 업로드해 3방향 병합·검사·draft PR을
 받을 수 있다. 일반 문장 교정은 검사 후 본문 draft PR로, 도식·속성·위젯·자산 구조 변경이나
 충돌은 incoming HTML의 `.txt` 사본과 보고서를 담은 검토용 draft PR로 보존한다.
 원본 main·사이트 URL·메모 DB는 유지하고, 사람의 채택 뒤 기존 main 검사와 게시 경로를 쓴다.
@@ -157,5 +157,4 @@ Artifact 내보내기, Continuous AI의 편집 허용 범위, UI 시험은 `cour
 
 ## 배포 checkout과 로컬 감지기
 
-- 사용자가 2026-11-13 GitHub 로그인·Continuous AI 설정과 push·배포·감지기 재개를 승인했다. 기존 `/Users/jaeho/projects/vliw-lab/sites/vliw-compiler-book` 작업 트리는 계속 건드리지 않고, 별도로 연 배포 checkout을 사용한다.
 - 클라우드 가져오기를 검증한 뒤 `local.vliw-book.artifact-sync`는 중지 상태로 유지한다. 로컬 방식으로 전환할 때만 명시적으로 재개하고, 두 감지기를 동시에 운영하지 않는다. 충돌이나 다른 편집자의 미커밋 변경은 덮어쓰지 않는다.

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { Miniflare } from 'miniflare';
 import { makeHandler } from '../app/worker.js';
-import { githubOrigin } from '../app/github-auth.js';
+const githubOrigin = 'https://archive.example';
 import { hashToken } from '../app/session.js';
 import corpus from '../build/corpus.json' with { type: 'json' };
 
@@ -17,7 +17,7 @@ async function fixture(run) {
     const DB = await mf.getD1Database('DB');
     const journal = JSON.parse(await readFile('drizzle/meta/_journal.json', 'utf8'));
     for (const entry of journal.entries) await DB.exec((await readFile('drizzle/' + entry.tag + '.sql', 'utf8')).replaceAll('--> statement-breakpoint', '').replaceAll('\n', ' '));
-    const env = { DB, GITHUB_CLIENT_ID: 'mock-client', GITHUB_CLIENT_SECRET: 'mock-server-secret' }, calls = [], failures = [];
+    const env = { DB, ARCHIVE_ORIGIN: githubOrigin, GITHUB_CLIENT_ID: 'mock-client', GITHUB_CLIENT_SECRET: 'mock-server-secret' }, calls = [], failures = [];
     let identity = profile(), tokenScope = '', external = null;
     const handler = makeHandler({ githubFetch: async (url, options) => {
       calls.push({ url, options });

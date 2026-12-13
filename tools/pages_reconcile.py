@@ -10,7 +10,7 @@ from http.client import HTTPException
 from typing import Any
 from urllib.request import urlopen
 
-RELEASE_URL = 'https://maokami.github.io/vliw-compiler-book-public/release.json'
+RELEASE_URL = 'https://maokami.github.io/vliw-compiler-book/release.json'
 MIN_COMMIT_AGE = timedelta(minutes=10)
 ACTIVE_RUN_STATUSES = ('requested', 'queued', 'pending', 'waiting', 'in_progress')
 

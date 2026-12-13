@@ -95,7 +95,7 @@ class ReconcileTests(unittest.TestCase):
                 self.assertEqual(api.dispatches, [])
 
     def test_unreadable_release_reports_why(self):
-        release_url = 'https://maokami.github.io/vliw-compiler-book-public/release.json'
+        release_url = 'https://maokami.github.io/vliw-compiler-book/release.json'
         for response, error in (
             (HTTPError(release_url, 404, 'Not Found', {}, None), '404'),
             (IncompleteRead(b'partial response'), 'IncompleteRead'),

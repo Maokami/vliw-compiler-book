@@ -12,7 +12,7 @@ import warnings
 
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRATION_URL = 'https://github.com/settings/applications/new'
-ORIGIN = 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site'
+ORIGIN = os.environ.get('ARCHIVE_ORIGIN', 'https://<archive-host>')
 PUBLIC_FIELDS = (
     ('Application name', 'VLIW Compiler Book'),
     ('Homepage URL', ORIGIN + '/course/'),
@@ -76,6 +76,8 @@ def main(argv=None):
         print('대화형 터미널(TTY)에서 실행해 주세요. 파이프나 파일 입력은 받지 않습니다.', file=sys.stderr)
         return 1
     print('다음 공식 페이지에서 로그인 전용 OAuth App을 등록해 주세요:\n' + REGISTRATION_URL)
+    if '<archive-host>' in ORIGIN:
+        print('archive-host를 이전 판본의 실제 호스트로 바꿔 등록해 주세요.')
     for label, value in PUBLIC_FIELDS:
         print(label + ': ' + value)
     print('위 등록 정보는 공개됩니다. Device Flow와 callback wildcard는 사용하지 마세요.')

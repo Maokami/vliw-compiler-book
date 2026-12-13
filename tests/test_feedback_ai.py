@@ -92,7 +92,7 @@ class FeedbackAI(unittest.TestCase):
             with patch.dict(os.environ, self.env, clear=True), patch.object(ai, 'github', side_effect=self.api), patch.object(ai, 'outputs') as outputs:
                 ai.select_feedback()
             self.assertEqual(outputs.call_args.kwargs['feedback_editable'], editable)
-        url = 'https://github.com/Maokami/vliw-compiler-book-public/issues/12'
+        url = 'https://github.com/Maokami/vliw-compiler-book/issues/12'
         result = dict(self.result(), sources=[dict(url=url,title='~~~',claim='source',checked_date='2026-12-03',evidence='direct',publication_date=None)])
         report = ai.report(result, dict(mode='feedback',feedback_issue=7,feedback_sha='a'*64,base_sha=BASE))
         outside = re.sub(r'(?ms)^(~{4,})\n.*?^\1$', '', report)

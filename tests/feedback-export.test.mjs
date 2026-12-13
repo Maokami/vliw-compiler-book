@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { Miniflare } from 'miniflare';
 import { makeHandler } from '../app/worker.js';
 
-const origin = 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site';
+const origin = 'https://archive.example';
 const id = value => '00000000-0000-4000-8000-' + String(value).padStart(12, '0');
 const stamp = '2026-10-01T00:00:00.000Z';
 const anchor = { exact: '원문', prefix: '앞', suffix: '뒤', section: 'section-one', start: 1, end: 3 };

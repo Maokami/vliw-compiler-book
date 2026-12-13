@@ -78,7 +78,7 @@ class PagesEditionTest(unittest.TestCase):
                 self.assertEqual(set(location["anchors"]), anchors.passages.keys() | set(anchors.passages.values()))
 
     def test_configured_chapter_exposes_review_controls_and_public_location(self):
-        endpoint = "https://vliw-reader-intake.example.workers.dev/submit"
+        endpoint = "https://vliw-reader-intake.almost97sloth.workers.dev/submit"
         settings = {"READER_INTAKE_ENDPOINT": endpoint, "READER_INTAKE_SITEKEY": "site_test"}
         source = (ROOT / "course" / "ch01-ilp.html").read_text()
         revision = "a" * 40
@@ -92,6 +92,8 @@ class PagesEditionTest(unittest.TestCase):
         self.assertEqual(intake_attributes({"READER_INTAKE_ENDPOINT": endpoint}), "")
         with self.assertRaises(ValueError):
             intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("vliw-", "pl-")})
+        with self.assertRaises(ValueError):
+            intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("intake.", "intake-pages.")})
         location = reader_location("ch01-ilp.html", output, revision)
         self.assertEqual(location["revision"], revision)
         self.assertEqual(set(location), {"revision", "anchors"})

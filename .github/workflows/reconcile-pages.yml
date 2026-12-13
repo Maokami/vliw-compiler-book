@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   reconcile:
-    if: vars.BOOK_PUBLISH_TARGET == 'pages' && github.ref == 'refs/heads/main'
+    if: vars.PAGES_ENABLED == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

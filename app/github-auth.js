@@ -1,18 +1,17 @@
 import { cookie, hashToken, randomToken, readCookie, reader, sessionHash } from './session.js';
-export const githubOrigin = 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site';
-const callback = githubOrigin + '/api/auth/github/callback';
+const callbackPath = '/api/auth/github/callback';
 const oauthCookieName = '__Host-book-github';
 const now = () => Math.floor(Date.now() / 1000);
 const headers = { 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' };
 const oauthCookie = (value = '', age = 0) => `${oauthCookieName}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 const error = (message, status) => Response.json({ error: message }, { status, headers: { ...headers, 'Set-Cookie': oauthCookie() } });
-export function githubReady(env, request) { return !!(env.DB && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && new URL(request.url).origin === githubOrigin); }
-function destination(value) {
+export function githubReady(env, request) { return !!(env.DB && env.GITHUB_CLIENT_ID && env.GITHUB_CLIENT_SECRET && new URL(request.url).protocol === 'https:' && new URL(request.url).origin === env.ARCHIVE_ORIGIN); }
+function destination(value, githubOrigin) {
   if (typeof value !== 'string' || value.length > 2048 || !value.startsWith('/course/') || value.startsWith('//') || /[\r\n\\]/.test(value)) return '/course/';
   const url = new URL(value, githubOrigin);
   return url.origin === githubOrigin && url.pathname.startsWith('/course/') ? url.pathname + url.search + url.hash : '/course/';
 }
-function finished(path, result, readerCookie) {
+function finished(githubOrigin, path, result, readerCookie) {
   const url = new URL(path, githubOrigin); url.searchParams.set('github_login', result);
   const responseHeaders = new Headers({ ...headers, Location: url.href, 'Set-Cookie': oauthCookie() });
   if (readerCookie) responseHeaders.append('Set-Cookie', readerCookie);
@@ -33,11 +32,11 @@ export async function startGithub(request, env, value) {
   const oldBrowser = readCookie(request, oauthCookieName);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM github_oauth_attempts WHERE expires_at<=? OR browser_hash=?').bind(now(), oldBrowser ? await hashToken(oldBrowser) : browserHash),
-    env.DB.prepare('INSERT INTO github_oauth_attempts(state_hash,browser_hash,verifier,session_hash,author_id,return_to,expires_at) VALUES(?,?,?,?,?,?,?)').bind(await hashToken(state), browserHash, verifier, await sessionHash(request), user?.id || null, destination(value?.returnTo), now() + 600)
+    env.DB.prepare('INSERT INTO github_oauth_attempts(state_hash,browser_hash,verifier,session_hash,author_id,return_to,expires_at) VALUES(?,?,?,?,?,?,?)').bind(await hashToken(state), browserHash, verifier, await sessionHash(request), user?.id || null, destination(value?.returnTo, env.ARCHIVE_ORIGIN), now() + 600)
   ]);
   const url = new URL('https://github.com/login/oauth/authorize');
   // An explicit empty scope avoids requesting repository, email or private profile access.
-  url.search = new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, redirect_uri: callback, scope: '', state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' });
+  url.search = new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, redirect_uri: env.ARCHIVE_ORIGIN + callbackPath, scope: '', state, code_challenge: challenge, code_challenge_method: 'S256', prompt: 'select_account' });
   return Response.json({ url: url.href }, { headers: { ...headers, 'Set-Cookie': oauthCookie(browser, 600) } });
 }
 async function connectIdentity(request, db, attempt, profile) {
@@ -67,18 +66,18 @@ export async function finishGithub(request, env, githubFetch = fetch, report = e
   // DELETE RETURNING consumes the browser-bound state once, before any external request.
   const attempt = await env.DB.prepare('DELETE FROM github_oauth_attempts WHERE state_hash=? AND browser_hash=? AND expires_at>? RETURNING *').bind(await hashToken(state), await hashToken(browser), now()).first();
   if (!attempt || attempt.session_hash !== await sessionHash(request)) return error('로그인 요청이 만료되었거나 브라우저 세션이 바뀌었습니다. 다시 시작해 주세요.', 400);
-  if (url.searchParams.has('error')) return finished(attempt.return_to, 'denied');
+  if (url.searchParams.has('error')) return finished(env.ARCHIVE_ORIGIN, attempt.return_to, 'denied');
   const code = url.searchParams.get('code'); if (!code || code.length > 512) return error('로그인 응답을 확인할 수 없습니다.', 400);
   const fail = (stage, status = 0) => {
     // Only fixed categories and HTTP status; never log codes, tokens, profiles or errors.
     report({ event: 'github_oauth_failed', stage, status });
-    return finished(attempt.return_to, 'failed');
+    return finished(env.ARCHIVE_ORIGIN, attempt.return_to, 'failed');
   };
   let stage = 'exchange';
   try {
     // workerd supports manual/follow, not error. Reject non-2xx below so neither
     // the app secret nor the user's token can be forwarded by a redirect.
-    const tokenResponse = await githubFetch('https://github.com/login/oauth/access_token', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: callback, code_verifier: attempt.verifier }) });
+    const tokenResponse = await githubFetch('https://github.com/login/oauth/access_token', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client_id: env.GITHUB_CLIENT_ID, client_secret: env.GITHUB_CLIENT_SECRET, code, redirect_uri: env.ARCHIVE_ORIGIN + callbackPath, code_verifier: attempt.verifier }) });
     if (!tokenResponse.ok) return fail('exchange_http', tokenResponse.status);
     const token = await tokenResponse.json();
     if (token.error) {
@@ -96,6 +95,6 @@ export async function finishGithub(request, env, githubFetch = fetch, report = e
     if (!Number.isSafeInteger(profile.id) || profile.id <= 0 || typeof profile.login !== 'string' || !/^[a-z\d](?:[a-z\d_-]{0,38})$/i.test(profile.login) || profile.type !== 'User') return fail('profile_format', profileResponse.status);
     stage = 'ownership';
     const readerCookie = await connectIdentity(request, env.DB, attempt, profile);
-    return readerCookie ? finished(attempt.return_to, 'ok', readerCookie) : fail('ownership_rejected');
+    return readerCookie ? finished(env.ARCHIVE_ORIGIN, attempt.return_to, 'ok', readerCookie) : fail('ownership_rejected');
   } catch { return fail('exception_' + stage); }
 }

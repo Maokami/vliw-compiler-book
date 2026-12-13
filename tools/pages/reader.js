@@ -280,33 +280,21 @@
   const refresh = document.querySelector('#refresh-questions');
   refresh.hidden = false;
   let refreshAfterLoad = false;
-  const questionFeeds = [
-    {
-      path: '/issues',
-      query: 'labels=textbook%20feedback%2Cquestion&state=all&per_page=100&sort=updated&direction=desc',
-      accepts: row => !row.pull_request && ['textbook feedback', 'question']
-        .every(name => row.labels?.some(label => label.name === name)),
-    },
-    {
-      path: '/discussions',
-      query: 'per_page=100&sort=updated&direction=desc',
-      accepts: row => row.category?.slug === 'q-a',
-    },
-  ];
   const questionPageLimit = 2;
-  async function readQuestions(endpoint, feed) {
+  async function readQuestions(endpoint) {
     const matches = new Map();
     let more = false;
     try {
       for (let page = 1; page <= questionPageLimit; page++) {
-        const url = endpoint + feed.path + '?' + feed.query + '&page=' + page;
+        const url = endpoint + '/issues?labels=textbook%20feedback%2Cquestion&state=all&per_page=100&sort=updated&direction=desc&page=' + page;
         const response = await fetch(url, { cache: 'no-store' });
         if (!response.ok) throw new Error(response.status);
         const rows = await response.json();
         for (const row of rows) {
           if (Number.isSafeInteger(row?.number) && row.number > 0
-              && typeof row.title === 'string' && row.title.startsWith(tag) && feed.accepts(row)) {
-            if (!matches.has(row.number)) matches.set(row.number, {row, path: feed.path});
+              && typeof row.title === 'string' && row.title.startsWith(tag) && !row.pull_request
+              && ['textbook feedback', 'question'].every(name => row.labels?.some(label => label.name === name))) {
+            if (!matches.has(row.number)) matches.set(row.number, row);
           }
         }
         more = /<[^>]+>\s*;\s*rel="next"/i.test(response.headers.get('Link') || '');
@@ -323,22 +311,19 @@
     questionStatus.textContent = '최근 질문을 불러오는 중입니다.';
     const endpoint = repo.replace('https://github.com/', 'https://api.github.com/repos/');
     try {
-      const results = await Promise.all(questionFeeds.map(feed => readQuestions(endpoint, feed)));
-      const rows = results.flatMap(result => result.rows);
-      rows.sort((a, b) => (Date.parse(b.row.updated_at) || 0) - (Date.parse(a.row.updated_at) || 0));
-      questions.replaceChildren(...rows.map(({row, path}) => {
+      const {rows, failed, more} = await readQuestions(endpoint);
+      questions.replaceChildren(...rows.map(row => {
         const item = document.createElement('li');
         const question = document.createElement('a');
-        question.href = repo + path + '/' + row.number;
+        question.href = repo + '/issues/' + row.number;
         question.textContent = row.title.slice(tag.length).trim() || '질문 #' + row.number;
         item.append(question);
-        if (row.answer_chosen_at) item.append(' · 답변 채택됨');
         return item;
       }));
-      questionStatus.textContent = results.some(result => result.failed)
+      questionStatus.textContent = failed
         ? '일부 질문 목록을 불러오지 못했습니다. GitHub에서 확인할 수 있습니다.'
-        : results.some(result => result.more)
-          ? '각 목록의 최근 두 페이지를 확인했습니다. 이전 질문은 GitHub에서 찾을 수 있습니다.'
+        : more
+          ? '최근 두 페이지를 확인했습니다. 이전 질문은 GitHub에서 찾을 수 있습니다.'
           : rows.length ? '' : '이 장의 최근 질문을 찾지 못했습니다.';
     } finally {
       refresh.disabled = false;
