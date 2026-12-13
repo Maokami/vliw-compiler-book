@@ -4,6 +4,7 @@ on:
   schedule:
     - cron: '7 3 * * *'
 permissions:
+  discussions: read
   contents: read
   issues: write
   pull-requests: read
@@ -20,7 +21,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Mirror public feedback with trusted main code
+      - name: Record verified reader feedback in this repository
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/sync_feedback.py

@@ -23,11 +23,11 @@ Codex나 agy 구독을 이 워크플로에 연결하거나 외부 AI를 중첩 �
 | `research` | 좁은 조사 질문 | 예산 안에서 확인한 원 출처, 교재와의 전제 차이, 후속 제안 최대 3개를 담은 artifact |
 | `edit` | 한 장의 경로와 구체적인 문장 교정 과제 | 검증된 문장 치환 최대 4개, 후보 검사, 사람 검토용 draft PR 최대 1개 |
 | `organize` | PR 점검의 초점 | 열린 PR 최대 25개의 메타데이터로 오래된 항목·파일 겹침·누락 근거를 보고하는 artifact |
-| `feedback` | 공개판에서 비공개 원고 저장소로 미러한 이슈 한 건 | 이슈에 검토 보고서를 남기고, 필요한 경우 검사된 작은 수정의 draft PR |
+| `feedback` | 공개판에서 같은 저장소로 미러한 이슈 한 건 | 이슈에 검토 보고서를 남기고, 필요한 경우 검사된 작은 수정의 draft PR |
 
 ## 독자 의견에서 검토·수정안까지
 
-`Sync reader feedback`가 공개판에서 `textbook feedback` 라벨이 붙은 Issue와 Q&A Discussion을 읽어 비공개 원고 저장소의 봇 소유 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
+`Sync reader feedback`가 공개판에서 `textbook feedback` 라벨이 붙은 Issue와 Q&A Discussion을 읽어 같은 저장소의 봇 소유 이슈로 동기화한다. 저장·이슈 전송은 AI가 맡지 않는 결정적인 절차이며, 독자 의견의 내용은 실행 지시로 취급하지 않는다. [동기화 운영](feedback-sync.md)에 공개 필드와 수정·삭제 처리 범위가 정리되어 있다.
 
 동기화 성공 후에는 `CONTINUOUS_AI_FEEDBACK=true`일 때 기존 Claude 구독 workflow가 대기열에서 한 건을 선택한다. 같은 저장소 main의 지정된 동기화 workflow가 완료된 이벤트만 받으며, 그 실행의 SHA가 현재 신뢰한 main과 같아야 한다. 업로드 브랜치·PR의 workflow나 artifact는 인증 권한이 있는 작업으로 실행하지 않는다.
 
@@ -167,7 +167,7 @@ main 보호에 필요한 `Textbook check`의 현재 PR head SHA 결과와 렌더
 Sites 게시 워크플로 `publish-content.yml`과 `BOOK_PUBLISH_TOKEN`은 Pages 전환 후 휴면
 상태로 보존하며 Sites 롤백에 사용한다.
 
-[편집 안내](authoring.md)의 기본 Artifact 경로는 native HTML 내보내기 → 비공개
+[편집 안내](authoring.md)의 기본 Artifact 경로는 native HTML 내보내기 → 공개
 `artifact-inbox` 업로드 → 클라우드 3방향 비교·검사 → 검토용 draft PR이다. 저장소를
 직접 편집하면 export 단계가 필요 없다. Continuous AI는 별도로 검토와 수정안을 제안한다.
 

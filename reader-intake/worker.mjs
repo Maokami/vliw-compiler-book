@@ -1,6 +1,6 @@
 const SITE_ORIGIN = 'https://maokami.github.io';
-const SITE = SITE_ORIGIN + '/vliw-compiler-book-public';
-const REPOSITORY = 'Maokami/vliw-compiler-book-public';
+const SITE = SITE_ORIGIN + '/vliw-compiler-book';
+const REPOSITORY = 'Maokami/vliw-compiler-book';
 const API = 'https://api.github.com';
 const ISSUES = API + '/repos/' + REPOSITORY + '/issues';
 const ISSUE_URL = 'https://github.com/' + REPOSITORY + '/issues/';
@@ -134,7 +134,7 @@ async function installationToken(env, fetcher) {
   const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, encoder.encode(unsigned));
   const response = await fetcher(API + '/app/installations/' + env.GITHUB_INSTALLATION_ID + '/access_tokens',
     github(unsigned + '.' + base64url(new Uint8Array(signature)), {
-      method: 'POST', body: JSON.stringify({repositories: ['vliw-compiler-book-public'], permissions: {issues: 'write'}}),
+      method: 'POST', body: JSON.stringify({repositories: ['vliw-compiler-book'], permissions: {issues: 'write'}}),
     }));
   if (response.status !== 201) throw new Error();
   const credentials = await response.json();

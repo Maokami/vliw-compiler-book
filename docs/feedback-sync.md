@@ -1,6 +1,6 @@
 # 공개판 독자 의견 동기화
 
-공개판에서 `textbook feedback` 라벨이 붙은 issue와 Q&A 범주(slug `q-a`)의 Discussion을 받는다. 원고 저장소의 Actions가 공개판을 다시 읽고, 비공개 원고의 `book-feedback` 이슈에 의견을 보관한다. 공개판 이벤트는 스캔을 깨우는 용도다. 같은 자료를 다시 읽으면 의견 미러에는 쓰지 않으며, 조회를 이어 갈 번호가 바뀌면 체크포인트 이슈를 별도로 갱신한다.
+공개판에서 `textbook feedback` 라벨이 붙은 issue와 Q&A 범주(slug `q-a`)의 Discussion을 받는다. 원고 저장소의 Actions가 공개판을 다시 읽고, 이 저장소의 `book-feedback` 이슈에 의견을 보관한다. 같은 저장소의 예약 또는 수동 실행이 스캔을 시작한다. 같은 자료를 다시 읽으면 의견 미러에는 쓰지 않으며, 조회를 이어 갈 번호가 바뀌면 체크포인트 이슈를 별도로 갱신한다.
 
 ## 원고 저장소에 보관하는 자료
 
@@ -8,7 +8,7 @@
 
 한 항목에서 댓글·답글을 앞 100개까지 읽는다. Discussion은 각 댓글 바로 뒤에 그 답글을 놓는다. 범위 안에서 선별한 독자 댓글의 ID·login·원문과 전체 제목·본문·작성자 login을 해시한다. 100개를 넘으면 snapshot에 `replies_truncated: true`를 남기고 로그에 공개 번호를 출력한다. 101번째 이후에만 생긴 수정은 fingerprint에 반영되지 않는다. 표시 상한을 넘기거나 인코딩과 미리보기를 포함한 이슈 본문이 50,000바이트를 넘으면 `truncated`를 기록한다. 이때 뒤쪽 댓글부터 제외하고 필요한 경우 본문도 줄인다. 읽은 범위 안에서 표시만 생략된 부분의 수정도 새 검토 대상이다. 한글은 인코딩과 미리보기를 합쳐 약 7,000자 분량이므로 본문이 6,000자면 답글이 하나도 표시되지 않을 수 있다. 공개판 교재 URL이나 제목의 장 태그에서 유도한 페이지가 편집 허용 목록에 들어야 AI가 그 페이지 수정안을 제안할 수 있다.
 
-공개 번호에서 만든 UUIDv5가 미러의 키다. 같은 번호의 issue가 Discussion으로 전환돼도 같은 미러를 갱신한다. 본문에는 검증한 schema v2 JSON을 base64로 담고 독자 텍스트·출처 URL은 가변 길이 코드 블록 안에 표시한다. base64는 암호화가 아니다. 제목·라벨·상태에 독자의 명령문을 사용하지 않는다. AI 보고서에서도 feedback 출처를 코드 블록 안에 둔다. 원고 쪽 이슈나 보고서를 공개판에 쓰는 API 호출은 없다. Pages는 교재 소스와 독자용 자산만 게시한다. 사람이 내용을 직접 복사하는 행위는 이 자동화 밖이다.
+공개 번호에서 만든 UUIDv5가 미러의 키다. 같은 번호의 issue가 Discussion으로 전환돼도 같은 미러를 갱신한다. 본문에는 검증한 schema v2 JSON을 base64로 담고 독자 텍스트·출처 URL은 가변 길이 코드 블록 안에 표시한다. base64는 암호화가 아니다. 제목·라벨·상태에 독자의 명령문을 사용하지 않는다. AI 보고서에서도 feedback 출처를 코드 블록 안에 둔다. 봇의 검토 이슈와 보고서도 같은 저장소에서 공개된다. Pages는 교재 소스와 독자용 자산만 게시한다. 사람이 내용을 직접 복사하는 행위는 이 자동화 밖이다.
 
 ## 갱신과 실패 처리
 
@@ -29,14 +29,12 @@
 공개판 읽기는 `https://api.github.com/graphql`로 보내는 고정 query뿐이다. 원고 REST API는 미러·라벨·PR·커밋 검증에 사용한다. 쓰기는 고정 원고 저장소에서만 수행한다. Pages에서는 `release.json`만 GET하며 인증을 보내지 않는다. 리디렉션을 따르지 않는다.
 
 - 병합 후 owner가 원고 main의 **Preview reader feedback sync**를 한 번 실행한다. 권한은 contents·issues read다. 기본 GITHUB_TOKEN으로 공개판 Q&A까지 읽을 수 있는지, 계획 건수와 legacy_mirrors를 확인한다. 이 워크플로 이름은 AI 후속 작업을 깨우지 않는다.
-- 확인 후 owner가 원고 저장소 하나로 한정한 fine-grained PAT를 발급한다. 이름 예시는 `public-feedback-wakeup`이며 저장소 권한은 Actions write다. 유효 기간은 예를 들어 30일로 설정하고 만료 전에 교체한다. 이 토큰으로 비공개 원고의 실행 로그와 artifact를 읽고, 다른 workflow_dispatch(Continuous AI·Artifact 가져오기·게시 등)를 호출하고, 실행을 재시도·취소·삭제할 수 있다. 해당되는 포크 PR의 실행 승인과 워크플로 비활성화·활성화도 가능하다. [GitHub Actions 권한 표](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-actions) repository_dispatch에는 Contents write가 필요하므로 원고 파일 쓰기 권한이 필요 없는 workflow_dispatch를 사용한다. [워크플로 실행 권한](https://docs.github.com/en/rest/actions/workflows#create-a-workflow-dispatch-event) · [저장소 이벤트 권한](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event)
-- owner가 공개판 Actions secret `MANUSCRIPT_FEEDBACK_DISPATCH`에 토큰을 등록하고 검토본 `tools/public-feedback-dispatch.yml`을 공개판 기본 브랜치의 `.github/workflows/public-feedback-dispatch.yml`로 설치한다. 부모 issue에 지정 라벨이 있거나 Discussion 범주 slug가 q-a일 때만 호출한다. 라벨·범주에서 빠진 항목은 다음 전체 스캔에서 확인한다. 이벤트 본문 전달과 checkout 없이 원고 main의 고정 워크플로를 호출한다.
-- 토큰 만료·권한 오류 시 공개판 Actions에서 notify 단계가 실패한다. 출력에 응답 본문을 싣지 않는다. 토큰을 교체한 뒤 원고 main의 **Sync reader feedback**을 실행하면 누락된 이벤트도 다시 읽는다. 원고 저장소 변수 `READER_FEEDBACK_SYNC=true`여야 공개판 이벤트, owner 수동 실행과 UTC 03:07 예비 cron에서 동기화 작업이 실행된다. false로 전환하면 세 경로 모두 멈춘다. 수동 실행과 공개판 dispatch는 같은 concurrency 그룹을 사용한다.
+- `READER_FEEDBACK_SYNC=true`이면 매일 UTC 03:07 또는 main의 수동 실행에서 의견을 읽는다. GitHub 토큰은 이 저장소의 Discussions 읽기와 Issues 쓰기에 사용한다.
 
 ## Git 반영과 공개 게시 구별하기
 
 별도의 `feedback_lifecycle.py` 단계는 같은 fingerprint의 봇 PR이 병합됐는지 확인한다.
-병합 뒤에는 [공개 Pages의 `release.json`](https://maokami.github.io/vliw-compiler-book-public/release.json)에서
+병합 뒤에는 [공개 Pages의 `release.json`](https://maokami.github.io/vliw-compiler-book/release.json)에서
 `source_commit`을 읽는다. 병합 커밋이 게시 커밋과 같거나 그 조상이면 `feedback:applied`로 닫고,
 아직 포함되지 않았으면 `feedback:awaiting-publication`으로 열어 둔다. 실행 중 게시 확인이 필요한
 첫 이슈에서 `release.json`을 한 번 읽는다. Pages 요청이 실패하거나 형식이 잘못되면 해당 이슈들의

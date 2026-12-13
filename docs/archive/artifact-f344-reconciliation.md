@@ -1,10 +1,10 @@
 # Artifact 보강 병합 기록
 
 사용자가 2026-11-14에 PR #8의 추가 내용을 병합하도록 승인했다. 입력은 공식 대화형
-Claude Code `Artifact` 읽기로 받은 원문이며, 비공개 inbox commit
+Claude Code `Artifact` 읽기로 받은 원문이며, inbox commit
 `872c011f546d122553ba96bd101861cf1cd1b379`에 보존했다. 원문 SHA-256은
 `f34422a758bb17a46b1fab533cbd6f367d6bad87f2b4d37a30ddcf0d78fb880f`다.
-자동 workflow가 남긴 `.sync/artifact-reviews/`의 파일은 검토 자료이며 실행하지 않는다.
+원본 HTML은 위 inbox 커밋의 `inbox/artifact-with-appendix-and-glossary.html`에서 복원한다. 자동 workflow가 남긴 `.sync/artifact-reviews/`의 파일은 검토 자료이며 실행하지 않는다.
 
 ## 채택한 내용
 

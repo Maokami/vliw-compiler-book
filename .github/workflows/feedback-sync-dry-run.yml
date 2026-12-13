@@ -1,6 +1,7 @@
 name: Preview reader feedback sync
 on: workflow_dispatch
 permissions:
+  discussions: read
   contents: read
   issues: read
 jobs:

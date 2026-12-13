@@ -8,14 +8,16 @@ GitHub으로 참여하면 메모에 GitHub 사용자명이 공개된다. 기존 
 
 GitHub 로그인 구현은 main `8342bf9` 기준으로 Sites v13에 게시되었다. 2026-11-13 사용자가 등록한 GitHub Client ID·Client Secret을 서버 secret에 적용하고 환경 설정 revision 2로 다시 배포했다. 공식 사이트의 `githubReady=true`, 인증 시작 URL의 고정 callback·빈 scope·S256, 취소 응답과 state 재사용 거부를 실제 서버에서 확인했다. 브라우저에서 GitHub 승인 후 돌아오는 실제 로그인과 기기 간 재로그인은 아직 확인하지 않았다. 이름만으로 참여하는 기능도 계속 사용할 수 있다.
 
+이전 판본의 호스팅에 HTTPS 원점 `ARCHIVE_ORIGIN`을 설정하고 아래 archive-host에 같은 호스트를 사용한다.
+
 GitHub의 [공식 OAuth App 등록 화면](https://github.com/settings/applications/new)에서 이 로그인 전용 OAuth App을 만든다. 기존의 저장소 접근용 앱을 재사용하지 않는다.
 
 | 등록 필드 | 값 |
 | --- | --- |
 | Application name | `VLIW Compiler Book` |
-| Homepage URL | `https://vliw-compiler-book.moonlitwhale2.chatgpt.site/course/` |
+| Homepage URL | `https://<archive-host>/course/` |
 | Application description | `공개 교재의 메모와 수정 제안을 여러 기기에서 관리합니다.` |
-| Authorization callback URL | `https://vliw-compiler-book.moonlitwhale2.chatgpt.site/api/auth/github/callback` |
+| Authorization callback URL | `https://<archive-host>/api/auth/github/callback` |
 | Callback wildcard matching | 사용하지 않음; 정확한 URL만 허용 |
 | Enable Device Flow | 사용하지 않음 |
 | Expire user access tokens | 기본값 유지 가능; 이 구현은 토큰 갱신이나 장기 보관을 하지 않음 |

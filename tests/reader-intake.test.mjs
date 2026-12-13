@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import worker, { ReaderIntake } from '../reader-intake/worker.mjs';
 
 const origin = 'https://maokami.github.io';
-const repository = 'Maokami/vliw-compiler-book-public';
+const repository = 'Maokami/vliw-compiler-book';
 const revision = 'a'.repeat(40);
 const app = 'vliw-reader-intake[bot]';
 const verified = {success: true, hostname: 'maokami.github.io', action: 'vliw-feedback'};
@@ -38,7 +38,7 @@ function setup({create, verify, rate = true, manifest, signingKey, mint = 201, r
       return typeof verify === 'function' ? verify(JSON.parse(options.body).response) : Response.json(verify ?? verified);
     }
     if (url.origin === origin) {
-      assert.match(url.pathname, /^\/vliw-compiler-book-public\/course\/locations\/(ch\d{2}|ap[A-Z])-[a-z0-9-]+\.json$/);
+      assert.match(url.pathname, /^\/vliw-compiler-book\/course\/locations\/(ch\d{2}|ap[A-Z])-[a-z0-9-]+\.json$/);
       if (manifest) return manifest(url);
       return Response.json({revision, anchors: [url.pathname.endsWith('/apB-hexagon.json') ? 'hexagon-lab' : 'chapter-start']});
     }
@@ -48,7 +48,7 @@ function setup({create, verify, rate = true, manifest, signingKey, mint = 201, r
       assert.equal(JSON.parse(Buffer.from(body, 'base64url')).iss, 'test-client');
       assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5', signingKey.publicKey,
         Buffer.from(signature, 'base64url'), Buffer.from(head + '.' + body)));
-      assert.deepEqual(JSON.parse(options.body), {repositories: ['vliw-compiler-book-public'], permissions: {issues: 'write'}});
+      assert.deepEqual(JSON.parse(options.body), {repositories: ['vliw-compiler-book'], permissions: {issues: 'write'}});
       return Response.json({token: 'test-installation'}, {status: mint});
     }
     assert.equal(options.headers.Authorization, 'Bearer test-installation');
@@ -219,7 +219,7 @@ test('concurrent calls and retries produce one recorded GitHub issue', async () 
   assert.equal(issues.length, 1);
   assert.equal(issues[0].title, '[ch01-ilp] 표기 정정');
   assert.deepEqual(issues[0].labels, [{name: 'textbook feedback'}]);
-  assert.ok(issues[0].body.startsWith(origin + '/vliw-compiler-book-public/course/ch01-ilp.html#chapter-start'
+  assert.ok(issues[0].body.startsWith(origin + '/vliw-compiler-book/course/ch01-ilp.html#chapter-start'
     + '\n\nRevision: ' + revision + '\n\nKind: correction\n\nLanguage: ko\n\n설명을 고쳐 주세요.\n\n> 원문의 식'));
 });
 
@@ -384,7 +384,7 @@ test('all published chapter and appendix routes work in both form languages', as
       const response = await post(submission({language, chapter, anchor, mode}));
       assert.equal(response.status, 200);
       const issue = issues.at(-1);
-      assert.ok(issue.body.startsWith(origin + '/vliw-compiler-book-public/course/' + chapter + '.html#' + anchor));
+      assert.ok(issue.body.startsWith(origin + '/vliw-compiler-book/course/' + chapter + '.html#' + anchor));
       assert.ok(issue.body.includes('\n\nKind: ' + mode + '\n\nLanguage: ' + language + '\n\n'));
     }
   }

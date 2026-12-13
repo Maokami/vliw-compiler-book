@@ -22,7 +22,8 @@ EXCLUDED_TAGS = {"svg", "nav", "script", "style"}
 EXCLUDED_CLASSES = {"widget", "bibliography", "pager"}
 SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")
 GENERATED_ID = re.compile(r"passage-[A-Za-z0-9_-]+--[a-f0-9]{16}")
-READER_REPO = "Maokami/vliw-compiler-book-public"
+READER_REPO = "Maokami/vliw-compiler-book"
+SITE = "https://maokami.github.io/vliw-compiler-book"
 READER_CHAPTER = re.compile(r"(?:ch\d\d-[a-z0-9-]+|ap[A-Z]-[a-z0-9-]+)\.html")
 
 
@@ -31,7 +32,7 @@ def intake_attributes(settings):
     sitekey = settings.get("READER_INTAKE_SITEKEY", "")
     if not endpoint or not sitekey:
         return ""
-    if not re.fullmatch(r"https://vliw-reader-intake\.[a-z0-9-]+\.workers\.dev/submit", endpoint):
+    if not re.fullmatch(r"https://vliw-reader-intake-pages\.[a-z0-9-]+\.workers\.dev/submit", endpoint):
         raise ValueError("Expected the VLIW reader intake endpoint")
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,100}", sitekey):
         raise ValueError("Invalid public reader intake site key")
@@ -121,7 +122,7 @@ def render(name, source, revision, intake=""):
     if re.search(r"carmen|hyperaccel|bertha|confluence|atlassian|/Users/", source, re.I):
         raise ValueError(f"Non-public material in {name}")
     edition = f'<meta name="book-source-commit" content="{revision}">'
-    source = source.replace("</head>", edition + "</head>", 1)
+    source = source.replace("</head>", edition + f'<link rel="canonical" href="{SITE}/course/{name}"></head>', 1)
     if name == "index.html":
         return source.replace(
             "</h1>", '</h1><p><a href="ch01-ilp.html">1장부터 읽기</a> · '
@@ -150,7 +151,7 @@ def render(name, source, revision, intake=""):
         <button type="button" data-compose="correction">수정 제안</button>
       </div>""" if intake else ""
     guide = f"""
-    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-repo="{repo}" data-chapter="{chapter}"{intake}>
+    <section class="reader-tools" id="reader-tools" aria-label="함께 읽기" data-site="{SITE}" data-repo="{repo}" data-chapter="{chapter}"{intake}>
       <h2>함께 읽기</h2>
       {compose}
       <p>문장을 선택하거나 문단을 지정해 링크와 인용문을 복사할 수 있습니다.</p>
@@ -211,10 +212,6 @@ def main():
         for asset in ("reader.css", "reader.js", "intake.js"):
             shutil.copyfile(ROOT / "tools" / "pages" / asset, stage / "course" / "assets" / asset)
         shutil.copyfile(ROOT / "tools" / "pages" / "reader-guide.html", stage / "course" / "reader-guide.html")
-        shutil.copyfile(ROOT / "tools" / "pages" / "README.md", stage / "README.md")
-        templates = stage / ".github" / "ISSUE_TEMPLATE"
-        templates.mkdir(parents=True)
-        shutil.copyfile(ROOT / "tools" / "pages" / "correction.md", templates / "correction.md")
         for row in json.loads((ROOT / "docs" / "page-aliases.json").read_text())["aliases"]:
             old, new = row["from"], row["to"]
             if not all(re.fullmatch(r"[\w-]+\.html", name) for name in (old, new)):

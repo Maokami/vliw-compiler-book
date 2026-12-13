@@ -51,7 +51,7 @@ class PublicClient(FakeClient):
                                     **c,
                                     'parent': {
                                         'number': row['number'],
-                                        'repository': {'nameWithOwner': sync.REPOSITORY + '-public'},
+                                        'repository': {'nameWithOwner': sync.REPOSITORY},
                                     },
                                 }
                 return {'data': {'nodes': [rows[i] for i in variables['ids']]}}, {}
@@ -216,7 +216,7 @@ class PublicFeedback(unittest.TestCase):
         self.assertEqual(snap['page'], 'ch03-contract.html')
         self.assertEqual(
             snap['id'],
-            str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/Maokami/vliw-compiler-book-public#12')),
+            str(uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/Maokami/vliw-compiler-book#12')),
         )
         client.writes.clear()
         self.assertEqual(sync.synchronize(client)['unchanged'], 1)
@@ -421,7 +421,7 @@ class PublicFeedback(unittest.TestCase):
             (sync.GRAPHQL, {'query': 'mutation {x}', 'variables': {}}),
             (sync.GRAPHQL, {'query': sync.CATEGORY_QUERY, 'variables': {}, 'extensions': {}}),
             (sync.API + '-public/issues', {}),
-            (sync.SITE + '/api/feedback/export', {}),
+            ('https://archive.example' + '/api/feedback/export', {}),
         ]:
             with self.assertRaises(ValueError):
                 client.request(url, 'POST', data)
@@ -461,7 +461,7 @@ class PublicFeedback(unittest.TestCase):
     def test_dry_run_workflow_is_read_only_and_cannot_trigger_ai(self):
         root = Path(__file__).resolve().parents[1]
         preview = (root / '.github/workflows/feedback-sync-dry-run.yml').read_text()
-        self.assertIn('on: workflow_dispatch\npermissions:\n  contents: read\n  issues: read\njobs:', preview)
+        self.assertIn('on: workflow_dispatch\npermissions:\n  discussions: read\n  contents: read\n  issues: read\njobs:', preview)
         self.assertEqual(
             re.findall(r'(?m)^\s*- run: (.+)$', preview), ['python3 tools/sync_feedback.py --dry-run']
         )
@@ -469,30 +469,13 @@ class PublicFeedback(unittest.TestCase):
         admission = (root / '.github/workflows/continuous-ai.yml').read_text()
         self.assertNotIn('Preview reader feedback sync', admission)
         self.assertIn('.github/workflows/feedback-sync.yml', admission)
-        sample = (root / 'tools/public-feedback-dispatch.yml').read_text()
-        self.assertIn('permissions: {}', sample)
-        self.assertEqual(
-            set(re.findall(r'^  (\w+):$', sample, re.M)),
-            {'issues', 'issue_comment', 'discussion', 'discussion_comment', 'notify'},
-        )
-        guard = sample.split('    if: >-\n')[1].split('    runs-on:')[0]
-        self.assertEqual(
-            ' '.join(guard.split()),
-            (
-                "((github.event_name == 'issues' || github.event_name == 'issue_comment') && "
-                "!github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'textbook feedback')) || "
-                "((github.event_name == 'discussion' || github.event_name == 'discussion_comment') && "
-                "github.event.discussion.category.slug == 'q-a')"
-            ),
-        )
-        self.assertNotIn('uses:', sample)
-        self.assertEqual(re.findall(r'\$\{\{(.*?)\}\}', sample), [' secrets.MANUSCRIPT_FEEDBACK_DISPATCH '])
-        self.assertEqual(
-            re.findall(r'run: (.+)', sample),
-            [
-                'gh api --silent --method POST repos/Maokami/vliw-compiler-book/actions/workflows/feedback-sync.yml/dispatches -f ref=main 2>/dev/null'
-            ],
-        )
+    def test_retired_snapshots_do_not_bind_to_reused_numbers(self):
+        row = issue(sync.public_snapshot('issue', record()))
+        current = sync.mirror_index([row])
+        self.assertEqual(len(current), 1)
+        for identifier in sync.ARCHIVED_IDS:
+            frozen = dict(row, body=f'<!-- book-feedback:{identifier} -->')
+            self.assertEqual(sync.mirror_index([frozen, row]), current)
 
     def test_listing_paginates_and_preserves_unlisted_conversion(self):
         client = PublicClient()
@@ -567,10 +550,10 @@ class PublicFeedback(unittest.TestCase):
                 'source': 'public-issue',
                 'kind': 'issue',
                 'number': i + 1,
-                'url': f'https://github.com/Maokami/vliw-compiler-book-public/issues/{i + 1}',
+                'url': f'https://github.com/Maokami/vliw-compiler-book/issues/{i + 1}',
                 'id': str(
                     uuid.uuid5(
-                        uuid.NAMESPACE_URL, f'https://github.com/Maokami/vliw-compiler-book-public#{i + 1}'
+                        uuid.NAMESPACE_URL, f'https://github.com/Maokami/vliw-compiler-book#{i + 1}'
                     )
                 ),
                 'title': row['title'],

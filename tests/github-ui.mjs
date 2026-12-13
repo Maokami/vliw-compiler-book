@@ -3,7 +3,7 @@ import { Miniflare } from 'miniflare';
 import { mkdir, writeFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { makeHandler } from '../app/worker.js';
-import { githubOrigin } from '../app/github-auth.js';
+const githubOrigin = 'https://archive.example';
 import { applyLocalMigrations } from '../tools/local_migrations.mjs';
 
 // Every browser request is intercepted. The production URL is only a local
@@ -24,7 +24,7 @@ try {
       assert.equal(String(input), 'https://api.github.com/user');
       return Response.json(profile);
     } });
-    const env = { DB: db, GITHUB_CLIENT_ID: 'local-test-client', GITHUB_CLIENT_SECRET: 'local-test-secret' };
+    const env = { DB: db, ARCHIVE_ORIGIN: githubOrigin, GITHUB_CLIENT_ID: 'local-test-client', GITHUB_CLIENT_SECRET: 'local-test-secret' };
     const errors = [];
     async function context() {
       const ctx = await browser.newContext({ viewport: { width, height: mobile ? 844 : 1000 }, isMobile: mobile, hasTouch: mobile });

@@ -15,7 +15,7 @@ import sync_feedback as sync
 from test_feedback_ai import snapshot, BOT
 from test_feedback_sync import DELETED, FakeClient, identifier, issue
 
-PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
+PAGES = 'https://maokami.github.io/vliw-compiler-book'
 MERGE = 'a' * 40
 OLD = 'b' * 40
 NEW = 'c' * 40

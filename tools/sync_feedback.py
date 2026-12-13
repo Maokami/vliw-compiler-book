@@ -12,8 +12,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-SITE = 'https://vliw-compiler-book.moonlitwhale2.chatgpt.site'
-PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
+PAGES = 'https://maokami.github.io/vliw-compiler-book'
 RELEASE = PAGES + '/release.json'
 REPOSITORY = 'Maokami/vliw-compiler-book'
 API = 'https://api.github.com/repos/' + REPOSITORY
@@ -215,7 +214,7 @@ def render_body(snapshot):
     elif snapshot['schema_version'] == 2:
         lines = [snapshot['url'], snapshot['status'], snapshot['title'], snapshot['body']]
     else:
-        lines = [SITE + '/course/' + snapshot['page'], 'Kind: ' + snapshot['kind'], 'Section: ' + snapshot['anchor']['section'],
+        lines = [PAGES + '/course/' + snapshot['page'], 'Kind: ' + snapshot['kind'], 'Section: ' + snapshot['anchor']['section'],
                  'Author: ' + snapshot['author']['display_name'], 'Quote: ' + snapshot['anchor']['exact'],
                  'Context: ' + snapshot['anchor']['prefix'] + ' [quote] ' + snapshot['anchor']['suffix'],
                  'Feedback: ' + snapshot['body']]
@@ -280,8 +279,8 @@ class Client:
 
 
 GRAPHQL = 'https://api.github.com/graphql'
-PUBLIC_URL = 'https://github.com/Maokami/vliw-compiler-book-public'
-REPO_FIELD = 'repository(owner:"Maokami",name:"vliw-compiler-book-public")'
+PUBLIC_URL = 'https://github.com/' + REPOSITORY
+REPO_FIELD = 'repository(owner:"Maokami",name:"vliw-compiler-book")'
 CATEGORY_QUERY = 'query { %s { discussionCategory(slug:"q-a") { id } } }' % REPO_FIELD
 PAGE_FIELDS = 'nodes { number } pageInfo { hasNextPage endCursor }'
 LIST_QUERIES = {
@@ -391,7 +390,7 @@ def read_comment_bodies(client, number, ids):
     require(not response.get('errors'), 'Incomplete public comments')
     nodes = response['data']['nodes']
     require([c['id'] for c in nodes if c] == ids and len(nodes) == len(ids), 'Public comments changed')
-    require(all(c['parent']['number'] == number and c['parent']['repository']['nameWithOwner'] == REPOSITORY + '-public'
+    require(all(c['parent']['number'] == number and c['parent']['repository']['nameWithOwner'] == REPOSITORY
                 for c in nodes), 'Public comment parent changed')
     return nodes
 
@@ -691,10 +690,20 @@ def ensure_label(client):
         client.request(API + '/labels', 'POST', {'name': LABEL, 'color': '537A5A', 'description': 'Mirrored public textbook reader feedback'})
 
 
+# Frozen bot snapshots of the three retired repository issues. Their issue numbers
+# identify unrelated conversations here; never rebind them to a new source.
+ARCHIVED_IDS = {
+    'd76bb46d-d7bc-5269-9f29-af3bb095b983',
+    'fa69e517-6b1b-5625-801f-4ce5c156bc30',
+    'fd9349ed-f72e-5cc2-9398-1d8d33122b90',
+}
+
+
 def mirror_index(issues):
     mirrors = {}
     for issue in issues:
-        if not bot_issue(issue) or not MARKER.search(issue.get('body') or ''):
+        marker = MARKER.search(issue.get('body') or '')
+        if not bot_issue(issue) or not marker or marker[1] in ARCHIVED_IDS:
             continue
         snapshot = parse_issue(issue['body'])
         require(snapshot['id'] not in mirrors, 'Duplicate bot mirror; no writes made')

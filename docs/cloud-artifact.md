@@ -1,6 +1,6 @@
 # Mac이 꺼져 있어도 Artifact HTML 가져오기
 
-이전하는 것은 **HTML 보관함과 병합·검사의 실행 장소**다. 교재 기준 원본은 기존 비공개
+이전하는 것은 **HTML 보관함과 병합·검사의 실행 장소**다. 교재 기준 원본은 공개 저장소
 `Maokami/vliw-compiler-book`의 main `course/`이고 공개 사이트 URL·audience·메모 DB는 유지한다.
 사용자는 Artifact에서 native HTML을 한 번 내보내 GitHub 웹에 업로드한다. Artifact 편집 이벤트나
 본문을 직접 polling하지 않으며, Mac의 실행·로그인·로컬 watcher에 의존하지 않는다.
@@ -9,7 +9,7 @@
 ## 사용 흐름
 
 1. Artifact 제목 메뉴에서 **내보내기 → HTML**을 선택한다.
-2. 로그인한 GitHub에서 [비공개 HTML 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)을 연다.
+2. 로그인한 GitHub에서 [교재 HTML 업로드 화면](https://github.com/Maokami/vliw-compiler-book/upload/artifact-inbox/inbox)을 연다.
    원래 파일명으로 **HTML 하나만** 올리고 `artifact-inbox` 브랜치에 commit한다. 최대 5 MB이며
    `inbox/` 바로 아래 파일만 허용한다. 다른 파일 변경·rename·삭제와 함께 commit하지 않는다.
 3. 업로드 직후 `Artifact inbox upload signal`이 실행된다. 완료 이벤트로 main의
@@ -126,7 +126,7 @@ print('https://github.com/' + repo + '/upload/artifact-inbox/inbox')
 PY
 ```
 
-업로드 권한은 기존 저장소 owner/write 권한 그대로다. 링크는 비공개이며 GitHub 로그인이 필요하다.
+업로드 권한은 기존 저장소 owner/write 권한 그대로다. 업로드한 파일과 이력은 공개되며, 업로드하려면 쓰기 권한으로 로그인해야 한다.
 이 문서의 명령은 새 설치를 위한 예시다. 운영 전환 시에는 실제 HTML 업로드부터 후보 검사·draft PR
 생성까지 확인한 뒤 로컬 watcher를 중지한다. 로컬 폴더와 이전 export는 삭제하지 않는다.
 공통 기준판 갱신은 한 경로로 순서대로 채택하며, 두 감지기를 동시에 운영하지 않는다.

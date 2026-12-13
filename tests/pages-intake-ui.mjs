@@ -4,9 +4,9 @@ import { mkdir, readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const origin = 'https://maokami.github.io';
-const project = origin + '/vliw-compiler-book-public';
-const repo = 'https://github.com/Maokami/vliw-compiler-book-public';
-const endpoint = 'https://vliw-reader-intake.example.workers.dev/submit';
+const project = origin + '/vliw-compiler-book';
+const repo = 'https://github.com/Maokami/vliw-compiler-book';
+const endpoint = 'https://vliw-reader-intake-pages.example.workers.dev/submit';
 const chapter = project + '/course/ch02-machine.html';
 const localName = 'build/pages/course/ch02-machine.html';
 const build = variables => execFileSync('python3', ['tools/build_pages.py'], {
@@ -52,7 +52,7 @@ try {
       }
       return route.fulfill({json: {status: 'received', number: 18, url: repo + '/issues/18'}});
     });
-    const api = 'https://api.github.com/repos/Maokami/vliw-compiler-book-public';
+    const api = 'https://api.github.com/repos/Maokami/vliw-compiler-book';
     const questionLabels = [{name: 'textbook feedback'}, {name: 'question'}];
     const issuePages = [];
     const nextPageHeaders = url => ({

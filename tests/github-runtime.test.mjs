@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { Miniflare } from 'miniflare';
-import { githubOrigin } from '../app/github-auth.js';
+const githubOrigin = 'https://archive.example';
 import { applyLocalMigrations } from '../tools/local_migrations.mjs';
 
 // Keep global fetch inside workerd: replacing it in Node hid unsupported
@@ -29,7 +29,7 @@ async function runtime(provider, run) {
     // actual fetch requests and applies its own redirect behavior.
     outboundService: request => { calls.push(request.url); return provider(request); },
     d1Databases: ['DB'],
-    bindings: { GITHUB_CLIENT_ID: 'runtime-test-client', GITHUB_CLIENT_SECRET: 'runtime-test-secret' },
+    bindings: { ARCHIVE_ORIGIN: githubOrigin, GITHUB_CLIENT_ID: 'runtime-test-client', GITHUB_CLIENT_SECRET: 'runtime-test-secret' },
   });
   try {
     await applyLocalMigrations(await mf.getD1Database('DB'));

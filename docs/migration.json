@@ -21,7 +21,6 @@
   "lab_local_commit": "6a8e97f89971bfbd3b7ac98794029e881a5a0820",
   "public_implementation_commit": "60a84ca",
   "previous_site_commit": "da0f72a2accd3c05ca7ee76550285c0a7b7912fb",
-  "artifact_url": "https://claude.ai/artifact/HzuiP7qaqf9orN8op7vUmj",
   "manual_resolution": {
     "ch03-contract.html": "Preserved Artifact removal of inline live_intervals listing; retained local Appendix D link and full highlighted implementation in apD-code.html."
   },

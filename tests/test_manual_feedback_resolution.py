@@ -10,7 +10,7 @@ import sync_feedback as sync
 from test_feedback_public import record as public_issue
 from test_feedback_sync import FakeClient, issue
 
-PAGES = 'https://maokami.github.io/vliw-compiler-book-public'
+PAGES = 'https://maokami.github.io/vliw-compiler-book'
 
 class Resolution(unittest.TestCase):
     def setUp(self):
@@ -202,9 +202,9 @@ class PublicationEvidence(unittest.TestCase):
             (release + '?v=', 'GET'), (release + '?v=one', 'GET'),
             (release + '?v=12&other=3', 'GET'), (release + '?commit=' + 'a' * 40, 'GET'),
             (release + '#anchor', 'GET'), (PAGES + '/course/index.html', 'GET'),
-            (sync.SITE + '/api/feedback/export', 'GET'),
-            (sync.SITE + '/api/content/status', 'GET'),
-            (sync.SITE + '/api/content/version?page=index.html', 'GET'),
+            ('https://archive.example' + '/api/feedback/export', 'GET'),
+            ('https://archive.example' + '/api/content/status', 'GET'),
+            ('https://archive.example' + '/api/content/version?page=index.html', 'GET'),
         ):
             with self.subTest(url=url, method=method):
                 with self.assertRaises(ValueError):
