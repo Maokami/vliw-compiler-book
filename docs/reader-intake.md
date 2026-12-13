@@ -1,6 +1,6 @@
 # 공개 교재 의견 접수
 
-공개 Pages의 장과 부록에서 질문과 수정 제안을 작성할 수 있다. 작성 창은 한국어와 영어를 지원하며 두 언어 모두 VLIW 원문의 같은 위치를 인용한다. 공개에 동의하고 Turnstile 확인을 마치면 전용 봇이 [공개 교재 저장소](https://github.com/Maokami/vliw-compiler-book)에 `textbook feedback` Issue를 만든다. 질문에는 `question` 라벨도 붙고 해당 장의 최근 질문에서 GitHub Q&A와 함께 조회된다. GitHub가 발급한 번호와 링크는 같은 창에 표시한다. GitHub의 직접 교정 요청과 Q&A도 기존 수신 대상으로 남는다.
+공개 Pages의 장과 부록에서 질문과 수정 제안을 작성할 수 있다. 작성 창은 한국어와 영어를 지원하며 두 언어 모두 VLIW 원문의 같은 위치를 인용한다. 공개에 동의하고 Turnstile 확인을 마치면 전용 봇이 [공개 교재 저장소](https://github.com/Maokami/vliw-compiler-book)에 `textbook feedback` Issue를 만든다. 질문에는 `question` 라벨도 붙고 해당 장의 최근 질문에 표시된다. 같은 패널의 GitHub Discussions 링크에서 장별 토론을 찾을 수 있다. GitHub가 발급한 번호와 링크는 같은 창에 표시한다. GitHub의 직접 교정 요청과 Q&A도 기존 수신 대상으로 남는다.
 
 ## 게시와 수신 경로
 
@@ -33,4 +33,4 @@ PL의 가정과 같은 프로젝트당 일 20회 제출·5회 재확인을 적�
 
 IP당 8회/분은 Cloudflare 위치별 근사 제한이다. 프로젝트 배포자는 공개 전후 Worker 요청과 CPU, Durable Object 요청·저장량, Turnstile 사용량을 계정 대시보드에서 합산한다. 위 가정은 로컬 추산이다. 실제 계정 여유, 운영 CPU, 서비스 간 전송은 활성화 때 측정한다. [Workers](https://developers.cloudflare.com/workers/platform/limits/) · [Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) · [Turnstile](https://developers.cloudflare.com/turnstile/plans/) · [GitHub API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
 
-정본 동기화와 lifecycle의 요청 상한은 각각 450회다. 이는 위 표의 접수 전용 GitHub App 및 Cloudflare 호출과 별도로 같은 저장소의 Actions 토큰을 사용한다. 최근 질문을 열거나 다시 불러오면 브라우저가 공개 Issue와 Discussions를 각각 최대 두 페이지 읽는다. 조회 범위가 더 넓으면 GitHub에서 이전 질문을 찾을 수 있다고 표시한다. 목록을 펼친 상태에서 질문이 접수되면 새로 읽는다. [동기화의 요청 예산과 체크포인트](feedback-sync.md#갱신과-실패-처리)
+정본 동기화와 lifecycle의 요청 상한은 각각 450회다. 이는 위 표의 접수 전용 GitHub App 및 Cloudflare 호출과 별도로 같은 저장소의 Actions 토큰을 사용한다. 최근 질문을 열거나 다시 불러오면 브라우저가 공개 질문 Issue를 최신 갱신 순으로 최대 두 페이지 읽는다. 조회 범위가 더 넓으면 GitHub에서 이전 질문을 찾을 수 있다고 표시한다. 목록을 펼친 상태에서 질문이 접수되면 새로 읽는다. [동기화의 요청 예산과 체크포인트](feedback-sync.md#갱신과-실패-처리)
