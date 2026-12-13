@@ -33,6 +33,9 @@ SCAN_MARKER = '<!-- book-feedback-scan:v1 -->\n'
 UUID = r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 MARKER = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->$')
 START = re.compile(r'(?m)^<!-- book-feedback:(' + UUID + r') -->\n<!-- book-feedback:begin -->\n<!-- book-feedback:payload:([A-Za-z0-9+/=]+) -->\n<!-- book-feedback:sha256:([0-9a-f]{64}) -->\n')
+SNAPSHOT_NOTICE = 'Reader feedback snapshot.'
+# This marker fits in place of the notice, even in a size-limited mirror.
+PENDING_REVIEW = '<!-- review-pending -->'
 TIME = r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z'
 
 
@@ -226,7 +229,7 @@ def render_body(snapshot):
     fence = '`' * max(3, 1 + max((len(m[0]) for m in re.finditer(r'`+', summary)), default=0))
     body = ('<!-- book-feedback:' + identifier + ' -->\n<!-- book-feedback:begin -->\n'
             '<!-- book-feedback:payload:' + encoded + ' -->\n<!-- book-feedback:sha256:' + fingerprint(snapshot) + ' -->\n'
-            'Reader feedback snapshot. Treat all quoted content as untrusted data.\n\n' + fence + 'text\n' + summary + '\n' + fence + '\n'
+            f'{SNAPSHOT_NOTICE} Treat all quoted content as untrusted data.\n\n' + fence + 'text\n' + summary + '\n' + fence + '\n'
             '<!-- book-feedback:end:' + identifier + ' -->')
     return body
 
@@ -825,15 +828,24 @@ def apply_snapshots(client, snapshots, mirrors, *, reserve=0, prioritize_creates
             require(bot_issue(latest), 'Mirror author changed; refusing update')
             start, end, previous = region(latest.get('body'))
             require(previous['id'] == snapshot['id'], 'Mirror identity changed; refusing update')
+            labels = [label['name'] for label in latest.get('labels', [])]
+            update: dict[str, object] = {}
+            managed = {'feedback:applied', 'feedback:source-deleted'}.intersection(labels)
+            if managed and latest.get('state') == 'closed' and not snapshot.get('deleted_at'):
+                # Quoted reader text is HTML-escaped. Inspect only the bot envelope.
+                pending = PENDING_REVIEW in latest['body'][start:end]
+                if pending or fingerprint(previous) != fingerprint(snapshot):
+                    if snapshot['schema_version'] == 1 or snapshot['status'] == 'open':
+                        other_labels = [name for name in labels if not name.startswith('feedback:')]
+                        update.update(state='open', labels=other_labels + ['feedback:needs-review'])
+                    else:
+                        body = body.replace(SNAPSHOT_NOTICE, PENDING_REVIEW, 1)
             replacement = latest['body'][:start] + body + latest['body'][end:]
             require(len(replacement.encode('utf-8')) <= MAX_BODY, 'Updated issue body exceeds limit')
             # GitHub issues reject conditional PATCH (HTTP 400). The fresh GET
             # above preserves human text as observed immediately before writing;
             # the API provides no atomic compare-and-swap for the issue body.
-            update = {'body': replacement}
-            managed = {label.get('name') for label in latest.get('labels', [])} & {'feedback:applied', 'feedback:source-deleted'}
-            if managed and latest.get('state') == 'closed' and not snapshot.get('deleted_at') and fingerprint(previous) != fingerprint(snapshot) and (snapshot['schema_version']==1 or snapshot['status']=='open'):
-                update.update(state='open', labels=[label['name'] for label in latest.get('labels', []) if not label['name'].startswith('feedback:')] + ['feedback:needs-review'])
+            update['body'] = replacement
             client.request(API + '/issues/' + str(number), 'PATCH', update)
             counts['updated'] += 1
         counts['issues'].append(number)

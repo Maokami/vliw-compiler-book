@@ -20,7 +20,7 @@
 
 `created`와 `updated`는 실제로 쓰기를 완료한 의견 미러 수다. `checkpoint_writes`는 별도 체크포인트 이슈의 POST 또는 PATCH 횟수다. 미리보기의 `planned`는 실제 쓰기 없이 세운 미러 계획 수다. `deferred_creates`는 아직 생성하지 않은 의견 수, `deferred_updates`는 이번에 읽고도 쓰지 못한 갱신 수, `unscanned_existing`은 이번 실행에서 다시 읽지 않은 기존 의견 수다. lifecycle은 라벨이 있는 열린 미러가 100건을 넘거나 기존 체크포인트가 있으면 최대 45건씩 별도 체크포인트로 순회한다. 종결 후보는 쓰기 직전에 다시 확인하며, 한 번에 처리하지 못한 삭제 종결은 `deferred_deletions`에 남긴다. 공개·정본 목록 페이지, 게시 커밋 비교, 체크포인트 쓰기를 포함해 동기화와 lifecycle 각각 최대 450회 요청을 사용한다. 전체 번호 목록 자체를 이 예산 안에서 읽을 수 없거나 GitHub 한도 오류가 나면 운영자가 로그를 보고 저장소의 남은 호출량과 목록 크기를 확인한다. [GitHub Actions 토큰 한도](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api#primary-rate-limit-for-github_token-in-github-actions)
 
-정규화한 payload가 달라지면 봇 영역만 교체한다. fingerprint는 status와 댓글 수집 범위 표시를 제외하므로 종결이나 관리자 답글만으로 재검토하지 않는다. 관리 종결(`feedback:applied`, `feedback:source-deleted`) 후 내용 fingerprint가 바뀌고 공개 원천이 open이면 미러를 다시 연다. 수동 종결은 보존한다. 업데이트 직전 원고 이슈를 다시 읽어 사람이 덧붙인 텍스트를 보존한다. GitHub issue PATCH에는 원자적인 비교 후 쓰기가 없어 마지막 조회 직후 편집과 경합할 수 있다. 쓰기 도중 API 실패가 발생하면 다음 전체 스캔에서 다시 대조한다.
+정규화한 payload가 달라지면 봇 영역만 교체한다. fingerprint는 status와 댓글 수집 범위 표시를 제외하므로 종결이나 관리자 답글만으로 재검토하지 않는다. 관리 종결(`feedback:applied`, `feedback:source-deleted`) 후 내용 fingerprint가 바뀌고 공개 원천이 open이면 미러를 다시 연다. 공개 원천이 닫혔거나 목록에서 빠진 동안 수정되면 봇 영역에 재검토 대기를 기록하고, 원천이 다시 열릴 때 미러를 재개한다. 수동 종결은 보존한다. 업데이트 직전 원고 이슈를 다시 읽어 사람이 덧붙인 텍스트를 보존한다. GitHub issue PATCH에는 원자적인 비교 후 쓰기가 없어 마지막 조회 직후 편집과 경합할 수 있다. 쓰기 도중 API 실패가 발생하면 다음 전체 스캔에서 다시 대조한다.
 
 기존 Sites 메모는 이전 판본에 보관한다. v1 미러의 파싱과 검증은 유지하며 sync와 lifecycle의 갱신 대상에서 제외한다. 이전 Sites export·게시 endpoint는 Pages 운영에서 휴면 상태다.
 

@@ -315,6 +315,42 @@ class PublicFeedback(unittest.TestCase):
         self.assertEqual(set(client.writes[-1][2]), {'body'})
         self.assertEqual(sync.parse_issue(mirror['body']), {**previous, 'status': 'closed'})
 
+    def test_closed_source_edit_is_reviewed_when_the_source_reopens(self):
+        client = PublicClient()
+        sync.synchronize(client)
+        mirror = client.issues[0]
+        mirror.update(state='closed', labels=[{'name': sync.LABEL}, {'name': 'feedback:applied'}, {'name': 'editor'}])
+        source = client.rows['issues'][0]
+        source['closed'] = True
+        sync.synchronize(client)
+        for text in ('First revision', 'Second revision'):
+            source['body'] = text
+            sync.synchronize(client)
+            self.assertEqual(sync.parse_issue(mirror['body'])['body'], text)
+            self.assertEqual(mirror['state'], 'closed')
+            self.assertEqual(sync.synchronize(client)['updated'], 0)
+
+        source['closed'] = False
+        sync.synchronize(client)
+        self.assertEqual(mirror['state'], 'open')
+        self.assertCountEqual(mirror['labels'], [sync.LABEL, 'feedback:needs-review', 'editor'])
+        self.assertEqual(sync.synchronize(client)['updated'], 0)
+
+    def test_status_only_reopen_ignores_marker_in_quoted_or_human_text(self):
+        client = PublicClient()
+        source = client.rows['issues'][0]
+        source.update(closed=True, body='Example: <!-- review-pending -->')
+        sync.synchronize(client)
+        mirror = client.issues[0]
+        mirror.update(state='closed', labels=[{'name': 'feedback:applied'}])
+        mirror['body'] += '\nHuman note: <!-- review-pending -->'
+
+        source['closed'] = False
+        sync.synchronize(client)
+        self.assertEqual(mirror['state'], 'closed')
+        self.assertEqual(set(client.writes[-1][2]), {'body'})
+        self.assertTrue(mirror['body'].endswith('Human note: <!-- review-pending -->'))
+
     def test_public_instructions_and_markers_are_data_only(self):
         client = PublicClient()
         client.rows['issues'] = [record('inert-12')]
