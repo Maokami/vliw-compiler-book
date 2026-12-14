@@ -1,0 +1,357 @@
+name: Publish Codex review status
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, converted_to_draft]
+  issue_comment:
+    types: [created, edited]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number (leave blank to refresh every open PR)
+        type: string
+
+permissions: {}
+jobs:
+  open_prs:
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.pr_number &&
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      numbers: ${{ steps.list.outputs.numbers }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          numbers=$(gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" |
+            jq --compact-output '[.[][] | .number]')
+          printf 'numbers=%s\n' "$numbers" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: open_prs
+    if: >-
+      !cancelled() && (needs.open_prs.result == 'success' || needs.open_prs.result == 'skipped') &&
+      needs.open_prs.outputs.numbers != '[]' &&
+      (github.event_name != 'issue_comment' || github.event.issue.pull_request) &&
+      (github.event_name != 'workflow_dispatch' || github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # Read this workflow from the default branch on PR events.
+      statuses: write
+      pull-requests: write
+    strategy:
+      fail-fast: false
+      matrix:
+        pr_number: ${{ fromJSON(needs.open_prs.outputs.numbers || '[0]') }}
+    concurrency:
+      # A read-only fork event must not replace a pending default-branch refresh.
+      group: codex-review-${{ github.event.pull_request.number || github.event.issue.number || inputs.pr_number || matrix.pr_number }}${{ github.event.pull_request && github.event.pull_request.head.repo.full_name != github.repository && '-fork-event' || '' }}
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - id: trusted_evaluator
+        name: Load evaluator from the default branch
+        if: github.event_name == 'pull_request' || github.event_name == 'pull_request_review'
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        shell: bash
+        run: |
+          gh api --method GET "repos/$GITHUB_REPOSITORY/contents/.github/workflows/codex-review-gate.yml" \
+            -f "ref=$DEFAULT_BRANCH" --jq .content | base64 -d > "$RUNNER_TEMP/codex-review-gate.yml"
+          yq -e -r '.jobs.publish.steps[] | select(.id == "evaluate") | .run' \
+            "$RUNNER_TEMP/codex-review-gate.yml" > "$RUNNER_TEMP/codex-review-gate.py"
+          python3 "$RUNNER_TEMP/codex-review-gate.py"
+
+      - id: evaluate
+        name: Evaluate and publish from the default branch
+        if: >-
+          github.event_name == 'issue_comment' || github.event_name == 'workflow_dispatch' ||
+          github.event_name == 'schedule'
+        env:
+          REQUESTED_PR: ${{ inputs.pr_number || matrix.pr_number }}
+        shell: python
+        run: |
+          import json
+          import os
+          import re
+          import subprocess
+          from datetime import datetime
+          from pathlib import Path
+
+          CONTEXT = "Codex review"
+          CODEX_LOGINS = {"chatgpt-codex-connector", "chatgpt-codex-connector[bot]"}
+          AUTOMATION_LOGINS = {"github-actions", "maokami-pl-textbook"}
+          MARKER = "<!-- codex-review-state:v1"
+          SUMMARY = re.compile(r"<!-- codex-review-state:v1\s+(.*?)\s*-->", re.DOTALL)
+          PR_QUERY = """
+          query($owner: String!, $repo: String!, $number: Int!) {
+            repository(owner: $owner, name: $repo) {
+              pullRequest(number: $number) {
+                state
+                isDraft
+                headRefOid
+                author { __typename login }
+              }
+            }
+          }
+          """
+          COMMENT_QUERY = """
+          query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+            repository(owner: $owner, name: $repo) {
+              pullRequest(number: $number) {
+                comments(first: 100, after: $cursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes {
+                    author { __typename login }
+                    editor { __typename login }
+                    updatedAt
+                    lastEditedAt
+                    body
+                  }
+                }
+              }
+            }
+          }
+          """
+          THREAD_QUERY = """
+          query($owner: String!, $repo: String!, $number: Int!, $cursor: String) {
+            repository(owner: $owner, name: $repo) {
+              pullRequest(number: $number) {
+                reviewThreads(first: 100, after: $cursor) {
+                  pageInfo { hasNextPage endCursor }
+                  nodes { ...ReviewThreadEvidence }
+                }
+              }
+            }
+          }
+          """
+          THREAD_FIELDS = """
+          fragment ReviewThreadEvidence on PullRequestReviewThread {
+            id
+            isResolved
+            isOutdated
+            comments(first: 20) {
+              totalCount
+              pageInfo { hasNextPage }
+              nodes { author { __typename login } createdAt originalCommit { oid } }
+            }
+          }
+          """
+          THREAD_BY_ID_QUERY = """
+          query($id: ID!) {
+            node(id: $id) {
+              ... on PullRequestReviewThread {
+                ...ReviewThreadEvidence
+                pullRequest { state isDraft headRefOid }
+              }
+            }
+          }
+          """
+          RESOLVE_MUTATION = """
+          mutation($id: ID!) {
+            resolveReviewThread(input: {threadId: $id}) { thread { isResolved } }
+          }
+          """
+
+          def is_codex(actor):
+              return bool(actor and actor.get("login") in CODEX_LOGINS
+                          and actor.get("type", actor.get("__typename")) == "Bot")
+
+          def is_automation(actor):
+              return bool(actor and actor.get("__typename") == "Bot"
+                          and actor["login"].removesuffix("[bot]") in AUTOMATION_LOGINS)
+
+          def latest_summary(comments):
+              marked = [comment for comment in comments
+                        if is_codex(comment["author"]) and MARKER in comment["body"]]
+              if not marked:
+                  return {}, None
+              latest = max(reversed(marked), key=lambda comment: (comment["updatedAt"], comment["lastEditedAt"] or ""))
+              # A rejected edit must not restore an older successful summary.
+              if latest["editor"] is not None and not is_codex(latest["editor"]):
+                  return {}, None
+              match = SUMMARY.search(latest["body"])
+              if not match:
+                  return {}, None
+              try:
+                  payload = json.loads(match[1])
+              except ValueError:
+                  return {}, None
+              review = payload.get("code_review") if isinstance(payload, dict) else None
+              return (review, latest["updatedAt"]) if isinstance(review, dict) else ({}, None)
+
+          def codex_thread(thread):
+              nodes = thread["comments"]["nodes"]
+              return bool(nodes and is_codex(nodes[0]["author"]))
+
+          def decision(draft, head, author, comments, threads, has_codex_review):
+              if draft:
+                  return "pending", "Draft PR: mark ready for Codex review"
+              codex_threads = [thread for thread in threads if codex_thread(thread)]
+              summary, _ = latest_summary(comments)
+              unresolved = summary.get("has_unresolved_findings")
+              if unresolved is True or any(not t["isResolved"] and not t["isOutdated"] for t in codex_threads):
+                  return "failure", "Unresolved Codex review findings"
+              if summary.get("commit_sha") == head and summary.get("status") == "completed" and unresolved is False:
+                  return "success", "Codex review completed on current HEAD"
+              if (is_automation(author) and not has_codex_review and not codex_threads
+                      and not any(is_codex(comment["author"]) for comment in comments)):
+                  return "success", "Codex review not required for automation PR"
+              return "pending", "Waiting for Codex review on current HEAD"
+
+          def api(*args):
+              return json.loads(subprocess.check_output(["gh", "api", *args], text=True))
+
+          def pages(path):
+              return (item for page in api(path, "--paginate", "--slurp") for item in page)
+
+          def pull_request(repo, number, query=PR_QUERY, *cursor):
+              owner, name = repo.split("/", 1)
+              args = ["graphql", "-f", f"query={query}", "-f", f"owner={owner}",
+                      "-f", f"repo={name}", "-F", f"number={number}"]
+              data = api(*args, *cursor)
+              if data.get("errors"):
+                  raise ValueError("GraphQL returned incomplete pull request evidence")
+              return data["data"]["repository"]["pullRequest"]
+
+          def pull_request_nodes(repo, number, query, connection):
+              nodes = []
+              cursor: list[str] = []
+              while True:
+                  page = pull_request(repo, number, query, *cursor)[connection]
+                  nodes.extend(page["nodes"])
+                  if not page["pageInfo"]["hasNextPage"]:
+                      return nodes
+                  cursor = ["-f", f'cursor={page["pageInfo"]["endCursor"]}']
+
+          def review_threads(repo, number):
+              return pull_request_nodes(repo, number, THREAD_QUERY + THREAD_FIELDS, "reviewThreads")
+
+          def eligible_thread(thread, head, reviewed_at):
+              if thread["isResolved"] or thread["isOutdated"] or not codex_thread(thread):
+                  return False
+              comments = thread["comments"]
+              nodes = comments["nodes"]
+              if comments["totalCount"] != len(nodes) or comments["pageInfo"]["hasNextPage"]:
+                  return False
+              for node in nodes:
+                  original = (node.get("originalCommit") or {}).get("oid")
+                  created_at = node.get("createdAt")
+                  if (not is_codex(node["author"]) or not original or original == head or not created_at
+                          or datetime.fromisoformat(created_at.replace("Z", "+00:00")) >= reviewed_at):
+                      return False
+              return True
+
+          def current_pr(pr, head, draft):
+              return pr["state"] == "OPEN" and pr["headRefOid"] == head and pr["isDraft"] is draft
+
+          def resolve_old_threads(head, comments, threads):
+              summary, updated_at = latest_summary(comments)
+              if (not updated_at or summary.get("commit_sha") != head or summary.get("status") != "completed"
+                      or summary.get("has_any_findings") is not False
+                      or summary.get("has_unresolved_findings") is not False):
+                  return False
+              reviewed_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+              resolved = False
+              for thread in threads:
+                  if not eligible_thread(thread, head, reviewed_at):
+                      continue
+                  thread_id = f'id={thread["id"]}'
+                  try:
+                      # Recheck the head and replies in case they changed after the ReviewThreads read.
+                      fresh = api("graphql", "-f", f"query={THREAD_BY_ID_QUERY + THREAD_FIELDS}", "-f", thread_id)
+                      node = (fresh.get("data") or {}).get("node")
+                      if (fresh.get("errors") or not node or not current_pr(node["pullRequest"], head, False)
+                              or not eligible_thread(node, head, reviewed_at)):
+                          continue
+                      result = api("graphql", "-f", f"query={RESOLVE_MUTATION}", "-f", thread_id)
+                      resolution = (result.get("data") or {}).get("resolveReviewThread") or {}
+                      if not result.get("errors") and (resolution.get("thread") or {}).get("isResolved") is True:
+                          resolved = True
+                          continue
+                  except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+                      pass
+                  print("::warning::Could not confirm automatic resolution of a Codex review thread.")
+              return resolved
+
+          def publish(repo, number, head, state, description):
+              command = ["gh", "api", "--method", "POST", f"repos/{repo}/statuses/{head}",
+                         "-f", f"context={CONTEXT}", "-f", f"state={state}", "-f", f"description={description}"]
+              result = subprocess.run(command, check=False, text=True, capture_output=True)
+              if result.returncode == 0:
+                  print(f"PR #{number} at {head}: {state} ({description})")
+                  return
+              if "HTTP 403" in result.stderr and "resource not accessible by integration" in result.stderr.lower():
+                  print(f"::notice::PR #{number}: token cannot publish commit statuses. Refresh from the default branch.")
+                  return
+              print(result.stderr, end="")
+              result.check_returncode()
+
+          def evaluate(repo, number, pr):
+              if pr["isDraft"]:
+                  return decision(True, pr["headRefOid"], pr["author"], [], [], False)
+              comments = pull_request_nodes(repo, number, COMMENT_QUERY, "comments")
+              threads = review_threads(repo, number)
+              if resolve_old_threads(pr["headRefOid"], comments, threads):
+                  # Read back resolutions and any new review evidence before publishing success.
+                  comments = pull_request_nodes(repo, number, COMMENT_QUERY, "comments")
+                  threads = review_threads(repo, number)
+              reviewed = is_automation(pr["author"]) and any(
+                  is_codex(review["user"]) for review in pages(f"repos/{repo}/pulls/{number}/reviews?per_page=100")
+              )
+              return decision(False, pr["headRefOid"], pr["author"], comments, threads, reviewed)
+
+          def latest_status(repo, head):
+              # Keep refreshes from exhausting the per-commit status quota.
+              status_pages = api(f"repos/{repo}/commits/{head}/status?per_page=100", "--paginate", "--slurp")
+              return next(((status["state"], status["description"])
+                           for page in status_pages for status in page["statuses"]
+                           if status["context"] == CONTEXT), None)
+
+          def publish_if_current(repo, number, pr, state, description):
+              head = pr["headRefOid"]
+              latest = pull_request(repo, number)
+              if not current_pr(latest, head, pr["isDraft"]):
+                  print(f"::notice::PR #{number} changed during evaluation. Its newer event will refresh the status.")
+                  return
+              if latest_status(repo, head) != (state, description):
+                  publish(repo, number, head, state, description)
+
+          def refresh(repo, number):
+              pr = pull_request(repo, number)
+              if pr["state"] != "OPEN":
+                  return
+              try:
+                  state, description = evaluate(repo, number, pr)
+              except (subprocess.CalledProcessError, ValueError, KeyError, TypeError):
+                  publish_if_current(repo, number, pr, "pending", "Could not read Codex review evidence")
+                  raise
+              publish_if_current(repo, number, pr, state, description)
+
+          def main():
+              repo = os.environ["GITHUB_REPOSITORY"]
+              if os.environ["GITHUB_EVENT_NAME"] in ("workflow_dispatch", "schedule"):
+                  requested = os.environ["REQUESTED_PR"].strip()
+                  if not re.fullmatch(r"[1-9][0-9]*", requested):
+                      raise SystemExit("pr_number must be a positive pull request number")
+                  refresh(repo, int(requested))
+              else:
+                  event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+                  pr = event.get("pull_request") or event.get("issue")
+                  if pr:
+                      refresh(repo, pr["number"])
+
+          if __name__ == "__main__":
+              main()
