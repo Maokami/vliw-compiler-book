@@ -6,7 +6,7 @@
 .book-header {
   position: sticky;
   top: 0;
-  z-index: 40;
+  z-index: 60;
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
@@ -18,7 +18,27 @@
   box-shadow: none;
 }
 .book-header .menu-btn {
-  display: none;
+  display: inline-flex;
+  position: static;
+  width: auto;
+  flex: none;
+  align-items: center;
+  gap: .35rem;
+  padding: .3rem .55rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.book-header .menu-btn:hover,
+.book-header .menu-btn:focus-visible {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 .book-header .header-title-wrapper {
   flex: 1 1 auto;
@@ -54,26 +74,19 @@
     top: var(--book-header-h);
     height: calc(100vh - var(--book-header-h));
   }
+  body.nav-collapsed .layout {
+    grid-template-columns: 1fr;
+  }
+  body.nav-collapsed .sidebar {
+    display: none;
+  }
 }
 @media (max-width: 960px) {
-  .book-header .menu-btn {
-    display: inline-flex;
-    position: static;
-    width: auto;
-    flex: none;
-    align-items: center;
-    gap: .35rem;
-    padding: .3rem .55rem;
-    border: 1px solid var(--line);
-    border-radius: 6px;
-    background: var(--surface-2);
-    color: var(--ink);
-    font-size: 14px;
-    line-height: 1.2;
-    white-space: nowrap;
-  }
   .sidebar {
-    z-index: 60;
+    top: var(--book-header-h);
+    height: calc(100vh - var(--book-header-h));
+    height: calc(100dvh - var(--book-header-h));
+    z-index: 50;
   }
 }
 
@@ -354,12 +367,34 @@ body:has(.passage-actions:not([hidden])) .passage-status { bottom: auto; top: 4r
   :root:not([data-theme="light"]) table.tabular tbody td { color: var(--ink); border-bottom-color: var(--line); }
   :root:not([data-theme="light"]) table.tabular tbody td:first-child { color: var(--ink); }
   :root:not([data-theme="light"]) table.tabular tbody tr:hover td { background: var(--surface-2); }
+  :root:not([data-theme="light"]) .reading-detail,
   :root:not([data-theme="light"]) details.aside.reading-detail,
-  :root:not([data-theme="light"]) details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); }
+  :root:not([data-theme="light"]) details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); color: var(--ink); }
+  :root:not([data-theme="light"]) .reading-detail > summary,
   :root:not([data-theme="light"]) details.aside.reading-detail > summary,
   :root:not([data-theme="light"]) details.impl.reading-detail > summary,
   :root:not([data-theme="light"]) .chapter-appendix > summary h2,
   :root:not([data-theme="light"]) .formal-notes.chapter-appendix > summary { color: var(--ink); }
+  :root:not([data-theme="light"]) .reading-detail > summary:hover,
+  :root:not([data-theme="light"]) details.aside.reading-detail > summary:hover,
+  :root:not([data-theme="light"]) details.impl.reading-detail > summary:hover { background: var(--surface-2); color: var(--ink); }
+  :root:not([data-theme="light"]) .reading-detail[open] > summary { border-bottom-color: var(--line); }
+  :root:not([data-theme="light"]) .reading-detail > summary::before,
+  :root:not([data-theme="light"]) .chapter-appendix > summary::before { color: var(--ink-2); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail,
+  :root:not([data-theme="light"]) #board-exercise .reading-detail { background: transparent; border-color: transparent; border-inline-start-color: var(--line-2); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail:hover,
+  :root:not([data-theme="light"]) #board-exercise .reading-detail:hover { border-inline-start-color: var(--try); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail[open],
+  :root:not([data-theme="light"]) #board-exercise .reading-detail[open] { background: var(--surface-2); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail > summary,
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary,
+  :root:not([data-theme="light"]) #board-exercise .reading-detail > summary { color: var(--try); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail > summary:hover,
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary:hover,
+  :root:not([data-theme="light"]) #board-exercise .reading-detail > summary:hover { background: var(--surface); color: var(--ink); }
+  :root:not([data-theme="light"]) .chapter-appendix[data-kind="exercises"] .reading-detail > :not(summary),
+  :root:not([data-theme="light"]) #board-exercise .reading-detail > :not(summary) { color: var(--ink); }
   :root:not([data-theme="light"]) .chapter-appendix { border-top-color: var(--line); }
   :root:not([data-theme="light"]) .chapter-appendix > summary:hover { background: var(--surface-2); }
   :root:not([data-theme="light"]) .reader-tools.study { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
@@ -381,12 +416,34 @@ body:has(.passage-actions:not([hidden])) .passage-status { bottom: auto; top: 4r
 :root[data-theme="dark"] table.tabular tbody td { color: var(--ink); border-bottom-color: var(--line); }
 :root[data-theme="dark"] table.tabular tbody td:first-child { color: var(--ink); }
 :root[data-theme="dark"] table.tabular tbody tr:hover td { background: var(--surface-2); }
+:root[data-theme="dark"] .reading-detail,
 :root[data-theme="dark"] details.aside.reading-detail,
-:root[data-theme="dark"] details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); }
+:root[data-theme="dark"] details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); color: var(--ink); }
+:root[data-theme="dark"] .reading-detail > summary,
 :root[data-theme="dark"] details.aside.reading-detail > summary,
 :root[data-theme="dark"] details.impl.reading-detail > summary,
 :root[data-theme="dark"] .chapter-appendix > summary h2,
 :root[data-theme="dark"] .formal-notes.chapter-appendix > summary { color: var(--ink); }
+:root[data-theme="dark"] .reading-detail > summary:hover,
+:root[data-theme="dark"] details.aside.reading-detail > summary:hover,
+:root[data-theme="dark"] details.impl.reading-detail > summary:hover { background: var(--surface-2); color: var(--ink); }
+:root[data-theme="dark"] .reading-detail[open] > summary { border-bottom-color: var(--line); }
+:root[data-theme="dark"] .reading-detail > summary::before,
+:root[data-theme="dark"] .chapter-appendix > summary::before { color: var(--ink-2); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail,
+:root[data-theme="dark"] #board-exercise .reading-detail { background: transparent; border-color: transparent; border-inline-start-color: var(--line-2); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail:hover,
+:root[data-theme="dark"] #board-exercise .reading-detail:hover { border-inline-start-color: var(--try); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail[open],
+:root[data-theme="dark"] #board-exercise .reading-detail[open] { background: var(--surface-2); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail > summary,
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary,
+:root[data-theme="dark"] #board-exercise .reading-detail > summary { color: var(--try); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail > summary:hover,
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary:hover,
+:root[data-theme="dark"] #board-exercise .reading-detail > summary:hover { background: var(--surface); color: var(--ink); }
+:root[data-theme="dark"] .chapter-appendix[data-kind="exercises"] .reading-detail > :not(summary),
+:root[data-theme="dark"] #board-exercise .reading-detail > :not(summary) { color: var(--ink); }
 :root[data-theme="dark"] .chapter-appendix { border-top-color: var(--line); }
 :root[data-theme="dark"] .chapter-appendix > summary:hover { background: var(--surface-2); }
 :root[data-theme="dark"] .reader-tools.study { background: var(--surface); border-color: var(--line); color: var(--ink-2); }

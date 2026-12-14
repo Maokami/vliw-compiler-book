@@ -53,6 +53,17 @@ class TreeInspector(HTMLParser):
                 break
 
 
+def _is_excluded_table(ancestors):
+    for _, attrs, cls in ancestors:
+        if (
+            (cls & {"widget", "reader-tools", "study"})
+            or "data-widget" in attrs
+            or "data-reservation-demo" in attrs
+        ):
+            return True
+    return False
+
+
 class NonLeanIsolationTest(unittest.TestCase):
     def test_polish_disables_lean_and_repo_has_no_lean_template_assets(self):
         self.assertIs(polish.ENABLE_LEAN, False)
@@ -151,10 +162,14 @@ class VliwAdapterAndHierarchyTest(unittest.TestCase):
                 studies = [a for a in tree.asides if "study" in a[1] and a[0].get("id") == "reader-tools"]
                 self.assertEqual(len(studies), 1)
 
-                # Every body table is wrapped in .table-scroll and has .tabular
+                # Body tables are wrapped in .table-scroll and have .tabular; widget/study tables stay untouched
                 for _, t_cls, t_anc in tree.tables:
-                    self.assertIn("tabular", t_cls)
-                    self.assertTrue(any("table-scroll" in anc[2] for anc in t_anc))
+                    if _is_excluded_table(t_anc):
+                        self.assertNotIn("tabular", t_cls)
+                        self.assertFalse(any("table-scroll" in anc[2] for anc in t_anc))
+                    else:
+                        self.assertIn("tabular", t_cls)
+                        self.assertTrue(any("table-scroll" in anc[2] for anc in t_anc))
 
                 # Tier 3 endmatter: exercises open by default, solutions/notes/references/formal collapsed
                 appendices_by_kind = {
@@ -200,8 +215,12 @@ class VliwAdapterAndHierarchyTest(unittest.TestCase):
                 self.assertIn("assets/reader.css", tree.stylesheets)
                 self.assertEqual(len(tree.headers), 1)
                 for _, t_cls, t_anc in tree.tables:
-                    self.assertIn("tabular", t_cls)
-                    self.assertTrue(any("table-scroll" in anc[2] for anc in t_anc))
+                    if _is_excluded_table(t_anc):
+                        self.assertNotIn("tabular", t_cls)
+                        self.assertFalse(any("table-scroll" in anc[2] for anc in t_anc))
+                    else:
+                        self.assertIn("tabular", t_cls)
+                        self.assertTrue(any("table-scroll" in anc[2] for anc in t_anc))
                 # Non-chapter pages do not get chapter-guide or reader-tools study card
                 self.assertFalse(any("study" in a[1] for a in tree.asides))
 

@@ -250,11 +250,13 @@
   const notice = document.createElement('p');
   notice.className = 'passage-notice';
   notice.setAttribute('role', 'status');
-  function reveal() {
+  function reveal(explicitId) {
     notice.remove();
     article.querySelector('.passage-current')?.classList.remove('passage-current');
-    let id;
-    try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    let id = explicitId;
+    if (id === undefined) {
+      try { id = decodeURIComponent(location.hash.slice(1)); } catch { return; }
+    }
     if (!id) return;
     let target = document.getElementById(id) || formerPassages.get(id);
     if (target?.hasAttribute('data-passage')) target.classList.add('passage-current');
@@ -272,7 +274,30 @@
     target.scrollIntoView();
   }
   reveal();
-  window.addEventListener('hashchange', reveal);
+  window.addEventListener('hashchange', () => reveal());
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button) return;
+    const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;
+    const link = origin?.closest?.('a[href^="#"]');
+    if (!link) return;
+    const rawHash = link.getAttribute('href');
+    if (!rawHash || rawHash.length < 2) return;
+    let id;
+    try { id = decodeURIComponent(rawHash.slice(1)); } catch { return; }
+    if (!id) return;
+    let current = '';
+    try { current = decodeURIComponent(location.hash.slice(1)); } catch { current = location.hash.slice(1); }
+    if (id === current) {
+      event.preventDefault();
+      reveal(id);
+    } else {
+      // Open enclosing <details> synchronously before the browser's native hash navigation.
+      const target = document.getElementById(id) || formerPassages.get(id);
+      for (let node = target; node; node = node.parentElement) {
+        if (node.tagName === 'DETAILS') node.open = true;
+      }
+    }
+  });
 
   const discussionPanel = document.querySelector('#chapter-discussion');
   const questions = document.querySelector('#chapter-questions');

@@ -107,6 +107,11 @@ a:hover { text-decoration-thickness: 2px; }
 }
 .menu-btn { display: none; }
 
+@media (min-width: 961px) {
+  body.nav-collapsed .layout { grid-template-columns: 1fr; }
+  body.nav-collapsed .sidebar { display: none; }
+}
+
 main { min-width: 0; padding: 2.5rem 2.5rem 5rem; }
 .content { max-width: var(--measure); margin: 0 auto; }
 .content.wide, .wide-block { max-width: none; }

@@ -87,12 +87,12 @@ try {
         }).length;
 
         const bodyTables = [...document.querySelectorAll('article table')].filter(
-          t => !t.closest('.widget, [data-widget], [data-reservation-demo]')
+          t => !t.closest('.widget, [data-widget], [data-reservation-demo], .reader-tools, .study')
         );
         const wrappedBodyTables = bodyTables.filter(t => t.classList.contains('tabular') && t.closest('.table-scroll')).length;
         const firstColKeepAll = bodyTables.every(t => {
-          const cell = t.querySelector('thead th:first-child, tbody td:first-child');
-          return !cell || getComputedStyle(cell).wordBreak === 'keep-all';
+          const cells = [...t.querySelectorAll('thead th:first-child, tbody td:first-child')];
+          return cells.every(cell => getComputedStyle(cell).wordBreak === 'keep-all');
         });
 
         const widgetTables = [...document.querySelectorAll('.widget table, [data-widget] table, [data-reservation-demo] table')];
@@ -192,10 +192,22 @@ try {
     const axpyAfter = await axpy.locator('.w-stats').textContent();
     assert.match(axpyAfter, /56/);
 
-    // Verify #solutions drawer opens when jumping to #solutions
-    assert.equal(await page.locator('details.chapter-appendix[data-kind="solutions"]').evaluate(el => el.open), false);
+    // Verify #solutions drawer opens on first jump, re-opens on same-hash jump from .reader-jumps AND .local-toc
+    const solDrawer = page.locator('details.chapter-appendix[data-kind="solutions"]');
+    assert.equal(await solDrawer.evaluate(el => el.open), false);
     await page.locator('.reader-jumps a[href="#solutions"]').click();
-    assert.equal(await page.locator('details.chapter-appendix[data-kind="solutions"]').evaluate(el => el.open), true);
+    assert.equal(await solDrawer.evaluate(el => el.open), true);
+    await solDrawer.locator(':scope > summary').click();
+    assert.equal(await solDrawer.evaluate(el => el.open), false);
+    // Same-hash re-selection from top .reader-jumps
+    await page.locator('.reader-jumps a[href="#solutions"]').click();
+    assert.equal(await solDrawer.evaluate(el => el.open), true);
+    // Close again, then same-hash re-selection from sidebar .local-toc
+    await solDrawer.locator(':scope > summary').click();
+    assert.equal(await solDrawer.evaluate(el => el.open), false);
+    if (vp.isMobile) await page.locator('header.book-header .menu-btn').click();
+    await page.locator('.sidebar .local-toc a[href="#solutions"]').click();
+    assert.equal(await solDrawer.evaluate(el => el.open), true);
 
     // Verify inline exercise answer opens on click
     const firstAns = page.locator('details.chapter-appendix[data-kind="exercises"] details.reading-detail').first();
@@ -203,12 +215,129 @@ try {
     await firstAns.locator('summary').click();
     assert.equal(await firstAns.evaluate(el => el.open), true);
 
+    // Verify WCAG contrast >= 4.5:1 for Tier 2 exercise answer summary & body in light, system dark, and manual dark
+    const measureContrast = async (selector) => page.evaluate((sel) => {
+      const parseRgba = (str) => {
+        const m = str && str.match(/rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)/i);
+        if (!m) return [0, 0, 0, 0];
+        return [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+      };
+      const blend = (top, bottom) => {
+        const a = top[3];
+        return [
+          top[0] * a + bottom[0] * (1 - a),
+          top[1] * a + bottom[1] * (1 - a),
+          top[2] * a + bottom[2] * (1 - a),
+          1,
+        ];
+      };
+      const lum = ([r, g, b]) => {
+        const c = [r, g, b].map(v => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+      };
+      const el = document.querySelector(sel);
+      if (!el) return null;
+      const chain = [];
+      for (let node = el; node; node = node.parentElement) {
+        const bg = parseRgba(getComputedStyle(node).backgroundColor);
+        if (bg[3] > 0) chain.push(bg);
+      }
+      let bg = [255, 255, 255, 1];
+      for (let i = chain.length - 1; i >= 0; i--) bg = blend(chain[i], bg);
+      const fg = blend(parseRgba(getComputedStyle(el).color), bg);
+      const l1 = lum(fg), l2 = lum(bg);
+      return Number(((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2));
+    }, selector);
+
+    const contrastResults = {};
+    const closedSummarySel = 'details.chapter-appendix[data-kind="exercises"] details.reading-detail:not([open]) > summary';
+    const openParaSel = 'details.chapter-appendix[data-kind="exercises"] details.reading-detail[open] > p';
+    for (const mode of [
+      { key: 'light', scheme: 'light', attr: null },
+      { key: 'systemDark', scheme: 'dark', attr: null },
+      { key: 'manualDark', scheme: 'light', attr: 'dark' },
+    ]) {
+      await page.emulateMedia({ colorScheme: mode.scheme });
+      await page.evaluate((attr) => {
+        if (attr) document.documentElement.setAttribute('data-theme', attr);
+        else document.documentElement.removeAttribute('data-theme');
+      }, mode.attr);
+      const closedRatio = await measureContrast(closedSummarySel);
+      const openParaRatio = await measureContrast(openParaSel);
+      assert.ok(closedRatio >= 4.5, `${vp.name} ${mode.key}: closed answer summary contrast ${closedRatio} < 4.5`);
+      assert.ok(openParaRatio >= 4.5, `${vp.name} ${mode.key}: open answer paragraph contrast ${openParaRatio} < 4.5`);
+      let hoverRatio = null;
+      if (!vp.isMobile) {
+        await page.locator(closedSummarySel).first().hover();
+        await page.waitForTimeout(200);
+        hoverRatio = await measureContrast(closedSummarySel);
+        assert.ok(hoverRatio >= 4.5, `${vp.name} ${mode.key}: hovered answer summary contrast ${hoverRatio} < 4.5`);
+        await page.mouse.move(0, 0);
+        await page.waitForTimeout(200);
+      }
+      contrastResults[mode.key] = { closedSummary: closedRatio, hoverSummary: hoverRatio, openParagraph: openParaRatio };
+    }
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
+
     // Verify #choose-passage and #saved-passages inside Tier 4 .study card
     await page.locator('#choose-passage').click();
     await page.locator('[data-passage]').first().click();
     await page.locator('.passage-actions').getByRole('button', { name: '문단 저장' }).click();
     await page.locator('#saved-passages summary').click();
     assert.ok((await page.locator('#saved-passage-list li').count()) >= 1);
+
+    // Verify menu-btn toggle round-trip + TOC navigation on BOTH mobile 390px and desktop 1280px
+    const menuBtn = page.locator('header.book-header .menu-btn');
+    const sidebar = page.locator('aside.sidebar');
+    const headerBox = await page.locator('header.book-header').boundingBox();
+    const btnBox = await menuBtn.boundingBox();
+    assert.ok(btnBox && btnBox.width > 0 && btnBox.height > 0, `${vp.name}: menu-btn must be visible`);
+    if (vp.isMobile) {
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'false');
+      const closedSidebarBox = await sidebar.boundingBox();
+      assert.ok(closedSidebarBox.x + closedSidebarBox.width <= 1, 'mobile sidebar should start off-screen');
+      await menuBtn.click();
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'true');
+      await page.waitForTimeout(250);
+      const openSidebarBox = await sidebar.boundingBox();
+      assert.ok(openSidebarBox.x >= -1 && openSidebarBox.width >= 200, 'mobile sidebar should slide into view');
+      assert.ok(openSidebarBox.y >= headerBox.height - 1, `mobile sidebar y=${openSidebarBox.y} must sit below header h=${headerBox.height}`);
+      const hitMenuBtn = await page.evaluate(() => {
+        const btn = document.querySelector('header.book-header .menu-btn');
+        const r = btn.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return top === btn || btn.contains(top);
+      });
+      assert.equal(hitMenuBtn, true, 'mobile menu-btn must remain clickable above open sidebar');
+      await menuBtn.click();
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'false');
+      await page.waitForTimeout(250);
+      const restoredBox = await sidebar.boundingBox();
+      assert.ok(restoredBox.x + restoredBox.width <= 1, 'mobile sidebar should close via same menu-btn');
+      // Open again and navigate via TOC link
+      await menuBtn.click();
+      await page.waitForTimeout(250);
+      await sidebar.locator('a[href="ch02-machine.html"]').click();
+      await page.waitForURL('**/ch02-machine.html');
+    } else {
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'true');
+      const openSidebarBox = await sidebar.boundingBox();
+      assert.ok(openSidebarBox && openSidebarBox.width >= 240, 'desktop sidebar should start expanded');
+      assert.ok(openSidebarBox.y >= headerBox.height - 1, 'desktop sidebar should sit below header');
+      await menuBtn.click();
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'false');
+      assert.equal(await sidebar.boundingBox(), null, 'desktop sidebar should collapse on menu-btn click');
+      await menuBtn.click();
+      assert.equal(await menuBtn.getAttribute('aria-expanded'), 'true');
+      const restoredBox = await sidebar.boundingBox();
+      assert.ok(restoredBox && restoredBox.width >= 240, 'desktop sidebar should restore on second menu-btn click');
+      await sidebar.locator('a[href="ch02-machine.html"]').click();
+      await page.waitForURL('**/ch02-machine.html');
+    }
 
     // 2. ch05 greedy scheduler widget interaction
     await page.goto(`${base}/ch05-list.html`, { waitUntil: 'load' });
@@ -264,6 +393,9 @@ try {
       reservationDemoMounted: true,
       queuesDeadlockRun: true,
       solutionsAutoOpen: true,
+      solutionsSameHashReopen: true,
+      menuBtnToggleRoundTrip: true,
+      contrast: contrastResults,
       studyPassageSave: true,
     };
     await context.close();
