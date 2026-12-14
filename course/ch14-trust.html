@@ -17,6 +17,12 @@
       <div class="chapter-no">제5부 · 신뢰와 현재</div>
       <h1>14장. 검증과 최적성</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 합법성 검사기, translation validation, 구간 겹침 대 값 수명 검증의 차이를 구분하고, exact 탐색(horizon·ILP·CP·SMT)과 휴리스틱의 보장 범위를 비교한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>–<a href="ch07-registers.html">7장</a>이 기본 전제이며, 가속기·버퍼 예제는 <a href="ch12-tiles.html">12장</a>–<a href="ch13-async.html">13장</a>의 모델을 함께 참조한다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch15-sota.html">15장</a>이 LLVM·Peano·CompCert·Unison 등 공개 구현과 최신 연구 지도로 연결한다.</p>
+      </aside>
+
       <p>5장의 greedy-trap은 8 cycle에 합법적으로 실행된다. 그보다 짧은 7 cycle 시간표를 찾았으므로 8은 최적이 아니다. 한편 두 load가 같은 버퍼를 차례로 채우면 작업 구간이 겹치지 않아도 첫 타일의 값을 잃을 수 있다(<a href="#gap">14.6절</a>).</p>
       <p><strong>합법성</strong>은 시간표가 주어진 의존·자원 제약을 지킨다는 뜻이다. <strong>의미 보존</strong>은 바뀐 코드가 원래 프로그램이 허용하는 동작을 한다는 뜻이다. <strong>최적성</strong>은 정해진 모델과 목적함수에서 더 좋은 합법해가 없다는 뜻이다. 세 주장의 근거를 차례로 살펴본다.</p>
 

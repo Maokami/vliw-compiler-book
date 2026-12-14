@@ -17,6 +17,12 @@
       <div class="chapter-no">제1부 · 기계</div>
       <h1>3장. 하드웨어와 컴파일러의 계약</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> EQ·LEQ 기록 모델, 노출 파이프라인과 인터록, stall·interrupt와 다중 대입, 명령어 인코딩 방식이 시간표의 합법성과 코드 크기에 미치는 제약을 정리한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>의 VLIW 묶음 개념과 <a href="ch02-machine.html">2장</a>의 지연·점유·예약표가 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> 이 장의 계약은 <a href="ch04-deps.html">4장</a>의 의존 edge 지연, <a href="ch07-registers.html">7장</a>의 레지스터 수명 계약, <a href="ch11-isa.html">11장</a>의 세대 호환 분석의 기준이 된다.</p>
+      </aside>
+
       <p>r2에 10이 들어 있다. cycle 0에 발행한 load는 cycle 2에 r2를 17로 바꾼다. cycle 1에 발행할 store는 그 전에 r2의 10을 메모리에 쓸 계획이다. 그런데 실행 중에 store의 발행이 밀리면, r2가 17로 바뀌기 전에 읽을 수 있을까?</p>
       <p>답은 store를 기다리게 하는 동안 앞선 load의 결과 기록도 함께 밀리는지에 달려 있다. 값을 언제 전달하고, 어떤 충돌을 막으며, 대기가 생기면 어디까지 멈추는지 정한 실행 규칙을 <strong>실행 계약(execution contract)</strong>이라 한다. 2장의 지연·점유·예약표는 하드웨어가 이 계약을 지킨다고 보고 세운 모델이며, 컴파일러는 그 모델에 맞춰 시간표를 짠다.</p>
 

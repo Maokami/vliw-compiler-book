@@ -17,6 +17,12 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>8장. 분기를 넘는 스케줄링</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> trace·superblock·tail duplication과 hyperblock·if-conversion·술어 실행을 통해 분기 너머로 연산을 옮길 때의 의미 보존 조건과 기대 실행 시간을 계산한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch04-deps.html">4장</a>–<a href="ch07-registers.html">7장</a>의 블록·루프 스케줄링과 레지스터 수명 분석이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch09-loops.html">9장</a>의 loop versioning·데이터 투기가 이 장의 분기·검사 모델을 쓰며, <a href="ch11-isa.html">11장</a>이 분기와 술어 ISA 지원을 종합한다.</p>
+      </aside>
+
       <p>배열에서 읽은 값이 양수이면 곱하고, 그 외에는 더하는 루프를 보자. 값이 도착하면 곱셈에 필요한 입력은 이미 준비되어 있다. 블록별로 스케줄하면 곱셈은 비교와 분기가 끝날 때까지 기다린다.</p>
       <p>곱셈을 앞당기면 원래 덧셈만 하던 경로도 곱셈을 실행한다. 블록 사이의 이동이 합법이려면 필요한 연산이 모든 경로에서 실행되고, 추가된 연산의 효과가 관찰 결과를 바꾸지 않아야 한다.</p>
       <p>5장의 list scheduling과 6장의 modulo scheduling은 블록 하나를 입력으로 받았다. 이 장은 분기가 있는 코드를 그런 스케줄러에 넘기는 두 방법, 곧 자주 지나는 경로부터 스케줄하는 방법과 비교 결과로 연산의 효과를 제어해 분기를 없애는 방법을 같은 루프로 비교한다.</p>

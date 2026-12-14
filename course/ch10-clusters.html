@@ -17,6 +17,12 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>10장. 클러스터 VLIW</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 레지스터 파일이 나뉜 클러스터 기계에서 연산 배정과 클러스터 간 이동·경로 읽기 비용을 모델링하고, 합친 기계 하한과 탐욕 배정 알고리즘을 계산한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>의 modulo 스케줄링, <a href="ch07-registers.html">7장</a>의 MaxLive, <a href="ch09-loops.html">9장</a>의 루프 펼치기 개념이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch11-isa.html">11장</a>에서 명령어 선택·코드 크기·세대 호환을 마무리하고, <a href="ch14-trust.html">14장</a>에서 검증과 최적성 논의로 합류한다.</p>
+      </aside>
+
       <p>상수 곱-덧셈을 두 클러스터에 나눠 보자. 클러스터마다 load 유닛과 레지스터 파일이 있지만, 두 load 유닛은 입력 x의 같은 bank 포트를 쓴다. 그래서 원소를 읽는 데 최소 1 cycle씩 든다.</p>
       <p>내적에서는 y의 load를 옮기면 처리량이 좋아지고, 누산값을 옮기면 다음 반복이 그 값을 기다릴 수 있다. 펼친 본체가 U개 원소를 처리하고 II cycle마다 시작하므로 정상 상태의 <strong>원소당 cycle</strong>은 II/U다. 루프의 처음과 끝, 남는 원소 처리 시간은 따로 센다.</p>
       <div class="crux"><span class="label">핵심 질문</span>

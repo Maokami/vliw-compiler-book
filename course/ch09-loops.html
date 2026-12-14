@@ -17,6 +17,12 @@
       <div class="chapter-no">제3부 · 일반 VLIW 확장</div>
       <h1>9장. 루프 변환과 메모리 의존</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> may-alias 순환을 푸는 loop versioning·데이터 투기와, unroll-and-jam·중복 load 제거·back-substitution이 MII를 낮추는 조건과 합법성 근거를 검증한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>의 ResMII·RecMII와 <a href="ch08-regions.html">8장</a>의 분기·투기 실행 모델이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch10-clusters.html">10장</a>이 펼친 루프를 나뉜 클러스터에 배정하는 문제로 확장하고, <a href="ch11-isa.html">11장</a>이 루프 제어와 ISA 지원을 다룬다.</p>
+      </aside>
+
       <p>1장에서는 입력과 출력 배열이 겹치지 않아 앞 반복이 쓰기를 마치기 전에 다음 반복이 읽을 수 있었다. 포인터로 같은 루프를 표현하면 출력 <code>dst[i]</code>와 다음 반복의 입력 <code>src[i + 1]</code>이 같은 원소를 가리킬 수 있다. 겹칠 가능성을 배제할 수 없다면, 컴파일러는 다음 반복이 먼저 읽지 않도록 순서를 지켜야 한다.</p>
       <p>이 순서는 다음 반복으로 돌아가는 의존 순환을 만들어 II의 하한을 올린다. 스케줄러가 이 하한에 이미 닿았을 때 처리량을 더 높이려면 루프를 바꿔야 한다. <strong>Loop versioning</strong>은 루프를 두 판으로 복제해 두고, 루프에 들어가기 전에 조건을 검사해 둘 중 하나를 고른다. 데이터 투기는 반복마다 검사하고, 잘못 읽었다면 복구한다.</p>
       <p>루프의 모양을 바꾸는 방법도 있다. 행렬과 벡터의 곱에서 두 행의 계산을 한 본체로 합쳐 같은 벡터 원소를 한 번만 읽거나, 앞 반복이 저장한 값을 메모리 대신 레지스터로 넘기거나, 점화식이 더 앞의 반복을 읽게 바꿀 수 있다. 이 장은 변환마다 처리량 하한이 낮아지는 이유와 프로그램 결과가 보존되는 조건을 함께 보인다.</p>

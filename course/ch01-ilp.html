@@ -17,6 +17,12 @@
       <div class="chapter-no">제1부 · 기계</div>
       <h1>1장. 명령 수준 병렬성과 VLIW</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 명령 수준 병렬성(ILP)과 VLIW의 분업 구조를 예제 루프의 순차·겹친 실행 시간표로 세우고, 정적 스케줄링의 전제와 실제 구현 사례를 정리한다.</p>
+        <p><strong>선수 지식.</strong> 기본 IR, basic block, 컴파일러 pass의 개념을 알면 충분하다. VLIW와 명령 스케줄링은 처음부터 다룬다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch02-machine.html">2장</a>에서 예제 기계의 지연·점유·예약표를 형식 모델로 확장하고, <a href="ch03-contract.html">3장</a>에서 하드웨어–컴파일러 실행 계약을 정한다.</p>
+      </aside>
+
       <p>곱셈 결과를 쓰는 덧셈은 그 결과가 나올 때까지 기다려야 한다. 그동안 곱셈 결과와 무관한 다른 연산은 먼저 시작할 수 있다. 한 명령 흐름 안에서 이렇게 연산을 겹쳐 실행할 수 있는 정도를 <strong>명령 수준 병렬성(instruction-level parallelism, ILP)</strong>이라고 한다.</p>
       <p>이 병렬성을 활용하려면 어떤 연산이 앞선 결과를 기다리는지 파악하고, 실제로 사용 가능한 실행 유닛에 맞춰 각 연산을 언제 시작할지 정해야 한다.</p>
       <p>한 번에 여러 명령을 시작할 수 있는 <strong>슈퍼스칼라(superscalar)</strong>에서는 이 일을 하드웨어가 실행 중에 한다. <strong>VLIW(Very Long Instruction Word)</strong>에서는 컴파일러가 연산을 시작할 시점을 미리 정하고, 함께 시작할 연산을 명령어 하나에 묶는다.</p>

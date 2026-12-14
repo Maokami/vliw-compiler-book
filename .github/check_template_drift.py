@@ -9,11 +9,35 @@ import sys
 from pathlib import Path
 
 MANIFEST = ".github/template-manifest.json"
+WORKFLOWS = ".github/workflows"
+# Public repositories block this trigger by default; privileged follow-ups use
+# workflow_run, schedule or workflow_dispatch on default-branch code instead.
+FORBIDDEN_TRIGGERS = {"pull_request_target"}
 OVERRIDES = "template-overrides.json"
 META = {".copier-answers.yml", ".github/book.json", ".github/check_template_drift.py"}
 CORRECTION = {
     "verso-translated": ".github/ISSUE_TEMPLATE/correction.md",
     "html-split": "tools/pages/correction.md",
+}
+
+
+MANAGED_EXTRAS = {
+    "verso-translated": {
+        ".devcontainer/devcontainer.json",
+        ".devcontainer/setup.sh",
+        "verso/polish.py",
+        "verso/lean_playground.py",
+        "verso/lean_sources_ui.py",
+        "verso/lean-playground.json",
+        "verso/static/textbook-ui.css",
+        "verso/static/lean-playground.css",
+        "verso/static/lean-playground.js",
+    },
+    "static-pages": set(),
+    "html-split": {
+        "tools/pages/polish.py",
+        "tools/pages/textbook-ui.css",
+    },
 }
 
 
@@ -36,7 +60,7 @@ def managed(profile):
         ".github/CODEOWNERS",
         ".github/pull_request_template.md",
         CORRECTION[profile],
-    }
+    } | MANAGED_EXTRAS[profile]
 
 
 def regular(root, name):
@@ -80,6 +104,313 @@ def status(expected, actual, override):
     ):
         return "override"
     return "drift"
+
+
+ESCAPES = {
+    "0": "\0", "a": "\a", "b": "\b", "t": "\t", "\t": "\t", "n": "\n", "v": "\v",
+    "f": "\f", "r": "\r", "e": "\x1b", " ": " ", '"': '"', "/": "/", "\\": "\\",
+    "N": "\x85", "_": "\xa0", "L": "\u2028", "P": "\u2029", "\n": "",
+}
+HEX = {"x": 2, "u": 4, "U": 8}
+
+
+class Incomplete(ValueError):
+    """A quoted scalar or flow collection continues on the next line."""
+
+
+def quoted(text, i):
+    """Decode the YAML quoted scalar starting at text[i]; return (value, end)."""
+    quote, value, i = text[i], [], i + 1
+    while i < len(text):
+        char = text[i]
+        if char == quote:
+            if quote == "'" and text[i + 1 : i + 2] == "'":
+                value.append("'")
+                i += 2
+                continue
+            return "".join(value), i + 1
+        if char == "\n":
+            value.append(" ")  # A line break inside a quoted scalar folds to a space.
+            i += 1
+            continue
+        if char == "\\" and quote == '"':
+            code = text[i + 1 : i + 2]
+            size = HEX.get(code, 0)
+            digits = text[i + 2 : i + 2 + size]
+            if len(digits) < size or not code:
+                raise Incomplete("escape")
+            require(code in ESCAPES or (len(digits) == size > 0 and all(
+                c in "0123456789abcdefABCDEF" for c in digits)), "escape")
+            value.append(chr(int(digits, 16)) if size else ESCAPES[code])
+            i += 2 + size
+            continue
+        value.append(char)
+        i += 1
+    raise Incomplete("quoted scalar")
+
+
+def starts(text, chars):
+    return bool(text) and text[0] in chars
+
+
+def plain(text):
+    text = " ".join(text.split("\n")).strip()
+    require(text and text[0] not in "&*!|>%@`[]{},#'\"" and text[:2] not in ("? ", "- "), "scalar")
+    require(text not in ("?", "-"), "scalar")
+    return text
+
+
+def spaces(text, i):
+    while i < len(text) and text[i] in " \n":
+        i += 1
+    return i
+
+
+def flow_node(text, i):
+    """Parse one flow node; return (value, end). Mapping keys are strings."""
+    i = spaces(text, i)
+    if i == len(text):
+        raise Incomplete("flow")
+    char = text[i]
+    if char in "'\"":
+        return quoted(text, i)
+    if char not in "[{":
+        start = i
+        while i < len(text) and text[i] not in ",[]{}" and not (
+            text[i] == ":" and text[i + 1 : i + 2] in ("", " ", ",", "[", "]", "{", "}")
+        ):
+            i += 1
+        return plain(text[start:i]), i
+    close = "]" if char == "[" else "}"
+    items = [] if char == "[" else {}
+    i += 1
+    while True:
+        i = spaces(text, i)
+        if i == len(text):
+            raise Incomplete("flow")
+        if text[i] == close:
+            return items, i + 1
+        key, value = None, None
+        if text[i] != ":":
+            key, i = flow_node(text, i)
+            i = spaces(text, i)
+        if text[i : i + 1] == ":":
+            require(isinstance(key, str), "flow key")
+            i = spaces(text, i + 1)
+            if i == len(text):
+                raise Incomplete("flow")
+            if text[i] not in "," + close:
+                value, i = flow_node(text, i)
+            entry = {key: value}
+        else:
+            require(key is not None, "flow")
+            entry = key if isinstance(items, list) else {key: None}
+        if isinstance(items, list):
+            items.append(entry)
+        else:
+            require(isinstance(key, str) and key not in items, "flow key")
+            items[key] = value
+        i = spaces(text, i)
+        if i == len(text):
+            raise Incomplete("flow")
+        require(text[i] in "," + close, "flow")
+        i += text[i] == ","
+
+
+def uncomment(line, quote=None):
+    """Drop a trailing comment outside quoted scalars; return (text, open quote)."""
+    i = 0
+    while i < len(line):
+        char = line[i]
+        if quote:
+            if char == "\\" and quote == '"':
+                i += 1
+            elif char == quote and quote == "'" and line[i + 1 : i + 2] == "'":
+                i += 1
+            elif char == quote:
+                quote = None
+        elif char in "'\"" and (i == 0 or line[i - 1] in " \t[{,:"):
+            quote = char
+        elif char == "#" and (i == 0 or line[i - 1] in " \t"):
+            return line[:i].rstrip(), quote
+        i += 1
+    return line.rstrip(), quote
+
+
+def bare(line):
+    return uncomment(line)[0]
+
+
+def depth(line):
+    require(not line.startswith("\t"), "tab indentation")
+    return len(line) - len(line.lstrip(" "))
+
+
+def key_line(line):
+    """Split a block mapping entry into its decoded key and the rest."""
+    if starts(line, "'\""):
+        key, end = quoted(line, 0)
+        rest = line[end:].lstrip(" ")
+        require(rest[:1] == ":", "mapping key")
+        return key, rest[1:].strip()
+    end = next((i for i, c in enumerate(line) if c == ":" and line[i + 1 : i + 2] in ("", " ")), None)
+    require(end is not None, "mapping key")
+    return plain(line[:end]), line[end + 1 :].strip()
+
+
+def continued(text, lines, i, minimum):
+    """Parse a flow or quoted value that may continue over following lines."""
+    quote = uncomment(text)[1]
+    while True:
+        try:
+            if starts(text, "'\""):
+                value, end = quoted(text, 0)
+                require(not text[end:].strip(), "quoted scalar")
+                return value, i
+            value, end = flow_node(text, 0)
+            require(not text[end:].strip(), "flow")
+            return value, i
+        except Incomplete:
+            require(i < len(lines), "unterminated value")
+            line, quote = uncomment(lines[i], quote)
+            require(not line.strip() or depth(line) >= minimum, "flow indentation")
+            text += "\n" + line.strip()
+            i += 1
+
+
+def item(text, lines, i, minimum):
+    if starts(text, "[{'\""):
+        return continued(text, lines, i, minimum)
+    try:
+        return {key_line(text)[0]: None}, i
+    except ValueError:
+        return plain(text), i
+
+
+def names(value):
+    if isinstance(value, str):
+        return [value]
+    require(isinstance(value, (list, dict)) and value, "workflow triggers")
+    found = []
+    for entry in value:
+        if isinstance(entry, dict):
+            require(len(entry) == 1, "workflow triggers")
+            entry = next(iter(entry))
+        require(isinstance(entry, str), "workflow triggers")
+        found.append(entry)
+    return found
+
+
+def entry_start(line):
+    return line[:1] == "-" and line[1:2] in ("", " ")
+
+
+def block(lines, i):
+    """Read the indented (or indentless sequence) value below `on:`."""
+    rows = []
+    while i < len(lines):
+        line = bare(lines[i])
+        if line.strip():
+            if depth(line) == 0 and not (entry_start(line) and (not rows or rows[0][1] == 0)):
+                break
+            rows.append((i, depth(line), line.strip()))
+        i += 1
+    require(rows, "workflow triggers")
+    level = rows[0][1]
+    if entry_start(rows[0][2]):
+        events = []
+        for row, at, text in rows:
+            require(at == level and entry_start(text), "sequence")
+            events.append(item(text[1:].strip(), [], 0, 0)[0])
+        return events, i
+    if starts(rows[0][2], "[{") or (starts(rows[0][2], "'\"") and len(rows) == 1 and ":" not in rows[0][2][1:]):
+        text = " ".join(text for _, _, text in rows)
+        return continued(text, [], 0, 0)[0], i
+    events, skip, last = {}, 0, None
+    for row, at, text in rows:
+        if row < skip or at > level:
+            continue
+        require(at == level, "mapping indentation")
+        if entry_start(text):
+            # A block sequence may sit at its key's indentation.
+            require(last is not None and events[last] is None, "mapping indentation")
+            continue
+        try:
+            key, rest = key_line(text)
+        except ValueError:
+            require(len(rows) == 1, "mapping key")
+            return plain(text), i
+        require(key not in events, "duplicate key")
+        events[key], last = (rest or None), key
+        if starts(rest, "[{'\""):
+            skip = continued(rest, lines, row + 1, 1)[1]
+    return events, i
+
+
+def triggers(text):
+    """Return the event names under the top-level `on` key of a workflow."""
+    lines = text.lstrip("\ufeff").splitlines()
+    events, seen, i = None, False, 0
+    while i < len(lines):
+        line = bare(lines[i])
+        i += 1
+        if not line.strip() or line in ("---", "...") or line.startswith("%"):
+            require(line != "---" or not seen, "multiple documents")
+            continue
+        if not seen and starts(line, "{"):
+            # A whole workflow written as one flow mapping.
+            workflow, i = continued(line.strip(), lines, i, 0)
+            require(isinstance(workflow, dict) and "on" in workflow, "workflow triggers")
+            events = names(workflow["on"])
+            while i < len(lines):
+                rest = bare(lines[i])
+                require(not rest.strip() or rest == "...", "workflow structure")
+                i += 1
+            break
+        seen = True
+        require(depth(line) == 0, "workflow structure")
+        key, rest = key_line(line)
+        if key == "on":
+            require(events is None, "duplicate on")
+            if rest:
+                value, i = item(rest, lines, i, 0)
+                require(not isinstance(value, dict) or rest[:1] == "{", "workflow triggers")
+            else:
+                value, i = block(lines, i)
+            events = names(value)
+            continue
+        if starts(rest, "[{"):
+            i = continued(rest, lines, i, 0)[1]
+        while i < len(lines):
+            line = bare(lines[i])
+            if line.strip() and depth(line) == 0 and not (not rest and entry_start(line)):
+                break
+            i += 1
+    require(events, "workflow triggers")
+    return events
+
+
+def forbidden_triggers(root):
+    folder = root
+    for part in Path(WORKFLOWS).parts:
+        folder = folder / part
+        require(not folder.is_symlink(), "symlink: " + WORKFLOWS)
+    if not folder.exists():
+        return []
+    require(folder.is_dir(), "file type: " + WORKFLOWS)
+    found = []
+    for path in sorted(folder.iterdir()):
+        if path.suffix not in (".yml", ".yaml"):
+            continue
+        name = WORKFLOWS + "/" + path.name
+        require(path.is_file() and not path.is_symlink(), "file type: " + name)
+        try:
+            text = path.read_bytes().decode("utf-8")
+            events = triggers(text)
+        except (UnicodeDecodeError, ValueError) as exc:
+            raise ValueError("workflow triggers: " + name) from exc
+        found += [(name, event) for event in events if event in FORBIDDEN_TRIGGERS]
+    return found
 
 
 def check(root, strict):
@@ -129,6 +460,9 @@ def check(root, strict):
         state = status(expected, fingerprint(path) if path.exists() else None, override)
         print(state, name, override["reason"] if override else "")
         drift |= state not in {"clean", "override"}
+    for name, event in forbidden_triggers(root):
+        print("forbidden-trigger", name, event)
+        drift = True
     return int(strict and drift)
 
 

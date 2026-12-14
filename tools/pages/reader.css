@@ -1,8 +1,192 @@
+:root {
+  --book-header-h: 3rem;
+}
+
+/* Single-row quiet academic header (harmonized with textbook-ui.css) */
+.book-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: .6rem;
+  min-height: var(--book-header-h);
+  padding: 0 clamp(.75rem, 2vw, 1.25rem);
+  background: var(--surface);
+  border-bottom: 1px solid #e4e9ec;
+  box-shadow: none;
+}
+.book-header .menu-btn {
+  display: none;
+}
+.book-header .header-title-wrapper {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.book-header-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: clamp(.95rem, 1.1vw + .55rem, 1.12rem);
+  line-height: 1.25;
+}
+.book-header-guide {
+  flex: none;
+  white-space: nowrap;
+  font-size: .86rem;
+  color: var(--ink-2);
+  text-decoration: none;
+  padding: .28rem .5rem;
+  border-radius: 5px;
+}
+.book-header-guide:hover,
+.book-header-guide:focus-visible {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+@media (min-width: 961px) {
+  .sidebar {
+    top: var(--book-header-h);
+    height: calc(100vh - var(--book-header-h));
+  }
+}
+@media (max-width: 960px) {
+  .book-header .menu-btn {
+    display: inline-flex;
+    position: static;
+    width: auto;
+    flex: none;
+    align-items: center;
+    gap: .35rem;
+    padding: .3rem .55rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--surface-2);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+  .sidebar {
+    z-index: 60;
+  }
+}
+
+/* Harmonize VLIW math boxes with textbook-ui.css 3-tier restrained left bars */
+.def.math-block,
+.prop.math-block,
+.example.math-block {
+  border-top: 0;
+  border-right: 0;
+  border-bottom: 0;
+  border-radius: 0 3px 3px 0;
+}
+.prop.math-block--theorem > .head { color: #19453c; }
+.def.math-block--definition > .head { color: #2a3e4d; }
+.example.math-block--example > .head { color: #394b59; }
+
+/* Harmonize body tables (.table-scroll / table.tabular) while keeping sched/glossary readable */
+.tbl-wrap > .table-scroll {
+  margin: 0;
+}
+table.sched.tabular {
+  width: auto;
+  font-size: 13.5px;
+}
+table.sched.tabular th,
+table.sched.tabular td {
+  min-width: 0;
+  padding: .25rem .55rem;
+  text-align: center;
+  border: 1px solid var(--line);
+}
+table.sched.tabular thead th:first-child,
+table.sched.tabular tbody td:first-child {
+  min-width: 3.4rem;
+  word-break: keep-all;
+}
+@media (max-width: 700px) {
+  table.glossary.tabular th,
+  table.glossary.tabular td {
+    min-width: 0;
+  }
+}
+
+/* Tier 1 & Tier 2 collapsible disclosures: clear legacy course.css box overrides */
+details.aside.reading-detail,
+details.impl.reading-detail {
+  padding: 0;
+  font-size: inherit;
+  border: 1px solid #dce3e7;
+  border-inline-start: 2px solid #9aaab5;
+  border-radius: 4px;
+  background: #fafbfc;
+}
+details.aside.reading-detail > summary,
+details.impl.reading-detail > summary {
+  padding: .52rem .85rem;
+  color: #2a3d49;
+}
+details.impl.reading-detail > pre {
+  margin: .5rem .85rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary {
+  color: #35534d;
+  font-size: .875rem;
+  font-weight: 500;
+}
+.chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > :not(summary) {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  margin: .35rem .75rem .55rem;
+}
+
+/* Tier 3 chapter endmatter drawers */
+.chapter-appendix > summary h2 {
+  border-top: 0;
+  padding-top: 0;
+}
+.formal-notes.chapter-appendix {
+  margin-top: .65rem;
+  padding-top: 0;
+  border-top: 1px solid #dde6e3;
+}
+.formal-notes.chapter-appendix > summary {
+  color: #1b363d;
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.formal-notes.chapter-appendix[open] > summary {
+  margin-bottom: .5rem;
+}
+
+/* Mobile prev/next pager touch targets */
+@media (max-width: 480px) {
+  .pager {
+    grid-template-columns: 1fr;
+    gap: .55rem;
+  }
+  .pager .next {
+    grid-column: auto;
+  }
+  .pager a {
+    min-height: 2.7rem;
+  }
+}
+
 .reader-jumps {
   display: flex;
   gap: .35rem .75rem;
   flex-wrap: wrap;
-  margin: .5rem 0 1.5rem;
+  margin: .5rem 0 1.25rem;
   padding-block: .55rem;
   border-block: 1px solid var(--line);
   font-size: .88rem;
@@ -14,21 +198,24 @@
 }
 .reader-jumps a:hover { background: var(--accent-soft); }
 
-.reader-tools {
-  margin-block-start: 2.5rem;
-  padding: clamp(1rem, 3.5vw, 1.6rem);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--surface);
+/* Tier 4 reader feedback panel: inherit .study card framing from textbook-ui.css */
+.reader-tools.study > h2 {
+  border-top: 0;
+  padding-top: 0;
 }
-.reader-tools h2 { margin-top: 0; padding: 0; border: 0; }
-.reader-tools details { margin-block: .75rem; }
-.reader-tools summary { font-weight: 650; }
-.reader-tools small { color: var(--ink-2); }
-.reader-tools > :is(a, button, small) {
-  display: inline-block;
-  margin: .25rem .75rem .25rem 0;
+.reader-tools.study .study-actions .reader-guide {
+  margin-top: 0;
 }
+.reader-tools.study .reader-compose {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+.reader-tools.study .reader-compose[hidden] {
+  display: none;
+}
+.reader-tools.study small { color: var(--ink-2); }
+.reader-tools.study > p:last-child { margin-bottom: 0; }
 #saved-passage-list { padding: 0; list-style: none; }
 #saved-passage-list li {
   display: flex;
@@ -152,7 +339,62 @@ body:has(.passage-actions:not([hidden])) .passage-status { bottom: auto; top: 4r
 .reader-intake button[type="submit"]:enabled { color: var(--accent-ink); background: var(--accent); }
 .reader-intake button:disabled { opacity: .6; }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .book-header { border-bottom-color: var(--line); }
+  :root:not([data-theme="light"]) .chapter-guide { background: var(--surface); border-color: var(--line); border-inline-start-color: #4f9a8a; }
+  :root:not([data-theme="light"]) .chapter-guide p { color: var(--ink-2); }
+  :root:not([data-theme="light"]) .chapter-guide p > strong:first-child { color: #7ec4b5; }
+  :root:not([data-theme="light"]) .math-block--theorem { background: rgba(79, 154, 138, 0.08); border-inline-start-color: #4f9a8a; }
+  :root:not([data-theme="light"]) .math-block--definition { background: var(--surface); border-inline-start-color: #7c95a8; }
+  :root:not([data-theme="light"]) .math-block--example { border-inline-start-color: var(--line-2); }
+  :root:not([data-theme="light"]) .prop.math-block--theorem > .head { color: #7ec4b5; }
+  :root:not([data-theme="light"]) .def.math-block--definition > .head { color: #9fc0d8; }
+  :root:not([data-theme="light"]) .example.math-block--example > .head { color: var(--ink); }
+  :root:not([data-theme="light"]) table.tabular thead th { background: var(--surface-2); color: var(--ink); border-color: var(--line-2); }
+  :root:not([data-theme="light"]) table.tabular tbody td { color: var(--ink); border-bottom-color: var(--line); }
+  :root:not([data-theme="light"]) table.tabular tbody td:first-child { color: var(--ink); }
+  :root:not([data-theme="light"]) table.tabular tbody tr:hover td { background: var(--surface-2); }
+  :root:not([data-theme="light"]) details.aside.reading-detail,
+  :root:not([data-theme="light"]) details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); }
+  :root:not([data-theme="light"]) details.aside.reading-detail > summary,
+  :root:not([data-theme="light"]) details.impl.reading-detail > summary,
+  :root:not([data-theme="light"]) .chapter-appendix > summary h2,
+  :root:not([data-theme="light"]) .formal-notes.chapter-appendix > summary { color: var(--ink); }
+  :root:not([data-theme="light"]) .chapter-appendix { border-top-color: var(--line); }
+  :root:not([data-theme="light"]) .chapter-appendix > summary:hover { background: var(--surface-2); }
+  :root:not([data-theme="light"]) .reader-tools.study { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+  :root:not([data-theme="light"]) .reader-tools.study > h2,
+  :root:not([data-theme="light"]) .reader-tools.study summary { color: var(--ink); }
+  :root:not([data-theme="light"]) .reader-tools.study details { border-top-color: var(--line); }
+}
+:root[data-theme="dark"] .book-header { border-bottom-color: var(--line); }
+:root[data-theme="dark"] .chapter-guide { background: var(--surface); border-color: var(--line); border-inline-start-color: #4f9a8a; }
+:root[data-theme="dark"] .chapter-guide p { color: var(--ink-2); }
+:root[data-theme="dark"] .chapter-guide p > strong:first-child { color: #7ec4b5; }
+:root[data-theme="dark"] .math-block--theorem { background: rgba(79, 154, 138, 0.08); border-inline-start-color: #4f9a8a; }
+:root[data-theme="dark"] .math-block--definition { background: var(--surface); border-inline-start-color: #7c95a8; }
+:root[data-theme="dark"] .math-block--example { border-inline-start-color: var(--line-2); }
+:root[data-theme="dark"] .prop.math-block--theorem > .head { color: #7ec4b5; }
+:root[data-theme="dark"] .def.math-block--definition > .head { color: #9fc0d8; }
+:root[data-theme="dark"] .example.math-block--example > .head { color: var(--ink); }
+:root[data-theme="dark"] table.tabular thead th { background: var(--surface-2); color: var(--ink); border-color: var(--line-2); }
+:root[data-theme="dark"] table.tabular tbody td { color: var(--ink); border-bottom-color: var(--line); }
+:root[data-theme="dark"] table.tabular tbody td:first-child { color: var(--ink); }
+:root[data-theme="dark"] table.tabular tbody tr:hover td { background: var(--surface-2); }
+:root[data-theme="dark"] details.aside.reading-detail,
+:root[data-theme="dark"] details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); }
+:root[data-theme="dark"] details.aside.reading-detail > summary,
+:root[data-theme="dark"] details.impl.reading-detail > summary,
+:root[data-theme="dark"] .chapter-appendix > summary h2,
+:root[data-theme="dark"] .formal-notes.chapter-appendix > summary { color: var(--ink); }
+:root[data-theme="dark"] .chapter-appendix { border-top-color: var(--line); }
+:root[data-theme="dark"] .chapter-appendix > summary:hover { background: var(--surface-2); }
+:root[data-theme="dark"] .reader-tools.study { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+:root[data-theme="dark"] .reader-tools.study > h2,
+:root[data-theme="dark"] .reader-tools.study summary { color: var(--ink); }
+:root[data-theme="dark"] .reader-tools.study details { border-top-color: var(--line); }
+
 @media print {
-  .reader-jumps, .reader-tools, .passage-actions, .passage-status, .passage-notice, .reader-intake { display: none !important; }
+  .book-header, .reader-jumps, .reader-tools, .passage-actions, .passage-status, .passage-notice, .reader-intake { display: none !important; }
   .passage-current, [data-passage]:target { outline: none; }
 }

@@ -299,6 +299,19 @@ table.sched tr.hl td { background: var(--key-bg); }
 .crux { border: 1px solid var(--line-2); background: var(--surface); border-radius: var(--radius); padding: .9rem 1.1rem; margin: 1.3rem 0; }
 .crux .label { display: block; font-size: 12.5px; font-weight: 800; letter-spacing: .08em; color: var(--accent); margin-bottom: .25rem; }
 .crux p { margin: 0; font-weight: 600; }
+.chapter-guide {
+  margin: .9rem 0 1.35rem;
+  padding: .78rem 1rem .78rem 1.05rem;
+  border: 1px solid var(--line);
+  border-inline-start: 2.5px solid var(--accent);
+  border-radius: 0 4px 4px 0;
+  background: var(--surface);
+  font-size: .935rem;
+}
+.chapter-guide p { margin: .36rem 0; line-height: 1.58; color: var(--ink-2); }
+.chapter-guide p:first-child { margin-top: 0; }
+.chapter-guide p:last-child { margin-bottom: 0; }
+.chapter-guide p > strong:first-child { color: var(--ink); font-weight: 650; }
 .roadmap-text { color: var(--ink-2); }
 
 .def, .prop, .example, .aside, .practice, .algo {
