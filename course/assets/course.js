@@ -166,7 +166,20 @@
     root.setAttribute("data-theme", next);
     try { localStorage.setItem("vliw-theme", next); } catch (e) { /* ignore */ }
   }
-  function closeNav() { document.body.classList.remove("nav-open"); }
+  var desktopNav = window.matchMedia && window.matchMedia("(min-width: 961px)");
+  function isDesktopNav() { return desktopNav ? desktopNav.matches : window.innerWidth > 960; }
+  function syncMenuBtn() {
+    var mb = document.querySelector(".menu-btn");
+    if (!mb) return;
+    var expanded = isDesktopNav()
+      ? !document.body.classList.contains("nav-collapsed")
+      : document.body.classList.contains("nav-open");
+    mb.setAttribute("aria-expanded", expanded ? "true" : "false");
+  }
+  function closeNav() {
+    document.body.classList.remove("nav-open");
+    syncMenuBtn();
+  }
   (function applyTheme() { var t = storedTheme(); if (t) document.documentElement.setAttribute("data-theme", t); })();
 
   VL.mountAll = function (root) {
@@ -373,9 +386,18 @@
     buildSidebar();
     buildPager();
     scrollSpy();
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hidePop(); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { hidePop(); closeNav(); } });
     var mb = document.querySelector(".menu-btn");
-    if (mb) mb.addEventListener("click", function (e) { e.stopPropagation(); document.body.classList.toggle("nav-open"); });
+    if (mb) {
+      mb.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (isDesktopNav()) document.body.classList.toggle("nav-collapsed");
+        else document.body.classList.toggle("nav-open");
+        syncMenuBtn();
+      });
+      if (desktopNav && desktopNav.addEventListener) desktopNav.addEventListener("change", syncMenuBtn);
+      syncMenuBtn();
+    }
     document.querySelector("main") && document.querySelector("main").addEventListener("click", closeNav);
     VL.mountAll();
   });

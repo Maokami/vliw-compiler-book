@@ -17,6 +17,12 @@
       <div class="chapter-no">제4부 · 가속기</div>
       <h1>12장. 타일 파이프라인과 버퍼</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> DMA·tensor·vector 엔진의 타일 작업 파이프라인을 모델링하고, data-ready·buffer-reuse 의존과 엔진 점유로 처리량 하한과 필요한 버퍼 수를 유도한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 기계 모델과 <a href="ch06-modulo.html">6장</a>의 시작 간격 하한이 기본 전제이며, 의존·수명 세부 개념은 <a href="ch04-deps.html">4장</a>·<a href="ch07-registers.html">7장</a>을 선택 복습으로 참고한다(8–11장은 선택).</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch13-async.html">13장</a>이 고정 지연 가정을 풀어 가변 DMA 지연·완료 flag·유한 큐 교착을 다루고, <a href="ch14-trust.html">14장</a>이 버퍼 수명 검증의 허점을 분석한다.</p>
+      </aside>
+
       <p>큰 행렬을 작은 조각으로 나누어 하나씩 칩 안으로 옮겨 계산한다고 하자. 이렇게 한 번에 옮겨 처리하는 데이터 조각을 <strong>타일(tile)</strong>이라 부른다. 행렬곱 엔진이 첫 타일을 계산하는 동안 직접 메모리 접근(DMA) 엔진은 다음 타일의 입력을 옮길 수 있다.</p>
       <p>엔진 하나가 타일에 대해 하는 일을 <strong>작업(task)</strong>이라 부른다. 두 작업을 겹치려면 각 작업을 처리할 엔진과 입력과 출력을 보관할 자리가 필요하다. 첫 타일의 입력을 아직 읽고 있는데 다음 타일의 입력이 같은 버퍼에 들어오면, 첫 타일의 값을 잃는다.</p>
       <p>이 장은 6장의 modulo scheduling과 7장의 수명 계산을 타일 단위로 옮긴다. 반복은 타일로, 기능 유닛은 엔진으로, 레지스터는 SRAM 버퍼로 바뀌고, 처리량의 하한과 필요한 버퍼 수를 같은 꼴의 계산으로 구한다.</p>

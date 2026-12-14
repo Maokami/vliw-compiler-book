@@ -73,14 +73,14 @@ js=js.replace('  function scrollSpy() {','  function scrollSpy() {\n    if (VL._
 old='    window.addEventListener("scroll", function () { if (!pending) { pending = true; requestAnimationFrame(update); } }, { passive: true });'
 assert old in js
 js=js.replace(old,'    VL._artifactScroll = function () { if (!pending) { pending = true; requestAnimationFrame(update); } };\n    window.addEventListener("scroll", VL._artifactScroll, { passive: true });',1)
-old='    document.addEventListener("keydown", function (e) { if (e.key === "Escape") hidePop(); });'
+old='    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { hidePop(); closeNav(); } });'
 assert old in js;js=js.replace(old,'',1)
 old='  document.addEventListener("DOMContentLoaded", function () {'
 assert js.count(old)==1;js=js.replace(old,'  VL.initArtifactPage = function () {',1)
 old='  });\n})();\n';assert js.endswith(old)
 js=js[:-len(old)]+'''  };
   document.addEventListener("DOMContentLoaded", VL.initArtifactPage);
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hidePop(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { hidePop(); closeNav(); } });
 })();
 '''
 js=js.replace('    VL.mountAll();','    VL.mountAll();\n    if (VL.initReservationDemo) VL.initReservationDemo();',1)

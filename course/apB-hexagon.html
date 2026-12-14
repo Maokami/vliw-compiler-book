@@ -17,6 +17,12 @@
       <div class="chapter-no">부록</div>
       <h1 id="hexagon-lab">부록 B. 종합 실습: C에서 Hexagon packet까지</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> LLVM 21.1.8 Hexagon v60으로 C 루프를 컴파일해 MIR, pipeliner remark, 최종 packet과 레지스터 압력 증가(spill)에 따른 본체 변화를 실측 기록으로 대조한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>의 modulo·레지스터 모델, <a href="ch14-trust.html">14장</a>의 검증 관점, <a href="ch15-sota.html">15장</a>의 LLVM 진단 읽기가 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> 본문의 이론 모델을 실제 컴파일러 출력으로 검증한 뒤에는 <a href="references.html">참고문헌 전체</a>와 <a href="cheatsheet.html">한 장 요약</a>을 참고 자료로 활용할 수 있다.</p>
+      </aside>
+
       <p>15장의 지도와 읽기 계획(15.5절)은 남이 쓴 코드와 논문을 읽는 일이다. 이 부록은 컴파일러를 직접 돌려, <a href="ch15-sota.html#diagnostics">15.1.3절</a>에서 읽는 법을 본 진단과 최종 코드를 한 예제에서 나란히 놓는다. 5–7장에서는 주어진 연산의 시간표와 레지스터를 구했고, 부록 A는 예제 ISA에서 한 커널의 결정을 본문의 기계 모델로 계산했다. 이번에는 공개 toolchain LLVM 21.1.8로 C를 컴파일해, 명령어 선택·스케줄링·레지스터 할당·packet 구성이 같은 예제에서 어떻게 이어지는지 확인한다. target은 Hexagon v60이며, 15장이 읽은 최신 소스(<a href="ch15-sota.html#pass-boundaries">15.1.4절</a>의 LLVM 23.1.5)와 구별하기 위해 재현 버전을 고정한다.</p>
       <p>여기서 MIR은 기계 IR(Machine IR)을 저장하는 텍스트 형식이다. 제시하는 MIR·assembly·remark는 실제 컴파일 출력이며, target assembler가 두 결과를 받아들이는 것까지 확인했다. 프로세서나 simulator에서 실행하지 않았으므로 실측 cycle이나 성능 향상률은 보고하지 않는다<cite data-ref="llvm21-hexagon"></cite>.</p>
 

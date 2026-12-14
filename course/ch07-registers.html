@@ -17,6 +17,12 @@
       <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>7장. 레지스터와 값의 수명</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 발행·LEQ·EQ 계약에 따른 값의 수명과 MaxLive를 계산하고, 스케줄링–레지스터 할당의 위상 순서 문제와 modulo 루프의 MVE·회전 레지스터를 비교한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>의 modulo 스케줄·stage 개념이 기본 전제다. EQ·LEQ 기록 계약의 세부 규칙은 <a href="ch03-contract.html">3장</a>을 선택 복습으로 참고한다.</p>
+        <p><strong>이어지는 내용.</strong> 일반 VLIW 경로는 <a href="ch08-regions.html">8장</a>(분기 영역)으로, 가속기 경로는 <a href="ch12-tiles.html">12장</a>(타일 버퍼)으로 이어지며, <a href="apA-walkthrough.html">부록 A</a>에서 커널 전체 계산을 묶어 확인할 수 있다.</p>
+      </aside>
+
       <p>6장의 시간표에서는 앞 반복의 곱셈 결과를 덧셈이 읽기 전에 다음 곱셈을 시작한다. 다음 곱셈에 타깃 레지스터를 미리 내줘야 하는 기계도 있고, 결과를 쓰는 순간에만 자리가 필요한 기계도 있다. 같은 시간표라도 이 차이로 필요한 레지스터 수가 달라진다.</p>
       <p>먼저 한 값의 수명을 구하고, 수명이 가장 많이 겹치는 cycle을 찾는다. 레지스터가 부족하면 값을 메모리에 보관하는 방법과 스케줄을 바꿔 겹침을 줄이는 방법을 비교한다.</p>
 

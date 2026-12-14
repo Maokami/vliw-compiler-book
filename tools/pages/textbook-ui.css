@@ -1,0 +1,612 @@
+/* Common textbook UI, 390px mobile layout, chapterGuide, 3-tier math blocks,
+ * and 4-tier collapsible hierarchy (managed by textbook-template v0.5.0).
+ */
+
+@media screen {
+  html[lang=ko] {
+    --verso-structure-font-family: "Helvetica Neue", "Segoe UI", "Roboto", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", Arial, sans-serif;
+    --verso-text-font-family: Georgia, "Times New Roman", "Noto Serif KR", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", serif;
+  }
+  html[lang=ko] :is(h1, h2, h3, h4, h5, h6, .course-toc .meeting-no, .course-toc .toc-status, .reading-detail > summary, .edition-switch, .korean-search input, .korean-search button) {
+    font-family: "Helvetica Neue", "Segoe UI", "Roboto", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  }
+  main, .content-wrapper, main section {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+  main section p { line-height: 1.58; }
+  html[lang=ko] main section p,
+  html[lang=ko] main section li {
+    line-height: 1.66;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  main section :is(pre, .math.display) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+main section .math.display {
+    padding-block: .18rem;
+  }
+  main section .math.display > .katex-display {
+    width: max-content;
+    min-width: 100%;
+    margin: .55rem 0;
+  }
+
+  /* Quiet single-row academic header */
+  header {
+    padding-inline-end: .9rem;
+    gap: .6rem;
+    box-sizing: border-box;
+    border-bottom: 1px solid #e4e9ec;
+    box-shadow: none;
+  }
+  header .header-title-wrapper { min-width: 0; }
+  header .header-title h1 {
+    font-size: clamp(1.05rem, 1.2vw + .55rem, 1.4rem);
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  header #search-wrapper { position: static; flex: none; --search-bar-width: clamp(7rem, 16vw, 17rem); }
+
+  /* Chapter / Part 3-line guide card (:::chapterGuide) */
+  .chapter-guide {
+    margin: .85rem 0 1.25rem;
+    padding: .78rem 1rem .78rem 1.05rem;
+    border: 1px solid #e2e9e6;
+    border-inline-start: 2.5px solid #20554a;
+    border-radius: 0 4px 4px 0;
+    background: #f7f9f8;
+    font-size: .935rem;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .chapter-guide p {
+    margin: .36rem 0;
+    line-height: 1.52;
+    color: #24333c;
+  }
+  html[lang=ko] .chapter-guide p { line-height: 1.58; }
+  .chapter-guide p:first-child { margin-top: 0; }
+  .chapter-guide p:last-child { margin-bottom: 0; }
+  .chapter-guide p > strong:first-child {
+    color: #1b473e;
+    font-weight: 650;
+  }
+
+  /* Regular blockquotes */
+  main section blockquote {
+    margin: 1rem 0;
+    padding: .62rem .95rem;
+    border-inline-start: 2px solid #b5c2ca;
+    background: #f9fafb;
+    color: #2c3a44;
+  }
+  main section blockquote > p:first-child { margin-top: 0; }
+  main section blockquote > p:last-child { margin-bottom: 0; }
+
+  /* Restrained 3-tier mathematical statement left bars */
+  .math-block {
+    margin: 1.15rem 0;
+    padding: .62rem .95rem .62rem 1.05rem;
+    border-radius: 0 3px 3px 0;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .math-block > :first-child { margin-top: 0; }
+  .math-block > :last-child { margin-bottom: 0; }
+  .math-block > p + p { margin-top: .5rem; }
+  .math-block > :is(ol, ul) { margin-top: .45rem; margin-bottom: 0; }
+  .math-block--theorem {
+    border-inline-start: 2.5px solid #20554a;
+    background: rgba(32, 85, 74, 0.032);
+  }
+  .math-block--theorem > p:first-child > strong:first-child {
+    color: #19453c;
+  }
+  .math-block--definition {
+    border-inline-start: 2px solid #8495a3;
+    background: #f8fafb;
+  }
+  .math-block--definition > p:first-child > strong:first-child {
+    color: #2a3e4d;
+  }
+  .math-block--example {
+    border-inline-start: 1.5px solid #d4dde3;
+    background: transparent;
+    padding-block: .22rem;
+    margin-block: 1.05rem;
+  }
+  .math-block--example > p:first-child > strong:first-child {
+    color: #394b59;
+  }
+
+  /* Scrollable academic tables */
+  .table-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    margin: 1.15rem 0;
+  }
+  .reading-detail > .table-scroll {
+    margin: .65rem .85rem .85rem;
+  }
+  table.tabular {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: .92rem;
+    line-height: 1.5;
+  }
+  table.tabular th,
+  table.tabular td {
+    padding: .56rem .75rem;
+    border-bottom: 1px solid #e7ecee;
+    vertical-align: top;
+    text-align: start;
+  }
+  table.tabular thead th {
+    border-top: 1.5px solid #7f929d;
+    border-bottom: 1.25px solid #aebdc6;
+    background: #f5f7f8;
+    font-weight: 600;
+    color: #1b2f3a;
+  }
+  table.tabular tbody td {
+    color: #1f2933;
+  }
+  table.tabular thead th:first-child,
+  table.tabular tbody td:first-child {
+    min-width: 5.8rem;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  table.tabular tbody td:first-child {
+    font-weight: 550;
+    color: #1d313d;
+  }
+  table.tabular tbody tr:hover td {
+    background: #fafcfc;
+  }
+  table.tabular tbody tr:last-child td {
+    border-bottom: 1.5px solid #8fa0ab;
+  }
+  table.tabular th p,
+  table.tabular td p {
+    margin: 0;
+    line-height: 1.5;
+    overflow-wrap: break-word;
+  }
+  html[lang=ko] table.tabular th p,
+  html[lang=ko] table.tabular td p {
+    line-height: 1.58;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  table.tabular th p + p,
+  table.tabular td p + p {
+    margin-top: .35rem;
+  }
+
+  /* Collapsible disclosures — Tier 1: in-body notes */
+  .reading-detail {
+    margin: .85rem 0;
+    border: 1px solid #dce3e7;
+    border-inline-start: 2px solid #9aaab5;
+    border-radius: 4px;
+    background: #fafbfc;
+    transition: border-color .15s ease;
+    box-sizing: border-box;
+    max-width: 100%;
+  }
+  .reading-detail:hover {
+    border-color: #c2cfd6;
+  }
+.reading-detail > summary {
+    cursor: pointer;
+    font: 550 .9rem/1.45 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    color: #2a3d49;
+    padding: .52rem .85rem;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
+    transition: background-color .15s ease;
+  }
+.reading-detail > summary::-webkit-details-marker { display: none; }
+  .reading-detail > summary::before {
+    content: "▸";
+    color: #6a7d8a;
+    font-size: .85em;
+    flex: none;
+  }
+.reading-detail[open] > summary::before { content: "▾"; }
+  .reading-detail > summary:hover { background: #f2f5f7; }
+.reading-detail > summary:focus-visible {
+    outline: 2px solid #528278;
+    outline-offset: -2px;
+    border-radius: 3px;
+  }
+  .reading-detail[open] > summary {
+    border-bottom: 1px solid #e6ecea;
+  }
+  .reading-detail > :not(summary) {
+    margin-inline: .85rem;
+  }
+  .reading-detail > p {
+    margin-block: .65rem;
+  }
+  .reading-detail > :last-child {
+    margin-bottom: .75rem;
+  }
+
+  /* Tier 2: lightweight inline hint & step disclosures inside Exercises */
+  .chapter-appendix[data-kind="exercises"] .reading-detail,
+  #board-exercise .reading-detail {
+    margin: .38rem 0;
+    border: 0;
+    border-inline-start: 2px solid #c9d6d2;
+    border-radius: 0;
+    background: transparent;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail:hover,
+  #board-exercise .reading-detail:hover {
+    border-inline-start-color: #6d968c;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail[open],
+  #board-exercise .reading-detail[open] {
+    background: #f8faf9;
+    border-radius: 0 4px 4px 0;
+    padding-bottom: .1rem;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail > summary,
+  #board-exercise .reading-detail > summary {
+    padding: .34rem .7rem;
+    font-size: .875rem;
+    font-weight: 500;
+    color: #35534d;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail > summary:hover,
+  #board-exercise .reading-detail > summary:hover {
+    background: #f1f6f4;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail[open] > summary,
+  #board-exercise .reading-detail[open] > summary {
+    border-bottom: 0;
+    padding-bottom: .2rem;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail > :not(summary),
+  #board-exercise .reading-detail > :not(summary) {
+    margin-inline: .75rem;
+  }
+  .chapter-appendix[data-kind="exercises"] .reading-detail > p,
+  #board-exercise .reading-detail > p {
+    margin-block: .35rem .55rem;
+    font-size: .94rem;
+  }
+
+  /* Prev / Next chapter touch cards */
+  main .content-wrapper > .prev-next-buttons {
+    gap: .65rem;
+    max-width: 100%;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  main .content-wrapper > .prev-next-buttons:first-child {
+    margin-bottom: .65rem;
+    font-size: .9rem;
+    font-weight: 500;
+  }
+  main .content-wrapper > .prev-next-buttons:first-child .local-button {
+    color: #364a56;
+    padding: .25rem 0;
+  }
+  main .content-wrapper > .prev-next-buttons:first-child .local-button:hover {
+    color: #20554a;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type {
+    margin: 2.2rem 0 1rem;
+    padding-top: 1.1rem;
+    border-top: 1px solid #dfe6e9;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type .local-button {
+    padding: .6rem .85rem;
+    border: 1px solid #d8e1e4;
+    border-radius: 5px;
+    background: #fafcfb;
+    color: #1c313b;
+    font-size: .92rem;
+    font-weight: 550;
+    line-height: 1.35;
+    min-height: 2.7rem;
+    box-sizing: border-box;
+    transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type .local-button:hover,
+  main .content-wrapper > .prev-next-buttons:last-of-type .local-button:focus-visible {
+    background: #eef4f2;
+    border-color: #aac0ba;
+    color: #163d35;
+  }
+  .prev-next-buttons .local-button .where {
+    top: 0;
+    margin: 0 .35rem;
+  }
+  .prev-next-buttons .arrow {
+    font-size: 1.15em;
+    color: #20554a;
+    flex: none;
+  }
+}
+
+/* Tier 3: chapter endmatter (open Exercises + collapsed solutions/reference drawers) */
+#board-exercise {
+  margin-block: 1.15rem;
+  padding: .8rem 0 .2rem;
+  border-top: 1px dashed #cfd9d6;
+}
+.chapter-appendix {
+  margin: 0;
+  border-top: 1px solid #dde6e3;
+}
+.chapter-appendix[data-kind="exercises"] {
+  margin-top: 2.35rem;
+  border-top: 1.5px solid #c3d2cd;
+}
+.chapter-appendix[data-kind="solutions"] {
+  margin-top: .65rem;
+}
+.chapter-appendix > summary {
+  cursor: pointer;
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  padding: .82rem .25rem;
+  list-style: none;
+  border-radius: 3px;
+  transition: background-color .14s ease;
+}
+.chapter-appendix > summary:hover {
+  background: #f5f8f7;
+}
+.chapter-appendix > summary::-webkit-details-marker { display: none; }
+.chapter-appendix > summary::before { content: "▸"; color: #476963; font-size: .9em; flex: none; }
+.chapter-appendix[open] > summary::before { content: "▾"; }
+.chapter-appendix > summary h2 { font-size: 1.12rem; line-height: 1.45; margin: 0; scroll-margin-block-start: 5rem; color: #1b363d; }
+.chapter-appendix[data-kind="exercises"] > summary h2 { font-size: 1.24rem; color: #172e35; }
+.chapter-appendix > summary:focus-visible { outline: 2px solid #528278; outline-offset: 2px; }
+.chapter-appendix[open] { padding-bottom: 1rem; }
+.chapter-appendix[data-kind="exercises"][open] { padding-bottom: 1.25rem; }
+.chapter-appendix:not([open]) > summary .permalink-widget { display: none; }
+
+/* Tier 4: calm reader feedback & community panel separated from chapter study */
+.study {
+  margin: 2.75rem auto 1.25rem;
+  padding: 1.1rem 1.25rem 1rem;
+  border: 1px solid #dfe6e9;
+  border-radius: 6px;
+  background: #f8fafb;
+  color: #32434f;
+  font: 400 .96rem/1.52 system-ui, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  box-sizing: border-box;
+  max-width: 100%;
+}
+.study > h2 {
+  margin: 0 0 .7rem;
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: #2b3f4b;
+  scroll-margin-top: 5rem;
+}
+.study-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .8rem;
+  margin-bottom: .8rem;
+  font-size: .9rem;
+}
+.study details {
+  margin: 0;
+  border-top: 1px solid #e6ecef;
+  padding: .42rem 0;
+}
+.study summary {
+  cursor: pointer;
+  font-size: .88rem;
+  font-weight: 500;
+  color: #425563;
+  padding: .18rem 0;
+}
+.study summary:hover { color: #20554a; }
+.study .reader-guide {
+  display: inline-block;
+  margin-top: .55rem;
+  font-size: .84rem;
+  color: #546674;
+}
+
+/* Korean sidebar keep-all & search bar */
+html[lang=ko] #toc,
+html[lang=ko] #toc .course-toc summary,
+html[lang=ko] #toc .course-toc li a,
+html[lang=ko] #toc .split-toc {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+header .korean-search { display: flex; align-items: center; gap: .3rem; margin-inline-start: auto; flex: none; }
+.korean-search input {
+  width: clamp(6rem, 15vw, 13rem);
+  min-width: 0;
+  font: 400 .88rem/1.3 system-ui, -apple-system, sans-serif;
+  padding: .28rem .45rem;
+  border: 1px solid #cdd7d4;
+  border-radius: 4px;
+  background: #fff;
+  color: #1c2a33;
+  box-sizing: border-box;
+}
+.korean-search button {
+  font: 500 .85rem/1.3 system-ui, -apple-system, sans-serif;
+  padding: .3rem .6rem;
+  background: #f6f8f7;
+  color: #1e3d37;
+  border: 1px solid #c3d0cc;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex: none;
+}
+
+/* Keep KaTeX positioned accessibility layer inside scrollable formulas */
+main .math { position: relative; }
+
+/* Mobile & narrow screen polish (tested at 390px) */
+@media screen and (max-width: 768px) {
+  :root {
+    --verso-header-height: 3.1rem;
+    --verso--content-padding-x: 1.1rem;
+  }
+  header {
+    padding-inline: 0 .65rem;
+    gap: .45rem;
+  }
+  header .header-title h1 {
+    font-size: clamp(.98rem, 3.6vw, 1.18rem);
+    line-height: 1.25;
+  }
+  header #search-wrapper { --search-bar-width: clamp(6rem, 27vw, 10rem); }
+  header #search-wrapper [role=listbox] { width: min(24rem, calc(100vw - 1rem)); right: 0; left: auto; }
+  main h1 {
+    font-size: 1.68rem;
+    line-height: 1.3;
+    margin-top: .35rem;
+    margin-bottom: .75rem;
+  }
+  main h2 {
+    font-size: 1.32rem;
+    line-height: 1.35;
+    margin-top: 1.75rem;
+    margin-bottom: .68rem;
+  }
+  main h3 {
+    font-size: 1.12rem;
+    line-height: 1.38;
+    margin-top: 1.3rem;
+  }
+  main section p, main section li {
+    overflow-wrap: anywhere;
+    line-height: 1.62;
+  }
+  html[lang=ko] main section p,
+  html[lang=ko] main section li {
+    line-height: 1.68;
+  }
+  main .math.inline {
+    display: inline-block;
+    max-width: 100%;
+    padding-inline: .08em .28em;
+    box-sizing: border-box;
+    overflow-x: auto;
+    overflow-y: hidden;
+    vertical-align: middle;
+  }
+  .chapter-guide {
+    padding: .72rem .85rem .72rem .92rem;
+    font-size: .92rem;
+  }
+  .math-block {
+    padding: .56rem .8rem .56rem .88rem;
+    margin: 1rem 0;
+  }
+  .math-block--example {
+    padding-block: .2rem;
+  }
+  .reading-detail > .table-scroll {
+    margin: .55rem .65rem .72rem;
+  }
+  table.tabular th,
+  table.tabular td {
+    min-width: 10.5rem;
+    padding: .46rem .56rem;
+    font-size: .88rem;
+  }
+  table.tabular thead th:first-child,
+  table.tabular tbody td:first-child {
+    min-width: 5.2rem;
+  }
+  .reading-detail > summary {
+    padding: .55rem .75rem;
+    font-size: .88rem;
+  }
+  .reading-detail > :not(summary) {
+    margin-inline: .72rem;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  header .header-title {
+    margin-left: calc(var(--verso-burger-width, 0px) + 1.25rem);
+  }
+  main:has(.study, h1[id^="part-"]) .content-wrapper > .prev-next-buttons:first-child { display: none; }
+}
+
+@media screen and (max-width: 480px) {
+  :root {
+    --verso--content-padding-x: .95rem;
+  }
+  header {
+    padding-inline: 0 .5rem;
+    gap: .35rem;
+  }
+  header .header-title {
+    margin-left: calc(var(--verso-burger-width, 0px) + 1.05rem);
+  }
+  header .header-title h1 {
+    font-size: .96rem;
+  }
+  header .korean-search input {
+    width: clamp(5rem, 25vw, 7.2rem);
+    font-size: .84rem;
+    padding: .25rem .35rem;
+  }
+  header .korean-search button {
+    font-size: .82rem;
+    padding: .26rem .48rem;
+  }
+  header #search-wrapper {
+    --search-bar-width: clamp(5.4rem, 28vw, 7.6rem);
+  }
+  main h1 { font-size: 1.5rem; }
+  main h2 { font-size: 1.22rem; }
+  main .content-wrapper > .prev-next-buttons:last-of-type {
+    flex-direction: column;
+    gap: .55rem;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type > * {
+    flex: none;
+    width: 100%;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type > [rel=prev] {
+    justify-content: flex-start;
+  }
+  main .content-wrapper > .prev-next-buttons:last-of-type > [rel=next] {
+    justify-content: flex-end;
+  }
+}
+
+@media print {
+  .chapter-appendix > summary::before,
+  .study,
+  .study-selection,
+  .edition-switch,
+  .korean-search,
+  #book-search {
+    display: none !important;
+  }
+}

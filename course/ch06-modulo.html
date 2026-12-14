@@ -17,6 +17,12 @@
       <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>6장. Modulo scheduling</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 시작 간격(II)의 하한 ResMII·RecMII와 MRT로 반복 겹침 스케줄을 구성하고, prologue·kernel·epilogue 코드 생성과 짧은 반복 수 처리를 계산한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 지연·점유·예약표가 기본 전제다. 반복 거리 edge와 자원·우선순위 기반 배치는 <a href="ch04-deps.html">4장</a>–<a href="ch05-list.html">5장</a>을 선택 복습으로 참고한다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch07-registers.html">7장</a>이 겹친 반복의 레지스터 수명과 MVE·회전 레지스터를 다루고, <a href="ch09-loops.html">9장</a>이 MII 자체를 낮추는 루프 변환으로 이어진다.</p>
+      </aside>
+
       <p>루프 본체를 여러 번 펼치면 5장의 list scheduler가 한 묶음 안에서 서로 다른 반복의 연산을 겹쳐 놓을 수 있다. 각 묶음을 따로 스케줄해 차례로 실행하면, 다음 묶음은 앞 묶음의 마지막 store가 끝날 때까지 기다린다. 상수 곱-덧셈에서 입력과 출력 배열이 겹치지 않으면 다음 load는 그 store가 쓴 값을 기다릴 이유가 없다.</p>
       <p><strong>modulo scheduling</strong>은 반복을 일정한 간격으로 시작하도록 스케줄을 만든다. 정상 상태에 들어가면 새 반복의 연산과 앞선 반복에서 남은 연산이 같은 배치로 다시 나타난다. 컴파일러는 그 배치를 루프 본체로 만들어 되풀이할 수 있다.</p>
 

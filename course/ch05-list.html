@@ -17,6 +17,12 @@
       <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>5장. List scheduling</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> basic block 단위 list scheduling 알고리즘과 우선순위 휴리스틱, 예약표·DFA 기반 hazard 검사를 다루고, greedy 선택이 최적을 놓치는 조건을 분석한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 예약표와 <a href="ch04-deps.html">4장</a>의 의존성 그래프·높이 개념이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch06-modulo.html">6장</a>에서 블록 경계를 넘어 루프 반복을 겹치는 modulo scheduling으로 확장하고, <a href="ch14-trust.html">14장</a>에서 exact 탐색과 최적성 증명을 비교한다.</p>
+      </aside>
+
       <p>4장의 greedy-trap(예제 4.7)에서 두 copy n0와 n2가 같은 ADD 유닛을 기다린다. 뒤에 더 긴 경로가 남은 n0를 먼저 고르면 8 cycle이 걸린다. 곱셈 세 개의 입력을 만드는 n2를 먼저 놓으면 7 cycle이다. 의존만 따진 하한 6 cycle에 다가가려면 어느 연산을 먼저 배치할지 결정해야 한다.</p>
       <p><strong>List scheduling</strong>은 cycle마다 의존 조건을 만족한 연산을 모은다. 같은 자원을 쓰려는 후보가 여럿이면 우선순위대로 검사해 들어갈 수 있는 연산부터 배치한다.</p>
 

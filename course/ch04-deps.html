@@ -17,6 +17,12 @@
       <div class="chapter-no">제2부 · 블록과 루프</div>
       <h1>4장. 의존성 그래프</h1>
 
+      <aside class="chapter-guide" aria-label="이 장의 안내">
+        <p><strong>이 장에서.</strong> 레지스터·메모리 의존(RAW·WAR·WAW)과 edge 지연·반복 거리를 그래프로 구성하고, 임계 경로 높이와 자원·의존 하한을 계산한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 기계 모델과 <a href="ch03-contract.html">3장</a>의 기록·실행 계약이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> <a href="ch05-list.html">5장</a>의 list scheduling과 <a href="ch06-modulo.html">6장</a>의 modulo scheduling이 이 의존성 그래프를 직접 입력으로 받는다.</p>
+      </aside>
+
       <p>r1에 2를 읽어 온 뒤 그 값에 3을 곱한다고 하자. 곱셈이 읽기 전에 다음 load가 r1을 5로 덮어쓰면, 결과는 6에서 15로 바뀐다. 이런 배치를 막으려면 값이 준비되는 시점과 그 값을 덮어써도 되는 시점을 알아야 한다.</p>
       <p><strong>의존성 그래프(dependence graph)</strong>는 연산을 점(node)으로 놓고, 지켜야 할 순서를 화살표(edge)로 잇는다. 첫 load에서 곱셈으로 가는 화살표는 결과가 준비될 때까지 기다리라는 뜻이다. 곱셈에서 다음 load로 가는 화살표는 앞 값을 다 읽을 때까지 덮어쓰지 말라는 뜻이다.</p>
       <p>필요한 제약을 빠뜨리면 값이 달라질 수 있다. 불필요한 제약을 더하면 겹쳐 실행할 기회를 잃는다. 2장의 합법성 조건 (D)는 edge 집합과 edge 지연 ℓ(u, v)를 주어진 것으로 두었다. 이 장은 프로그램의 읽기와 쓰기에서 필요한 edge를 정하고, 각 edge의 최소 발행 간격을 3장의 지연 기술자에서 구한다.</p>
