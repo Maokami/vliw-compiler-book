@@ -299,6 +299,19 @@
     }
   });
 
+  window.addEventListener('beforeprint', () => {
+    for (const drawer of article.querySelectorAll('details.chapter-appendix:not([open])')) {
+      drawer.dataset.printOpened = '1';
+      drawer.open = true;
+    }
+  });
+  window.addEventListener('afterprint', () => {
+    for (const drawer of article.querySelectorAll('details.chapter-appendix[data-print-opened="1"]')) {
+      delete drawer.dataset.printOpened;
+      drawer.open = false;
+    }
+  });
+
   const discussionPanel = document.querySelector('#chapter-discussion');
   const questions = document.querySelector('#chapter-questions');
   const questionStatus = document.querySelector('#chapter-questions-status');

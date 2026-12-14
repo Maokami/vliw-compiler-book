@@ -2,6 +2,10 @@
   --book-header-h: 3rem;
 }
 
+html {
+  scroll-padding-top: calc(var(--book-header-h, 3rem) + .75rem);
+}
+
 /* Single-row quiet academic header (harmonized with textbook-ui.css) */
 .book-header {
   position: sticky;
@@ -241,7 +245,10 @@ details.impl.reading-detail > pre {
 #saved-passage-list a { overflow-wrap: anywhere; }
 #saved-passage-list button { flex: none; }
 
-[data-passage] { scroll-margin-top: .75rem; }
+[data-passage],
+main [id] {
+  scroll-margin-top: calc(var(--book-header-h, 3rem) + .75rem);
+}
 .passage-current, [data-passage]:target, .picking-passage [data-passage]:is(:hover, :focus-visible) {
   outline: 2px solid var(--accent);
   outline-offset: 4px;

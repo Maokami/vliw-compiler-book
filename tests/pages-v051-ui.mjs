@@ -209,6 +209,55 @@ try {
     await page.locator('.sidebar .local-toc a[href="#solutions"]').click();
     assert.equal(await solDrawer.evaluate(el => el.open), true);
 
+    // Verify P2 #1: jumping to a body section (#serial-vs-overlap) and a [data-passage] anchor clears sticky header
+    if (vp.isMobile) await page.locator('header.book-header .menu-btn').click();
+    await page.locator('.sidebar .local-toc a[href="#serial-vs-overlap"]').click();
+    await page.waitForTimeout(100);
+    const secClear = await page.evaluate(() => {
+      const hdr = document.querySelector('header.book-header').getBoundingClientRect();
+      const target = document.getElementById('serial-vs-overlap').getBoundingClientRect();
+      return { headerBottom: Math.round(hdr.bottom), targetTop: Math.round(target.top) };
+    });
+    assert.ok(
+      secClear.targetTop >= secClear.headerBottom,
+      `${vp.name}: #serial-vs-overlap top (${secClear.targetTop}) obscured by header bottom (${secClear.headerBottom})`
+    );
+    const passageClear = await page.evaluate(() => {
+      const p = document.querySelector('article p[id][data-passage="serial-vs-overlap"]');
+      if (!p) return null;
+      location.hash = '#' + p.id;
+      p.scrollIntoView();
+      const hdr = document.querySelector('header.book-header').getBoundingClientRect();
+      const rect = p.getBoundingClientRect();
+      return { headerBottom: Math.round(hdr.bottom), targetTop: Math.round(rect.top) };
+    });
+    assert.ok(
+      passageClear && passageClear.targetTop >= passageClear.headerBottom,
+      `${vp.name}: [data-passage] top (${passageClear?.targetTop}) obscured by header bottom (${passageClear?.headerBottom})`
+    );
+
+    // Verify P2 #2: beforeprint expands closed chapter-appendix drawers; afterprint restores only print-opened ones
+    await solDrawer.locator(':scope > summary').click();
+    assert.equal(await solDrawer.evaluate(el => el.open), false);
+    const notesDrawer = page.locator('details.chapter-appendix[data-kind="notes"]');
+    await notesDrawer.locator(':scope > summary').click();
+    assert.equal(await notesDrawer.evaluate(el => el.open), true);
+    const printState = await page.evaluate(() => {
+      const stateOf = () => Object.fromEntries(
+        [...document.querySelectorAll('details.chapter-appendix')].map(d => [d.dataset.kind, d.open])
+      );
+      const before = stateOf();
+      window.dispatchEvent(new Event('beforeprint'));
+      const during = stateOf();
+      window.dispatchEvent(new Event('afterprint'));
+      const after = stateOf();
+      return { before, during, after };
+    });
+    assert.deepEqual(printState.before, { notes: true, references: false, exercises: true, solutions: false, formal: false });
+    assert.deepEqual(printState.during, { notes: true, references: true, exercises: true, solutions: true, formal: true });
+    assert.deepEqual(printState.after, { notes: true, references: false, exercises: true, solutions: false, formal: false });
+    await notesDrawer.locator(':scope > summary').click();
+
     // Verify inline exercise answer opens on click
     const firstAns = page.locator('details.chapter-appendix[data-kind="exercises"] details.reading-detail').first();
     assert.equal(await firstAns.evaluate(el => el.open), false);
@@ -394,6 +443,8 @@ try {
       queuesDeadlockRun: true,
       solutionsAutoOpen: true,
       solutionsSameHashReopen: true,
+      anchorScrollClearsHeader: true,
+      printDrawerRestore: true,
       menuBtnToggleRoundTrip: true,
       contrast: contrastResults,
       studyPassageSave: true,
