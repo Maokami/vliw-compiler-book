@@ -458,7 +458,557 @@ body:has(.passage-actions:not([hidden])) .passage-status { bottom: auto; top: 4r
 :root[data-theme="dark"] .reader-tools.study summary { color: var(--ink); }
 :root[data-theme="dark"] .reader-tools.study details { border-top-color: var(--line); }
 
+html[data-textbook-dark] .book-header { border-bottom-color: var(--line); }
+html[data-textbook-dark] .prop.math-block--theorem > .head { color: #7ec4b5; }
+html[data-textbook-dark] .def.math-block--definition > .head { color: #9fc0d8; }
+html[data-textbook-dark] .example.math-block--example > .head { color: var(--ink); }
+html[data-textbook-dark] details.aside.reading-detail,
+html[data-textbook-dark] details.impl.reading-detail { background: var(--surface); border-color: var(--line); border-inline-start-color: var(--line-2); color: var(--ink); }
+html[data-textbook-dark] details.aside.reading-detail > summary,
+html[data-textbook-dark] details.impl.reading-detail > summary,
+html[data-textbook-dark] .formal-notes.chapter-appendix > summary { color: var(--ink); }
+html[data-textbook-dark] details.aside.reading-detail > summary:hover,
+html[data-textbook-dark] details.impl.reading-detail > summary:hover { background: var(--surface-2); color: var(--ink); }
+html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary { color: var(--try); }
+html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] ol.chapter-exercises details.reading-detail > summary:hover { background: var(--surface); color: var(--ink); }
+html[data-textbook-dark] .reader-tools.study { background: var(--surface); border-color: var(--line); color: var(--ink-2); }
+html[data-textbook-dark] .reader-tools.study > h2,
+html[data-textbook-dark] .reader-tools.study summary { color: var(--ink); }
+html[data-textbook-dark] .reader-tools.study details { border-top-color: var(--line); }
+
+/* =========================================================================
+ * PL vNext Reader Bar, Command Palette, Personal Highlights, Gutter Toolbar,
+ * Xref Preview, Term Popover, PDF Menu, & Upgraded Intake Composer UX
+ * ========================================================================= */
+.vliw-reader-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .55rem;
+  margin: .55rem 0 .85rem;
+  padding: .45rem 0;
+  font: 500 .85rem/1.35 system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+}
+.vliw-reader-bar button,
+.vliw-pdf-menu > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .25rem;
+  min-height: 2.05rem;
+  padding: .28rem .62rem;
+  border: 1px solid var(--line-2);
+  border-radius: .45rem;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  list-style: none;
+  white-space: nowrap;
+}
+.vliw-pdf-menu > summary::-webkit-details-marker { display: none; }
+.vliw-reader-bar button:is(:hover, :focus-visible),
+.vliw-pdf-menu > summary:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.vliw-print-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  color: var(--ink-2);
+  font-size: .83rem;
+  cursor: pointer;
+}
+.vliw-pdf-menu {
+  position: relative;
+}
+.vliw-pdf-menu-list {
+  position: absolute;
+  top: calc(100% + .3rem);
+  inset-inline-start: 0;
+  z-index: 85;
+  min-width: 16.5rem;
+  max-width: min(21rem, calc(100vw - 1.5rem));
+  padding: .35rem;
+  border: 1px solid var(--line-2);
+  border-radius: .55rem;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  display: grid;
+  gap: .15rem;
+}
+.vliw-pdf-menu-list a {
+  display: block;
+  padding: .38rem .55rem;
+  border-radius: .38rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .84rem;
+}
+.vliw-pdf-menu-list a:is(:hover, :focus-visible) {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+/* Cover continue-reading chip */
+.reader-resume {
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: .15rem 0 1rem;
+  padding: .2rem .3rem .2rem .75rem;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--accent);
+  font: 550 .86rem/1.4 system-ui, -apple-system, sans-serif;
+}
+.reader-resume-link {
+  color: inherit;
+  text-decoration: none;
+  padding: .2rem .25rem .2rem 0;
+  overflow-wrap: anywhere;
+}
+.reader-resume-link:is(:hover, :focus-visible) { text-decoration: underline; }
+.reader-resume-dismiss {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+.reader-resume-dismiss:is(:hover, :focus-visible) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+/* Command Palette (⌘K) */
+dialog.command-palette {
+  width: min(36rem, calc(100vw - 1.25rem));
+  max-height: min(32rem, calc(100dvh - 2rem));
+  padding: .85rem;
+  border: 1px solid var(--line-2);
+  border-radius: .75rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, .24);
+  font: 400 .92rem/1.45 system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+}
+dialog.command-palette::backdrop { background: rgba(9, 18, 28, .45); }
+.command-palette-head {
+  display: flex;
+  gap: .45rem;
+  align-items: center;
+}
+.command-palette-head input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: .5rem .65rem;
+  border: 1px solid var(--line-2);
+  border-radius: .45rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+}
+.command-close {
+  flex: none;
+  padding: .45rem .65rem;
+  border: 1px solid var(--line-2);
+  border-radius: .45rem;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.command-status {
+  margin: .35rem .15rem;
+  font-size: .84rem;
+  color: var(--ink-3);
+}
+.command-status:empty { display: none; }
+.command-results {
+  margin-top: .45rem;
+  max-height: min(23rem, calc(100dvh - 8rem));
+  overflow-y: auto;
+  display: grid;
+  gap: .15rem;
+}
+.command-results a {
+  display: block;
+  padding: .45rem .6rem;
+  border-radius: .42rem;
+  color: var(--ink);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.command-results a:is(:hover, [aria-selected="true"]) {
+  background: var(--accent-soft);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* 4-color Personal Highlights & Notes */
+[data-hl-color="amber"] { --pl-swatch: var(--pl-amber); }
+[data-hl-color="mint"] { --pl-swatch: var(--pl-mint); }
+[data-hl-color="sky"] { --pl-swatch: var(--pl-sky); }
+[data-hl-color="rose"] { --pl-swatch: var(--pl-rose); }
+.pl-user-highlight,
+.pl-highlight-colors button[data-hl-color] {
+  background: var(--pl-swatch);
+  color: var(--pl-ink);
+}
+.pl-user-highlight {
+  border-radius: .16em;
+  cursor: pointer;
+  print-color-adjust: exact;
+}
+.pl-highlight-toolbar,
+.pl-annotation-dialog,
+.pl-note-card,
+.pl-annotations-status:not(:empty) {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-2);
+  border-radius: .65rem;
+  box-shadow: var(--shadow);
+  font: .88rem/1.45 system-ui, sans-serif;
+  box-sizing: border-box;
+}
+.pl-highlight-toolbar {
+  display: flex;
+  position: fixed;
+  z-index: 108;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  flex-wrap: wrap;
+  gap: .35rem;
+  padding: .4rem;
+}
+.pl-highlight-toolbar[hidden] { display: none; }
+.pl-highlight-colors,
+.pl-annotation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  align-items: center;
+}
+:is(.pl-highlight-toolbar, .pl-annotation-dialog, .pl-note-card) button,
+.pl-note-badge {
+  border: 1px solid var(--line-2);
+  border-radius: .4rem;
+  padding: .3rem .52rem;
+  background: var(--surface-2);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.pl-highlight-colors button[data-hl-color] {
+  background: var(--pl-swatch);
+  color: var(--pl-ink);
+}
+.pl-note-badge { font-size: .76rem; margin-top: .25rem; }
+.pl-annotations-count {
+  padding: .05em .32em;
+  border: 1px solid var(--line-2);
+  border-radius: .7em;
+  font-variant-numeric: tabular-nums;
+}
+.pl-annotation-dialog {
+  width: min(32rem, calc(100% - 1rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+  overflow: auto;
+}
+.pl-annotation-dialog::backdrop { background: rgba(9, 18, 28, .45); }
+.pl-annotation-dialog h2 { margin: 0 0 .65rem; font-size: 1.2rem; }
+.pl-annotation-dialog :is(textarea, input[type="search"], select) {
+  max-width: 100%;
+  box-sizing: border-box;
+  font: inherit;
+  color: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--line-2);
+  border-radius: .35rem;
+  padding: .4rem;
+}
+.pl-annotation-dialog textarea { width: 100%; margin: .55rem 0; resize: vertical; }
+.pl-note-editor blockquote {
+  margin: 0;
+  max-height: 8rem;
+  overflow: auto;
+  padding-inline-start: .7rem;
+  border-inline-start: 2px solid currentColor;
+  white-space: pre-wrap;
+}
+.pl-annotation-drawer {
+  inset: 0 0 0 auto;
+  margin: 0;
+  max-height: 100dvh;
+  height: 100dvh;
+  border-radius: .65rem 0 0 .65rem;
+}
+.pl-annotation-drawer .pl-annotation-actions + .pl-annotation-actions { margin-top: .6rem; }
+.pl-annotation-list { padding: 0; list-style: none; margin-bottom: 0; }
+.pl-annotation-list li {
+  display: grid;
+  gap: .35rem;
+  justify-items: start;
+  padding: .65rem 0;
+  border-top: 1px solid var(--line);
+}
+.pl-annotation-list p, .pl-note-card p { white-space: pre-wrap; margin: 0; }
+.pl-note-card { padding: .5rem; box-shadow: none; }
+.pl-note-rail { display: grid; gap: .4rem; margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--line); }
+.pl-note-rail:empty, .pl-annotation-message:empty { display: none; }
+.pl-annotations-status:not(:empty) {
+  position: fixed;
+  z-index: 109;
+  inset: auto 1rem 1rem auto;
+  max-width: calc(100vw - 2rem);
+  padding: .45rem .7rem;
+  pointer-events: none;
+}
+.pl-annotation-flash { animation: pl-annotation-flash .55s ease-in-out 3 alternate; }
+@keyframes pl-annotation-flash {
+  from, to { outline: 2px solid transparent; }
+  50% { outline: 2px solid currentColor; }
+}
+@container main (min-width: 66rem) {
+  .pl-note-badge { display: none; }
+}
+
+/* Right-gutter floating paragraph toolbar */
+.passage-gutter-actions {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: .25rem;
+  padding: .25rem .32rem;
+  border: 1px solid var(--line-2);
+  border-radius: .5rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: 500 .78rem/1.2 system-ui, sans-serif;
+}
+.passage-gutter-actions[hidden] { display: none; }
+.passage-gutter-actions.in-gutter {
+  flex-direction: column;
+  align-items: stretch;
+}
+.passage-gutter-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .25rem;
+  padding: .28rem .4rem;
+  border: 1px solid transparent;
+  border-radius: .35rem;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  cursor: pointer;
+}
+.passage-gutter-actions.in-gutter button {
+  font-size: 0;
+  padding: .34rem;
+}
+.passage-gutter-actions button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.passage-gutter-actions button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+.passage-gutter-hint:empty { display: none; }
+.passage-gutter-hint { font-size: .74rem; padding: .15rem .25rem; color: var(--accent); }
+
+/* Cross-reference hover preview & Term popovers */
+.xref-preview,
+.term-popover {
+  position: fixed;
+  z-index: 105;
+  width: min(24rem, calc(100vw - 1.5rem));
+  padding: .68rem .85rem;
+  border: 1px solid var(--line-2);
+  border-radius: .55rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  font: 400 .88rem/1.5 system-ui, -apple-system, sans-serif;
+  box-sizing: border-box;
+}
+.xref-preview[hidden],
+.term-popover[hidden] { display: none; }
+.xref-preview strong,
+.term-popover strong {
+  display: block;
+  margin-bottom: .25rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+.term-popover {
+  left: var(--term-left, 12px);
+  top: var(--term-top, 12px);
+}
+.term-popover > button {
+  float: right;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.term-popover-links {
+  display: flex;
+  gap: .75rem;
+  margin-top: .45rem;
+  font-size: .82rem;
+}
+.term-ref {
+  text-decoration: underline dotted var(--ink-3);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.term-ref:is(:hover, :focus-visible) {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+@media (max-width: 768px) {
+  .term-popover {
+    left: .6rem;
+    right: .6rem;
+    bottom: max(.75rem, env(safe-area-inset-bottom));
+    top: auto;
+    width: auto;
+  }
+}
+
+/* Upgraded Reader Intake Composer UX (progress bar, 3-choice close guard, draft resume, 30-day local receipt) */
+.composer-progress {
+  height: .38rem;
+  overflow: hidden;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+}
+.composer-progress[hidden] { display: none; }
+.composer-progress::before {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  background: currentColor;
+  animation: vliw-composer-progress 1.2s ease-in-out infinite alternate;
+}
+@keyframes vliw-composer-progress { to { transform: translateX(186%); } }
+.reader-intake button.is-pending::before {
+  content: "";
+  display: inline-block;
+  width: .72em;
+  height: .72em;
+  margin-inline-end: .4em;
+  vertical-align: -.05em;
+  border: .14em solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: vliw-composer-spin .8s linear infinite;
+}
+@keyframes vliw-composer-spin { to { transform: rotate(360deg); } }
+.composer-busy-close {
+  color: var(--warn);
+  font-weight: 600;
+  font-size: .88rem;
+}
+.composer-close-guard {
+  padding: .65rem .75rem;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--warn);
+  border-radius: .45rem;
+  background: var(--surface-2);
+  font-size: .88rem;
+}
+.composer-close-guard[hidden],
+.composer-busy-close[hidden] { display: none; }
+.composer-close-guard strong {
+  display: block;
+  margin-bottom: .45rem;
+}
+.composer-guard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+}
+.reader-draft-resume {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  width: 100%;
+}
+.reader-draft-resume:empty { display: none; }
+.reader-draft-resume button {
+  font-size: .84rem;
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.reader-local-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .45rem .65rem;
+  margin: .45rem 0 .85rem;
+  padding: .42rem .7rem;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--try);
+  border-radius: 0 .45rem .45rem 0;
+  background: var(--surface);
+  font-size: .86rem;
+}
+.reader-local-receipt-kind {
+  font-weight: 700;
+  color: var(--try);
+}
+.reader-local-receipt-dismiss {
+  margin-inline-start: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 0 .25rem;
+}
+.reader-local-receipt-dismiss:is(:hover, :focus-visible) { color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .composer-progress::before,
+  .reader-intake button.is-pending::before,
+  .pl-annotation-flash { animation: none; }
+}
+
 @media print {
-  .book-header, .reader-jumps, .reader-tools, .passage-actions, .passage-status, .passage-notice, .reader-intake { display: none !important; }
+  .book-header, .reader-jumps, .reader-tools, .vliw-reader-bar, .passage-actions, .passage-gutter-actions,
+  .passage-status, .passage-notice, .reader-intake, .command-palette, .pl-highlight-toolbar,
+  .pl-annotation-dialog, .pl-note-badge, .pl-annotations-status, .pl-note-rail, .context-lane,
+  .xref-preview, .term-popover, .reader-resume, .reader-local-receipt { display: none !important; }
   .passage-current, [data-passage]:target { outline: none; }
 }

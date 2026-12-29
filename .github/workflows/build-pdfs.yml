@@ -1,0 +1,165 @@
+name: Build textbook PDFs
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'course/**'
+      - 'tools/build_pages.py'
+      - 'tools/print_book.py'
+      - 'tools/pages/**'
+      - 'ts/**'
+      - 'tests/test_print_book.py'
+      - '.github/workflows/build-pdfs.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'course/**'
+      - 'tools/build_pages.py'
+      - 'tools/print_book.py'
+      - 'tools/pages/**'
+      - 'ts/**'
+      - 'tests/test_print_book.py'
+      - '.github/workflows/build-pdfs.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: textbook-pdfs-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Verify textbook PDFs
+    outputs:
+      source_commit: ${{ steps.source.outputs.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - id: source
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: node ts/build.ts --check
+      - run: npm run build:pages
+      - name: Install PDF tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
+          python3 -m venv "$RUNNER_TEMP/pdf-venv"
+          "$RUNNER_TEMP/pdf-venv/bin/python" -m pip install playwright==1.65.2 pypdf==7.1.1
+          "$RUNNER_TEMP/pdf-venv/bin/python" -m playwright install --with-deps chromium
+          echo "$RUNNER_TEMP/pdf-venv/bin" >> "$GITHUB_PATH"
+      - name: Verify PDF rendering
+        env:
+          PRINT_BOOK_BROWSER_TESTS: '1'
+        run: |
+          python -m unittest discover -s tests -p test_print_book.py
+          python tools/print_book.py --smoke-chapter 2 --output "$RUNNER_TEMP/pdf-smoke"
+          PYTHONPATH=tests python -c 'from test_print_book import verify_smoke; verify_smoke()'
+      - name: Render all textbook PDF volumes
+        if: github.event_name != 'pull_request'
+        env:
+          SOURCE_COMMIT: ${{ steps.source.outputs.sha }}
+        run: |
+          python tools/print_book.py --part all --output "$RUNNER_TEMP/pdf-release"
+          PYTHONPATH=tests python -c 'import os; from test_print_book import verify_release; verify_release(source_commit=os.environ["SOURCE_COMMIT"])'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: github.event_name != 'pull_request'
+        with:
+          name: textbook-pdfs-${{ steps.source.outputs.sha }}
+          overwrite: true
+          path: ${{ runner.temp }}/pdf-release/
+          if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v4.3.0
+        with:
+          name: textbook-pdfs-${{ needs.build.outputs.source_commit }}
+          path: pdf-release
+      - name: Update the rolling PDF release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_COMMIT: ${{ needs.build.outputs.source_commit }}
+        run: |
+          retry() {
+            local attempt
+            for attempt in 1 2 3; do
+              if "$@"; then
+                return 0
+              fi
+              if (( attempt < 3 )); then
+                sleep "$((attempt * 2))"
+              fi
+            done
+            return 1
+          }
+
+          assets() {
+            gh release view pdf-latest --json assets --repo "$GITHUB_REPOSITORY"
+          }
+
+          verify_pdfs() {
+            assets | jq -e --slurpfile manifest pdf-release/manifest.json '
+              ([.assets[] | select(.name | endswith(".pdf")) | {name, size, digest}] | sort_by(.name))
+              == ($manifest[0].files | to_entries | map({
+                    name: .key, size: .value.bytes, digest: ("sha256:" + .value.sha256)
+                  }) | sort_by(.name))'
+          }
+
+          verify_manifest() {
+            assets | jq -e --arg digest "$manifest_digest" '
+              [.assets[] | select(.name == "manifest.json") | .digest] == [$digest]'
+          }
+
+          jq -e --arg commit "$SOURCE_COMMIT" '
+            .source_commit == $commit and (.files | length == 7)
+          ' pdf-release/manifest.json
+          read -r checksum _ < <(sha256sum pdf-release/manifest.json)
+          manifest_digest="sha256:$checksum"
+          if release=$(gh release view pdf-latest --json assets,isDraft --repo "$GITHUB_REPOSITORY"); then
+            draft=$(jq -r .isDraft <<< "$release")
+            # Withdraw the old manifest before replacing public PDFs.
+            if jq -e '.assets | any(.name == "manifest.json")' <<< "$release" >/dev/null; then
+              gh release delete-asset pdf-latest manifest.json --yes --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release create pdf-latest --draft --repo "$GITHUB_REPOSITORY" \
+              --target "$SOURCE_COMMIT" --title 'VLIW 컴파일러 교재 PDF'
+            draft=true
+          fi
+
+          for pdf in pdf-release/*.pdf; do
+            retry gh release upload pdf-latest "$pdf" --clobber --repo "$GITHUB_REPOSITORY"
+          done
+          retry verify_pdfs
+          retry gh release upload pdf-latest pdf-release/manifest.json --clobber --repo "$GITHUB_REPOSITORY"
+          if ! retry verify_manifest; then
+            gh release delete-asset pdf-latest manifest.json --yes --repo "$GITHUB_REPOSITORY"
+            exit 1
+          fi
+          if [[ "$draft" == true ]]; then
+            gh release edit pdf-latest --draft=false --latest=false --target "$SOURCE_COMMIT" \
+              --repo "$GITHUB_REPOSITORY"
+          else
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/pdf-latest" \
+              -f sha="$SOURCE_COMMIT" -F force=true --silent
+          fi

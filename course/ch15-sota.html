@@ -18,9 +18,9 @@
       <h1>15장. 공개 구현과 연구 지도</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> LLVM Hexagon·AMD Peano·GCC·CompCert KVX·Unison·Exo 2 등 공개 컴파일러와 연구의 핵심 소스 위치, 스케줄 층위, 2주 읽기 계획을 정리한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>·<a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>·<a href="ch14-trust.html">14장</a>의 모델·스케줄링·검증 개념을 알고 있으면 전체 지도가 연결되며, 세부 기법은 해당 앞 장을 선택 복습으로 참고한다.</p>
-        <p><strong>이어지는 내용.</strong> <a href="apB-hexagon.html">부록 B</a>에서 LLVM 21.1.8 Hexagon 백엔드를 직접 돌려 C에서 MIR·remark·최종 packet까지의 기록을 끝까지 대조한다.</p>
+        <p><strong>이 장에서.</strong> 전권을 종합하는 제5부 마지막 장으로, 스케줄러의 7대 역할과 고정 리비전 읽기 법칙을 세워 LLVM·GCC·Peano/MLIR-AIE·CompCert KVX 등 공개 구현과 Exo 2·Filament·TauLang·Isaria 등 최신 연구의 4층위를 한 지도에 묶는다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>·<a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>·<a href="ch14-trust.html">14장</a>의 기계 모델·하한·수명·검증 기준을 바탕으로 필요한 앞 장을 역참조한다.</p>
+        <p><strong>이어지는 내용.</strong> <code>modulo</code>·<code>encoding</code> 위젯과 2주 코드·논문 읽기 계획을 실전 지침으로 삼고, <a href="apB-hexagon.html">부록 B</a>에서 실제 LLVM 21.1.8 Hexagon 패킷 출력과 MIR 손상 검증을 끝까지 수행한다.</p>
       </aside>
 
       <p>Hexagon에서 두 연산을 한 packet으로 발행할 수 있는지 알려면 두 연산이 쓸 slot, 같은 packet 안에서 값을 넘길 수 있는지, 마지막에 어떤 packet이 생성됐는지를 차례로 확인한다. 각 답을 얻는 소스 위치가 이 장의 출발점이다.</p>
@@ -30,10 +30,33 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>공개 컴파일러 코드와 논문을 읽을 때, 무엇이 이 책의 어느 개념에 해당하고 그 자료로 어디까지 주장할 수 있는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>스케줄러의 일곱 역할</strong></td><td><code>①–⑦</code></td><td>기계 모델, DAG 생성, hazard 검사, 영역·루프 준비, 탐색·배치, 패킷화·코드 생성, 진단·재검사의 분담 구조.</td><td><a href="#reading">정의 15.1</a></td></tr>
+          <tr><td><strong>고정 리비전 (pinned snapshot)</strong></td><td><code>commit SHA</code></td><td>움직이는 오픈소스 저장소에서 파일·함수·줄 번호 주장을 재현 가능하게 묶는 고정 커밋 해시.</td><td><a href="#reading">정의 15.2</a></td></tr>
+          <tr><td><strong>schedule의 네 연구 층위</strong></td><td><code>L0–L3</code></td><td>하드웨어 공동 설계(L0), 알고리즘·루프 표현(L1), 타일·비동기 블록(L2), 기계 명령·패킷(L3)의 네 층위.</td><td><a href="#research">정의 15.5</a></td></tr>
+          <tr><td><strong>보장의 종류와 완화·제한</strong></td><td><code>F ⊆ F′, F′ ⊆ F</code></td><td>형식 증명·검증기·정확 최적·휴리스틱의 보장 구분과 모델 완화(하한 유효)·제한(해 합법)의 관계.</td><td><a href="#research">정의 15.6, 성질 15.3</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
 
       <h2 id="reading"><span class="sec">15.1</span>스케줄러 코드베이스를 읽는 법</h2>
       <p>대표적인 백엔드는 명령어 선택에서 시작해 의존 그래프를 만들고 순서를 정한다. 레지스터 할당을 마치면 실제 명령으로 packet을 만들고 인코딩한다. 루프 파이프라이닝과 할당 후 스케줄링의 위치는 타깃별로 확인한다. <a href="#pass-boundaries">표 15.2</a>는 각 단계에서 바뀌는 정보를 보여 준다.</p>
+      <figure class="annotated-formula" aria-label="공개 컴파일러 진단 대조와 모델 완화 제한 관계 해부">
+        <div class="af-title">핵심 식 해부 · 컴파일러 단계별 성능 경계 부등식과 완화·제한 모델 판정</div>
+        <div class="af-math"><code>MII<sub>model</sub> ≤ II<sub>pipeliner</sub> ≤ Packets<sub>body</sub>,     F ⊆ F′ (완화) ⇒ min<sub>F′</sub> T ≤ min<sub>F</sub> T,     F′ ⊆ F (제한) ⇒ σ′ ∈ F′는 합법</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>3단 성능 기록 분리(<code>하한 ≤ 보고된 II ≤ 최종 본체 패킷</code>)</strong> — pipeliner가 달성한 <code>II</code> 뒤에도 레지스터 할당(spill·copy)과 패킷화가 본체 패킷 수를 늘릴 수 있으므로 세 숫자를 분리해 보고해야 한다(부록 B 표 B.1).</div></li>
+          <li><span class="af-badge">②</span><div><strong>완화 모델 <code>F ⊆ F′</code>의 용도</strong> — 합친 클러스터 기계나 자원 일부만 센 모델(<code>F′</code>)은 불가능 판정과 하한 계산에는 건전하지만, 그 해가 실제 타깃(<code>F</code>)에서 곧바로 합법이라고 주장할 수 없다(성질 15.3).</div></li>
+          <li><span class="af-badge">③</span><div><strong>제한 모델 <code>F′ ⊆ F</code>와 의미론 불일치 주의</strong> — 보수적 제한 모델의 해는 항상 합법이지만 최적을 놓칠 수 있고, 인터록 의미론 검증기를 노출 파이프라인 EQ 기계에 그대로 쓰면 건전성 자체가 깨진다(성질 15.2).</div></li>
+        </ol>
+      </figure>
       <h3 id="roles"><span class="sec">15.1.1</span>한 packet을 만드는 소스 따라가기</h3>
       <p>두 연산이 서로 다른 slot에 들어가도, 하나가 쓰는 레지스터를 다른 연산이 읽는다면 값 전달 규칙까지 확인해야 한다. 예제 15.1은 이 두 검사가 Hexagon의 어느 코드에서 일어나는지 보인다.</p>
       <div class="example"><span class="head">예제 15.1 (packet 판정은 네 곳에 있고, 그중 하나는 저장소에 없다)</span>
@@ -54,7 +77,7 @@
         </ol>
       </div>
       <p>예제 15.1에서 <code>VLIWMachineScheduler.cpp</code>가 packet을 추정하며 다음 연산을 고르는 일은 ④ 우선순위·전략이다. SLOT 선언은 ① 기계 모델이다. 생성된 표에 새 연산을 넣어 보는 질의는 ③ 검사다. <code>isLegalToPacketizeTogether</code>도 검사에 해당하며, 이 함수는 ⑥ packet 구성 중에 호출된다. 그림 15.1에서 이들이 스케줄링의 다른 역할과 어떻게 연결되는지 확인한다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 300" role="img" aria-label="일곱 역할의 관계: 기계 모델이 DAG 생성과 hazard 검사에 사실을 주고, 영역 안에서 hazard 검사와 우선순위가 번갈아 호출되며, 결과가 후처리를 거치고, 진단이 전체를 관찰한다">
           <defs><marker id="ah11a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink-2)"/></marker></defs>
           <rect class="box" x="16" y="34" width="160" height="60" rx="6"/>
@@ -198,7 +221,7 @@
         <p><strong>S</strong>는 고정 revision의 소스, <strong>D</strong>는 공식 문서, <strong>P</strong>는 논문과 발표다. 구현이 어떤 분기를 택하는지 보려면 소스를, 사용자가 지켜야 할 계약은 공식 문서를, 저자가 보고한 구조와 실험은 논문과 발표를 본다. 특정 타깃과 옵션에서 무슨 일이 일어났는지는 그 빌드나 실행 기록으로 확인한다.</p>
       </div>
       <p>예를 들어 TPU 발표 자료(P)에서 확인할 수 있는 것은 저자가 설명한 코어 구조다. 지금 실행한 컴파일러가 그 구조에 맞춰 어떤 알고리즘을 사용했는지 확인하려면 구현이나 해당 실행의 기록이 필요하다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 380" role="img" aria-label="공개 구현을 기계 층, 타일 층, 가속기 코어의 연산 층, 범용 연산 층의 네 띠에 배치하고 공개 수준 S, D, P를 표시한 지도">
           <defs><marker id="ah11b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink-2)"/></marker></defs>
           <g fill="var(--surface-2)"><rect x="8" y="10" width="624" height="66" rx="6"/><rect x="8" y="84" width="624" height="66" rx="6"/><rect x="8" y="158" width="624" height="66" rx="6"/><rect x="8" y="232" width="624" height="66" rx="6"/></g>
@@ -282,7 +305,7 @@
         </ul>
       </div>
       <p>두 분류는 서로 다른 질문에 답한다. 정의 15.3의 층은 구현이 다루는 단위를 말한다. 정의 15.5의 수준은 연구가 고르는 값을 말한다. 한 연구가 두 수준의 값을 함께 정할 수 있다. 예를 들어 배치와 발행 시각을 함께 정하는 연구는 L2와 L3에 걸친다. 고정 ISA용 컴파일러는 L4에서 정한 기계 계약을 입력으로 받는다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 300" role="img" aria-label="상수 곱-덧셈에 대한 네 수준의 결정: L1 루프 변환, L2 공간 배치, L3 발행 cycle, L4 하드웨어 제어 시각. L2에서 x와 y를 같은 bank에 두면 L3의 II가 1에서 2로 바뀐다">
           <defs><marker id="ah11c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--ink-2)"/></marker>
             <marker id="ah11d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--bad)"/></marker></defs>
@@ -305,6 +328,7 @@
       </div>
       <div class="prop"><span class="head">성질 15.1 (L1 출력은 II를 정하지 않는다)</span>
         <p>L1 출력과 bank 배정을 아직 정하지 않은 기계 명세를 고정하자. L2에서 고른 배치가 달라지면 가능한 최소 II가 달라질 수 있다. L1 변환이 순차 의미를 보존하더라도, 배정 이후의 최소 II를 알려면 자원과 의존을 다시 계산해야 한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 동일한 L1 루프 본체와 기계 명세에 대해 L2 메모리 bank 배정만 독립 bank와 공유 bank로 바꾼 두 인스턴스에서 최소 <code>II</code>가 <code>1</code>과 <code>2</code>로 갈리는 구성적 반례(예제 15.4)로 증명한다.</p>
         <details>
           <summary>증명</summary>
           <p class="proof">같은 L1 출력(상수 곱-덧셈 루프 본체)과 같은 기계 사양에서 L2 결정 하나만 달리하면 예제 15.4처럼 II가 1과 2로 갈린다. 따라서 이 예에서 특정 배정의 최소 II를 알려면 L1 출력과 기계 명세에 더해 어느 bank를 택했는지도 알아야 한다. 이 예제에서 L2와 무관한 것은 RecMII이고, ResMII는 L2에 따라 달라진다. 메모리 연산이 없는 본체처럼 II가 배치와 무관하게 정해지는 루프도 있다. 반복이 8번일 때 가능한 최소 완료 시간도 bank를 나누면 14 cycle, 같은 bank에 두면 16 cycle이다(표 2.2). 16 cycle을 달성하는 시간표는 load를 모아서 먼저 발행한다. 위 예제에서 II = 2를 유지한 시간표라면 한 반복의 길이가 len = 8이므로 성질 6.3의 (N − 1)·II + len에 따라 7 × 2 + 8 = 22 cycle이 걸린다.</p>
@@ -363,6 +387,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       <p>두 연구는 증명되지 않은 스케줄러가 배치를 제안하고 증명된 검사기가 받을지 정하는 구조다. 14.3절에서 bundle의 순차·병렬 의미를 비교하는 검사 경로를 보았다. 2022년 연구의 평가 대상에는 Cortex-A53, Kalray KV3, SiFive U74가 포함된다<cite data-ref="six2022" data-loc="§8"></cite>.</p>
       <div class="prop"><span class="head">성질 15.2 (인터록 의미론의 검사기는 노출 파이프라인 EQ 기계에서 건전하지 않다)</span>
         <p>인터록 의미론, 곧 소비자가 생산자의 결과를 기다려 stall한다는 의미론에서 원 프로그램과 같은 값을 계산한다는 것은 레지스터 hazard를 검사하지 않는(노출 파이프라인) EQ 모델 기계에서 같은 값을 계산한다는 것을 함의하지 않는다. 따라서 인터록 의미론에서 원 프로그램과 동등한 스케줄을 모두 받아들이는 검사기는 노출 파이프라인 EQ 모델 기계에서 건전하지 않다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 곱셈 지연이 끝나기 전에 덧셈이 결과를 읽도록 둔 시간표가 인터록 기계에서는 자동 stall로 원 프로그램과 같은 값을 내지만, 노출 파이프라인 EQ 기계에서는 이전 레지스터 값을 읽어 오답을 내는 반례로 보인다.</p>
         <details>
           <summary>곱셈과 덧셈의 반례</summary>
           <p class="proof">반례 하나로 충분하다. 곱셈 M이 r1에 지연 3으로 쓰고, 덧셈 A가 r1을 읽는 원 프로그램을 생각하자. σ(M) = 0, σ(A) = 1인 스케줄을 인터록 의미론으로 실행하면 A는 r1이 준비되는 cycle 3까지 stall한 뒤 새 값을 읽으므로 원 프로그램과 같은 값을 계산한다. 이 스케줄은 인터록 의미론에서 원 프로그램과 동등하므로 그런 검사기는 이것을 받아들인다. 노출 파이프라인 EQ 모델 기계에서는 A가 cycle 1에 발행되어 그때의 r1, 곧 M 이전의 값을 읽는다(정의 2.3, 3.4, 3.6). r1의 이전 값이 M의 결과와 다른 입력에서 같은 스케줄이 다른 값을 계산한다.</p>
@@ -438,6 +463,7 @@ comp ToyMul3&lt;T: 3&gt;(@[T, T+1] a: 32, @[T, T+1] b: 32) -&gt; (@[T+3, T+4] ou
       <p>기존 기계의 최적이 7이고 새 기계의 탐색 결과가 [6, 8]이라면, 확인된 것은 새 기계의 최적값 범위다. slot 하나를 추가해 기존 배치를 모두 허용한다면 범위를 [6, 7]로 좁힐 수 있다. 어떤 제약을 더하거나 뺐는지 확인하면 제한된 예산의 결과도 비교에 쓸 수 있다.</p>
       <div class="prop"><span class="head">성질 15.3 (완화와 제한의 결론)</span>
         <p>원 문제의 합법 스케줄 집합을 F, 다른 모델의 합법 스케줄 집합을 F′라 하고, 빈 집합의 최소 완료 시간은 ∞로 둔다. 두 집합의 완료 시간은 모두 원 기계의 T(σ)(정의 2.9)로 잰다. F ⊆ F′(F′는 F의 완화)이면 F′ = ∅에서 F = ∅이 나오고, F′의 원소는 F의 원소라는 보장이 없으며, F′ 위의 최소 완료 시간은 F 위의 최소 완료 시간의 하한이다. F′ ⊆ F(F′는 F의 제한)이면 F′의 원소는 F의 원소이고, F′ 위의 최소 완료 시간은 F 위의 최소 완료 시간의 상한이며, F′ = ∅에서는 F에 관해 아무것도 나오지 않는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 허용 집합의 포함 관계 <code>F ⊆ F′</code>에서 공집합 전파(<code>F′ = ∅ ⇒ F = ∅</code>)와 최솟값 부등식(<code>min<sub>F′</sub> T ≤ min<sub>F</sub> T</code>)이라는 집합 위 최적화의 기본 단조성을 적용한다.</p>
         <p class="proof">F ⊆ F′이고 F′ = ∅이면 F도 비어 있다. F′에만 있는 원소가 있을 수 있으므로 F′의 원소가 F의 원소라는 보장은 없다. F의 모든 원소가 F′에 있으므로 F′ 위의 최솟값은 F 위의 최솟값보다 크지 않다. F′ ⊆ F이면 F′의 원소는 정의상 F의 원소이므로 F′ 위의 최솟값은 F 위의 최솟값보다 작지 않다. F′가 비어 있어도 F \ F′에 원소가 있을 수 있다.</p>
       </div>
       <details class="impl"><summary>Peano solver의 범위와 실패 기록</summary>

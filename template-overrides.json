@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "entries": {
+    "tools/pages/textbook-ui.css": {
+      "base_sha256": "cecf876750ae25d3f600fb5d0a0f57090fc302d442aeed7f87a596d17fc03646",
+      "local_sha256": "301bc8032da0c76fba2394edad8326e8ca4753e83ef6bb046be3b30b1e252c04",
+      "reason": "PL vNext 3-column @container main layout, .context-lane scrollspy, and 3-mode OS-independent html[data-textbook-dark] dark theme."
+    }
+  }
+}

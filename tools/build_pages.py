@@ -13,7 +13,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import urlencode
 
 from pages.polish import ENABLE_LEAN, polish_page
-from prepare_content import ROOT, public_asset
+from prepare_content import ROOT, plain, public_asset
 from refgraph import Page
 
 
@@ -51,7 +51,14 @@ SAFE_ID = re.compile(r"[A-Za-z0-9_-]+")
 GENERATED_ID = re.compile(r"passage-[A-Za-z0-9_-]+--[a-f0-9]{16}")
 READER_REPO = "Maokami/vliw-compiler-book"
 SITE = "https://maokami.github.io/vliw-compiler-book"
+BOOK_ID = "vliw-compiler-book"
 READER_CHAPTER = re.compile(r"(?:ch\d\d-[a-z0-9-]+|ap[A-Z]-[a-z0-9-]+)\.html")
+CURRENT_EDITION_PAGE = re.compile(
+    r"(?:index|ch\d\d-[a-z0-9-]+|ap[A-Z]-[a-z0-9-]+|cheatsheet|glossary|references)\.html"
+)
+NUMBERED_ITEM_RE = re.compile(
+    r"^(정의|성질|정리|보조정리|예제|알고리즘|표)\s+((?:[A-Z]\.)?\d+(?:\.\d+)+)"
+)
 
 
 def intake_attributes(settings):
@@ -266,9 +273,213 @@ def inject_site_header(source):
     return source.replace('<div class="layout">', header + '<div class="layout">', 1)
 
 
-def render(name, source, revision, intake=""):
+def inject_book_id(source):
+    """Attach data-book-id to <html> so ui-next.js namespaces reader state."""
+    if 'data-book-id="' in source:
+        return source
+    return re.sub(
+        r"<html\b([^>]*)>",
+        lambda m: f'<html{m.group(1)} data-book-id="{BOOK_ID}">',
+        source,
+        count=1,
+        flags=re.I,
+    )
+
+
+def _term_slug(raw_label, index):
+    ascii_part = re.sub(r"[^a-z0-9]+", "-", raw_label.lower()).strip("-")
+    digest = hashlib.sha256(raw_label.encode("utf-8")).hexdigest()[:8]
+    return f"{ascii_part[:24]}-{digest}" if ascii_part else f"t{index:03d}-{digest}"
+
+
+def parse_glossary(glossary_source):
+    """Parse course/glossary.html into glossary-index.json entries, term alias map, and anchored glossary HTML."""
+    terms = {}
+    alias_to_id = {}
+    row_idx = 0
+
+    def replace_row(match):
+        nonlocal row_idx
+        tr_open, tds_html, tr_close = match.group(1), match.group(2), match.group(3)
+        cells = re.findall(r"<td\b[^>]*>(.*?)</td>", tds_html, re.S)
+        if len(cells) < 3 or 'id="' in tr_open:
+            return match.group(0)
+        row_idx += 1
+        term_text = plain(cells[0])
+        meaning_text = plain(cells[1])
+        href_match = re.search(r'href="([^"]+)"', cells[2])
+        first_href = href_match.group(1) if href_match else "glossary.html"
+        term_id = _term_slug(term_text, row_idx)
+        en_match = re.search(r"\(([A-Za-z][A-Za-z0-9 /_-]{1,50})\)", term_text)
+        en_label = en_match.group(1).strip() if en_match else ""
+        terms[term_id] = {
+            "ko": term_text,
+            "en": en_label,
+            "meaning_ko": meaning_text,
+            "first_href": first_href,
+            "glossary_href": f"glossary.html#term-{term_id}",
+        }
+        # Register clean aliases for .key-terms table lookup
+        for part in re.split(r"[,/]|(?:\s+·\s+)", term_text):
+            cleaned = re.sub(r"\([^)]*\)", "", part).strip()
+            if len(cleaned) >= 2:
+                alias_to_id.setdefault(cleaned.lower(), term_id)
+            raw_part = part.strip()
+            if len(raw_part) >= 2:
+                alias_to_id.setdefault(raw_part.lower(), term_id)
+        if en_label:
+            alias_to_id.setdefault(en_label.lower(), term_id)
+        return f'{tr_open[:-1]} id="term-{term_id}">{tds_html}{tr_close}'
+
+    updated = re.sub(r"(<tr\b[^>]*>)(.*?)(</tr>)", replace_row, glossary_source, flags=re.S)
+    return terms, alias_to_id, updated
+
+
+def annotate_key_terms(source, alias_to_id):
+    """Wrap matching first-column terms inside aside.key-terms with .term-ref[data-term-id] AFTER add_passages."""
+    if not alias_to_id or "key-terms" not in source:
+        return source
+
+    def wrap_aside(aside_match):
+        block = aside_match.group(0)
+
+        def wrap_first_td(row_match):
+            tr_open, td_open, inner, td_close, rest = row_match.groups()
+            if "term-ref" in inner:
+                return row_match.group(0)
+            label = plain(inner)
+            candidates = [
+                label.lower(),
+                re.sub(r"\([^)]*\)", "", label).strip().lower(),
+            ]
+            for piece in re.split(r"[,/·]", label):
+                p = re.sub(r"\([^)]*\)", "", piece).strip().lower()
+                if len(p) >= 2:
+                    candidates.append(p)
+            term_id = next((alias_to_id[c] for c in candidates if c in alias_to_id), None)
+            if not term_id:
+                return row_match.group(0)
+            return f'{tr_open}{td_open}<span class="term-ref" data-term-id="{term_id}">{inner}</span>{td_close}{rest}'
+
+        return re.sub(
+            r"(<tr\b[^>]*>\s*)(<td\b[^>]*>)(.*?)(</td>)(.*?</tr>)",
+            wrap_first_td,
+            block,
+            flags=re.S,
+        )
+
+    return re.sub(r'<aside\b[^>]*\bclass="[^"]*\bkey-terms\b[^"]*"[^>]*>.*?</aside>', wrap_aside, source, flags=re.S)
+
+
+def build_reader_indices(rendered_pages, glossary_terms):
+    """Build xref-index.json and command-index.json from rendered current-edition HTML pages."""
+    xref_index = {}
+    command_index = []
+
+    for page_name in sorted(rendered_pages):
+        if not CURRENT_EDITION_PAGE.fullmatch(page_name):
+            continue
+        source = rendered_pages[page_name]
+        h1_match = re.search(r"<h1\b[^>]*>(.*?)</h1>", source, re.S)
+        chapter_title = plain(h1_match.group(1)) if h1_match else page_name
+        command_index.append({
+            "kind": "chapter",
+            "ko": chapter_title,
+            "href": page_name,
+        })
+
+        # Index h2 / h3 sections
+        for h_match in re.finditer(r'<(h[23])\b[^>]*\bid="([^"]+)"[^>]*>(.*?)</\1>', source, re.S):
+            tag, sec_id, inner = h_match.groups()
+            if sec_id in {"reader-tools", "chapter-discussion", "saved-passages"}:
+                continue
+            sec_title = plain(inner)
+            short_prefix = chapter_title.split(".")[0] if "." in chapter_title else chapter_title
+            full_title = f"{short_prefix} · {sec_title}"
+            command_index.append({
+                "kind": "section",
+                "ko": full_title,
+                "href": f"{page_name}#{sec_id}",
+            })
+            # Extract first paragraph after heading for section xref preview
+            after = source[h_match.end() : h_match.end() + 1800]
+            p_match = re.search(r"<p\b[^>]*>(.*?)</p>", after, re.S)
+            summary = plain(p_match.group(1))[:260] if p_match else full_title
+            xref_index[f"{page_name}#{sec_id}"] = {
+                "title": full_title,
+                "section": sec_id,
+                "summary": summary,
+            }
+
+        # Index numbered definitions / properties / theorems / examples / algorithms
+        for box_match in re.finditer(
+            r'<div\b([^>]*\bclass="[^"]*\b(?:def|prop|example|algo)\b[^"]*"[^>]*)>(.*?)</div>',
+            source,
+            re.S,
+        ):
+            attrs_text, body_html = box_match.groups()
+            id_m = re.search(r'\bid="([^"]+)"', attrs_text)
+            sec_m = re.search(r'\bdata-passage="([^"]+)"', attrs_text)
+            head_m = re.search(r'<span\b[^>]*\bclass="head"[^>]*>(.*?)</span>', body_html, re.S)
+            if not id_m or not head_m:
+                continue
+            box_id = id_m.group(1)
+            head_text = plain(head_m.group(1))
+            num_m = NUMBERED_ITEM_RE.match(head_text)
+            number = num_m.group(2) if num_m else ""
+            rest_text = plain(body_html[head_m.end() :])[:280]
+            xref_index[f"{page_name}#{box_id}"] = {
+                "title": head_text,
+                "number": number,
+                "section": sec_m.group(1) if sec_m else "",
+                "summary": rest_text or head_text,
+            }
+            command_index.append({
+                "kind": "result",
+                "ko": head_text,
+                "number": number,
+                "href": f"{page_name}#{box_id}",
+            })
+
+        # Index captioned tables (표 N.i)
+        for tbl_match in re.finditer(r"<table\b([^>]*)>\s*<caption\b[^>]*>(.*?)</caption>", source, re.S):
+            attrs_text, cap_html = tbl_match.groups()
+            cap_text = plain(cap_html)
+            num_m = NUMBERED_ITEM_RE.match(cap_text)
+            id_m = re.search(r'\bid="([^"]+)"', attrs_text)
+            if not id_m and not num_m:
+                continue
+            anchor = id_m.group(1) if id_m else ""
+            number = num_m.group(2) if num_m else ""
+            href = f"{page_name}#{anchor}" if anchor else page_name
+            if anchor:
+                xref_index[href] = {
+                    "title": cap_text.split(".")[0] if "." in cap_text else cap_text[:90],
+                    "number": number,
+                    "summary": cap_text[:280],
+                }
+            command_index.append({
+                "kind": "result",
+                "ko": cap_text[:120],
+                "number": number,
+                "href": href,
+            })
+
+    for term_id, term in glossary_terms.items():
+        command_index.append({
+            "kind": "term",
+            "ko": term["ko"],
+            "en": term.get("en", ""),
+            "href": term["glossary_href"],
+        })
+
+    return xref_index, command_index
+
+
+def render(name, source, revision, intake="", alias_to_id=None):
     if re.search(r"carmen|hyperaccel|bertha|confluence|atlassian|/Users/", source, re.I):
         raise ValueError(f"Non-public material in {name}")
+    source = inject_book_id(source)
     edition = f'<meta name="book-source-commit" content="{revision}">'
     source = source.replace("</head>", edition + f'<link rel="canonical" href="{SITE}/course/{name}"></head>', 1)
     source = inject_site_header(source)
@@ -279,14 +490,25 @@ def render(name, source, revision, intake=""):
         )
         source = adapt_vliw_html(name, source, is_chapter=False)
         source = polish_page(source, is_chapter=False, enable_lean=ENABLE_LEAN)
-        assets = '<link rel="stylesheet" href="assets/textbook-ui.css"><link rel="stylesheet" href="assets/reader.css">'
+        assets = (
+            '<link rel="stylesheet" href="assets/textbook-ui.css">'
+            '<link rel="stylesheet" href="assets/reader.css">'
+            '<script defer src="assets/ui-next.js"></script>'
+        )
         return source.replace("</head>", assets + "</head>", 1)
     if not READER_CHAPTER.fullmatch(name):
         source = adapt_vliw_html(name, source, is_chapter=False)
         source = polish_page(source, is_chapter=False, enable_lean=ENABLE_LEAN)
-        assets = '<link rel="stylesheet" href="assets/textbook-ui.css"><link rel="stylesheet" href="assets/reader.css">'
+        assets = (
+            '<link rel="stylesheet" href="assets/textbook-ui.css">'
+            '<link rel="stylesheet" href="assets/reader.css">'
+        )
+        if CURRENT_EDITION_PAGE.fullmatch(name):
+            assets += '<script defer src="assets/ui-next.js"></script>'
         return source.replace("</head>", assets + "</head>", 1)
     source = add_passages(name, source)
+    if alias_to_id:
+        source = annotate_key_terms(source, alias_to_id)
     repo = "https://github.com/" + READER_REPO
     chapter = name.removesuffix(".html")
     tag = f"[{chapter}]"
@@ -340,6 +562,7 @@ def render(name, source, revision, intake=""):
         '<link rel="stylesheet" href="assets/textbook-ui.css">'
         '<link rel="stylesheet" href="assets/reader.css">'
         '<script defer src="assets/reader.js"></script>'
+        '<script defer src="assets/ui-next.js"></script>'
     )
     if intake:
         assets = '<script defer src="assets/intake.js"></script>' + assets
@@ -349,6 +572,9 @@ def render(name, source, revision, intake=""):
 def main():
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     intake = intake_attributes(os.environ)
+    glossary_raw = (ROOT / "course" / "glossary.html").read_text(encoding="utf-8")
+    glossary_terms, alias_to_id, glossary_anchored = parse_glossary(glossary_raw)
+    rendered_pages = {}
     build = ROOT / "build"
     build.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=build) as temp:
@@ -366,28 +592,45 @@ def main():
             target = stage / relative
             target.parent.mkdir(parents=True, exist_ok=True)
             if relative.parts[0] == "course" and path.suffix == ".html":
-                rendered = render(path.name, path.read_text(), revision, intake)
-                target.write_text(rendered)
+                raw_html = glossary_anchored if path.name == "glossary.html" else path.read_text(encoding="utf-8")
+                rendered = render(path.name, raw_html, revision, intake, alias_to_id=alias_to_id)
+                rendered_pages[path.name] = rendered
+                target.write_text(rendered, encoding="utf-8")
                 if READER_CHAPTER.fullmatch(path.name):
                     location = stage / "course" / "locations" / f"{path.stem}.json"
                     location.parent.mkdir(exist_ok=True)
-                    location.write_text(json.dumps(reader_location(path.name, rendered, revision)) + "\n")
+                    location.write_text(json.dumps(reader_location(path.name, rendered, revision)) + "\n", encoding="utf-8")
             else:
                 target.write_bytes(path.read_bytes())
-        for asset in ("textbook-ui.css", "reader.css", "reader.js", "intake.js"):
+        for asset in ("textbook-ui.css", "reader.css", "reader.js", "intake.js", "ui-next.js"):
             shutil.copyfile(ROOT / "tools" / "pages" / asset, stage / "course" / "assets" / asset)
+        xref_index, command_index = build_reader_indices(rendered_pages, glossary_terms)
+        assets_dir = stage / "course" / "assets"
+        (assets_dir / "glossary-index.json").write_text(
+            json.dumps({"terms": glossary_terms}, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (assets_dir / "xref-index.json").write_text(
+            json.dumps(xref_index, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
+        (assets_dir / "command-index.json").write_text(
+            json.dumps(command_index, ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8",
+        )
         shutil.copyfile(ROOT / "tools" / "pages" / "reader-guide.html", stage / "course" / "reader-guide.html")
-        for row in json.loads((ROOT / "docs" / "page-aliases.json").read_text())["aliases"]:
+        for row in json.loads((ROOT / "docs" / "page-aliases.json").read_text(encoding="utf-8"))["aliases"]:
             old, new = row["from"], row["to"]
             if not all(re.fullmatch(r"[\w-]+\.html", name) for name in (old, new)):
                 raise ValueError("Invalid chapter redirect")
             target = html.escape(new)
             (stage / "course" / old).write_text(
                 f'<!doctype html><html lang="ko"><meta charset="utf-8"><title>옮긴 장</title>'
-                f'<a href="{target}">옮긴 장 열기</a><script>location.replace("{target}"+location.search+location.hash)</script>'
+                f'<a href="{target}">옮긴 장 열기</a><script>location.replace("{target}"+location.search+location.hash)</script>',
+                encoding="utf-8",
             )
         (stage / ".nojekyll").touch()
-        (stage / "release.json").write_text(json.dumps({"source_commit": revision}) + "\n")
+        (stage / "release.json").write_text(json.dumps({"source_commit": revision}) + "\n", encoding="utf-8")
         destination = build / "pages"
         if destination.exists():
             shutil.rmtree(destination)
