@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 MANIFEST = ".github/template-manifest.json"
+BOOK = ".github/book.json"
 WORKFLOWS = ".github/workflows"
 # Public repositories block this trigger by default; privileged follow-ups use
 # workflow_run, schedule or workflow_dispatch on default-branch code instead.
@@ -32,12 +33,54 @@ MANAGED_EXTRAS = {
         "verso/static/textbook-ui.css",
         "verso/static/lean-playground.css",
         "verso/static/lean-playground.js",
+        "verso/static/workbook-drafts.mjs",
+        "verso/static/workbook-views.mjs",
+        "verso/static/workbook-views.css",
+        "verso/static/workbook.html",
     },
     "static-pages": set(),
     "html-split": {
         "tools/pages/polish.py",
         "tools/pages/textbook-ui.css",
     },
+}
+
+READER_SUITE_VERSO = {
+    "verso/static/ui-next.js",
+    "verso/static/reader.js",
+    "verso/static/term-popover.js",
+    "verso/static/study.js",
+    "verso/static/study-math.js",
+    "verso/static/korean-search.js",
+    "verso/term_popovers.py",
+    "verso/ui_enhancements.py",
+    "verso/diagram_ids.py",
+}
+
+READER_SUITE_HTML = {
+    "tools/pages/ui-next.js",
+    "tools/pages/reader.js",
+    "tools/pages/term-popover.js",
+    "tools/pages/study-math.js",
+}
+
+INTAKE_COMPOSER_VERSO = {
+    "verso/static/composer.js",
+    "verso/static/composer.css",
+}
+
+PDF_RELEASE_VERSO = {
+    "verso/print_book.py",
+    ".github/workflows/build-pdfs.yml",
+}
+
+CONTINUOUS_AI_VERSO = {
+    ".github/workflows/pr-activity.yml",
+    ".github/workflows/template-drift.yml",
+    ".github/workflows/maintenance-dispatch.yml",
+    ".github/workflows/translation-merge.yml",
+    "scripts/pr_event.py",
+    "scripts/merge_translation.py",
 }
 
 
@@ -54,13 +97,39 @@ def unique(pairs):
     return result
 
 
-def managed(profile):
+def managed(
+    profile,
+    learner_project=False,
+    *,
+    lean_module="Book",
+    reader_suite=False,
+    feedback_mode="static-issue-links",
+    pdf_release=False,
+    continuous_ai=False,
+):
     require(isinstance(profile, str) and profile in CORRECTION, "profile")
-    return {
+    files = {
         ".github/CODEOWNERS",
         ".github/pull_request_template.md",
         CORRECTION[profile],
     } | MANAGED_EXTRAS[profile]
+    if profile == "verso-translated":
+        if learner_project:
+            files.add(".devcontainer/author/devcontainer.json")
+        if reader_suite:
+            files |= READER_SUITE_VERSO | {
+                f"verso/{lean_module}/Disclosure.lean",
+                f"verso/{lean_module}/Diagrams/Style.lean",
+            }
+        if feedback_mode == "intake-composer":
+            files |= INTAKE_COMPOSER_VERSO
+        if pdf_release:
+            files |= PDF_RELEASE_VERSO
+        if continuous_ai:
+            files |= CONTINUOUS_AI_VERSO
+    elif profile == "html-split" and reader_suite:
+        files |= READER_SUITE_HTML
+    return files
 
 
 def regular(root, name):
@@ -413,6 +482,46 @@ def forbidden_triggers(root):
     return found
 
 
+def infer_pack_options(root, profile, files):
+    lean_module = "Book"
+    for name in files:
+        m = re.fullmatch(r"verso/([A-Z][A-Za-z0-9_]*)/Disclosure\.lean", name)
+        if m:
+            lean_module = m.group(1)
+            break
+    learner = ".devcontainer/author/devcontainer.json" in files
+    reader = bool(files & (READER_SUITE_VERSO | READER_SUITE_HTML)) or any(
+        re.fullmatch(r"verso/[A-Z][A-Za-z0-9_]*/(?:Disclosure|Diagrams/Style)\.lean", n)
+        for n in files
+    )
+    feedback = "intake-composer" if (files & INTAKE_COMPOSER_VERSO) else "static-issue-links"
+    pdf = bool(files & PDF_RELEASE_VERSO)
+    ai = bool(files & CONTINUOUS_AI_VERSO)
+
+    book_path = regular(root, BOOK)
+    if book_path.is_file():
+        try:
+            book = json.loads(book_path.read_bytes(), object_pairs_hook=unique)
+        except Exception:
+            book = None
+        if isinstance(book, dict) and book.get("schema_version") == 1 and book.get("profile") == profile:
+            if isinstance(book.get("lean_module"), str):
+                lean_module = book["lean_module"]
+            learner = bool(book.get("learner_project"))
+            reader = bool(book.get("reader_suite"))
+            feedback = book.get("feedback_mode", "static-issue-links")
+            pdf = bool(book.get("pdf_release"))
+            ai = bool(book.get("continuous_ai"))
+    return dict(
+        learner_project=learner,
+        lean_module=lean_module,
+        reader_suite=reader,
+        feedback_mode=feedback,
+        pdf_release=pdf,
+        continuous_ai=ai,
+    )
+
+
 def check(root, strict):
     manifest = document(
         regular(root, MANIFEST),
@@ -425,9 +534,19 @@ def check(root, strict):
         isinstance(manifest["template_tag"], str) and manifest["template_tag"].strip(),
         "template_tag",
     )
-    forms = managed(manifest["profile"])
     files = manifest["files"]
-    require(isinstance(files, dict) and files.keys() == forms | META, "manifest paths")
+    require(isinstance(files, dict), "manifest paths")
+    opts = infer_pack_options(root, manifest["profile"], set(files))
+    forms = managed(
+        manifest["profile"],
+        opts["learner_project"],
+        lean_module=opts["lean_module"],
+        reader_suite=opts["reader_suite"],
+        feedback_mode=opts["feedback_mode"],
+        pdf_release=opts["pdf_release"],
+        continuous_ai=opts["continuous_ai"],
+    )
+    require(files.keys() == forms | META, "manifest paths")
     path = regular(root, OVERRIDES)
     entries = (
         document(path, {"schema_version", "entries"})["entries"]

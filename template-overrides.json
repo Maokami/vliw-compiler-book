@@ -2,9 +2,9 @@
   "schema_version": 1,
   "entries": {
     "tools/pages/textbook-ui.css": {
-      "base_sha256": "cecf876750ae25d3f600fb5d0a0f57090fc302d442aeed7f87a596d17fc03646",
+      "base_sha256": "7a8ac6f53c8c4f511595fd560136be7616089814e38ef22d923b0cb487051111",
       "local_sha256": "3ae07d550817a115f5fddfad707477d22ca07519cea87c91458ea2601296c9d2",
-      "reason": "PL vNext 3-column @container main layout, .context-lane scrollspy, and 3-mode OS-independent html[data-textbook-dark] dark theme."
+      "reason": "Preserve VLIW .layout @container main 2-column .context-lane scrollspy grid and OS-independent 3-mode html[data-textbook-dark] dark theme."
     }
   }
 }
