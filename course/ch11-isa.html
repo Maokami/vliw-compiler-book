@@ -18,13 +18,27 @@
       <h1>11장. ISA 지원: 분기·루프 제어·명령어 선택·코드 크기·세대 호환</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> post-increment·hardware loop·FMA·분기 지연과 명령어 인코딩이 시간표와 코드 크기를 바꾸는 과정을 계산하고, 세대 교체 시 값·시간 호환 조건을 따진다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch03-contract.html">3장</a>의 실행 계약·인코딩과 <a href="ch06-modulo.html">6장</a>의 modulo 스케줄링이 기본 전제다. 레지스터 수명과 분기 영역 스케줄링의 세부 근거는 <a href="ch07-registers.html">7장</a>–<a href="ch08-regions.html">8장</a>을 선택 복습으로 참고한다.</p>
-        <p><strong>이어지는 내용.</strong> <a href="apA-walkthrough.html">부록 A</a>가 이 장의 ISA 선택 결과에 레지스터 예산과 packet 비용을 이어 계산하고, <a href="ch14-trust.html">14장</a>이 검증·최적성 관점으로 확장한다.</p>
+        <p><strong>이 장에서.</strong> 제3부를 종합하는 ISA 경계 장으로, 명령어 선택(post-increment·FMA), 분기 지연 슬롯(<code>ℓ<sub>br</sub> − 1</code>), hardware loop(<code>LS/LE/LC</code>), 코드 크기 인코딩, 세대 교체 시 값·시간 호환 조건을 한 커널 위에서 정량 비교한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch03-contract.html">3장</a>의 실행 계약·인코딩과 <a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>의 modulo·단일 대입 수명 모델을 전제한다.</p>
+        <p><strong>이어지는 내용.</strong> <code>isa</code> 위젯으로 반복 수 <code>N</code>과 차세대 곱셈 지연(<code>3 → 4</code>)에서 기록 전 읽기 여부를 확인하고, <a href="apA-walkthrough.html">부록 A</a>의 물리 코드 완성과 <a href="ch14-trust.html">14장</a>의 검증으로 이어간다.</p>
       </aside>
       <p><code>y[i] = 3*x[i] + 7</code>을 계산하려면 원소에 대한 연산 외에도 다음 주소를 구하고 반복을 계속할지 판단해야 한다. 어떤 명령어 집합(ISA)에서는 load와 store가 다음 주소까지 만들고, 루프를 되풀이하는 일은 하드웨어가 맡는다. 이렇게 명령어가 맡는 일이 달라지면 시간표에 놓을 연산과 자원부터 달라진다.</p>
       <p>이 장은 같은 루프에서 ISA의 선택을 하나씩 바꾸며 시간표와 코드 크기를 다시 계산한다. 주소 갱신과 반복 제어를 누가 맡는지 외에도, 분기가 몇 cycle 뒤에 효력을 내는지와 시간표를 어떤 형식으로 저장하는지가 바뀐다. 3장은 지연·인터록·인코딩을 하드웨어와 컴파일러의 계약으로 정했고, 6장과 8장은 그 계약 아래에서 반복을 겹치고 분기를 넘어 스케줄했다. 다음 기계가 그 계약을 바꾸면 이미 만든 코드가 올바르게 실행되는지도 따져야 한다.</p>
       <div class="crux"><span class="label">핵심 질문</span><p>같은 루프에서 ISA가 연산·제어·저장 형식을 바꾸면 시간표는 어떻게 달라지고, 그 코드는 어느 기계까지 올바르게 실행되는가?</p></div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>명령어 선택과 post-increment</strong></td><td><code>—</code></td><td>IR 연산을 타깃 명령으로 덮어 연산 수와 <code>ADD</code> 수요를 결정하는 단계 및 포인터 자동 갱신 주소 모드.</td><td><a href="#selection">정의 11.1, 11.2</a></td></tr>
+          <tr><td><strong>분기 지연과 지연 슬롯</strong></td><td><code>ℓ<sub>br</sub>, ℓ<sub>br</sub> − 1</code></td><td>분기 발행부터 목적지 첫 packet 발행까지의 간격과 분기 뒤에서 항상 실행되는 지연 슬롯 개수.</td><td><a href="#branch">정의 11.3</a></td></tr>
+          <tr><td><strong>하드웨어 루프 제어</strong></td><td><code>LS, LE, LC</code></td><td>루프 시작·끝 주소와 반복 계수 레지스터로 분기·감소 연산을 본체에서 제거하는 장치(<code>N = 0</code> 진입 검사 별도).</td><td><a href="#hardware-loop">정의 11.4</a></td></tr>
+          <tr><td><strong>값 호환과 시간 호환</strong></td><td><code>M, M′, P</code></td><td>차세대 기계 <code>M′</code>에서 기존 코드 <code>P</code>가 같은 레지스터 값을 읽는지(값 호환)와 추가 대기 없이 발행 시각까지 유지하는지(시간 호환).</td><td><a href="#compatibility">정의 11.6</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
       <h2 id="selection"><span class="sec">11.1</span>시간표를 고르기 전에 연산을 고른다</h2>
       <p>같은 루프를 두 가지 명령어 집합으로 컴파일해 보자. 별도의 연산으로 주소를 갱신하고 반복을 제어하는 쪽을 기본형, 이 두 기능을 지원하는 쪽을 확장형이라 부른다. 먼저 반복할 때마다 필요한 연산을 세고, 어느 유닛이 반복 시작 간격을 제한하는지 찾는다.</p>
@@ -113,8 +127,9 @@ cycle 3 : target의 첫 packet</code></pre>
       <p>분기보다 앞선 같은 블록의 연산은 원래도 두 경로에서 모두 실행된다. 분기가 그 결과를 읽지 않고 다른 의존과 자원 제약도 지킬 수 있다면, 그 연산으로 지연 슬롯을 채울 수 있다.</p>
       <p>이 예에서 분기를 cycle 0에 두면 같은 블록의 연산을 cycle 1·2의 X·Y 자리에 놓고 목적지의 첫 packet을 cycle 3에 발행한다. 옮길 연산이 없으면 두 자리는 빈 packet으로 둔다. fall-through 경로의 packet을 그대로 넣으면 taken일 때도 그 packet이 실행된다.</p>
       </div>
-      <figure class="diagram"><div class="diagram-scroll" role="region" tabindex="0" aria-label="분기 지연 3의 시간표"><svg viewBox="0 0 640 130" role="img" aria-labelledby="branch-time-title"><title id="branch-time-title">분기 지연 3에서 두 지연 슬롯 뒤에 목적지로 이동하는 시간표</title><g fill="none" stroke="currentColor"><path d="M50 80H590"/><path d="M80 72v16M240 72v16M400 72v16M560 72v16"/></g><g fill="currentColor" text-anchor="middle" font-size="16"><text x="80" y="45">BR</text><text x="240" y="45">X · 지연 슬롯</text><text x="400" y="45">Y · 지연 슬롯</text><text x="560" y="45">목적지</text><text x="80" y="115">cycle 0</text><text x="240" y="115">1</text><text x="400" y="115">2</text><text x="560" y="115">3</text></g></svg></div><figcaption>그림 11.1 분기의 효과는 발행 3 cycle 뒤에 나타난다. 사이의 X·Y는 분기 결과와 무관하게 실행된다.</figcaption></figure>
-      <div class="prop"><span class="head">성질 11.1 (분기 지연도 코드 계약의 일부다)</span><p>연산의 값 의미와 모든 데이터 지연을 유지하더라도 분기 지연을 바꾸면 같은 코드의 관찰 결과가 달라질 수 있다.</p><p class="proof">예제 11.3에서 분기는 항상 taken이고, Y는 메모리 위치 z에 1을 쓴다고 하자. z의 초기값은 0이다. 지연 3에서는 Y가 실행되어 z가 1이 된다. 같은 코드에서 분기 지연만 1로 줄이면 cycle 1부터 목적지를 발행하므로 Y를 건너뛰고 z는 0이다. 실행이 끝난 뒤 z의 값이 다르다.</p></div>
+      <figure class="diagram dv2"><div class="diagram-scroll" role="region" tabindex="0" aria-label="분기 지연 3의 시간표"><svg viewBox="0 0 640 130" role="img" aria-labelledby="branch-time-title"><title id="branch-time-title">분기 지연 3에서 두 지연 슬롯 뒤에 목적지로 이동하는 시간표</title><g fill="none" stroke="currentColor"><path d="M50 80H590"/><path d="M80 72v16M240 72v16M400 72v16M560 72v16"/></g><g fill="currentColor" text-anchor="middle" font-size="16"><text x="80" y="45">BR</text><text x="240" y="45">X · 지연 슬롯</text><text x="400" y="45">Y · 지연 슬롯</text><text x="560" y="45">목적지</text><text x="80" y="115">cycle 0</text><text x="240" y="115">1</text><text x="400" y="115">2</text><text x="560" y="115">3</text></g></svg></div><figcaption>그림 11.1 분기의 효과는 발행 3 cycle 뒤에 나타난다. 사이의 X·Y는 분기 결과와 무관하게 실행된다.</figcaption></figure>
+      <div class="prop"><span class="head">성질 11.1 (분기 지연도 코드 계약의 일부다)</span><p>연산의 값 의미와 모든 데이터 지연을 유지하더라도 분기 지연을 바꾸면 같은 코드의 관찰 결과가 달라질 수 있다.</p><p class="proof-strategy"><strong>증명 전략.</strong> 분기 지연 <code>ℓ<sub>br</sub> = 3</code>에서는 지연 슬롯 안에서 실행되던 store가 <code>ℓ<sub>br</sub> = 1</code> 기계에서는 건너뛰어져 최종 메모리 값이 달라지는 구체적 반례 하나로 증명한다.</p>
+        <p class="proof">예제 11.3에서 분기는 항상 taken이고, Y는 메모리 위치 z에 1을 쓴다고 하자. z의 초기값은 0이다. 지연 3에서는 Y가 실행되어 z가 1이 된다. 같은 코드에서 분기 지연만 1로 줄이면 cycle 1부터 목적지를 발행하므로 Y를 건너뛰고 z는 0이다. 실행이 끝난 뒤 z의 값이 다르다.</p></div>
       <details>
         <summary>실제 ISA에서 분기 지연을 읽을 때</summary>
         <p>HP Labs의 VLIW 연구용 아키텍처인 HPL-PD의 명세는 LEQ 데이터 연산의 기록과 분기의 효력 시점을 구분한다. LEQ에서 데이터 결과를 예정보다 일찍 기록할 수 있어도 분기 시점까지 앞당길 수 있는 것은 아니다<cite data-ref="hplpd2000" data-loc="§3.2, §11"></cite>. 일부 ISA의 <em>annulled slot</em>은 분기 결과에 따라 지연 슬롯의 실행을 무효화한다. 지연 슬롯을 채우기 전에 그 분기 연산의 규칙을 확인한다.</p>
@@ -128,6 +143,7 @@ cycle 3 : target의 첫 packet</code></pre>
       </div>
       <p>이 장치에는 LC ≥ 1로 진입한다. 소스가 0회 반복할 수 있으면 컴파일러는 설정과 본체를 건너뛰는 경로를 둔다.</p>
       <div class="algo"><span class="head">알고리즘 11.1 (0회 반복을 포함한 루프 진입)</span>
+<p class="algo-strategy"><strong>알고리즘 전략.</strong> 하드웨어 루프 계수기 <code>LC</code>는 본체 끝(<code>LE</code>)에서 감소·검사하므로, 진입 전에 <code>N = 0</code> 우회 분기를 따로 두어 0회 반복 언더플로를 막고 <code>N ≥ 1</code>일 때만 정확히 <code>N</code>회 본체를 돈다.</p>
 <pre><code>입력: 반복 수 N ∈ ℕ₀, 루프 시작 LS, 끝 LE
 if N = 0: goto exit
 LC ← N; 루프 주소를 설정한다
@@ -171,6 +187,15 @@ LE를 발행할 때:
       <h2 id="compatibility"><span class="sec">11.5</span>다음 기계에서도 같은 값을 읽는가</h2>
       <p>확장형 시간표에서는 M을 cycle 2에, 그 결과를 읽는 A를 cycle 5에 발행한다. MUL 지연이 3이면 cycle 5의 기록 뒤에 A가 값을 읽는다. 다음 기계의 지연이 4이고 하드웨어가 대신 기다려 주지 않으면, A는 cycle 6에 기록될 값을 너무 일찍 읽는다.</p>
       <p>이 문제를 피하는 길로 여기서는 두 가지를 본다. 새 기계에 레지스터 인터록이 있으면 같은 코드를 실행하면서 결과가 준비될 때까지 기다릴 수 있다. 다른 길은 새 기계에 맞춰 다시 컴파일하는 것이다. A를 cycle 6, S를 cycle 7에 두면 반복 하나의 길이는 7에서 8 cycle로 늘고, II는 1로 유지된다.</p>
+      <figure class="annotated-formula" aria-label="ISA 비용 분해와 세대 교체 시간 호환 수식 해부">
+        <div class="af-title">핵심 식 해부 · ISA 지원이 바꾸는 루프 시간식과 세대 교체 호환 조건</div>
+        <div class="af-math"><code>T(N) = II<sub>ISA</sub>·(N − 1) + len<sub>ISA</sub>,   지연 슬롯 = ℓ<sub>br</sub> − 1,   시간 호환(노출): ∀v, W<sub>M′</sub>(v) ⊆ [1, ℓ<sub>M</sub>(v)] ∧ ρ<sub>M′</sub> ≤ c<sub>M′</sub></code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>명령어 선택이 정하는 기울기 <code>II<sub>ISA</sub></code></strong> — 상수 곱-덧셈에서 기본형은 포인터 덧셈·계수 감소가 <code>ADD</code> 4칸을 써 <code>T(N) = 4N + 3</code>이 되지만, post-increment + hardware loop 확장형은 <code>T(N) = N + 6</code>으로 기울기를 1까지 낮춘다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>분기 지연 계약 <code>ℓ<sub>br</sub> − 1</code></strong> — 분기 명령 뒤에 놓인 <code>ℓ<sub>br</sub> − 1</code>개의 패킷은 분기 성립 여부와 무관하게 실행되므로 분기 지연이 바뀌면 실행 연산 집합 자체가 달라진다(성질 11.1).</div></li>
+          <li><span class="af-badge">③</span><div><strong>노출 코드의 세대 호환 경계</strong> — 단일 대입 코드는 새 기계의 기록 창이 기존 지연 안에 머물면 값·시간이 모두 호환되지만, 노출 파이프라인에서 지연이 늘어나면(<code>MUL 3 → 4</code>) 인터록이나 재스케줄 없이는 기록 전 읽기가 발생한다(성질 11.2).</div></li>
+        </ol>
+      </figure>
       <div class="def">
         <span class="head">정의 11.6 (값 호환과 시간 호환, value and timing compatibility)</span>
         <p>같은 인코딩과 연산 의미를 가진 기계 M, M′를 두고, M에서 계획한 코드 P를 M′에서 실행해 M의 계획과 비교한다. 같은 초기 레지스터 값에서 두 기계가 같은 동적 연산열을 실행한다고 가정한다.</p>
@@ -188,6 +213,7 @@ LE를 발행할 때:
           <li><strong>노출 파이프라인.</strong> M′의 실제 기록이 모두 발행 후 [1, ℓ] 안에 있고, P가 새 예약표도 만족하며 다른 원인의 stall도 없으면 값과 시간이 모두 호환된다.</li>
           <li><strong>인터록.</strong> M′가 성질 3.1의 인터록·순서 규칙을 지키고 모든 연산을 결국 발행하고 완료하면, 데이터 지연이 달라도 값 호환이 성립한다. 더 오래 기다려야 할 수 있으므로 시간 호환은 별도로 확인한다.</li>
         </ol>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 노출 파이프라인에서는 새 기록 창 <code>W<sub>M′</sub> ⊆ [1, ℓ]</code>이 성질 3.3의 단일 대입 가정 안에 들어감을 쓰고, 인터록 기계에서는 성질 3.1이 지연 증가분만큼 발행을 늦춰 같은 값을 읽게 함을 결합한다.</p>
         <details>
           <summary>성질 11.2의 증명</summary>
           <p class="proof">첫째 경우에는 성질 3.3을 stall 없이 적용한다. 둘째 경우, M의 계획에서 각 읽기는 같은 레지스터에 쓰는 연산의 대기 구간에 놓이지 않고(정의 3.7의 읽기 제한), 같은 레지스터에 대한 쓰기는 발행 순서대로 기록된다(다른 쓰기의 발행 제한). 따라서 각 읽기는 계획상 앞선 마지막 쓰기의 값, 곧 순차 실행의 값을 읽는다. 같은 packet의 쓰기는 빨라도 다음 cycle에 기록되므로 이 읽기에 영향을 주지 않는다. 인터록 기계가 성질 3.1에 따라 같은 순차 실행의 값을 읽으므로 두 기계에서 값이 같다.</p>

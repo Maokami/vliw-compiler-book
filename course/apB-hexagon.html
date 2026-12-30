@@ -18,9 +18,9 @@
       <h1 id="hexagon-lab">부록 B. 종합 실습: C에서 Hexagon packet까지</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> LLVM 21.1.8 Hexagon v60으로 C 루프를 컴파일해 MIR, pipeliner remark, 최종 packet과 레지스터 압력 증가(spill)에 따른 본체 변화를 실측 기록으로 대조한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>의 modulo·레지스터 모델, <a href="ch14-trust.html">14장</a>의 검증 관점, <a href="ch15-sota.html">15장</a>의 LLVM 진단 읽기가 필요하다.</p>
-        <p><strong>이어지는 내용.</strong> 본문의 이론 모델을 실제 컴파일러 출력으로 검증한 뒤에는 <a href="references.html">참고문헌 전체</a>와 <a href="cheatsheet.html">한 장 요약</a>을 참고 자료로 활용할 수 있다.</p>
+        <p><strong>이 장에서.</strong> 공개 LLVM 21.1.8 Hexagon v60 백엔드로 C 루프(<code>y[i] = a·x[i] + y[i]</code>)를 컴파일해 선택 직후 MIR, pipeliner remark(<code>II = 2</code>), 할당·<code>.new</code> 패킷, 할당 제한(spill) 시 본체 팽창(<code>2 → 4 packet</code>), MIR 손상 검증을 실측 기록으로 대조한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>의 modulo·수명 모델, <a href="ch14-trust.html#guarantees">14.2절</a>의 검사기 보장 범위, <a href="ch15-sota.html#reading">15.1절</a>의 백엔드 진단 읽기 기준이 필요하다.</p>
+        <p><strong>이어지는 내용.</strong> 관측 아카이브(<code>course/labs/hexagon21</code>)와 <code>-verify-machineinstrs</code> 실험으로 이론과 실전 백엔드를 잇고, <a href="cheatsheet.html">한 장 요약</a>·<a href="glossary.html">용어집</a>·<a href="references.html">참고문헌</a>으로 전체 학습을 갈무리한다.</p>
       </aside>
 
       <p>15장의 지도와 읽기 계획(15.5절)은 남이 쓴 코드와 논문을 읽는 일이다. 이 부록은 컴파일러를 직접 돌려, <a href="ch15-sota.html#diagnostics">15.1.3절</a>에서 읽는 법을 본 진단과 최종 코드를 한 예제에서 나란히 놓는다. 5–7장에서는 주어진 연산의 시간표와 레지스터를 구했고, 부록 A는 예제 ISA에서 한 커널의 결정을 본문의 기계 모델로 계산했다. 이번에는 공개 toolchain LLVM 21.1.8로 C를 컴파일해, 명령어 선택·스케줄링·레지스터 할당·packet 구성이 같은 예제에서 어떻게 이어지는지 확인한다. target은 Hexagon v60이며, 15장이 읽은 최신 소스(<a href="ch15-sota.html#pass-boundaries">15.1.4절</a>의 LLVM 23.1.5)와 구별하기 위해 재현 버전을 고정한다.</p>
@@ -29,7 +29,65 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>실제 컴파일러가 C 루프 하나를 선택·스케줄·할당·packet으로 바꾸는 동안 하한, 보고된 II, 최종 코드는 어떻게 달라지며, 각 단계의 기록으로 어디까지 주장할 수 있는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>Machine IR (MIR) 단계 덤프</strong></td><td><code>isel / scheduled / allocated</code></td><td>명령어 선택 직후, 레지스터 할당 직전, 가상 레지스터 물리 치환 직후의 상태 변화를 추적하는 LLVM 중간 기록.</td><td><a href="#hexagon-dag">B.2–B.3절</a></td></tr>
+          <tr><td><strong>같은 packet 내 <code>.new</code> 값 전달</strong></td><td><code>r3.new</code></td><td>같은 Hexagon packet 안에서 MAC이 방금 만든 결과를 store가 같은 cycle에 바로 받아 메모리에 쓰는 타깃 전달 규칙.</td><td><a href="#hexagon-packets">B.3절, B.6절</a></td></tr>
+          <tr><td><strong>할당 제한과 본체 packet 팽창</strong></td><td><code>-stress-regalloc=4</code></td><td>pipeliner remark는 <code>II = 2</code>로 같아도 뒤이은 spill·reload와 복사로 실제 루프 본체가 2에서 4 packet으로 느는 현상.</td><td><a href="#hexagon-spill">B.4절, 표 B.1</a></td></tr>
+          <tr><td><strong>동적 packet 수와 MIR 손상 검증</strong></td><td><code>2N + 2, -verify-machineinstrs</code></td><td>분기 경로를 따라 발행되는 묶음 수(실측 cycle과 구별) 및 정의 삭제로 검증기 검출 경계를 확인하는 실험.</td><td><a href="#hexagon-report">B.5절, B.7절</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
+
+      <figure class="diagram dv2">
+        <svg viewBox="0 0 840 185" role="img" aria-label="부록 B의 LLVM 21.1.8 Hexagon v60 컴파일 덤프 단계와 .new 패킷 및 MIR 손상 검증 흐름도">
+          <title>부록 B LLVM 21.1.8 Hexagon 파이프라인: axpy.c → isel.mir → scheduled.mir → allocated.mir → normal.s / stress.s 및 MIR 검증</title>
+          <defs><marker id="apb-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink-2)"/></marker></defs>
+          <g font-size="13">
+            <rect class="box" x="10" y="20" width="150" height="92" rx="8"/>
+            <text x="85" y="45" text-anchor="middle" font-weight="700">C · LLVM IR</text>
+            <text x="85" y="67" text-anchor="middle" class="mono" font-size="12">axpy.c → axpy.ll</text>
+            <text x="85" y="89" text-anchor="middle" class="muted" font-size="12">restrict · -O2 v60</text>
+
+            <rect class="box" x="182" y="20" width="152" height="92" rx="8"/>
+            <text x="258" y="45" text-anchor="middle" font-weight="700">선택 직후 MIR</text>
+            <text x="258" y="67" text-anchor="middle" class="mono" font-size="12">isel.mir (%12..%14)</text>
+            <text x="258" y="89" text-anchor="middle" class="muted" font-size="12">_pi 주소갱신 · M2_maci</text>
+
+            <rect class="box" x="356" y="20" width="152" height="92" rx="8"/>
+            <text x="432" y="45" text-anchor="middle" font-weight="700">Pipeliner 뒤</text>
+            <text x="432" y="67" text-anchor="middle" class="mono" font-size="12">scheduled.mir</text>
+            <text x="432" y="89" text-anchor="middle" class="muted" font-size="12">remark: II=2, SC=2</text>
+
+            <rect class="box" x="530" y="20" width="142" height="92" rx="8"/>
+            <text x="601" y="45" text-anchor="middle" font-weight="700">레지스터 할당</text>
+            <text x="601" y="67" text-anchor="middle" class="mono" font-size="12">allocated.mir</text>
+            <text x="601" y="89" text-anchor="middle" class="muted" font-size="12">기본 vs stress=4</text>
+
+            <rect class="box" x="694" y="20" width="136" height="92" rx="8"/>
+            <text x="762" y="45" text-anchor="middle" font-weight="700">최종 Packet</text>
+            <text x="762" y="67" text-anchor="middle" class="mono" font-size="12">normal: 2 pkt (r3.new)</text>
+            <text x="762" y="89" text-anchor="middle" class="mono" font-size="12">stress: 4 pkt (16B)</text>
+
+            <rect class="box" x="182" y="128" width="490" height="42" rx="7"/>
+            <text x="427" y="154" text-anchor="middle" font-size="12.5">손상 실험 (B.7): <tspan class="mono">M2_maci</tspan> 정의 삭제 → <tspan class="mono">-verify-machineinstrs</tspan> 거부 확인</text>
+          </g>
+          <g class="arrow" stroke-width="1.6">
+            <path d="M160 66 L178 66" marker-end="url(#apb-ah)"/>
+            <path d="M334 66 L352 66" marker-end="url(#apb-ah)"/>
+            <path d="M508 66 L526 66" marker-end="url(#apb-ah)"/>
+            <path d="M672 66 L690 66" marker-end="url(#apb-ah)"/>
+            <path d="M258 112 L258 124" marker-end="url(#apb-ah)"/>
+          </g>
+        </svg>
+        <figcaption>그림 B.1 부록 B의 LLVM 21.1.8 Hexagon v60 관측 파이프라인. pipeliner가 보고한 <code>II = 2</code> 뒤에도 레지스터 할당과 패킷화에 따라 본체가 <code>2 packet</code>(<code>2N + 2</code>)과 <code>4 packet</code>(<code>4N + 3</code>)으로 갈린다.</figcaption>
+      </figure>
 
       <h2 id="hexagon-input"><span class="sec">B.1</span>C와 재현 조건</h2>
       <p>계산은 <code>y[i] = a * x[i] + y[i]</code>다. 1–7장 예제의 상수 7 대신 y의 이전 값을 더하므로 반복마다 load가 두 번 필요하다. <code>unsigned</code>의 32-bit 연산을 써서 넘침은 2<sup>32</sup>로 나눈 나머지로 정한다. x와 y는 겹치지 않는 영역이어야 한다.</p>
@@ -107,6 +165,15 @@ y 주소 ── store·주소 갱신 ─→ 다음 반복의 y 주소</pre>
       <p><a href="ch15-sota.html#diagnostics">15.1.3절</a>처럼 하한·선택한 II·최종 코드를 따로 기록해야 한다. <a href="ch06-modulo.html#tripcount">6.6.3절</a>의 짧은 반복 비용도 최종 제어 흐름에서 센다. 기본 출력은 N ≥ 1일 때 준비 packet 세 개, 본체 N − 1회, 마지막 처리 packet 하나를 실행한다. 실행 경로를 따라 발행되는 packet의 수를 동적 packet 수라 하자.</p>
       <p>기본 출력의 동적 packet 수는 3 + 2(N − 1) + 1 = 2N + 2다. remark의 MaxStageCount 1은 0부터 센 마지막 stage 번호이고(예제 15.2), 반복 하나가 본체를 두 번 거치므로 SC = 2다. 2N + 2는 6.6절의 발행 구간 길이 (N + SC − 1)·II와 같다.</p>
       <p>6장의 표준 형태는 같은 수를 prologue 2개, kernel 2(N − 1)개, epilogue 2개로 나누고, 출력은 준비 3개, 본체 2(N − 1)개, 마지막 처리 1개로 나눈다. stress 출력은 준비 네 개, 본체 N − 1회, 마지막 처리 세 개로 4N + 3이다. N = 0이면 조기 반환 경로를 따르므로 이 식을 쓰지 않는다.</p>
+      <figure class="annotated-formula" aria-label="Hexagon 동적 패킷 수와 발행 구간 항등식 해부">
+        <div class="af-title">핵심 식 해부 · Hexagon 동적 패킷 수와 Modulo 발행 구간 항등식</div>
+        <div class="af-math"><code>Packets<sub>normal</sub>(N) = 3 + 2(N − 1) + 1 = 2N + 2 = (N + SC − 1)·II,     Packets<sub>stress</sub>(N) = 4 + 4(N − 1) + 3 = 4N + 3</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>준비·본체·마무리 패킷 분할 <code>3 + 2(N − 1) + 1</code></strong> — LLVM Hexagon 출력은 6장 표준 분할(<code>2 + 2(N − 1) + 2</code>)과 경계 위치만 한 패킷 옮겼을 뿐 총 발행 묶음 수는 <code>(N + 2 − 1) × 2 = 2N + 2</code>로 정확히 일치한다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>할당 이후 기울기 두 배 팽창 <code>2N + 2 → 4N + 3</code></strong> — <code>-stress-regalloc=4</code>에서는 pipeliner가 보고한 <code>II = 2</code>와 무관하게 계수 spill reload와 레지스터 쌍 복사가 본체를 4패킷으로 늘려 반복당 발행 묶음이 두 배가 된다.</div></li>
+          <li><span class="af-badge">③</span><div><strong>동적 패킷 수 ≠ 실측 클록 cycle</strong> — 이 식은 어셈블리 제어 흐름에서 센 발행 묶음 개수이며, 캐시 미스·메모리 대기·분기 페널티를 포함한 실제 프로세서 클록은 하드웨어 측정으로만 주장할 수 있다.</div></li>
+        </ol>
+      </figure>
       <div class="tbl-wrap"><table>
         <caption>표 B.1 동일한 IR의 두 컴파일 결과. packet 수는 발행 묶음을 센 값이며 실측 cycle 수가 아니다.</caption>
         <thead><tr><th>항목</th><th>기본 출력</th><th>할당 제한 실험</th></tr></thead>

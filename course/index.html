@@ -20,9 +20,25 @@
       <p>이 책은 VLIW 기계의 컴파일러를 처음 공부하는 컴파일러 개발자를 위해 썼다. 대상 기계는 DSP와 임베디드 VLIW, EPIC, 그리고 DMA·벡터·텐서 엔진을 가진 가속기의 VLIW 코어다. 독자가 IR, basic block, 컴파일러 pass를 안다고 가정하고, 명령 스케줄링과 VLIW는 처음부터 설명한다.</p>
       <p>이론의 뼈대는 이 분야의 검증된 교과서와 개관 논문에서 가져왔다. 각 장은 그 이론을 정의와 성질, 예제로 세운 뒤, 마지막 절에서 현재의 공개 구현이 그 이론을 실제로 어떻게 구현하는지 보인다. 1장부터 7장까지는 루프 하나를 실행 예제로 끝까지 쓰고, 8–11장은 이 루프에 조건문, 메모리 의존, 나뉜 레지스터 파일, ISA의 제약을 더한다. 12–14장은 DMA·텐서·벡터 엔진이 있는 타일 파이프라인을 실행 예제로 쓴다.</p>
 
+      <aside class="pdf-banner" id="pdf-downloads" aria-label="인쇄용 PDF 내려받기">
+        <div class="pdf-banner-head">
+          <strong>오프라인·인쇄용 A4 PDF 판본</strong>
+          <span>인터랙티브 위젯을 제외한 본문·정의·증명·수식 해부·도식·풀이 전체 수록</span>
+        </div>
+        <div class="pdf-banner-links">
+          <a class="pdf-primary" href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-book-ko.pdf">전체 교재 PDF (vliw-book-ko.pdf)</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-part1-ko.pdf">제1부 기계</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-part2-ko.pdf">제2부 블록·루프</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-part3-ko.pdf">제3부 VLIW 확장</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-part4-ko.pdf">제4부 가속기</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-part5-ko.pdf">제5부 검증·연구</a>
+          <a href="https://github.com/Maokami/vliw-compiler-book/releases/download/pdf-latest/vliw-appendix-ko.pdf">부록 A·B와 참고</a>
+        </div>
+      </aside>
+
       <h2 id="architecture-history">프로세서 설계의 흐름</h2>
       <p>프로세서 설계는 코드 밀도와 실행 속도, 전력과 병렬성을 함께 다뤄 왔다. 그림 0.1은 시대별로 어떤 선택을 했고 어떤 과제가 남았는지를 비교한다. 한 행이 다음 행으로 교체되었다는 뜻은 아니다. 예를 들어 오늘날의 x86 CPU는 복잡한 명령어 집합, 비순차 superscalar 실행, 멀티코어를 함께 쓴다.</p>
-      <figure class="diagram processor-history">
+      <figure class="diagram dv2 processor-history">
         <div class="diagram-scroll" role="region" aria-label="프로세서 역사 연표. 좌우로 스크롤할 수 있습니다." tabindex="0">
         <svg viewBox="0 0 1280 1360" role="img" aria-labelledby="processor-history-title processor-history-desc" style="min-width:1060px">
         <title id="processor-history-title">프로세서 설계의 흐름: 시기, 특징, 등장 배경과 남은 과제</title>
@@ -286,6 +302,79 @@
         </div>
       </div>
 
+      <h2 id="contract-matrix">하드웨어–컴파일러 실행 계약 지도</h2>
+      <p>VLIW 코어와 가속기 타일 파이프라인에서 컴파일러가 만드는 모든 시간표는 하드웨어가 보장하는 물리적 약속과 컴파일러가 지키는 정적 불변식의 맞물림 위에 서 있다. 표 0.2는 책 전체가 다루는 다섯 부의 실행 계약, 위반 시 나타나는 실패 양상, 그리고 이에 대응하는 공개 컴파일러·검증 패스를 한눈에 대조한다.</p>
+      <div class="tbl-wrap"><table>
+        <caption>표 0.2 VLIW 및 가속기 컴파일 계약 총괄 매트릭스 (하드웨어 가정 · 컴파일러 의무 · 실패 양상 · 공개 구현 패스)</caption>
+        <thead>
+          <tr>
+            <th>계층 · 장</th>
+            <th>하드웨어 가정</th>
+            <th>컴파일러 의무</th>
+            <th>위반 시 실패 양상</th>
+            <th>공개 구현 · 검증 패스</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>발행 · 예약표<br>(<a href="ch01-ilp.html">1장</a>–<a href="ch02-machine.html">2장</a>)</td>
+            <td>slot별 연산 종류, 결과 지연 <code>ℓ(v)</code>, 자원 예약표 <code>ρ<sub>v</sub>(r, k)</code>와 용량 <code>c(r)</code></td>
+            <td>모든 의존 <code>(D)</code> <code>σ(v) − σ(u) ≥ ℓ(u, v)</code>와 모든 cycle의 자원 한도 <code>(R)</code> 준수</td>
+            <td>유닛·포트·bank 구조 충돌 또는 기록 전 값 소비</td>
+            <td>LLVM <code>SchedMachineModel</code>, GCC <code>define_insn_reservation</code></td>
+          </tr>
+          <tr>
+            <td>가시성 · 정지 · 인코딩<br>(<a href="ch03-contract.html">3장</a>)</td>
+            <td>노출 파이프라인 / 인터록 범위, EQ vs LEQ 기록 창, stall 동결 범위, packet 경계 형식</td>
+            <td>노출된 hazard 정적 제거, 다중 대입 시 interrupt·부분 stall 회피, 합법 template/stop bit 생성</td>
+            <td>노출 구간에서 옛 레지스터 값 오독(조용한 오답), 부분 stall 시 기록 순서 역전</td>
+            <td>TI C6000 <code>NOP n</code>·SPLOOP, Hexagon packetizer, Kalray KVX interlock</td>
+          </tr>
+          <tr>
+            <td>의존성 · 블록 스케줄<br>(<a href="ch04-deps.html">4장</a>–<a href="ch05-list.html">5장</a>)</td>
+            <td>레지스터·메모리 순서 의미, 유한 상태 자원 전이</td>
+            <td>RAW·WAR·WAW와 may-alias 메모리 edge 보존, <code>Ready(t)</code>와 자원 자동기계(DFA) 전이 준수</td>
+            <td>alias 누락 시 메모리 손상; 탐욕 선택의 자원 선점(greedy-trap: <code>8 &gt; 7</code> 비최적)</td>
+            <td>LLVM <code>ScheduleDAGInstrs</code>, <code>MachineScheduler</code>, <code>DFAPacketizer</code></td>
+          </tr>
+          <tr>
+            <td>루프 파이프라인 · 수명<br>(<a href="ch06-modulo.html">6장</a>–<a href="ch07-registers.html">7장</a>)</td>
+            <td>주기적 반복 발행, 발행/LEQ/EQ 수명 계약, 물리·회전 레지스터 파일</td>
+            <td><code>II ≥ MII = max(ResMII, RecMII)</code>에서 <code>(D<sub>II</sub>)</code>·MRT <code>(R<sub>II</sub>)</code> 충족, <code>MaxLive</code>(<code>9 / 6 / 3</code>)와 MVE(<code>K = max⌈λ/II⌉</code>) 배정</td>
+            <td>MRT residue 충돌, 대기 중 쓰기 덮어쓰기, 짧은 반복 수에서 여분 연산 실행</td>
+            <td>LLVM <code>MachinePipeliner</code>·<code>RegPressureTracker</code>, GCC SMS, Peano, Unison</td>
+          </tr>
+          <tr>
+            <td>분기 · 루프 변환<br>(<a href="ch08-regions.html">8장</a>–<a href="ch09-loops.html">9장</a>)</td>
+            <td>술어 연산 <code>(p) v</code> 무효화 의미, 투기 예외 억제·충돌 감지기(ALAT 등)</td>
+            <td><code>Out</code> 생존 집합·경로 관찰 보존(이름 바꾸기·술어 승격), 버전 조건 <code>φ</code>·투기 <code>(V1)–(V3)</code>·거리 벡터 양수성 유지</td>
+            <td>측면 출구 레지스터 오염, 잘못된 투기 예외, 역전된 거리 벡터로 배열 값 파괴</td>
+            <td>GCC <code>tracer</code>·<code>sel-sched</code>, LLVM <code>HexagonEarlyIfConv</code>·<code>LoopVersioning</code>·<code>LoopUnrollAndJam</code></td>
+          </tr>
+          <tr>
+            <td>클러스터 · ISA · 호환<br>(<a href="ch10-clusters.html">10장</a>–<a href="ch11-isa.html">11장</a>)</td>
+            <td>분할 레지스터 파일 <code>R<sub>a</sub></code>, 경로 <code>x<sub>a→b</sub></code>와 한도 <code>m<sub>x</sub></code>, 분기 지연 <code>ℓ<sub>br</sub></code>, hardware loop, 차세대 지연 <code>M′</code></td>
+            <td>클러스터 피연산자 한도 <code>(P)</code>와 <code>G<sup>κ,μ</sup></code> 하한 반영, <code>ℓ<sub>br</sub> − 1</code> 지연 슬롯과 <code>N = 0</code> 진입 검사, 노출 코드 세대 호환 재검증</td>
+            <td>원격 피연산자 한도 위반, <code>N = 0</code> 루프 오동작, 차세대 코어(<code>MUL 3 → 4</code>) 기록 전 읽기</td>
+            <td>GCC <code>c6x</code>, TI C6000 cross path, LLVM <code>HardwareLoops</code>·<code>HexagonHardwareLoops</code></td>
+          </tr>
+          <tr>
+            <td>가속기 타일 · 비동기 큐<br>(<a href="ch12-tiles.html">12장</a>–<a href="ch13-async.html">13장</a>)</td>
+            <td>독립 DMA·TENSOR·VECTOR 엔진, 버퍼 <code>B</code>개, 완료 flag, 깊이 <code>d</code>인 유한 FIFO 큐</td>
+            <td>데이터 준비 edge + 버퍼 재사용 edge(<code>T(k) → L(k+B)</code>) 유지, <code>T<sub>B</sub> + δ(v)</code> 동결 조건과 큐 위상 투입 순서 보장</td>
+            <td>재사용 edge 누락 시 입력 타일 덮어쓰기, 지연 jitter에서 정적 순서 역전, 깊이 1 큐 교착</td>
+            <td>MLIR-AIR async token, MLIR-AIE DMA·lock, TPU sync flag, Groq TSP</td>
+          </tr>
+          <tr>
+            <td>검증 · 최적 탐색<br>(<a href="ch14-trust.html">14장</a>–<a href="ch15-sota.html">15장</a>, <a href="apB-hexagon.html">부록 B</a>)</td>
+            <td>참조 실행 의미론과 타깃 명령·전달 규칙(<code>.new</code> 등)</td>
+            <td>스케줄러와 분리된 값 수명 검사기·translation validation, 탐색 상태(<code>optimal/feasible/infeasible/unknown</code>)와 실측 구분</td>
+            <td>구간 겹침만 보고 값 수명 파괴(gap 버그) 통과, pipeliner II만 보고 spill 뒤 packet 증가 누락</td>
+            <td>CompCert KVX superblock validator, Unison ILP/CP, Peano Z3, LLVM <code>-verify-machineinstrs</code></td>
+          </tr>
+        </tbody>
+      </table></div>
+
       <h2 id="sources">이 책이 기대는 자료</h2>
       <p>표 0.1은 장마다 이론의 기준으로 삼은 자료와, "실제 구현" 절에서 다루는 공개 구현이다. 본문을 읽다가 더 깊이 들어가고 싶으면 이 표의 자료를 장 노트의 안내에 따라 읽으면 된다.</p>
       <div class="tbl-wrap"><table>
@@ -314,6 +403,33 @@
       <p>처음 한 권을 고른다면 VLIW 쪽은 Fisher·Faraboschi·Young의 <em>Embedded Computing: A VLIW Approach to Architecture, Compilers and Tools</em>(2005)를, 스케줄링 쪽은 Aho·Lam·Sethi·Ullman의 <em>Compilers</em> 2판 10장 "Instruction-Level Parallelism"을 권한다. 앞의 것은 VLIW를 만든 사람들이 쓴 교과서이고, 뒤의 것은 이 책의 2·4·5장(기계 모델, basic block 스케줄링), 8장(전역 스케줄링), 6장(software pipelining)에 해당하는 흐름을 정식으로 다룬다. 개관 논문으로는 Rau·Fisher(1993)와 Allan 외의 "Software Pipelining"(ACM Computing Surveys, 1995), 최적화 쪽은 Castañeda Lozano·Schulte의 개관(ACM Computing Surveys, 2019)이 좋다.</p>
 
       <h2 id="how">읽는 법</h2>
+      <p>독자의 목적에 따라 아래 네 경로 가운데 하나를 골라 읽을 수 있다. 모든 경로는 <a href="ch01-ilp.html">1장</a>–<a href="ch02-machine.html">2장</a>의 기계 모델과 합법성 조건 <code>(D)·(R)</code>에서 출발한다.</p>
+      <div class="reading-routes" role="list" aria-label="목적별 네 가지 읽기 경로">
+        <section class="route-card" role="listitem">
+          <div class="route-tag">경로 1 · 백엔드 전체</div>
+          <h3>일반 VLIW 컴파일러</h3>
+          <p class="route-path"><a href="ch01-ilp.html">1</a>–<a href="ch07-registers.html">7장</a> → <a href="ch08-regions.html">8</a>–<a href="ch11-isa.html">11장</a> → <a href="ch14-trust.html">14장</a> → <a href="ch15-sota.html">15장</a></p>
+          <p>DSP·임베디드·클러스터 VLIW 백엔드를 처음부터 끝까지 다룬다. 블록·루프 스케줄링과 레지스터 수명 위에 superblock·hyperblock, 루프 변환과 데이터 투기, 클러스터 배정, ISA 비용과 독립 검사기를 차례로 쌓는다.</p>
+        </section>
+        <section class="route-card" role="listitem">
+          <div class="route-tag">경로 2 · NPU · 텐서 코어</div>
+          <h3>AI·텐서 가속기 컴파일러</h3>
+          <p class="route-path"><a href="ch01-ilp.html">1</a>–<a href="ch07-registers.html">7장</a> → <a href="ch12-tiles.html">12</a>–<a href="ch14-trust.html">14장</a> → <a href="ch15-sota.html">15장</a></p>
+          <p>12–13장은 1–7장만 전제하며 8–11장은 필요한 주제만 골라 읽는다. 연산 예약표와 수명 계약을 DMA·텐서·벡터 타일 더블 버퍼링(<code>45 / 49 / 70</code>), 완료 flag 정적 블록(<code>T<sub>B</sub> + δ</code>), 유한 FIFO 진행성 검증으로 곧장 확장한다.</p>
+        </section>
+        <section class="route-card" role="listitem">
+          <div class="route-tag">경로 3 · HW–SW 공동 설계</div>
+          <h3>하드웨어 아키텍처 검토</h3>
+          <p class="route-path"><a href="ch01-ilp.html">1</a>–<a href="ch03-contract.html">3장</a> → <a href="ch06-modulo.html">6장</a> → <a href="ch10-clusters.html">10</a>–<a href="ch14-trust.html">14장</a></p>
+          <p>지연 대 점유, 노출 파이프라인 대 인터록, EQ 대 LEQ 레지스터 비용(<code>3 vs 6 vs 9</code>), 클러스터 경로 용량, hardware loop·인코딩·세대 호환, 스크래치패드 버퍼 수와 큐 깊이가 컴파일러 하한을 어떻게 바꾸는지 정량 평가한다.</p>
+        </section>
+        <section class="route-card" role="listitem">
+          <div class="route-tag">경로 4 · 실측 · MIR 검증</div>
+          <h3>Hexagon 실전 패킷 실습</h3>
+          <p class="route-path"><a href="ch01-ilp.html">1</a>–<a href="ch07-registers.html">7장</a> → <a href="apA-walkthrough.html">부록 A</a> → <a href="ch14-trust.html#guarantees">14.2</a>·<a href="ch15-sota.html#reading">15.1절</a> → <a href="apB-hexagon.html">부록 B</a></p>
+          <p>예제 ISA에서 C 커널 하나를 손으로 끝까지 계산한 뒤(부록 A), 공개 LLVM 21.1.8 Hexagon v60의 실제 MIR·pipeliner remark·<code>.new</code> 전달 packet·spill 변화와 <code>-verify-machineinstrs</code> 손상 실험(부록 B)을 직접 대조한다.</p>
+        </section>
+      </div>
       <ul>
         <li>1–2장은 모든 장의 기초다. 2장의 정의와 기호(σ, ℓ, ρ, 조건 (D)·(R))를 이후 모든 장이 그대로 쓴다.</li>
         <li>일반 VLIW 컴파일러가 목적이면 1–11장을 순서대로 읽고 14장, 15장으로 간다. 14장의 예제 14.3과 14.6절은 12–13장의 타일 예제를 쓰므로 건너뛰어도 된다.</li>

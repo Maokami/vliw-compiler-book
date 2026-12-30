@@ -18,9 +18,9 @@
       <h1>9장. 루프 변환과 메모리 의존</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> may-alias 순환을 푸는 loop versioning·데이터 투기와, unroll-and-jam·중복 load 제거·back-substitution이 MII를 낮추는 조건과 합법성 근거를 검증한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>의 ResMII·RecMII와 <a href="ch08-regions.html">8장</a>의 분기·투기 실행 모델이 필요하다.</p>
-        <p><strong>이어지는 내용.</strong> <a href="ch10-clusters.html">10장</a>이 펼친 루프를 나뉜 클러스터에 배정하는 문제로 확장하고, <a href="ch11-isa.html">11장</a>이 루프 제어와 ISA 지원을 다룬다.</p>
+        <p><strong>이 장에서.</strong> 제3부의 루프·메모리 확장 장으로, may-alias 순환을 우회하는 loop versioning(<code>φ<sub>m</sub></code>)과 데이터 투기(<code>(V1)–(V3)</code>), 그리고 <code>MII</code>의 세 항(<code>D(r), L(C), D(C)</code>)을 바꾸는 unroll-and-jam·중복 load 제거·back-substitution을 검증한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch04-deps.html">4장</a>의 거리 벡터·alias, <a href="ch06-modulo.html">6장</a>의 <code>ResMII·RecMII</code>, <a href="ch08-regions.html">8장</a>의 분기·투기 복구 모델을 전제한다.</p>
+        <p><strong>이어지는 내용.</strong> 9장 커널 목록이 탑재된 <code>modulo</code> 위젯으로 겹침 거리 <code>g</code>와 펼침 배수 <code>U</code>에 따른 <code>II</code>·<code>MaxLive</code>를 확인하고, <a href="ch10-clusters.html">10장</a>의 클러스터 분할 배정으로 나아간다.</p>
       </aside>
 
       <p>1장에서는 입력과 출력 배열이 겹치지 않아 앞 반복이 쓰기를 마치기 전에 다음 반복이 읽을 수 있었다. 포인터로 같은 루프를 표현하면 출력 <code>dst[i]</code>와 다음 반복의 입력 <code>src[i + 1]</code>이 같은 원소를 가리킬 수 있다. 겹칠 가능성을 배제할 수 없다면, 컴파일러는 다음 반복이 먼저 읽지 않도록 순서를 지켜야 한다.</p>
@@ -30,6 +30,20 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>modulo 스케줄이 MII에 닿은 루프에서 어떤 루프·메모리 변환이 MII 자체를 낮추며, 그 변환이 프로그램의 결과를 바꾸지 않는다는 근거는 무엇인가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>반복 공간과 재배열 합법성</strong></td><td><code>I=(i,j), (d₁,d₂)</code></td><td>반복 인스턴스 실행 순서를 바꿀 때 모든 의존 쌍의 선후가 뒤집히지 않아야 한다는 조건.</td><td><a href="#instances">정의 9.1–9.3</a></td></tr>
+          <tr><td><strong>버전 조건과 loop versioning</strong></td><td><code>g, φ<sub>m</sub>, G<sub>φ</sub></code></td><td>실행 전 런타임 겹침 거리 <code>g = dst − src</code>를 검사해 may-alias edge를 제거한 빠른 판 <code>G<sub>φ</sub></code>로 분기하는 변환.</td><td><a href="#versioning">정의 9.5</a></td></tr>
+          <tr><td><strong>루프 데이터 투기와 검사</strong></td><td><code>Ck, (V1)–(V3)</code></td><td>load를 앞 반복 store보다 먼저 발행하고 <code>Ck</code>로 덮어쓰기 여부를 검증해 실패 시 안전 판으로 복구하는 모델.</td><td><a href="#speculation">정의 9.6</a></td></tr>
+          <tr><td><strong>unroll-and-jam · 스칼라 치환 · 재결합</strong></td><td><code>U, acc<sub>i</sub>, a<sup>(U)</sup></code></td><td>자원 수요 <code>D(r)</code>, 순환 지연 합 <code>L(C)</code>, 순환 거리 합 <code>D(C)</code>를 각각 줄이거나 늘려 <code>MII</code>를 낮추는 루프 변환.</td><td><a href="#unroll-jam">정의 9.7–9.9</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
 
       <h2 id="instances"><span class="sec">9.1</span>반복 인스턴스와 변환의 합법성</h2>
@@ -60,6 +74,7 @@
       <p>앞의 II = 1 배치는 의존 S<sub>0</sub> → L<sub>1</sub>에서 L<sub>1</sub>의 접근(cycle 1)이 먼저라 합법이 아니다. 예제 9.1의 II = 7 배치에서는 L<sub>1</sub>이 cycle 7에 읽고 S<sub>0</sub>도 cycle 7에 쓰는데, 같은 cycle에는 쓰기가 먼저이므로 합법이다.</p>
       <div class="prop"><span class="head">성질 9.1 (합법인 재배열은 관찰 결과를 보존한다)</span>
         <p>성질 4.2의 세 가정(읽은 뒤에 쓴다, 같은 cycle에는 쓰기가 먼저다, 같은 위치에 대한 두 쓰기를 같은 cycle에 두지 않는다) 아래에서, 합법인 재배열이나 합법인 배치로 실행한 루프는 N₁, N₂(깊이 1이면 N)가 무엇이든 원래 루프와 같은 관찰 결과를 낸다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 고정된 반복 횟수 <code>N₁, N₂</code>에 대해 루프 실행을 유한한 직선 인스턴스열로 펼치면, 모든 의존 쌍의 순서를 지키는 재배열은 성질 4.2(직선 코드 의존 기본 정리)에 의해 동일한 값과 최종 메모리를 만든다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">N₁, N₂를 고정하면 인스턴스열은 유한한 직선 코드이고, 재배열은 그 연산들을 다른 순서나 시각에 실행하는 것이다. 합법이면 모든 의존 (u, v)에서 u의 접근이 v의 접근보다 먼저이므로, 성질 4.2에 의해 모든 인스턴스가 원래와 같은 값을 읽고 끝난 뒤 모든 위치의 값이 같다. 출력과 예외가 없으므로 관찰 결과는 끝난 뒤의 메모리와 Out의 값이고, 둘 다 같다. N₁, N₂마다 성립하므로 모든 실행에서 성립한다.</p>
         </details>
@@ -70,6 +85,7 @@
       </div>
       <div class="prop"><span class="head">성질 9.2 (덮는 그래프의 modulo 스케줄은 합법이다)</span>
         <p>G가 어떤 실행의 의존을 덮고 (s, II)가 G에 대해 (D<sub>II</sub>), 곧 모든 edge u → v에서 s(v) − s(u) ≥ ℓ(u, v) − d(u, v)·II를 만족하면, 그 실행에서 σ(v, i) = s(v) + i·II로 배치한 루프는 합법이고 성질 9.1에 의해 관찰 결과가 원래와 같다. 자원 조건 (R<sub>II</sub>)는 따로 지켜야 한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 실제 인스턴스 의존 <code>(u<sub>i</sub>, v<sub>i′</sub>)</code>를 덮는 그래프 경로를 따라 <code>(D<sub>II</sub>)</code> 부등식을 합산하면 중간 정점의 <code>s</code>가 소거되어 실제 발행 시각 차가 요구 지연 이상임을 얻는다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">의존 (u<sub>i</sub>, v<sub>i′</sub>)를 덮는 경로의 지연 합을 ℓ, 거리 합을 d라 하자. 경로의 edge마다 (D<sub>II</sub>)를 더하면 s(v) − s(u) ≥ ℓ − d·II다. d ≤ i′ − i이고 II ≥ 1이므로 σ(v, i′) − σ(u, i) = s(v) − s(u) + (i′ − i)·II ≥ ℓ − d·II + (i′ − i)·II ≥ ℓ이다. ℓ이 두 발행 시각 사이에 필요한 최소 간격 이상이므로 u<sub>i</sub>의 접근이 먼저다.</p>
         </details>
@@ -120,6 +136,7 @@
       <div class="prop"><span class="head">성질 9.3 (versioning의 합법 조건과 바뀌는 항)</span>
         <p>(가) G가 모든 실행의 의존을 덮고, G<sub>φ</sub>가 φ가 참인 모든 실행의 의존을 덮는다고 하자. 두 판의 스케줄은 각각 (D<sub>II</sub>)와 (R<sub>II</sub>)를 만족한다. φ의 계산이 모든 입력에서 안전하고(N = 0 포함), 루프가 읽는 값이나 관찰 결과를 바꾸지 않으면 변환은 원래의 관찰 결과를 보존한다.</p>
         <p>(나) 빠른 판의 자원 수요는 안전한 판과 같다. 빠른 판의 순환은 G의 순환 가운데 지운 edge를 지나지 않는 것이고, 늘린 edge를 지나면 거리 합이 그만큼 크다. 대가는 φ를 계산하는 연산과 루프 코드 두 벌이다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 런타임 조건 <code>φ</code>가 참일 때는 빠른 판 그래프 <code>G<sub>φ</sub></code>가, 거짓일 때는 안전 판 그래프 <code>G</code>가 해당 입력의 모든 실제 의존을 덮으므로 두 분기 모두 성질 9.2에 의해 관찰 결과를 보존함을 보인다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) 입력 하나를 고정한다. φ는 원래 루프를 시작하는 상태를 바꾸거나 관찰 가능한 효과를 내지 않고 계산된다. φ가 거짓이면 안전한 판이 실행되고 G가 그 실행의 의존을 덮으므로 성질 9.2에 의해 관찰 결과가 같다. φ가 참이면 빠른 판이 실행되고 G<sub>φ</sub>가 덮으므로 같은 성질이 적용된다. (나) 정리 6.1의 D(r)는 연산과 예약표만으로 정해지고 두 판의 연산이 같다. G<sub>φ</sub>의 edge는 G의 edge 가운데 지우지 않은 것이고, 지연은 그대로이며 거리만 늘 수 있다. 그러므로 G<sub>φ</sub>의 순환은 지운 edge를 지나지 않는 G의 순환이고, 늘린 edge를 지나는 순환은 늘린 만큼 거리 합이 크다.</p>
         </details>
@@ -161,6 +178,15 @@
         <p>복구 모델은 다음과 같다. 반복 i의 검사가 처음으로 실패하면 반복 i와 그 뒤 반복의 연산은 더 발행하지 않고 결과를 버린다. 반복 i보다 앞선 반복의 연산은 마저 실행하고, 원래 루프(안전한 판)로 반복 i부터 다시 실행한다. 값은 정의 9.1처럼 반복마다 다른 레지스터 이름을 갖는다(7.4.1절의 MVE나 rotating register).</p>
       </div>
       <p>검사 전에는 틀릴 수 있는 값으로 새 주소를 읽거나 store를 반영하지 않는다(V2). 겹침을 검출하지 못하면 틀린 값이 남지만, ALAT(8.6절)의 항목이 부족해 안전한 load까지 실패로 처리하면 복구 시간만 늘어난다(V3). 이 보장은 여기서 모델링한 일반 메모리와 레지스터에 한정된다. DMA 요청, MMIO 또는 외부에 알려지는 예외까지 앞당기려면 그런 효과를 보류하거나 복구할 별도 계약이 필요하다.</p>
+      <figure class="annotated-formula" aria-label="루프 데이터 투기 조건과 MII 세 항 변환 수식 해부">
+        <div class="af-title">핵심 식 해부 · 루프 변환이 낮추는 <code>MII</code>의 세 항과 데이터 투기 검증 조건 <code>(V1)–(V3)</code></div>
+        <div class="af-math"><code>MII = max(max<sub>r</sub>⌈D(r)/c(r)⌉, max<sub>C</sub>⌈L(C)/D(C)⌉),   S<sub>i−d</sub> →<sub>(V1)</sub> Ck<sub>i</sub> →<sub>(V2)</sub> S<sub>i</sub>   (L<sub>i</sub> → Ck<sub>i</sub>)</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong><code>MII</code>를 바꾸는 세 지렛대 <code>D(r), L(C), D(C)</code></strong> — unroll-and-jam·중복 load 제거는 자원 수요 <code>D(r)</code>과 순환 지연 합 <code>L(C)</code>를 줄이고, versioning·투기는 may-alias 순환을 끊으며, back-substitution은 순환 거리 합 <code>D(C)</code>를 <code>U</code>배로 키운다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>검사 시점 창 <code>(V1)</code>과 반영 보류 <code>(V2)</code></strong> — 검사 <code>Ck<sub>i</sub></code>는 충돌 가능한 앞 반복 store가 모두 기록된 뒤(<code>(V1)</code>) 실행되고, 현재·이후 반복의 store는 <code>Ck<sub>i</sub></code> 통과가 확정된 뒤(<code>(V2)</code>)에만 메모리를 바꾼다.</div></li>
+          <li><span class="af-badge">③</span><div><strong>순환 교체 효과</strong> — 긴 계산 사슬을 품던 <code>S → L → M → A → S</code>(<code>RecMII = 7</code>) 순환이 짧은 검사 순환 <code>S → Ck → S</code>(<code>RecMII = 2</code>, 지연 0이면 <code>1</code>)로 대체되어 통과 경로 처리량이 급증한다(성질 9.4).</div></li>
+        </ol>
+      </figure>
       <div class="example"><span class="head">예제 9.3 (상수 곱-덧셈의 데이터 투기)</span>
         <p>투기할 연산은 load L이고, Ck는 다음 cycle에 효과가 나는 검사다. 8.6절의 ALAT처럼 load가 읽은 주소를 표에 넣고, 그 주소에 store가 기록하면 항목을 지운다. Ck는 항목이 남아 있을 때 통과한 뒤 그 항목을 없앤다.</p>
         <p>load에서 검사로 L → Ck ⟨0, 0⟩가 간다. 앞 반복의 store 기록을 기다리는 S → Ck ⟨1, 1⟩와, 검사가 통과한 뒤 자기 store를 발행하는 Ck → S ⟨1, 0⟩도 필요하다. Ck는 BR slot을 써 ResMII는 1이고, S → Ck → S의 지연 합 2와 거리 합 1에서 RecMII는 2다.</p>
@@ -178,13 +204,14 @@
         <p>g ≥ 4이고 겹치는 store가 있으면 S<sub>i−g</sub>의 기록 시각은 2(i − g) + 7 ≤ 2i − 1이고 L<sub>i</sub>는 2i에 읽는다. Ck를 4에 두면 Ck<sub>i</sub>(2i + 4)가 S<sub>i−1</sub>의 기록(2i + 5)보다 먼저다.</p>
         <p>시간표 실행기는 g = −3, …, 9의 기본 예제와 무작위 초기 메모리 N = 0, …, 14, g = −16, …, 16에서 순차 실행과 같은 메모리를 확인한다.</p>
       </details>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 560 172" role="img" aria-label="예제 9.3의 투기 판에서 g = 1일 때 반복 0–2의 cycle 0–8 시간표"><text x="50" y="22" text-anchor="middle" font-size="12">cycle</text><text x="125" y="22" text-anchor="middle" font-size="12" class="mono">0</text><text x="175" y="22" text-anchor="middle" font-size="12" class="mono">1</text><text x="225" y="22" text-anchor="middle" font-size="12" class="mono">2</text><text x="275" y="22" text-anchor="middle" font-size="12" class="mono">3</text><text x="325" y="22" text-anchor="middle" font-size="12" class="mono">4</text><text x="375" y="22" text-anchor="middle" font-size="12" class="mono">5</text><text x="425" y="22" text-anchor="middle" font-size="12" class="mono">6</text><text x="475" y="22" text-anchor="middle" font-size="12" class="mono">7</text><text x="525" y="22" text-anchor="middle" font-size="12" class="mono">8</text><line class="grid" x1="10" y1="32" x2="550" y2="32"/><line class="grid" x1="10" y1="76" x2="550" y2="76"/><line class="grid" x1="10" y1="120" x2="550" y2="120"/><line class="grid" x1="10" y1="164" x2="550" y2="164"/><line class="grid" x1="100" y1="32" x2="100" y2="164"/><line class="grid" x1="150" y1="32" x2="150" y2="164"/><line class="grid" x1="200" y1="32" x2="200" y2="164"/><line class="grid" x1="250" y1="32" x2="250" y2="164"/><line class="grid" x1="300" y1="32" x2="300" y2="164"/><line class="grid" x1="350" y1="32" x2="350" y2="164"/><line class="grid" x1="400" y1="32" x2="400" y2="164"/><line class="grid" x1="450" y1="32" x2="450" y2="164"/><line class="grid" x1="500" y1="32" x2="500" y2="164"/><line class="grid" x1="550" y1="32" x2="550" y2="164"/><text x="50" y="58" text-anchor="middle" font-size="12">반복 0</text><text x="50" y="102" text-anchor="middle" font-size="12">반복 1</text><text x="50" y="146" text-anchor="middle" font-size="12">반복 2</text><text x="125" y="58" text-anchor="middle" font-size="12">L₀</text><text x="225" y="58" text-anchor="middle" font-size="12">M₀</text><text x="375" y="50" text-anchor="middle" font-size="12">A₀</text><text x="375" y="66" text-anchor="middle" font-size="12">Ck₀</text><text x="425" y="58" text-anchor="middle" font-size="12">S₀</text><text x="475" y="58" text-anchor="middle" font-size="11" style="fill:var(--accent)" font-weight="700">S₀ 쓰기</text><text x="225" y="102" text-anchor="middle" font-size="12">L₁</text><text x="325" y="102" text-anchor="middle" font-size="12">M₁</text><text x="475" y="94" text-anchor="middle" font-size="12">A₁</text><text x="475" y="110" text-anchor="middle" font-size="11" style="fill:var(--bad)" font-weight="700">Ck₁ 실패</text><text x="525" y="102" text-anchor="middle" font-size="11" class="muted">(S₁)</text><text x="325" y="146" text-anchor="middle" font-size="12">L₂</text><text x="425" y="146" text-anchor="middle" font-size="12">M₂</text></svg>
         <figcaption>그림 9.1 예제 9.3의 투기 판(II = 2)에서 g = 1일 때 반복 0–2의 cycle 0–8. L₁은 cycle 2에 src[1] = dst[0]을 읽고, S₀는 cycle 6에 발행되어 cycle 7에 쓰면서 L₁의 항목을 지운다. 같은 cycle의 Ck₁이 실패하므로 반복 1 이후의 연산은 더 발행하지 않는다(괄호 안의 S₁). 반복 1–2에서 이미 발행한 연산의 결과는 버린다. cycle 8부터 안전한 판이 반복 1의 load를 다시 발행한다. Ck를 cycle 4에 두면 Ck₁은 cycle 6이라 S₀의 쓰기보다 먼저 통과한다.</figcaption>
       </figure>
       <div class="prop"><span class="head">성질 9.4 (루프 데이터 투기의 합법 조건과 바뀌는 항)</span>
         <p>(가) 안전한 판이 성질 9.2의 조건을 만족하고, 투기한 판의 배치가 v로 들어오는 메모리 의존을 뺀 나머지 의존을 지키며, (V1)–(V3)과 복구 모델을 따르면, 모든 입력에서 관찰 결과가 원래 루프와 같다.</p>
         <p>(나) 거리 d ≥ 1인 메모리 edge w → v ⟨ℓ, d⟩를 검사로 대신하면 w → Ck ⟨ℓ, d⟩((V1)), Ck → w ⟨ℓ(Ck), 0⟩((V2)), v → Ck(거리 0)가 생긴다. 제거한 edge를 지나던 순환 v → … → w → v는 사라지고 검사 순환 w → Ck → w가 생긴다. 새 순환의 지연 합은 ℓ + ℓ(Ck), 거리 합은 d다. 나머지 순환도 포함해 RecMII를 다시 계산한다. 검사 연산은 새 자원을 쓴다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 첫 충돌이 없는 경우는 성질 9.1로, 반복 <code>i</code>에서 첫 충돌이 난 경우는 <code>(V3)</code> 검출과 <code>(V2)</code> 메모리 보류 덕분에 반복 <code>0 .. i − 1</code>까지의 정상 상태만 남고 반복 <code>i</code>부터 안전 판으로 정확히 이어짐을 확인한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) 검사가 통과하는 동안. 반복 순서로 귀납한다. 반복 i에서 v<sub>i</sub>를 뺀 연산이 읽는 값은 의존이 지켜지므로 원래와 같다(성질 9.2의 논법). 원래 실행의 v<sub>i</sub>는 인스턴스열에서 앞선 store가 모두 쓴 뒤의 메모리를 읽는다. 투기한 실행에서 Ck<sub>i</sub>의 시각에는 (V1)에 의해 앞 반복의 store 가운데 그 주소에 쓸 수 있는 것이 모두 썼고, 같은 반복에서 v보다 앞선 store는 정의 9.6의 전제에 의해 그 주소에 쓰지 않으며, (V2)에 의해 반복 i 이후의 store는 아직 쓰지 않았다. 앞 반복의 store는 귀납 가정에 의해 원래와 같은 값을 썼다. 따라서 그 시각 v<sub>i</sub>의 주소에 든 값은 원래 v<sub>i</sub>가 읽는 값이다. Ck<sub>i</sub>가 통과했으므로 (V3)에 의해 v<sub>i</sub>가 읽은 뒤 그 주소에 쓴 store가 없고, v<sub>i</sub>가 읽은 값이 그 값이다. (V2)에 의해 주소가 v<sub>i</sub>의 값에 의존하는 load는 검사 뒤에 실행되므로, 투기한 실행은 원래 실행에 없는 주소에 접근하지 않는다.</p>
         <p>(가) 처음 실패했을 때. 반복 i의 검사가 처음으로 실패하면 앞선 반복은 모두 통과했으므로, 그 연산은 원래와 같은 값을 읽고 쓰며 복구 모델에 따라 마저 실행된다. (V2)에 의해 반복 i 이후의 store는 실행되지 않았고, 버린 레지스터 값은 다른 반복과 이름이 겹치지 않는다. 그러므로 복구가 시작할 때의 메모리는 원래 실행이 반복 i에 들어가기 직전의 메모리이고, 반복 i − 1까지 만든 레지스터 값도 원래와 같다. 안전한 판은 반복 i를 그 값에서 시작해 원래와 같은 일을 한다(성질 9.2).</p>
@@ -235,13 +262,14 @@ for (; i &lt; N1; i++)                           // 남는 반복
         <p>정의 9.1의 2중 루프와 배수 U ≥ 1에 대해, 반복 (i, j)의 키를 i &lt; U⌊N₁/U⌋이면 (⌊i/U⌋, j, i mod U)로, 아니면 (⌊N₁/U⌋ + i − U⌊N₁/U⌋, j, 0)으로 정하고, 반복을 키의 사전순으로, 한 반복 안의 인스턴스는 본체의 프로그램 순서로 실행하게 하는 변환을 배수 U의 unroll-and-jam이라 한다. 키는 반복마다 다르다. 앞의 U⌊N₁/U⌋개 바깥 반복을 U개씩 묶은 것을 꽉 찬 묶음이라 하고, 남는 N₁ mod U개의 바깥 반복은 그 뒤에 원래 순서로 실행된다.</p>
       </div>
       <p>두 행을 합치면 (1, 0)이 (0, 1)보다 먼저 실행된다. 원래 순서를 지켜야 하는 의존이 이 둘 사이에 있다면 변환은 불법이다. 묶음이 다르면 이 순서는 뒤집히지 않는다(그림 9.2).</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 470 262" role="img" aria-label="4 × 4 반복 공간과 U = 2의 실행 순서, 거리 (1, −1)의 의존"><defs><marker id="ah91" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--ink-2)"/></marker><marker id="ah91a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L8 4 L0 8 z" style="fill:var(--accent)"/></marker></defs><text x="130" y="20" text-anchor="middle" font-size="12" class="mono">j = 0</text><text x="225" y="20" text-anchor="middle" font-size="12" class="mono">j = 1</text><text x="320" y="20" text-anchor="middle" font-size="12" class="mono">j = 2</text><text x="415" y="20" text-anchor="middle" font-size="12" class="mono">j = 3</text><text x="58" y="56" text-anchor="middle" font-size="12" class="mono">i = 0</text><text x="58" y="114" text-anchor="middle" font-size="12" class="mono">i = 1</text><text x="58" y="172" text-anchor="middle" font-size="12" class="mono">i = 2</text><text x="58" y="230" text-anchor="middle" font-size="12" class="mono">i = 3</text><rect x="100" y="28" width="345" height="106" rx="8" fill="none" stroke="var(--ink-3)" stroke-dasharray="6 4"/><rect x="100" y="144" width="345" height="106" rx="8" fill="none" stroke="var(--ink-3)" stroke-dasharray="6 4"/><path d="M208.8 61.9 L147.9 99.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><path d="M303.8 61.9 L242.9 99.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><path d="M398.8 61.9 L337.9 99.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><path class="arrow" d="M208.8 119.9 L147.9 157.1" stroke-width="1.3" marker-end="url(#ah91)"/><path class="arrow" d="M303.8 119.9 L242.9 157.1" stroke-width="1.3" marker-end="url(#ah91)"/><path class="arrow" d="M398.8 119.9 L337.9 157.1" stroke-width="1.3" marker-end="url(#ah91)"/><path d="M208.8 177.9 L147.9 215.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><path d="M303.8 177.9 L242.9 215.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><path d="M398.8 177.9 L337.9 215.1" stroke="var(--accent)" stroke-width="2.6" fill="none" marker-end="url(#ah91a)"/><circle class="box" cx="130" cy="52" r="17"/><text x="130" y="56.5" text-anchor="middle" font-size="13" font-weight="700">1</text><circle class="box" cx="225" cy="52" r="17"/><text x="225" y="56.5" text-anchor="middle" font-size="13" font-weight="700">3</text><circle class="box" cx="320" cy="52" r="17"/><text x="320" y="56.5" text-anchor="middle" font-size="13" font-weight="700">5</text><circle class="box" cx="415" cy="52" r="17"/><text x="415" y="56.5" text-anchor="middle" font-size="13" font-weight="700">7</text><circle class="box" cx="130" cy="110" r="17"/><text x="130" y="114.5" text-anchor="middle" font-size="13" font-weight="700">2</text><circle class="box" cx="225" cy="110" r="17"/><text x="225" y="114.5" text-anchor="middle" font-size="13" font-weight="700">4</text><circle class="box" cx="320" cy="110" r="17"/><text x="320" y="114.5" text-anchor="middle" font-size="13" font-weight="700">6</text><circle class="box" cx="415" cy="110" r="17"/><text x="415" y="114.5" text-anchor="middle" font-size="13" font-weight="700">8</text><circle class="box" cx="130" cy="168" r="17"/><text x="130" y="172.5" text-anchor="middle" font-size="13" font-weight="700">9</text><circle class="box" cx="225" cy="168" r="17"/><text x="225" y="172.5" text-anchor="middle" font-size="13" font-weight="700">11</text><circle class="box" cx="320" cy="168" r="17"/><text x="320" y="172.5" text-anchor="middle" font-size="13" font-weight="700">13</text><circle class="box" cx="415" cy="168" r="17"/><text x="415" y="172.5" text-anchor="middle" font-size="13" font-weight="700">15</text><circle class="box" cx="130" cy="226" r="17"/><text x="130" y="230.5" text-anchor="middle" font-size="13" font-weight="700">10</text><circle class="box" cx="225" cy="226" r="17"/><text x="225" y="230.5" text-anchor="middle" font-size="13" font-weight="700">12</text><circle class="box" cx="320" cy="226" r="17"/><text x="320" y="230.5" text-anchor="middle" font-size="13" font-weight="700">14</text><circle class="box" cx="415" cy="226" r="17"/><text x="415" y="230.5" text-anchor="middle" font-size="13" font-weight="700">16</text></svg>
         <figcaption>그림 9.2 N₁ = N₂ = 4인 반복 공간. 가로가 j, 세로가 i이고, 원 안의 수는 U = 2의 unroll-and-jam이 실행하는 순서다. 점선 상자가 꽉 찬 묶음이다. 화살표는 거리 (1, −1)의 의존 아홉 개다. 같은 묶음 안의 여섯 개(굵은 선)는 번호가 큰 반복에서 작은 반복으로 가므로 순서가 뒤집히고, 묶음을 건너는 세 개(가는 선)는 순서가 그대로다.</figcaption>
       </figure>
       <div class="prop"><span class="head">성질 9.5 (unroll-and-jam의 합법 조건)</span>
         <p>(가) 원래 순서에서 반복 (i, j)가 (i′, j′)보다 앞설 때, 배수 U의 unroll-and-jam 순서에서 (i′, j′)이 먼저 실행되는 것은 i′ &lt; U⌊N₁/U⌋, ⌊i/U⌋ = ⌊i′/U⌋, i &lt; i′, j &gt; j′이 모두 성립할 때이고 그때뿐이다. 따라서 unroll-and-jam이 합법인 것은 서로 다른 두 반복 사이의 의존 가운데 이 넷을 모두 만족하는 것이 없는 것과 동치다.</p>
         <p>(나) 모든 연산 쌍의 거리가 일정하고(정의 9.2) N₁ ≥ U이면, unroll-and-jam이 합법인 것은 1 ≤ d₁ ≤ U − 1, d₂ &lt; 0, −d₂ &lt; N₂를 모두 만족하는 거리 벡터 (d₁, d₂)가 없는 것과 동치다. 특히 방향 벡터가 (&lt;, &gt;)인 의존이 없으면 모든 U에서 합법이고, (&lt;, &gt;)인 의존이 있어도 d₁ ≥ U이면 그 의존은 합법성을 깨지 않는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 원래 사전순 <code>(i, j) ≺ (i′, j′)</code>인 두 반복이 타일 묶음 실행 뒤 역전되는 조건을 몫 <code>⌊i/U⌋ = ⌊i′/U⌋</code>과 안쪽 색인 역전 <code>j &gt; j′</code>의 연립 부등식으로 정확히 특성화한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) 요점은 둘이다. 묶음이 다르면 묶음의 순서가 원래 순서와 같고, 같은 묶음 안에서는 키가 j를 먼저 비교하므로 j가 더 큰데 i가 더 작은 쌍만 뒤집힌다.</p>
       <p>경우를 나누면 다음과 같다. 원래 순서에서 앞서므로 i &lt; i′이거나, i = i′이고 j &lt; j′이다. i′이 남는 반복이면, i가 꽉 찬 묶음에 있을 때 i의 키의 첫 성분 ⌊i/U⌋ ≤ ⌊N₁/U⌋ − 1이 i′의 첫 성분보다 작고, i도 남는 반복이면 첫 성분이 i와 i′의 순서를 따르며 i = i′이면 둘째 성분 j &lt; j′이 정한다.</p>
@@ -259,6 +287,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       <p>합법성은 실행 순서로 판정하고, 처리량은 jam한 안쪽 본체의 그래프가 정한다. U = 2로 jam한 GEMV의 본체는 바깥 반복 i와 i + 1의 연산, 곧 a의 load 둘(La₀, La₁), 곱셈 둘, 누산기 둘의 덧셈, x[j]의 load 둘을 갖는다. 두 x[j] load는 같은 주소를 읽고 그 사이에 x에 쓰는 연산이 없으므로 하나(Lx)로 합칠 수 있다.</p>
       <div class="prop"><span class="head">성질 9.6 (unroll-and-jam이 바꾸는 항)</span>
         <p>바깥 루프가 운반하는 의존이 없는 2중 루프를 배수 U로 jam한 안쪽 본체를 보자. (가) 본체는 원래 연산의 사본을 U벌 가지므로, 원래 반복 하나에 드는 자원 수요는 같은 값을 읽는 load를 합칠 때만 준다. (나) 원래 본체의 순환은 사본마다 따로 남아 L(C)와 D(C)가 그대로이고, 합친 load로 들어오는 edge가 없으면 사본 사이에 순환이 생기지 않는다. 따라서 jam한 본체의 RecMII는 원래와 같고, 원래 반복당 순환 하한은 RecMII/U로 낮아진다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> <code>U</code>벌 복제된 본체에서 공유 가능한 불변 load 병합만 총수요 <code>D(r)</code>을 <code>U</code>배 미만으로 줄이며, 바깥 루프 의존이 없으면 사본 간 닫힌 순환이 새로 생기지 않아 <code>RecMII</code>가 불변임을 확인한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">바깥 루프가 운반하는 의존이 없으면 바깥 index가 다른 두 인스턴스 사이에는 안쪽 거리와 상관없이 의존이 없으므로, 사본 사이의 edge는 합친 load에서 각 사본의 소비자로 가는 것뿐이다. (가) 정리 6.1의 D(r)는 연산마다의 예약을 더한 것이고 사본마다 같은 예약이 있으므로 U배다. 합친 load 하나는 예약 한 번이다. (나) 순환은 edge를 따라 돌아오는 경로인데, 합친 load로 들어오는 edge가 없으면 그 load는 순환에 들 수 없고, 남은 edge는 모두 한 사본 안에 있다. 펼친 본체 한 번이 원래 반복 U개를 실행하므로 원래 반복당 하한은 MII/U다.</p>
         </details>
@@ -302,6 +331,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
         <p>(가) 정의 9.8의 조건 아래에서 관찰 결과가 원래와 같다.</p>
         <p>(나) 본체에서 v를 빼면 그 load의 자원 예약이 사라진다. store w에 값을 주는 연산 u와, load v의 값을 읽는 연산 v′를 보자. u → w와 v → v′가 모두 같은 반복 안의 의존이면, 경로 u → w → v → v′를 u → v′ ⟨ℓ(u), d⟩로 대신할 수 있다. 이 경로를 포함한 순환에서 거리 합은 그대로이고 지연 합은 ℓ(w, v) + ℓ(v)만큼 준다.</p>
         <p>두 바깥 edge u → w, v → v′의 반복 거리를 d₁, d₂라 하면(정의 9.2의 거리 벡터와는 다른 뜻이다) 새 edge의 거리는 d₁ + d + d₂다. 예를 들어 한 반복 전의 곱셈 결과를 store하고 두 반복 뒤에 load하면, 같은 반복 안의 소비자는 곱셈 결과를 세 반복 뒤에 받는다. 넘기는 값은 새 소비자가 읽을 때까지 살아 있어야 한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 거리 <code>d</code> 앞선 생산자 값을 중간에 덮어쓰는 다른 store가 없음을 이용해 메모리 경유 경로 <code>u → w → v → v′</code>를 레지스터 전달 간선 <code>u → v′ ⟨ℓ(u), d⟩</code>로 단락시키고 줄어든 순환 지연을 계산한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) N을 고정한 인스턴스열에서 v<sub>i</sub>(i ≥ d)는 그 주소에 마지막으로 쓴 값을 읽는다. w<sub>i−d</sub>와 v<sub>i</sub> 사이에 그 주소에 쓰는 store가 없으므로, w가 store이면 마지막 쓰기가 w<sub>i−d</sub>이고, w가 load이면 w<sub>i−d</sub>와 v<sub>i</sub>가 같은 마지막 쓰기의 값을 읽는다. 어느 쪽이든 v<sub>i</sub>의 값은 w<sub>i−d</sub>의 값이다. i &lt; d이면 루프 앞의 load가 같은 주소를 읽고, 가정에 의해 루프에 들어간 뒤 v<sub>i</sub>까지 그 주소에 쓰는 store가 없다. 루프 앞의 load는 min(d, N)개라 원래 루프가 읽지 않는 주소는 읽지 않는다. 그러므로 v를 지우고 그 값을 레지스터에서 읽게 해도 모든 연산이 같은 값을 읽고, load는 메모리를 바꾸지 않으므로 끝난 뒤의 메모리도 같다.</p>
       <p>(나) 자원 수요는 연산별 예약을 더한 것이므로 v의 예약만큼 줄어든다. 원래 경로의 지연 합은 ℓ(u) + ℓ(w, v) + ℓ(v)다. 새 edge에는 생산자 u의 지연만 남는다. 읽는 반복 번호에서 값을 만든 반복 번호를 빼면 거리는 d₁ + d + d₂다. 양쪽 edge가 반복을 건너지 않으면 d₁ = d₂ = 0이다.</p>
@@ -319,6 +349,7 @@ for (; i &lt; N1; i++)                           // 남는 반복
       </div>
       <div class="prop"><span class="head">성질 9.8 (back-substitution의 보존 조건과 바뀌는 항)</span>
         <p>(가) ⊕가 기계의 값에서 결합법칙을 만족하면 모든 acc<sub>i</sub>가 원래와 같다. 정수의 wrap-around 덧셈과 곱셈은 만족하고, 부동소수점 덧셈과 곱셈은 만족하지 않는다(예제 6.10). (나) 순환 ⟨ℓ, 1⟩이 ⟨ℓ, U⟩가 되어 거리 합이 U배이고 RecMII = ⌈ℓ/U⌉이다. 루프 안의 자원 수요는 그대로다. 대가는 루프 앞의 계산과, U 반복에 걸친 값의 수명이다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 연산 <code>⊕</code>의 결합법칙으로 <code>U</code>단계 점화식을 미리 묶은 상수 <code>a<sup>(U)</sup></code>와 결합해도 값이 같음을 귀납으로 보이고, 자기 순환 거리가 <code>1 → U</code>로 늘어나 <code>RecMII = ⌈ℓ/U⌉</code>로 낮아짐을 유도한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(가) 원래 식을 U번 펼치면 acc<sub>i</sub> = (…((acc<sub>i−U</sub> ⊕ a) ⊕ a) … ) ⊕ a(a가 U개)이고, 결합법칙으로 묶음을 바꾸면 acc<sub>i−U</sub> ⊕ a<sup>(U)</sup>다. i에 대한 강한 귀납으로, 바꾼 루프의 acc<sub>i−U</sub>가 원래 값과 같으므로 acc<sub>i</sub>도 같다. i &lt; U인 값은 원래 식으로 계산한다. (나) 반복 i의 연산이 반복 i − U의 결과를 읽으므로 edge의 거리가 U이고, 연산은 반복마다 하나 그대로다.</p>
         </details>

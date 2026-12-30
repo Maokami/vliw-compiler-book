@@ -606,7 +606,281 @@ main .math { position: relative; }
   .study-selection,
   .edition-switch,
   .korean-search,
-  #book-search {
+  #book-search,
+  .context-lane,
+  .vliw-reader-bar,
+  .passage-gutter-actions,
+  .xref-preview,
+  .term-popover,
+  .reader-resume {
     display: none !important;
+  }
+}
+
+/* =========================================================================
+ * PL vNext 3-Column @container main Editorial Layout & 3-Mode Dark Theme
+ * (Note: strictly non-Lean — zero Lean selectors in this file)
+ * ========================================================================= */
+:root {
+  --textbook-bg: #fbfaf7;
+  --textbook-surface: #ffffff;
+  --textbook-raised: #f3f1ec;
+  --textbook-ink: #1d1f23;
+  --textbook-muted: #4a4f57;
+  --textbook-border: #d7dfe3;
+  --textbook-link: #1f549e;
+  --pl-ink: #241b14;
+  --pl-amber: #ffdf83;
+  --pl-mint: #a7e8bc;
+  --pl-sky: #b6dcff;
+  --pl-rose: #ffc3d9;
+}
+
+html[data-textbook-dark] {
+  --textbook-bg: #15171b;
+  --textbook-surface: #1c1f24;
+  --textbook-raised: #242931;
+  --textbook-ink: #e7e5e0;
+  --textbook-muted: #b6b3ab;
+  --textbook-border: #38404a;
+  --textbook-link: #86b4f7;
+  --pl-ink: #fffaf2;
+  --pl-amber: #674d14;
+  --pl-mint: #23543b;
+  --pl-sky: #204d70;
+  --pl-rose: #722e50;
+}
+
+@media screen {
+  @media (min-width: 961px) {
+    .layout {
+      container-type: inline-size;
+      container-name: main;
+    }
+  }
+
+  main {
+    --measure: clamp(48rem, 55vw, 55rem);
+    --lane: 15.5rem;
+    --spread: 86rem;
+  }
+
+  main > article.content.book {
+    max-width: var(--measure);
+    width: 100%;
+    margin-inline: auto;
+    min-width: 0;
+  }
+
+  .context-lane {
+    display: none;
+  }
+
+  @container main (min-width: 86rem) {
+    main:has(> .context-lane) {
+      display: grid;
+      grid-template-columns: minmax(0, var(--measure)) minmax(13.5rem, var(--lane));
+      justify-content: center;
+      align-items: start;
+      column-gap: clamp(1.4rem, 2.6vw, 2.5rem);
+    }
+    main:has(> .context-lane) > article.content.book {
+      grid-column: 1;
+      margin-inline: 0;
+    }
+    main:has(> .context-lane) > .context-lane {
+      display: flex;
+      flex-direction: column;
+      gap: .18rem;
+      grid-column: 2;
+      position: sticky;
+      top: calc(var(--book-header-h, 3rem) + 1.25rem);
+      max-height: calc(100dvh - var(--book-header-h, 3rem) - 2.25rem);
+      overflow-y: auto;
+      padding: .65rem .75rem;
+      border-inline-start: 1px solid var(--textbook-border);
+      font: 400 .84rem/1.42 var(--verso-structure-font-family, system-ui, sans-serif);
+      color: var(--textbook-muted);
+      box-sizing: border-box;
+    }
+    /* Keep wide figures inside column 1 aligned cleanly without overlapping the right lane */
+    main:has(> .context-lane) .book :is(.widget, figure.wide, figure.frames.wide, .tbl-wrap.wide) {
+      width: 100%;
+      left: 0;
+      transform: none;
+    }
+  }
+
+  @container main (min-width: 71rem) {
+    body.nav-collapsed main:has(> .context-lane) {
+      display: grid;
+      grid-template-columns: minmax(0, var(--measure)) minmax(13.5rem, var(--lane));
+      justify-content: center;
+      align-items: start;
+      column-gap: clamp(1.4rem, 2.6vw, 2.5rem);
+    }
+    body.nav-collapsed main:has(> .context-lane) > article.content.book {
+      grid-column: 1;
+      margin-inline: 0;
+    }
+    body.nav-collapsed main:has(> .context-lane) > .context-lane {
+      display: flex;
+      flex-direction: column;
+      gap: .18rem;
+      grid-column: 2;
+      position: sticky;
+      top: calc(var(--book-header-h, 3rem) + 1.25rem);
+      max-height: calc(100dvh - var(--book-header-h, 3rem) - 2.25rem);
+      overflow-y: auto;
+      padding: .65rem .75rem;
+      border-inline-start: 1px solid var(--textbook-border);
+      font: 400 .84rem/1.42 var(--verso-structure-font-family, system-ui, sans-serif);
+      color: var(--textbook-muted);
+      box-sizing: border-box;
+    }
+    body.nav-collapsed main:has(> .context-lane) .book :is(.widget, figure.wide, figure.frames.wide, .tbl-wrap.wide) {
+      width: 100%;
+      left: 0;
+      transform: none;
+    }
+  }
+
+  .context-lane > strong {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    font-size: .78rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--textbook-ink);
+    margin-bottom: .3rem;
+  }
+  .context-lane > a {
+    display: block;
+    padding: .22rem .45rem;
+    border-radius: 4px;
+    color: var(--textbook-muted);
+    text-decoration: none;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  .context-lane > a.h3 {
+    padding-inline-start: 1.05rem;
+    font-size: .8rem;
+  }
+  .context-lane > a:hover,
+  .context-lane > a:focus-visible {
+    background: var(--textbook-raised);
+    color: var(--textbook-ink);
+  }
+  .context-lane > a[aria-current="location"] {
+    background: var(--accent-soft, #e6eefb);
+    color: var(--textbook-ink);
+    font-weight: 650;
+  }
+  .context-lane a.context-lane-top {
+    padding: .14rem .42rem;
+    border: 1px solid var(--textbook-border);
+    border-radius: .35rem;
+    font-size: .75rem;
+    font-weight: 500;
+    color: var(--textbook-muted);
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .context-lane a.context-lane-top:is(:hover, :focus-visible) {
+    border-color: currentColor;
+    color: var(--textbook-link);
+    background: var(--textbook-raised);
+  }
+
+  /* OS-independent 3-mode dark theme rules for html[data-textbook-dark] */
+  html[data-textbook-dark] .chapter-guide {
+    background: var(--surface, #1c1f24);
+    border-color: var(--line, #2f343b);
+    border-inline-start-color: #4f9a8a;
+  }
+  html[data-textbook-dark] .chapter-guide p { color: var(--ink-2, #b6b3ab); }
+  html[data-textbook-dark] .chapter-guide p > strong:first-child { color: #7ec4b5; }
+  html[data-textbook-dark] .math-block--theorem {
+    background: rgba(79, 154, 138, 0.08);
+    border-inline-start-color: #4f9a8a;
+  }
+  html[data-textbook-dark] .math-block--definition {
+    background: var(--surface, #1c1f24);
+    border-inline-start-color: #7c95a8;
+  }
+  html[data-textbook-dark] .math-block--example {
+    border-inline-start-color: var(--line-2, #3d434b);
+  }
+  html[data-textbook-dark] table.tabular thead th {
+    background: var(--surface-2, #23272d);
+    color: var(--ink, #e7e5e0);
+    border-color: var(--line-2, #3d434b);
+  }
+  html[data-textbook-dark] table.tabular tbody td,
+  html[data-textbook-dark] table.tabular tbody td:first-child {
+    color: var(--ink, #e7e5e0);
+    border-bottom-color: var(--line, #2f343b);
+  }
+  html[data-textbook-dark] table.tabular tbody tr:hover td {
+    background: var(--surface-2, #23272d);
+  }
+  html[data-textbook-dark] .reading-detail {
+    background: var(--surface, #1c1f24);
+    border-color: var(--line, #2f343b);
+    border-inline-start-color: var(--line-2, #3d434b);
+    color: var(--ink, #e7e5e0);
+  }
+  html[data-textbook-dark] .reading-detail > summary,
+  html[data-textbook-dark] .chapter-appendix > summary h2 {
+    color: var(--ink, #e7e5e0);
+  }
+  html[data-textbook-dark] .reading-detail > summary:hover,
+  html[data-textbook-dark] .chapter-appendix > summary:hover {
+    background: var(--surface-2, #23272d);
+    color: var(--ink, #e7e5e0);
+  }
+  html[data-textbook-dark] .reading-detail[open] > summary {
+    border-bottom-color: var(--line, #2f343b);
+  }
+  html[data-textbook-dark] .reading-detail > summary::before,
+  html[data-textbook-dark] .chapter-appendix > summary::before {
+    color: var(--ink-2, #b6b3ab);
+  }
+  html[data-textbook-dark] .chapter-appendix {
+    border-top-color: var(--line, #2f343b);
+  }
+  html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] .reading-detail,
+  html[data-textbook-dark] #board-exercise .reading-detail {
+    background: transparent;
+    border-color: transparent;
+    border-inline-start-color: var(--line-2, #3d434b);
+  }
+  html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] .reading-detail[open],
+  html[data-textbook-dark] #board-exercise .reading-detail[open] {
+    background: var(--surface-2, #23272d);
+  }
+  html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] .reading-detail > summary,
+  html[data-textbook-dark] #board-exercise .reading-detail > summary {
+    color: var(--try, #74c995);
+  }
+  html[data-textbook-dark] .chapter-appendix[data-kind="exercises"] .reading-detail > summary:hover,
+  html[data-textbook-dark] #board-exercise .reading-detail > summary:hover {
+    background: var(--surface, #1c1f24);
+    color: var(--ink, #e7e5e0);
+  }
+  html[data-textbook-dark] .study {
+    background: var(--surface, #1c1f24);
+    border-color: var(--line, #2f343b);
+    color: var(--ink-2, #b6b3ab);
+  }
+  html[data-textbook-dark] .study > h2,
+  html[data-textbook-dark] .study summary {
+    color: var(--ink, #e7e5e0);
+  }
+  html[data-textbook-dark] .study details {
+    border-top-color: var(--line, #2f343b);
   }
 }

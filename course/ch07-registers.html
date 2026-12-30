@@ -18,9 +18,9 @@
       <h1>7장. 레지스터와 값의 수명</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> 발행·LEQ·EQ 계약에 따른 값의 수명과 MaxLive를 계산하고, 스케줄링–레지스터 할당의 위상 순서 문제와 modulo 루프의 MVE·회전 레지스터를 비교한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch06-modulo.html">6장</a>의 modulo 스케줄·stage 개념이 기본 전제다. EQ·LEQ 기록 계약의 세부 규칙은 <a href="ch03-contract.html">3장</a>을 선택 복습으로 참고한다.</p>
-        <p><strong>이어지는 내용.</strong> 일반 VLIW 경로는 <a href="ch08-regions.html">8장</a>(분기 영역)으로, 가속기 경로는 <a href="ch12-tiles.html">12장</a>(타일 버퍼)으로 이어지며, <a href="apA-walkthrough.html">부록 A</a>에서 커널 전체 계산을 묶어 확인할 수 있다.</p>
+        <p><strong>이 장에서.</strong> 제2부를 닫는 저장 공간 장으로, 발행·LEQ·EQ 세 기록 계약에서 같은 스케줄의 <code>MaxLive</code>가 <code>9 / 6 / 3</code>으로 갈리는 원리를 규명하고 구간 할당, 단계 순서 문제, MVE·회전 레지스터를 정립한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch03-contract.html">3장</a>의 EQ·LEQ·단일 대입 계약과 <a href="ch06-modulo.html">6장</a>의 modulo 스케줄 <code>(s, II)</code>·stage 개념을 전제한다.</p>
+        <p><strong>이어지는 내용.</strong> <code>lifetimes</code>·<code>modulo</code> 위젯으로 계약별 압력과 MVE 배수 <code>max⌈λ/II⌉</code>를 확인한 뒤, 일반 VLIW 경로(<a href="ch08-regions.html">8장</a>), 가속기 버퍼 경로(<a href="ch12-tiles.html">12장</a>), 종합 손계산(<a href="apA-walkthrough.html">부록 A</a>)으로 분기한다.</p>
       </aside>
 
       <p>6장의 시간표에서는 앞 반복의 곱셈 결과를 덧셈이 읽기 전에 다음 곱셈을 시작한다. 다음 곱셈에 타깃 레지스터를 미리 내줘야 하는 기계도 있고, 결과를 쓰는 순간에만 자리가 필요한 기계도 있다. 같은 시간표라도 이 차이로 필요한 레지스터 수가 달라진다.</p>
@@ -29,6 +29,20 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>고정된 스케줄에 레지스터는 몇 개 필요하고, 그 수는 스케줄과 하드웨어 계약에 따라 어떻게 달라지는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>값의 수명과 수명 길이</strong></td><td><code>[a(v), b(v)), λ(v)</code></td><td>값이 레지스터 하나를 점유해 다른 값과 공유할 수 없는 반열린 cycle 구간과 그 길이 <code>b(v) − a(v)</code>.</td><td><a href="#lifetime">정의 7.1</a></td></tr>
+          <tr><td><strong>세 가지 수명 계약</strong></td><td><code>a(v)</code></td><td>수명 시작을 발행(<code>σ(v)</code>), LEQ(<code>σ(v)+1</code>), EQ(<code>σ(v)+ℓ(v)</code>)로 두는 규칙(예제 압력 <code>9 / 6 / 3</code>).</td><td><a href="#lifetime">정의 7.2</a></td></tr>
+          <tr><td><strong>간섭과 최대 동시 생존 수</strong></td><td><code>MaxLive</code></td><td>수명 구간이 겹치는 값들의 최대 동시 개수이자 합법 레지스터 할당에 필요한 물리 레지스터 수의 하한.</td><td><a href="#maxlive">정의 7.4</a></td></tr>
+          <tr><td><strong>MVE 배수와 회전 레지스터</strong></td><td><code>K = max⌈λ/II⌉</code></td><td><code>λ(v) &gt; II</code>일 때 자기 덮어쓰기를 막기 위한 커널 펼침 배수 <code>K</code>와 하드웨어 회전 레지스터 파일.</td><td><a href="#modulo">정의 7.8, 7.9</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
 
       <h2 id="lifetime"><span class="sec">7.1</span>값의 수명과 세 가지 계약</h2>
@@ -51,6 +65,15 @@
 LEQ 계약(발행 다음 cycle부터)  a(v) = σ(v) + 1
 EQ 계약(기록부터)             a(v) = σ(v) + ℓ(v)</div>
       </div>
+      <figure class="annotated-formula" aria-label="세 가지 수명 계약과 MaxLive 및 MVE 배수 수식 해부">
+        <div class="af-title">핵심 식 해부 · 세 기록 계약의 수명 구간 <code>[a(v), b(v))</code>, <code>MaxLive</code> 하한, MVE 펼침 배수</div>
+        <div class="af-math"><code>[a(v), max(σ(v)+ℓ(v), u(v))+1),   MaxLive ≥ ⌈Σ<sub>v</sub> λ(v) / II⌉,   K = max<sub>v</sub> ⌈λ(v) / II⌉</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>계약이 정하는 시작 시각 <code>a(v)</code></strong> — 끝 시각 <code>b(v)</code>는 마지막 읽기 다음 cycle로 같지만 시작 시각이 발행·LEQ·EQ에 따라 달라져, 같은 <code>II = 1</code> 상수 곱-덧셈에서도 수명 합과 <code>MaxLive</code>가 <code>9 / 6 / 3</code>으로 갈린다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>주기 레지스터 압력 하한 <code>⌈Σ λ(v) / II⌉</code></strong> — 길이 <code>λ(v)</code>인 수명 띠가 길이 <code>II</code>인 커널 주기를 감는 총량이 <code>Σ λ(v)</code>이므로 비둘기집 원리에 의해 최소 한 residue cycle에는 그 평균 올림 이상이 동시에 살아 있다(성질 7.6).</div></li>
+          <li><span class="af-badge">③</span><div><strong>자기 덮어쓰기 방지 배수 <code>K = max⌈λ(v) / II⌉</code></strong> — 한 값의 수명이 <code>II</code>보다 길면 다음 반복이 같은 레지스터를 덮어쓰므로 커널을 최소 <code>K</code>번 펼쳐 사본마다 다른 이름을 주거나 회전 레지스터를 써야 한다(성질 7.7).</div></li>
+        </ol>
+      </figure>
       <p>LEQ와 EQ에서 가장 이른 기록 시점은 <a href="ch03-contract.html#eq-leq">정의 3.6</a>에 따른다. 발행 계약은 더 일찍 레지스터를 예약하므로 이전 값을 읽는 cycle에 같은 이름을 새 연산의 타깃으로 쓸 수 없다.</p>
 
       <details class="impl"><summary>문헌과의 대응: Rau 외의 수명 정의와 interrupt</summary>
@@ -64,7 +87,7 @@ LEQ: L [i+1, i+3) 2 M [i+3, i+6) 3   A [i+6, i+7) 1    합 6
 EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
         <p>반복이 매 cycle 하나씩 시작하므로, 시작과 끝 부분을 뺀 안정 구간의 cycle t에서 살아 있는 값의 수는 세 길이의 합과 같다(그림 7.1). 발행 계약으로 cycle 6을 세면 L<sub>i</sub>는 i ≤ 6 &lt; i + 3인 L<sub>4</sub>, L<sub>5</sub>, L<sub>6</sub>, M<sub>i</sub>는 M<sub>1</sub>…M<sub>4</sub>, A<sub>i</sub>는 A<sub>0</sub>, A<sub>1</sub>이어서 9개다. LEQ 계약에서는 L<sub>4</sub>, L<sub>5</sub>, M<sub>1</sub>, M<sub>2</sub>, M<sub>3</sub>, A<sub>0</sub>의 6개, EQ 계약에서는 L<sub>4</sub>, M<sub>1</sub>, A<sub>0</sub>의 3개다. 9·6·3은 특정 칩의 요구량이 아니라 이 예제의 읽기·기록·재사용 규칙으로 계산한 값이다.</p>
       </div>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 300" role="img" aria-label="반복 i의 세 값 L, M, A의 수명을 발행, LEQ, EQ 계약으로 그린 막대. 길이 합은 9, 6, 3">
           <g font-size="12" class="mono muted">
             <text x="120" y="22" text-anchor="middle">i</text><text x="180" y="22" text-anchor="middle">+1</text>
@@ -74,19 +97,19 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
           </g>
           <g class="grid"><line x1="120" y1="30" x2="120" y2="288"/><line x1="180" y1="30" x2="180" y2="288"/><line x1="240" y1="30" x2="240" y2="288"/><line x1="300" y1="30" x2="300" y2="288"/><line x1="360" y1="30" x2="360" y2="288"/><line x1="420" y1="30" x2="420" y2="288"/><line x1="480" y1="30" x2="480" y2="288"/><line x1="540" y1="30" x2="540" y2="288"/></g>
           <text x="8" y="62" font-size="13" font-weight="700">발행</text><text x="8" y="80" font-size="12" class="muted">발행부터</text>
-          <rect x="120" y="38" width="180" height="18" rx="3" fill="var(--c-ld)"/><text x="210" y="52" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">L 3</text>
-          <rect x="240" y="60" width="240" height="18" rx="3" fill="var(--c-mul)"/><text x="360" y="74" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">M 4</text>
-          <rect x="420" y="82" width="120" height="18" rx="3" fill="var(--c-add)"/><text x="480" y="96" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">A 2</text>
+          <rect x="120" y="38" width="180" height="18" rx="3" fill="var(--c-ld)"/><text x="210" y="52" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">L 3</text>
+          <rect x="240" y="60" width="240" height="18" rx="3" fill="var(--c-mul)"/><text x="360" y="74" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">M 4</text>
+          <rect x="420" y="82" width="120" height="18" rx="3" fill="var(--c-add)"/><text x="480" y="96" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">A 2</text>
           <text x="560" y="74" font-size="13" font-weight="700">합 9</text>
           <text x="8" y="146" font-size="13" font-weight="700">LEQ</text><text x="8" y="164" font-size="12" class="muted">발행 다음부터</text>
-          <rect x="180" y="122" width="120" height="18" rx="3" fill="var(--c-ld)"/><text x="240" y="136" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">L 2</text>
-          <rect x="300" y="144" width="180" height="18" rx="3" fill="var(--c-mul)"/><text x="390" y="158" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">M 3</text>
-          <rect x="480" y="166" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="180" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">A 1</text>
+          <rect x="180" y="122" width="120" height="18" rx="3" fill="var(--c-ld)"/><text x="240" y="136" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">L 2</text>
+          <rect x="300" y="144" width="180" height="18" rx="3" fill="var(--c-mul)"/><text x="390" y="158" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">M 3</text>
+          <rect x="480" y="166" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="180" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">A 1</text>
           <text x="560" y="158" font-size="13" font-weight="700">합 6</text>
           <text x="8" y="230" font-size="13" font-weight="700">EQ</text><text x="8" y="248" font-size="12" class="muted">기록부터</text>
-          <rect x="240" y="206" width="60" height="18" rx="3" fill="var(--c-ld)"/><text x="270" y="220" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">L 1</text>
-          <rect x="420" y="228" width="60" height="18" rx="3" fill="var(--c-mul)"/><text x="450" y="242" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">M 1</text>
-          <rect x="480" y="250" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="264" text-anchor="middle" font-size="12" font-weight="700" style="fill:#fff">A 1</text>
+          <rect x="240" y="206" width="60" height="18" rx="3" fill="var(--c-ld)"/><text x="270" y="220" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">L 1</text>
+          <rect x="420" y="228" width="60" height="18" rx="3" fill="var(--c-mul)"/><text x="450" y="242" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">M 1</text>
+          <rect x="480" y="250" width="60" height="18" rx="3" fill="var(--c-add)"/><text x="510" y="264" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--op-ink)">A 1</text>
           <text x="560" y="242" font-size="13" font-weight="700">합 3</text>
         </svg>
         <figcaption>그림 7.1 반복 i의 세 값의 수명. 끝은 세 계약에서 같고(소비자가 읽는 cycle의 다음), 시작만 다르다. 막대 안의 숫자가 λ이며, II = 1에서는 그 합이 안정 구간의 live 수다.</figcaption>
@@ -136,6 +159,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       <p>interrupt 처리 전에 발행된 연산을 모두 끝내는 동작을 <strong>drain</strong>이라 한다. 처리기가 레지스터를 보존하면 이런 interrupt는 그 지점에서 길이를 알 수 없는 발행만 멈춤이 일어난 것과 같다(3.4.3절). EQ 코드에서 먼저 시작한 반복의 곱셈을 아직 읽지 않았는데 drain으로 뒤 반복의 결과까지 기록하면, 재개한 덧셈이 뒤 반복의 값을 읽을 수 있다. 성질 7.1은 수명 계약으로 이 문제를 피할 조건을 준다.</p>
       <div class="prop"><span class="head">성질 7.1 (LEQ 할당은 단일 대입 코드를 만든다)</span>
         <p>조건 (D)를 만족하고 모든 지연이 1 이상인 스케줄에서, 모든 값을 LEQ 계약의 수명으로(또는 그보다 이른 발행 계약의 수명으로) 겹치지 않게 레지스터에 할당하면, 그 코드는 정의 3.7의 단일 대입 코드다(루프 밖에서 들어오는 값도 구간을 가진 값으로 센다). 따라서 성질 3.3에 의해, 명령어를 순서대로 발행하고 피연산자를 발행 cycle에 읽으며 처리기가 레지스터를 보존하는 기계에서는, 발행된 연산을 끝낸 뒤 처리기로 가는 interrupt를 받아도 모든 연산이 계획과 같은 값을 읽는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> LEQ(또는 발행) 수명 구간 <code>[σ(v)+1, b(v))</code>이 대기 중 쓰기 구간 전체와 마지막 읽기까지를 덮으므로, 구간이 겹치지 않게 레지스터를 배정하면 대기 중 쓰기가 있는 레지스터를 읽거나 재발행하는 일이 불가능해져 성질 3.3에 바로 연결된다.</p>
       </div>
 
         <details class="impl"><summary>성질 7.1의 증명</summary>
@@ -145,7 +169,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       </details>
       <p>EQ의 레지스터 3개짜리 코드는 drain 뒤에 다른 값을 읽을 수 있다. interrupt를 막거나, 실행 중 연산의 상태를 저장·복원하거나, 전체를 동결해 기록·읽기 순서를 보존하는 등의 별도 보장이 필요하다(<a href="ch03-contract.html#eq-leq">3.4절</a>).</p>
       <p>그림 7.2는 다중 대입에서 drain이 읽기를 바꾸는 과정을 보여 준다. L<sub>k</sub>가 아직 기록되지 않은 cycle k + 1에 L<sub>k+1</sub>도 rL에 발행된다. 정상 상태에는 rM에 대기 중인 쓰기가 셋 있다. drain이 이 쓰기들을 모두 반영하면 재개 뒤의 소비자가 앞 반복에 속한 값을 놓칠 수 있다.</p>
-      <figure class="frames diagram">
+      <figure class="frames diagram dv2">
         <div class="frame" data-caption="1/4 · cycle 7의 bundle(L7, M5, A2, S1)을 발행한 직후. 회색 칸은 레지스터에 지금 있는 값, 점선 칸은 대기 중인 쓰기와 그 완료 cycle이다. rL에 둘, rM에 셋이 기다린다.">
           <svg viewBox="0 0 640 190" role="img" aria-label="cycle 7 직후 rL, rM, rA의 현재 값과 대기 중인 쓰기">
             <g font-size="13" font-weight="700"><text x="12" y="47">rL</text><text x="12" y="102">rM</text><text x="12" y="157">rA</text></g>
@@ -217,11 +241,13 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       <p>값을 node로, 서로 간섭하는 쌍을 방향 없는 edge로 연결한 것이 <strong>간섭 그래프(interference graph)</strong>다. 레지스터 번호를 색으로 보면 할당은 이웃한 node에 다른 색을 주는 그래프 색칠(graph coloring)에 해당한다.</p>
       <div class="prop"><span class="head">성질 7.2 (MaxLive는 하한이다)</span>
         <p>모든 레지스터 할당은 MaxLive개 이상의 레지스터를 쓴다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 최대 압력이 달성되는 cycle <code>t</code>를 동시에 포함하는 <code>MaxLive</code>개의 값들은 쌍마다 수명이 교차(클리크 형성)하므로 비둘기집 원리에 의해 모두 서로 다른 물리 레지스터를 받아야 한다.</p>
         <p class="proof">MaxLive가 되는 cycle t에서 살아 있는 값들은 모두 t를 포함하므로 서로 간섭한다. 그 값들은 서로 다른 레지스터를 받아야 한다.</p>
       </div>
       <p>레지스터를 서로 바꿔 써도 되고 값마다 수명이 연속 구간 하나라면, 직선 코드에서는 MaxLive만큼으로 충분하다. 새 구간이 시작할 때 끝난 구간의 레지스터를 돌려받으면 된다.</p>
       <div class="prop"><span class="head">성질 7.3 (구간 할당은 MaxLive개로 충분하다)</span>
         <p>고정된 직선 스케줄에서 각 값의 수명이 비어 있지 않은 구간 하나이고 레지스터가 모두 같은 종류이면, 수명을 시작 순서로 방문하며 가장 작은 빈 번호를 주는 할당(알고리즘 7.1)은 번호 0, …, MaxLive − 1만 쓴다. 레지스터가 정확히 MaxLive개라면 어느 빈 레지스터를 주어도 실패하지 않는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 시작 시각 순서로 구간 <code>v</code>를 스캔할 때 아직 끝나지 않은 활성 구간들은 모두 시점 <code>a(v)</code>에서 동시에 살아 있으므로 활성 개수가 최대 <code>MaxLive − 1</code>개 이하이고 항상 빈 번호가 남음을 보인다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">구간 v를 시작 a(v)에 방문하는 순간, 이미 레지스터를 받았고 아직 끝나지 않은 구간들은 시작이 a(v) 이하이고 끝이 a(v)보다 크므로 모두 a(v)를 포함한다. v도 a(v)를 포함하므로 cycle a(v)에 살아 있는 값은 적어도 그 수에 1을 더한 것이고, 이는 MaxLive 이하다. 그러므로 v를 방문할 때 쓰이고 있는 레지스터는 MaxLive − 1개 이하이고, MaxLive개 중 하나는 비어 있다. 번호 0, …, MaxLive − 1 가운데 빈 번호가 있으므로 가장 작은 빈 번호도 MaxLive − 1 이하다.</p>
         </details>
@@ -230,6 +256,7 @@ EQ:  L [i+2, i+3) 1 M [i+5, i+6) 1   A [i+6, i+7) 1    합 3</div>
       <p>그래프로 말하면, 구간들의 간섭 그래프(interval graph)에서 서로 모두 간섭하는 값의 집합은 공통 cycle 하나를 포함한다. 서로 겹치는 구간들의 시작 가운데 가장 늦은 것이 끝 가운데 가장 이른 것보다 앞서기 때문이다. 서로 모두 간섭하는 node 집합을 <strong>클리크(clique)</strong>라 한다. 가장 큰 clique의 크기가 MaxLive이고, 성질 7.3은 interval graph를 clique 크기만큼의 색으로 칠할 수 있다는 사실의 레지스터판이다. Rau 외의 보고서도 루프가 아닌 basic block 하나에서는 시작 순서 할당이 이 하한을 달성한다는 것을 같은 논증으로 보였다<cite data-ref="rau1992tr" data-loc="§4.2"></cite>.</p>
       </details>
       <div class="algo"><span class="head">알고리즘 7.1 (구간 할당)</span>
+<p class="algo-strategy"><strong>알고리즘 전략.</strong> 수명 구간들을 시작 시각 <code>a(v)</code> 오름차순으로 스캔하며 현재 시각 이전에 끝난(<code>e ≤ a(v)</code>) 구간의 레지스터를 즉시 회수해 가장 작은 빈 번호를 배정하는 left-edge 탐욕 불변식을 유지한다.</p>
 <pre>입력: 구간 집합 I, 레지스터 수 Q
 active ← 빈 목록                      # (끝, 레지스터) 쌍
 for v in I를 (a(v), 이름) 순으로 정렬:
@@ -291,6 +318,7 @@ use t</code></pre>
       <p>spill이 도움이 되더라도 새 store와 load가 LD·ST와 bank를 쓰고, store → reload 의존이 생긴다. 이미 구한 시간표를 다시 검사해야 한다.</p>
       <div class="prop"><span class="head">성질 7.4 (spill이 비우지 못하는 레지스터)</span>
         <p>값 v가 완료 cycle에 마지막으로 읽히면(u(v) = σ(v) + ℓ(v)), 세 계약 어느 것에서도 v를 spill해도 v의 수명은 줄지 않는다. 그러므로 spill은 v가 차지하던 어느 cycle의 레지스터도 비우지 못하고, reload 값의 수명을 새로 더한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 완료 cycle에 곧바로 소비되는 값은 spill store 자체도 조건 <code>(D)</code> 때문에 같은 완료 cycle 이후에야 값을 읽을 수 있으므로 원래 수명 끝 시각 <code>b(v)</code>가 단 1 cycle도 줄지 않음을 확인한다.</p>
         <p class="proof">v의 수명은 [a(v), σ(v) + ℓ(v) + 1)이고 시작 a(v)는 계약이 정한다. spill store도 v를 읽으므로 조건 (D)에 의해 σ(v) + ℓ(v) 이후에 발행되고, 따라서 끝 b(v)는 줄지 않는다. v를 읽던 소비자는 이제 reload 값을 읽으므로 reload가 완료될 때까지 늦어지고, reload 값은 적어도 그 소비자가 읽을 때까지 레지스터를 차지한다.</p>
       </div>
       <p>이 스케줄의 처음 8 cycle에는 reload를 넣을 LD 슬롯도 없다. 반복 시작을 늦추면 값의 수명이 덜 겹친다. 표 7.3에서는 반복 안의 간격 M = L + 2, A = L + 5, S = L + 6을 유지하고 반복 시작 간격만 바꾼다.</p>
@@ -321,6 +349,7 @@ use t</code></pre>
         <div class="math">발행 계약   σ(q) ≥ u(p) + 1
 LEQ 계약   σ(q) ≥ u(p)
 EQ 계약    σ(q) ≥ u(p) + 1 − ℓ(q)</div>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 새 값 <code>q</code>의 수명 시작 <code>a(q)</code>가 이전 값 <code>p</code>의 수명 끝 <code>b(p) = u(p) + 1</code> 이상이라는 비간섭 부등식 <code>a(q) ≥ u(p) + 1</code>에 정의 7.2의 세 계약 시작식을 차례로 대입한다.</p>
         <p class="proof">a(q)에 정의 7.2의 세 식을 넣고 b(p) = u(p) + 1을 쓰면 된다.</p>
       </div>
       <p>LEQ에서는 q가 빨라야 발행 다음 cycle에 기록되므로, p를 마지막으로 읽는 cycle에 q를 발행해도 된다. EQ에서는 q를 그보다 일찍 발행할 수도 있다. 예를 들어 p를 cycle 5에 마지막으로 읽고 q의 지연이 3이면, q를 cycle 3에 발행해 cycle 6에 기록할 수 있다.</p>
@@ -392,6 +421,7 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
       <p>II = 2이고 값 하나의 수명이 5 cycle이면, 정상 상태에서 두 residue의 live 수를 합한 값은 5다. 평균은 2.5이므로 어느 한쪽에는 적어도 3개가 살아 있다. 다음 하한은 이 계산을 모든 값에 대해 더한 것이다.</p>
       <div class="prop"><span class="head">성질 7.6 (MaxLive 하한)</span>
         <p>MaxLive ≥ ⌈Σ<sub>v</sub> λ(v) / II⌉이다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 연속한 <code>II</code>개의 정상 상태 cycle에 걸쳐 각 값의 주기 사본들이 기여하는 생존 횟수 합이 정확히 <code>λ(v)</code>임을 세어, <code>II</code>개 행의 평균 생존 수 <code>Σ λ(v) / II</code>의 올림이 최댓값의 하한임을 보인다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">값 v 하나를 보자. 연속한 II개의 cycle을 지나는 동안 반복들의 v 구간이 그 cycle들을 덮는 횟수의 합은 λ(v)다. 구간을 II씩 옮긴 사본들이 길이 λ(v)짜리 띠를 residue 위에 감기 때문이다. 모든 값에 대해 더하면 Σ<sub>q</sub> live(q) = Σ<sub>v</sub> λ(v)이고, 최댓값은 평균 Σλ / II 이상이다. live 수는 정수이므로 올림한다.</p>
         </details>
@@ -414,7 +444,7 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
           <tr class="hl"><td>합</td><td>Σλ = 9</td><td class="num">3</td><td class="num">2</td><td class="num">4</td></tr>
         </tbody>
       </table></div>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 220" role="img" aria-label="II 3에서 반복 0, 1, 2의 L, M, A 수명. cycle 8에서 L2, M1, M2, A1의 네 값이 함께 산다">
           <g font-size="12" class="mono muted">
             <text x="100" y="20" text-anchor="middle">0</text><text x="145" y="20" text-anchor="middle">1</text><text x="190" y="20" text-anchor="middle">2</text>
@@ -425,14 +455,14 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
           <rect x="460" y="26" width="45" height="166" fill="var(--c-hl)" opacity=".28"/>
           <g class="grid"><line x1="100" y1="26" x2="100" y2="192"/><line x1="235" y1="26" x2="235" y2="192"/><line x1="370" y1="26" x2="370" y2="192"/><line x1="505" y1="26" x2="505" y2="192"/></g>
           <g font-size="12"><text x="8" y="44">반복 0</text><text x="8" y="98">반복 1</text><text x="8" y="152">반복 2</text></g>
-          <rect x="100" y="30" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="167" y="41" text-anchor="middle" font-size="12" style="fill:#fff">L0</text>
-          <rect x="190" y="46" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="280" y="57" text-anchor="middle" font-size="12" style="fill:#fff">M0</text>
-          <rect x="325" y="62" width="90" height="14" rx="3" fill="var(--c-add)"/><text x="370" y="73" text-anchor="middle" font-size="12" style="fill:#fff">A0</text>
-          <rect x="235" y="84" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="302" y="95" text-anchor="middle" font-size="12" style="fill:#fff">L1</text>
-          <rect x="325" y="100" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="415" y="111" text-anchor="middle" font-size="12" style="fill:#fff">M1</text>
-          <rect x="460" y="116" width="90" height="14" rx="3" fill="var(--c-add)"/><text x="505" y="127" text-anchor="middle" font-size="12" style="fill:#fff">A1</text>
-          <rect x="370" y="138" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="437" y="149" text-anchor="middle" font-size="12" style="fill:#fff">L2</text>
-          <rect x="460" y="154" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="550" y="165" text-anchor="middle" font-size="12" style="fill:#fff">M2</text>
+          <rect x="100" y="30" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="167" y="41" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">L0</text>
+          <rect x="190" y="46" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="280" y="57" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">M0</text>
+          <rect x="325" y="62" width="90" height="14" rx="3" fill="var(--c-add)"/><text x="370" y="73" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">A0</text>
+          <rect x="235" y="84" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="302" y="95" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">L1</text>
+          <rect x="325" y="100" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="415" y="111" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">M1</text>
+          <rect x="460" y="116" width="90" height="14" rx="3" fill="var(--c-add)"/><text x="505" y="127" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">A1</text>
+          <rect x="370" y="138" width="135" height="14" rx="3" fill="var(--c-ld)"/><text x="437" y="149" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">L2</text>
+          <rect x="460" y="154" width="180" height="14" rx="3" fill="var(--c-mul)"/><text x="550" y="165" text-anchor="middle" font-size="12" style="fill:var(--op-ink)">M2</text>
           <g font-size="12" class="mono"><text x="8" y="210">live</text>
             <text x="392" y="210" text-anchor="middle">3</text><text x="437" y="210" text-anchor="middle">2</text><text x="482" y="210" text-anchor="middle" font-weight="700">4</text></g>
         </svg>
@@ -447,6 +477,7 @@ MaxLive = max<sub>0 ≤ q &lt; II</sub> live(q)</div>
       <p>II = 1인 상수 곱-덧셈에서 M에 이름을 넷 주면 M<sub>0</sub>, M<sub>1</sub>, M<sub>2</sub>, M<sub>3</sub>가 서로 다른 레지스터를 쓴다. M<sub>4</sub>가 cycle 6에 첫 이름을 다시 쓸 때 M<sub>0</sub>의 수명 [2, 6)은 이미 끝났다. 세 이름만 주면 M<sub>3</sub>가 cycle 5에 첫 이름을 재사용해 M<sub>0</sub>와 겹친다. 필요한 이름 수는 수명과 재사용 간격을 비교해 정한다.</p>
       <div class="prop"><span class="head">성질 7.7 (MVE 배수)</span>
         <p>II ≥ 1, K ≥ 1이고 반복 수가 K보다 많을 때, 값마다 이름 K개로 충분할 필요충분조건은 모든 v에 대해 K·II ≥ λ(v)이다. 따라서 가장 작은 펼침 수는 K = max<sub>v</sub> ⌈λ(v) / II⌉이다. 특히 펼치지 않고(K = 1) 값마다 레지스터 하나를 쓰려면 II ≥ max<sub>v</sub> λ(v)여야 한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 사본 이름 하나를 <code>K</code>번 반복마다 재사용할 때 반복 <code>k</code>와 <code>k + K</code>의 수명 구간 <code>[a + k·II, a + λ + k·II)</code>가 겹치지 않을 필요충분조건이 <code>K·II ≥ λ(v)</code>임을 풀어 낸다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">이름 v<sub>j</sub>를 쓰는 반복은 k, k + K, k + 2K, …이다. 반복 k의 구간 [a(v) + k·II, b(v) + k·II)와 반복 k + K의 구간 [a(v) + (k + K)·II, …)이 겹치지 않을 조건은 a(v) + (k + K)·II ≥ b(v) + k·II, 곧 K·II ≥ λ(v)다. 반복 k와 k + K 사이의 다른 반복은 다른 이름을 쓰므로 이 조건만 보면 된다.</p>
         </details>

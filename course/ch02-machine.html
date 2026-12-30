@@ -18,9 +18,9 @@
       <h1>2장. 기계 모델: 지연·점유·예약표</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> 지연(latency)·점유(occupancy)·예약표(reservation table)와 금지 지연으로 파이프라인 자원 충돌을 모델링하고, 스케줄의 하한과 LLVM·GCC의 기계 기술 방식을 대조한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>의 예제 기계와 발행·지연·겹친 실행 개념이 필요하다.</p>
-        <p><strong>이어지는 내용.</strong> <a href="ch03-contract.html">3장</a>이 이 모델이 전제하는 하드웨어 실행 계약과 인코딩을 정의하고, <a href="ch04-deps.html">4장</a>부터 의존성 그래프와 스케줄링 알고리즘으로 넘어간다.</p>
+        <p><strong>이 장에서.</strong> 제1부 기계의 형식 모델 장으로, 결과 지연(<code>ℓ</code>)·자원 점유(<code>ρ</code>)·예약표와 금지 거리(<code>F<sub>a,b</sub></code>)를 분리해 파이프라인 합법성 조건 <code>(D)·(R)</code>과 자원 하한을 정립한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>의 연산·명령어(bundle)·발행 시각 <code>σ(v)</code>와 4-slot 예제 기계 시간표를 전제한다.</p>
+        <p><strong>이어지는 내용.</strong> <code>axpy</code> 위젯과 공유 쓰기 포트(<code>WB</code>) 예약표 실습으로 충돌을 직접 확인하고, <a href="ch03-contract.html">3장</a>의 실행 계약(EQ/LEQ·인터록·인코딩)과 <a href="ch04-deps.html">4장</a>의 의존성 그래프로 연결한다.</p>
       </aside>
 
       <p>1장의 곱셈기에 곱셈 하나를 cycle 0에 넣으면 결과는 cycle 3에 나온다. 하지만 그 결과를 기다리는 동안에도 cycle 1에 다음 곱셈을 넣을 수 있다.</p>
@@ -30,6 +30,20 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>컴파일러가 시간표를 만들려면 기계에 관해 무엇을 알아야 하고, 그것을 어떻게 적는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>발행 · 결과 지연</strong></td><td><code>σ(v), ℓ(v)</code></td><td>연산이 유닛에 들어가는 사건(cycle)과 결과를 다른 연산이 읽을 수 있는 첫 cycle까지의 간격.</td><td><a href="#latency">정의 2.1, 2.2</a></td></tr>
+          <tr><td><strong>자원 용량 · 점유 · 예약표</strong></td><td><code>c(r), ρ<sub>v</sub>(r, k)</code></td><td>자원 <code>r</code>의 cycle당 한도와 발행 <code>k</code> cycle 뒤 연산 <code>v</code>가 쓰는 자원 양.</td><td><a href="#reservation">정의 2.4, 2.5</a></td></tr>
+          <tr><td><strong>금지 거리 (forbidden latency)</strong></td><td><code>F<sub>a,b</sub></code></td><td>두 연산의 예약표를 겹쳤을 때 어느 자원에서든 용량 <code>c(r)</code>을 초과하게 만드는 발행 간격 집합.</td><td><a href="#reservation">정의 2.6</a></td></tr>
+          <tr><td><strong>합법 조건 · extent</strong></td><td><code>(D), (R), ε(v)</code></td><td>의존 간격 조건 <code>(D)</code>, 자원 총사용량 조건 <code>(R)</code>, 결과·점유 중 늦게 끝나는 길이 <code>ε(v)</code>.</td><td><a href="#schedule">정의 2.8, 2.9</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
 
       <h2 id="latency"><span class="sec">2.1</span>지연: 결과를 언제 읽을 수 있는가</h2>
@@ -70,7 +84,7 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
         <p><strong>점유(occupancy)</strong>는 연산이 해당 자원을 쓰는 상대 cycle의 집합이다. 점유 길이는 자원을 쓰는 cycle의 수다. ‘MUL 점유 3’은 발행 cycle부터 연속한 세 cycle 동안 곱셈기를 다른 연산에 내줄 수 없다는 뜻이다.</p>
       </div>
       <p>그림 2.1 위쪽의 <strong>파이프라인 유닛(pipelined unit)</strong>은 곱셈을 세 단계로 나누어 처리한다. M0가 둘째 단계로 넘어가는 cycle 1에 첫 단계가 비므로 M1이 들어간다(그림 아래 ‘단계별로 본 곱셈 파이프라인’). 곱셈끼리의 발행 간격만 따진다면 발행 cycle에 첫 단계 한 cycle만 예약하면 된다. 다른 연산과 공유하는 단계나 포트가 있다면 그 점유도 따로 적어 검사한다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 230" role="img" aria-label="점유 1인 곱셈기와 점유 3인 곱셈기에서 곱셈 세 개의 시작과 완료 비교">
           <g font-size="12" class="mono">
             <text x="110" y="22" text-anchor="middle" class="muted">0</text><text x="160" y="22" text-anchor="middle" class="muted">1</text>
@@ -127,6 +141,7 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
       </table></div>
       <div class="prop"><span class="head">성질 2.1 (점유가 만드는 하한)</span>
         <p>예제 루프를 N ≥ 1번 반복할 때, MUL 유닛이 하나이고 곱셈이 발행 cycle부터 연속한 p cycle 동안 MUL을 점유하면(p ≥ 1), 완료 시간은 T ≥ p(N − 1) + 7이다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 용량 1인 유닛을 연속 <code>p</code> cycle 점유하는 <code>N</code>개 곱셈의 발행 시각을 정렬하면 인접 간격이 최소 <code>p</code> 이상 벌어져 마지막 곱셈의 발행이 <code>2 + p(N − 1)</code> 이후로 밀림을 이용한다.</p>
         <p class="proof">곱셈 N개는 같은 유닛을 발행부터 p cycle 동안 연속으로 쓰므로 어느 두 곱셈의 발행 cycle도 p보다 가깝지 않다. 어느 곱셈이든 자기 load를 기다리므로 가장 먼저 발행되는 곱셈도 cycle 2 이후에 발행된다. 따라서 가장 나중에 발행되는 곱셈은 2 + p(N − 1) 이후에 발행된다. 그 뒤로 곱셈 3, 덧셈 1, store 1이 이어지므로 T ≥ 2 + p(N − 1) + 3 + 1 + 1 = p(N − 1) + 7이다.</p>
       </div>
       <p>지연을 늘리면 이 루프의 사슬이 한 번 길어지고, 점유를 늘리면 반복마다 발행 간격이 벌어진다. 표 2.1에서 지연을 2 늘린 비용은 N과 관계없이 2지만, 점유를 2 늘린 비용은 2(N − 1)이다. 반복 사이에 의존이 있는 루프에서는 지연도 처리량을 제한한다.</p>
@@ -145,7 +160,7 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
       <h2 id="reservation"><span class="sec">2.3</span>예약표</h2>
       <p>곱셈을 cycle 2에, 덧셈을 cycle 4에 발행하면 두 결과가 cycle 5에 기록된다. 쓰기 포트가 하나면 두 기록이 충돌한다. 이런 충돌을 미리 찾으려면 연산마다 발행 몇 cycle 뒤에 어느 자원을 얼마나 쓰는지 알아야 한다. 이를 적은 표가 <strong>예약표(reservation table)</strong>다.</p>
       <p id="shared-writeback">이 절에서는 예제 기계에 공유 <strong>쓰기 포트(write port)</strong> 하나를 더한다(그림 2.2(a)). 서로 독립인 M과 A는 별도의 유닛에서 계산하고, 같은 포트에 레지스터 번호와 값을 보내 기록한다. 표와 그림에서는 이 포트를 WB(writeback)로 쓴다<cite data-ref="anu-register-file" data-loc="Exercise 5"></cite>.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 238" role="img" aria-label="MUL과 ADD가 서로 다른 유닛에서 계산한 뒤 하나의 WB 포트를 거쳐 레지스터 파일에 결과를 쓰는 구조">
           <g class="box"><rect x="20" y="47" width="110" height="123" rx="8"/><rect x="190" y="30" width="155" height="60" rx="8"/><rect x="190" y="125" width="155" height="60" rx="8"/><rect x="415" y="75" width="90" height="70" rx="8"/><rect x="550" y="65" width="80" height="90" rx="8"/></g>
           <g class="arrow" stroke-width="2"><path d="M130 80 H160 V60 H190 M130 140 H160 V155 H190 M345 60 H380 V95 H415 M345 155 H380 V125 H415 M505 110 H550"/></g>
@@ -173,7 +188,7 @@ cycle 3: 기록 — r1에 결과 쓰기</code></pre>
 A의 WB 사용: 발행 4 + offset 1 = cycle 5
 cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <p>두 연산 사이에 데이터 의존은 없지만, WB의 용량이 1이므로 이 배치는 허용되지 않는다. A를 cycle 5에 발행하면 결과는 cycle 6에 기록되어 충돌을 피한다. 그림 2.2(b)는 두 예약표를 실제 발행 시각에 맞추어 겹친 것이다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 250" role="img" aria-label="곱셈과 덧셈의 예약표, 그리고 곱셈을 cycle 2에 덧셈을 cycle 4에 발행했을 때 cycle 5에 쓰기 포트가 충돌하는 그림">
           <text x="10" y="22" font-size="13" font-weight="700">MUL 연산의 예약표</text>
           <g font-size="12" class="mono muted"><text x="130" y="44" text-anchor="middle">+0</text><text x="170" y="44" text-anchor="middle">+1</text><text x="210" y="44" text-anchor="middle">+2</text><text x="250" y="44" text-anchor="middle">+3</text></g>
@@ -244,6 +259,15 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
         <p>연산 집합 V의 <strong>스케줄(schedule)</strong>은 함수 σ : V → ℕ₀다. v가 u를 기다려야 하는 연산 쌍 (u, v)의 집합 E와, 그때 σ(v) − σ(u)가 가져야 하는 최솟값 ℓ(u, v)가 주어졌을 때, 스케줄 σ가 다음 두 조건을 만족하면 합법(legal)이라고 한다.</p>
         <div class="math">(D) 모든 (u, v) ∈ E에 대해   σ(v) ≥ σ(u) + ℓ(u, v)
 (R) 모든 r ∈ R, t ∈ ℕ₀에 대해   U<sub>σ</sub>(r, t) ≤ c(r)</div>
+        <figure class="annotated-formula" aria-label="합법 스케줄 조건과 완료 시간 수식 해부">
+          <div class="af-title">핵심 식 해부 · 기계 모델의 스케줄 합법성 <code>(D)·(R)</code>, 금지 거리, 완료 시간</div>
+          <div class="af-math"><code>σ(v) − σ(u) ≥ ℓ(u, v),   U<sub>σ</sub>(r, t) = Σ<sub>v∈V</sub> ρ<sub>v</sub>(r, t − σ(v)) ≤ c(r),   T(σ) = max<sub>v∈V</sub> (σ(v) + ε(v))</code></div>
+          <ol class="af-callouts">
+            <li><span class="af-badge">①</span><div><strong>값 준비 조건 <code>(D)</code></strong> — 소비자 <code>v</code>는 생산자 <code>u</code>가 발행된 뒤 최소 <code>ℓ(u, v)</code> cycle이 지나 결과가 가시화된 시점부터만 발행될 수 있다.</div></li>
+            <li><span class="af-badge">②</span><div><strong>시간 이동 예약 합 <code>U<sub>σ</sub>(r, t) ≤ c(r)</code></strong> — 각 연산의 예약표를 발행 시각 <code>σ(v)</code>만큼 평행이동해 더한 cycle <code>t</code>의 총수요가 모든 자원 용량 <code>c(r)</code>(발행 폭·유닛·포트·bank) 이하여야 하며, 이를 어기는 간격이 금지 거리 <code>F<sub>a,b</sub></code>다.</div></li>
+            <li><span class="af-badge">③</span><div><strong>extent 기반 완료 시간 <code>ε(v) = max(ℓ(v), 점유 끝)</code></strong> — 결과가 일찍 나와도 후속 자원 점유가 남아 있으면 기계가 아직 비지 않으므로 두 끝 중 큰 값으로 <code>T(σ)</code>를 잰다.</div></li>
+          </ol>
+        </figure>
         <p>(R)은 어느 cycle에서든 연산들의 자원 사용량 합이 그 자원의 용량 이하여야 한다는 뜻이다.</p>
       </div>
       <p>이 장에서는 v가 u의 결과를 읽는 쌍만 E에 넣고 ℓ(u, v) = ℓ(u)로 둔다. 따라서 ℓ(u, v)는 음이 아닌 정수다. 다른 종류의 의존까지 넣으면 0이나 음수도 나온다(4.2절).</p>
@@ -271,6 +295,7 @@ cycle 5의 WB 수요: 1 + 1 = 2 &gt; 용량 1</div>
       <p>1장에서는 cycle 6에 L<sub>6</sub>과 S<sub>0</sub>를 함께 발행했다. 두 배열을 같은 bank에 두면, 두 접근의 메모리 범위가 겹치지 않아도 포트 하나를 두고 충돌한다. 반복마다 이 포트를 두 번 써야 하므로 N회 반복에 적어도 2N cycle이 필요하다. 이렇게 자원 사용량과 용량에서 <strong>하한(lower bound)</strong>을 구할 수 있다.</p>
       <div class="prop"><span class="head">성질 2.2 (자원 하한)</span>
         <p>합법인 모든 스케줄 σ와 모든 자원 r에 대해, r의 총 수요를 D(r) = Σ<sub>v∈V</sub> Σ<sub>k≥0</sub> ρ<sub>v</sub>(r, k)라 하면 D(r) ≤ c(r) · T(σ)이다. 따라서 T(σ) ≥ max ⌈D(r) / c(r)⌉이다. 여기서 max는 c(r) ≥ 1인 자원에 대해 잡는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 구간 <code>[0, T(σ))</code> 전체에 걸쳐 자원 <code>r</code>의 매 cycle 사용량 <code>U<sub>σ</sub>(r, t) ≤ c(r)</code>를 시간 축으로 합산해 총수요 <code>D(r) ≤ c(r)·T(σ)</code> 부등식을 세운다.</p>
         <p class="proof">모든 점유는 구간 [0, T(σ)) 안에 있다(정의 2.9). 총 수요는 D(r) = Σ<sub>t=0</sub><sup>T(σ)−1</sup> U<sub>σ</sub>(r, t)이고, 각 항은 c(r) 이하이므로(조건 R) D(r) ≤ c(r) · T(σ)다. c(r) ≥ 1이면 양변을 c(r)로 나누고 T가 정수임을 쓰면 된다.</p>
       </div>
       <p>ST 유닛의 용량만 세면 하한은 N이다. 1장의 성질 1.1은 첫 store가 cycle 6에나 가능하다는 조건을 결합해 N + 6을 얻었다. x와 y가 같은 bank에 있으면 그 bank의 수요는 load와 store를 합친 2N이고 용량은 1이므로, 성질 2.2는 2N을 준다. 이때는 N + 6과 2N을 모두 지켜야 하므로 둘 중 큰 값이 하한이다(표 2.2).</p>

@@ -18,9 +18,9 @@
       <h1>부록 A. 커널 하나를 끝까지: C 코드에서 packet까지</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> C 루프 하나를 예제 기계에서 명령어 선택, 의존성 그래프, modulo 스케줄, 레지스터 예산·MVE, packet 인코딩과 짧은 반복 처리까지 한 흐름으로 계산한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>–<a href="ch07-registers.html">7장</a>을 읽은 뒤 바로 시작할 수 있으며, ISA 선택의 상세 근거는 <a href="ch11-isa.html">11장</a>과 연결된다.</p>
-        <p><strong>이어지는 내용.</strong> 실제 공개 도구체인의 MIR·remark·어셈블리 출력과의 비교는 <a href="apB-hexagon.html">부록 B</a>에서 이어진다.</p>
+        <p><strong>이 장에서.</strong> 1–7장과 11장의 도구를 한 커널(<code>y[i] = 3·x[i] + 7</code>)에 모아 명령어 선택, 의존성 하한, modulo 스케줄, 레지스터 예산(8개 대 7개)·MVE 3배 펼침, stop-bit 패킷 크기와 짧은 반복 수 분기까지 손계산으로 완결한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch01-ilp.html">1장</a>–<a href="ch07-registers.html">7장</a>을 읽은 직후 바로 따라갈 수 있으며, 기본형·확장형 ISA 연산 선택의 배경은 <a href="ch11-isa.html">11장</a>에서 자세히 다룬다.</p>
+        <p><strong>이어지는 내용.</strong> 예제 기계 위의 완전한 수치 기준선을 세운 뒤, <a href="apB-hexagon.html">부록 B</a>에서 공개 LLVM 21.1.8 Hexagon v60 도구체인의 실제 MIR·remark·패킷 기록과 대조한다.</p>
       </aside>
 
       <p>본문의 각 장은 컴파일 과정의 한 단계씩을 떼어 보았다. 4장은 의존성 그래프를, 6장은 modulo 스케줄을, 7장은 레지스터를, 3장은 명령어 인코딩을 다루었다. 실제 컴파일러에서는 이 단계들이 앞 단계의 결정을 입력으로 받아 차례로 이어지고, 한 단계의 제약이 다른 단계의 선택을 바꾼다.</p>
@@ -29,7 +29,59 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>명령어 선택, 스케줄, 레지스터 할당, 코드 생성의 결정은 서로 어떻게 묶여 최종 실행 시간과 코드 크기를 정하는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>기본형 ISA 대 확장형 ISA</strong></td><td><code>ResMII 4 vs 1</code></td><td>포인터 덧셈·분기 명령을 본체에 두는 기본형(8연산)과 post-increment·hardware loop로 줄인 확장형(4연산).</td><td><a href="#isel">A.2절, 표 A.1</a></td></tr>
+          <tr><td><strong>LEQ 레지스터 예산과 II 결정</strong></td><td><code>6 + 2 = 8</code></td><td>데이터 수명 합 6과 포인터 2개가 예산 8개에 맞으면 <code>II = 1</code>, 7개 이하면 spill 대신 <code>II = 2</code>로 올리는 결정.</td><td><a href="#registers">A.5절, 표 A.3</a></td></tr>
+          <tr><td><strong>3배 펼친 MVE 커널과 나머지 반복</strong></td><td><code>K = 3, N − 6</code></td><td>회전 레지스터 없이 수명 3을 수용하는 3배 커널과 <code>(N − 6) mod 3 ≠ 0</code>일 때 앞선 반복 분리(peeling) 비용.</td><td><a href="#code">A.6절</a></td></tr>
+          <tr><td><strong>짧은 반복 수(trip count) 분기</strong></td><td><code>N &lt; 9</code></td><td>커널 한 묶음도 채우지 못하는 짧은 루프에서 비파이프라인 루프 또는 완전 펼침 코드로 우회하는 런타임 가드.</td><td><a href="#short">A.7절, 표 A.4</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
+
+      <figure class="diagram dv2">
+        <svg viewBox="0 0 820 175" role="img" aria-label="부록 A 커널의 명령어 선택부터 modulo 스케줄, 레지스터 예산·MVE, stop-bit 패킷까지의 4단계 결정 흐름도">
+          <title>부록 A 커널 컴파일 결정 사슬: 선택 → 의존성·MII → 레지스터·MVE → 패킷과 짧은 반복 분기</title>
+          <defs><marker id="apa-ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="var(--ink-2)"/></marker></defs>
+          <g font-size="13">
+            <rect class="box" x="10" y="22" width="182" height="118" rx="8"/>
+            <text x="101" y="48" text-anchor="middle" font-weight="700">1. 명령어 선택 (A.2)</text>
+            <text x="101" y="72" text-anchor="middle" class="muted" font-size="12">기본형: 8연산 · ADD 4</text>
+            <text x="101" y="92" text-anchor="middle" font-size="12">확장형: post-inc + HW loop</text>
+            <text x="101" y="116" text-anchor="middle" class="mono" font-size="12">4연산 (L, M, A, S)</text>
+
+            <rect class="box" x="216" y="22" width="182" height="118" rx="8"/>
+            <text x="307" y="48" text-anchor="middle" font-weight="700">2. 하한 · 시간표 (A.3–4)</text>
+            <text x="307" y="72" text-anchor="middle" class="muted" font-size="12">ResMII=1, RecMII=1</text>
+            <text x="307" y="92" text-anchor="middle" class="mono" font-size="12">II=1, SC=7, len=7</text>
+            <text x="307" y="116" text-anchor="middle" class="mono" font-size="12">T(N) = N + 6 (106@100)</text>
+
+            <rect class="box" x="422" y="22" width="182" height="118" rx="8"/>
+            <text x="513" y="48" text-anchor="middle" font-weight="700">3. 레지스터 · MVE (A.5)</text>
+            <text x="513" y="72" text-anchor="middle" class="muted" font-size="12">LEQ MaxLive: 6+2 = 8</text>
+            <text x="513" y="92" text-anchor="middle" font-size="12">예산 7개면 II=2 (205)</text>
+            <text x="513" y="116" text-anchor="middle" class="mono" font-size="12">MVE K = ⌈3/1⌉ = 3배</text>
+
+            <rect class="box" x="628" y="22" width="182" height="118" rx="8"/>
+            <text x="719" y="48" text-anchor="middle" font-weight="700">4. 패킷 · 끝처리 (A.6–7)</text>
+            <text x="719" y="72" text-anchor="middle" class="muted" font-size="12">15명령 · 36연산 (stop 36칸)</text>
+            <text x="719" y="92" text-anchor="middle" font-size="12">나머지 분리: 7+105 = 112</text>
+            <text x="719" y="116" text-anchor="middle" font-size="12">N &lt; 9: 비파이프라인 우회</text>
+          </g>
+          <g class="arrow" stroke-width="1.6">
+            <path d="M192 81 L212 81" marker-end="url(#apa-ah)"/>
+            <path d="M398 81 L418 81" marker-end="url(#apa-ah)"/>
+            <path d="M604 81 L624 81" marker-end="url(#apa-ah)"/>
+          </g>
+        </svg>
+        <figcaption>그림 A.1 부록 A의 네 단계 결정 사슬. 앞 단계의 ISA 선택과 레지스터 예산이 뒤 단계의 가능한 <code>II</code>, MVE 펼침 배수, 나머지 반복 처리 비용을 차례로 결정한다.</figcaption>
+      </figure>
 
       <h2 id="setup"><span class="sec">A.1</span>출발점과 가정</h2>
       <p>출발점은 4장 예제 4.5의 포인터 판에 <code>restrict</code>를 붙인 함수다. 4.3절에 따라 store와 load 사이의 메모리 edge는 없다.</p>
@@ -88,6 +140,16 @@ ADD의 행: PX 0, A 1 (5 mod 4), PY 2 (6 mod 4), C 3  → 행마다 하나</code
       <h2 id="code"><span class="sec">A.6</span>코드와 packet</h2>
       <p>N ≥ 9이고 N − 6이 3의 배수인 경로만 보면, II = 1, SC = 7, K = 3의 코드는 prologue 6개, 세 번 펼친 kernel 3개, epilogue 6개의 명령어로 모두 15개다. 연산 수는 예제 6.8과 같은 셈으로 prologue 11개, kernel 4 × 3 = 12개, epilogue 13개, 합 36개다. 3.5절의 셈으로 고정 폭은 15 × 4 = 60칸, stop bit 방식은 36칸에 경계 bit 36개다.</p>
       <p>펼친 kernel에는 조건이 하나 붙는다. kernel은 N − SC + 1 = N − 6번 실행되는데, 세 사본이 한 묶음으로 돌므로 이 수가 3의 배수여야 한다. N = 100이면 94로 3의 배수가 아니다. 가장 단순한 처리는 반복 하나를 루프 앞에서 따로 실행하는 것이다. 그 반복이 7 cycle, 남은 99회가 99 + 6 = 105 cycle이라 합은 112다. 106을 지키려면 kernel 사본마다 빠져나가는 출구와 그에 맞는 epilogue를 따로 두어야 하고, 그만큼 코드가 커진다. 6.6.1절에서 MVE의 대가로 든 "남는 반복의 처리"가 이것이다.</p>
+
+      <figure class="annotated-formula" aria-label="MVE 펼친 커널의 실행 시간과 코드 크기 분해 수식 해부">
+        <div class="af-title">핵심 식 해부 · MVE 3배 펼침 커널의 반복 분리 시간식과 패킷 저장 비용</div>
+        <div class="af-math"><code>N<sub>ker</sub> = N − SC + 1,   r = N<sub>ker</sub> mod K,   T<sub>peel</sub>(N) = r·len + ((N − r − 1)·II + len),   IMEM<sub>fixed</sub> = 15 × 4 = 60</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>정상 상태 커널 진입 횟수 <code>N − SC + 1</code></strong> — <code>II = 1, SC = 7</code>에서 prologue와 epilogue가 6회분 경계를 맡으므로 커널 본체는 <code>N − 6</code>번 실행되며, <code>K = 3</code> 묶음 실행을 위해 <code>(N − 6) mod 3</code> 나머지가 생길 수 있다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>나머지 분리 비용 <code>106 → 112 cycle</code></strong> — <code>N = 100</code>이면 <code>94 = 3 × 31 + 1</code>이라 앞선 <code>r = 1</code>회를 비파이프라인(<code>7 cycle</code>)으로 떼어 내고 남은 99회를 파이프라인(<code>99 + 6 = 105 cycle</code>)으로 돌려 다중 출구 코드 증가 없이 <code>112 cycle</code>에 끝낸다.</div></li>
+          <li><span class="af-badge">③</span><div><strong>인코딩에 따른 코드 크기 격차</strong> — 명령어 15개(연산 36개)는 고정 폭 4-slot에서 60칸을 차지하지만, 빈 slot을 생략하는 stop-bit 인코딩에서는 실제 연산 수와 같은 36칸(+경계 36 bit)으로 줄어든다.</div></li>
+        </ol>
+      </figure>
 
       <h2 id="short"><span class="sec">A.7</span>반복 수가 작을 때</h2>
       <p>N = 8이면 kernel이 N − 6 = 2번만 돈다. K = 3인 펼친 kernel은 한 묶음도 채우지 못하므로 A.6절의 코드는 쓸 수 없다. 표 A.4는 N = 8의 다른 선택지다.</p>

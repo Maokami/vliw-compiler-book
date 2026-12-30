@@ -19,10 +19,11 @@
   --ok: #2b7a4b;
   --bad: #b3261e;
   --code-bg: #f4f2ee;
-  /* schedule palette: categorical, validated for both themes */
-  --c-ld: #3b7dd8;  --c-mul: #d9822b; --c-add: #3f9e5a; --c-st: #8e5cc8;
-  --c-copy: #6b8e23; --c-dma: #3b7dd8; --c-ten: #d9822b; --c-vec: #3f9e5a;
-  --c-sto: #8e5cc8; --c-stall: #c9c3b6; --c-hl: #f2c94c;
+  /* schedule palette: categorical, validated >= 4.5:1 WCAG AA contrast in both light & dark modes */
+  --op-ink: #ffffff;
+  --c-ld: #1d5bb8;  --c-mul: #9e4d00; --c-add: #1d6d39; --c-st: #6b38a8;
+  --c-copy: #47680d; --c-dma: #1d5bb8; --c-ten: #9e4d00; --c-vec: #1d6d39;
+  --c-sto: #6b38a8; --c-stall: #c9c3b6; --c-hl: #f2c94c;
   --radius: 10px;
   --shadow: 0 1px 2px rgba(0,0,0,.05), 0 4px 16px rgba(0,0,0,.04);
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -42,6 +43,7 @@
     --try: #74c995; --try-bg: #17291f;
     --src: #b5a3e8; --src-bg: #241f33;
     --ok: #74c995; --bad: #f08a72; --code-bg: #20242a;
+    --op-ink: #0d131a;
     --c-ld: #6aa2f0; --c-mul: #f0a35a; --c-add: #6cc488; --c-st: #b48ce6;
     --c-copy: #a3c45a; --c-dma: #6aa2f0; --c-ten: #f0a35a; --c-vec: #6cc488;
     --c-sto: #b48ce6; --c-stall: #4a4e55; --c-hl: #c9a227;
@@ -49,7 +51,8 @@
     color-scheme: dark;
   }
 }
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+html[data-textbook-dark] {
   --bg: #15171b; --surface: #1c1f24; --surface-2: #23272d;
   --ink: #e7e5e0; --ink-2: #b6b3ab; --ink-3: #8a877f;
   --line: #2f343b; --line-2: #3d434b;
@@ -60,6 +63,7 @@
   --try: #74c995; --try-bg: #17291f;
   --src: #b5a3e8; --src-bg: #241f33;
   --ok: #74c995; --bad: #f08a72; --code-bg: #20242a;
+  --op-ink: #0d131a;
   --c-ld: #6aa2f0; --c-mul: #f0a35a; --c-add: #6cc488; --c-st: #b48ce6;
   --c-copy: #a3c45a; --c-dma: #6aa2f0; --c-ten: #f0a35a; --c-vec: #6cc488;
   --c-sto: #b48ce6; --c-stall: #4a4e55; --c-hl: #c9a227;
@@ -196,8 +200,8 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 table.sched { font-family: var(--mono); font-size: 13.5px; width: auto; }
 table.sched td, table.sched th { text-align: center; padding: .25rem .55rem; border: 1px solid var(--line); }
 table.sched td.c { color: var(--ink-3); }
-.op { display: inline-block; padding: 0 .35rem; border-radius: 4px; color: #fff; font-weight: 600; }
-.op.ld { background: var(--c-ld); } .op.mul { background: var(--c-mul); } .op.add { background: var(--c-add); } .op.st { background: var(--c-st); }
+.op { display: inline-block; padding: 0 .35rem; border-radius: 4px; color: var(--op-ink); font-weight: 600; }
+.op.ld { background: var(--c-ld); } .op.mul { background: var(--c-mul); } .op.add { background: var(--c-add); } .op.st { background: var(--c-st); } .op.copy { background: var(--c-copy); }
 
 /* figures */
 figure { margin: 1.4rem 0; }
@@ -424,4 +428,167 @@ table.glossary td:first-child { min-width: 9rem; }
 @media (max-width: 600px) {
   .processor-history-text dl { grid-template-columns: 1fr; gap: .25rem; }
   .processor-history-text dd { margin-bottom: .5rem; }
+}
+
+/* ---------- Curriculum v2 pedagogical components (key-terms, annotated-formula, strategies, reading-routes, pdf-banner, dv2) ---------- */
+.pdf-banner {
+  margin: 1.15rem 0 1.4rem;
+  padding: .9rem 1.1rem;
+  border: 1px solid var(--line-2);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface);
+  font-size: .94rem;
+}
+.pdf-banner p { margin: .35rem 0; }
+.pdf-banner p:first-child { margin-top: 0; }
+.pdf-banner p:last-child { margin-bottom: 0; }
+.pdf-banner-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .6rem;
+  align-items: center;
+}
+.pdf-banner-links a {
+  display: inline-block;
+  padding: .2rem .55rem;
+  border: 1px solid var(--line-2);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: .88rem;
+  font-weight: 600;
+}
+.pdf-banner-links a:hover,
+.pdf-banner-links a:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+
+.reading-routes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .9rem;
+  margin: 1.2rem 0 1.5rem;
+}
+@media (max-width: 720px) {
+  .reading-routes { grid-template-columns: 1fr; }
+}
+.route-card {
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--surface);
+  padding: .9rem 1.05rem;
+  font-size: .94rem;
+  line-height: 1.6;
+}
+.route-card h3 {
+  margin: 0 0 .4rem;
+  font-size: 1.03rem;
+  color: var(--ink);
+}
+.route-card p { margin: .35rem 0; color: var(--ink-2); }
+.route-card .route-meta { font-size: .86rem; color: var(--ink-3); font-weight: 600; }
+
+.key-terms {
+  margin: 1rem 0 1.45rem;
+  padding: .75rem 1rem .85rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.key-terms > .key-terms-head,
+.key-terms > strong:first-child {
+  display: block;
+  font-size: .88rem;
+  font-weight: 700;
+  letter-spacing: .02em;
+  color: var(--ink-2);
+  margin-bottom: .45rem;
+}
+.key-terms .tbl-wrap,
+.key-terms .table-scroll {
+  margin: .2rem 0 0;
+}
+
+figure.annotated-formula {
+  margin: 1.25rem 0;
+  padding: .9rem 1.1rem;
+  border: 1px solid var(--line-2);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.annotated-formula .af-title {
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: .02em;
+  margin: 0 0 .45rem;
+}
+.annotated-formula .af-math {
+  font-family: var(--mono);
+  font-size: .96rem;
+  line-height: 1.6;
+  padding: .55rem .8rem;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border-inline-start: 3px solid var(--accent);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: keep-all;
+}
+.annotated-formula .af-callouts {
+  list-style: none;
+  padding: 0;
+  margin: .65rem 0 0;
+  display: grid;
+  gap: .38rem;
+  font-size: .92rem;
+  line-height: 1.56;
+  color: var(--ink-2);
+}
+.annotated-formula .af-callouts li {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: .45rem;
+}
+.annotated-formula .af-badge {
+  flex: none;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.annotated-formula figcaption {
+  margin-top: .55rem;
+  padding-top: .45rem;
+  border-top: 1px dashed var(--line);
+  font-size: .86rem;
+  color: var(--ink-3);
+}
+
+.proof-strategy,
+.algo-strategy {
+  margin: .45rem 0;
+  padding: .38rem .65rem;
+  border-inline-start: 2.5px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 0 4px 4px 0;
+  font-size: .93rem;
+  line-height: 1.58;
+  color: var(--ink-2);
+}
+.proof-strategy > strong:first-child,
+.algo-strategy > strong:first-child {
+  color: var(--ink);
+}
+
+figure.diagram.dv2 .diagram-scroll {
+  padding: .45rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
 }

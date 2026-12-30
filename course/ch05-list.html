@@ -18,9 +18,9 @@
       <h1>5장. List scheduling</h1>
 
       <aside class="chapter-guide" aria-label="이 장의 안내">
-        <p><strong>이 장에서.</strong> basic block 단위 list scheduling 알고리즘과 우선순위 휴리스틱, 예약표·DFA 기반 hazard 검사를 다루고, greedy 선택이 최적을 놓치는 조건을 분석한다.</p>
-        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 예약표와 <a href="ch04-deps.html">4장</a>의 의존성 그래프·높이 개념이 필요하다.</p>
-        <p><strong>이어지는 내용.</strong> <a href="ch06-modulo.html">6장</a>에서 블록 경계를 넘어 루프 반복을 겹치는 modulo scheduling으로 확장하고, <a href="ch14-trust.html">14장</a>에서 exact 탐색과 최적성 증명을 비교한다.</p>
+        <p><strong>이 장에서.</strong> 제2부의 기본 블록 스케줄링 장으로, cycle 단위 top-down list scheduling의 <code>Ready(t)</code> 불변식, 우선순위 함수, 예약표·자원 자동기계(DFA) 검사를 세우고 탐욕 선택이 최적을 놓치는 이유(<code>8 vs 7</code>)를 해부한다.</p>
+        <p><strong>선수 지식.</strong> <a href="ch02-machine.html">2장</a>의 예약표·자원 용량과 <a href="ch04-deps.html">4장</a>의 의존성 그래프·임계 경로 높이 <code>h(v)</code>를 전제한다.</p>
+        <p><strong>이어지는 내용.</strong> <code>axpy</code>·<code>greedy</code> 위젯(단계 실행·직접 배치·완전 탐색)으로 non-delay 스케줄의 한계를 확인한 뒤, <a href="ch06-modulo.html">6장</a>의 루프 반복 겹침과 <a href="ch14-trust.html">14장</a>의 정확 탐색으로 확장한다.</p>
       </aside>
 
       <p>4장의 greedy-trap(예제 4.7)에서 두 copy n0와 n2가 같은 ADD 유닛을 기다린다. 뒤에 더 긴 경로가 남은 n0를 먼저 고르면 8 cycle이 걸린다. 곱셈 세 개의 입력을 만드는 n2를 먼저 놓으면 7 cycle이다. 의존만 따진 하한 6 cycle에 다가가려면 어느 연산을 먼저 배치할지 결정해야 한다.</p>
@@ -29,6 +29,20 @@
       <div class="crux"><span class="label">핵심 질문</span>
         <p>의존과 자원을 모두 지키는 시간표를 빠르게 만드는 방법은 무엇이고, 그 방법은 언제, 왜 최적을 놓치는가?</p>
       </div>
+      <aside class="key-terms" aria-label="이 장의 새 용어와 기호">
+        <div class="key-terms-head">
+          <span class="key-terms-title">이 장의 새 용어와 기호</span>
+        </div>
+        <table class="key-terms-table">
+          <thead><tr><th>용어</th><th>기호</th><th>뜻</th><th>첫 등장</th></tr></thead>
+          <tbody>
+          <tr><td><strong>준비 시각과 ready 집합</strong></td><td><code>r(v), Ready(t)</code></td><td>모든 선행 연산이 배치되고 edge 지연이 지나 cycle <code>t</code>에 자원 검사를 받을 수 있는 연산 집합.</td><td><a href="#algorithm">정의 5.2</a></td></tr>
+          <tr><td><strong>우선순위 함수와 slack</strong></td><td><code>prio(v), slack(v)</code></td><td>ready 후보를 시도할 순서를 정하는 키와 임계 경로를 늘리지 않고 늦출 수 있는 여유 cycle.</td><td><a href="#priority">정의 5.3, 5.4</a></td></tr>
+          <tr><td><strong>자원 자동기계 (DFA)</strong></td><td><code>S, δ<sub>issue</sub>, δ<sub>step</sub></code></td><td>미래 offset의 자원 예약 상태를 유한 상태로 압축해 표 조회로 충돌을 판정하는 자동기계.</td><td><a href="#hazard">정의 5.5</a></td></tr>
+          <tr><td><strong>non-delay · delay 스케줄</strong></td><td><code>—</code></td><td>자원과 의존이 허락하는 ready 연산을 일부러 미루지 않는 스케줄과 최적을 위해 의도적 유휴를 두는 스케줄.</td><td><a href="#nondelay">정의 5.6</a></td></tr>
+          </tbody>
+        </table>
+      </aside>
 
 
       <h2 id="problem"><span class="sec">5.1</span>basic block 스케줄링 문제</h2>
@@ -44,6 +58,7 @@
       <p>다항 시간은 입력 크기의 고정된 거듭제곱으로 실행 횟수의 상한을 잡을 수 있다는 뜻이다. NP는 답이 맞다는 증거를 다항 시간에 검사할 수 있는 판정 문제들의 집합이다. NP-hard는 NP의 모든 문제를 다항 시간 변환으로 이 문제에 옮길 수 있다는 뜻이고, NP에 속하면서 NP-hard이면 NP-완전이라 한다.</p>
       <div class="prop"><span class="head">성질 5.1 (문제의 어려움)</span>
         <p>정의 5.1의 판정 문제는 NP-완전이다. 모든 연산의 지연과 extent가 1이고 모든 의존 edge의 지연도 1이며, 모든 연산이 용량 W인 자원 하나를 발행 cycle에만 쓰는 경우(W는 입력의 일부)에 이미 그렇다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 주어진 스케줄의 합법성은 다항 시간에 검사 가능함(NP 소속)을 확인한 뒤, 단위 지연·단일 용량 <code>W</code> 자원 특수 사례가 Ullman의 고전적 다중 프로세서 단위 작업 스케줄링 NP-완전 문제와 일치함을 쓴다.</p>
         <p class="proof">스케줄 σ가 주어지면 (D), (R), T(σ) ≤ K를 연산 수, edge 수, 예약표 크기의 다항 시간에 검사할 수 있으므로 문제는 NP에 속한다. 특수한 경우는 Ullman이 NP-완전임을 보인 문제와 같다<cite data-ref="ullman1975"></cite>. 그 문제는 시간 1짜리 작업들과 그 사이의 선후 관계, 처리기 W개가 주어졌을 때 K 단위 시간 안에 모든 작업을 끝내는 스케줄이 있는지 묻는다. 작업을 연산으로, 처리기 W개를 용량 W인 자원으로, 선후 관계 u ≺ v를 지연 1인 edge (u, v)로 옮기자. 지연 1은 u가 끝난 뒤에 v가 시작한다는 뜻이고, (R)은 한 cycle에 많아야 W개의 작업이 실행된다는 뜻이며, extent가 모두 1이므로 T(σ)는 마지막 작업이 끝나는 시각이다. 따라서 두 문제의 답은 같다. 특수한 경우가 NP-완전이므로 일반 문제는 NP-hard이고, NP에 속하므로 NP-완전이다.</p>
       </div>
       <p>처리기가 2개이고 작업 시간이 모두 1이면 최적 스케줄을 다항 시간에 구할 수 있다<cite data-ref="coffman1972"></cite>. 처리기 수 W가 입력의 일부라는 조건과, 특정 상수로 고정된 경우는 구별해야 한다. 파이프라인 지연을 갖는 명령 재배치의 어려움은 Hennessy·Gross도 다룬다<cite data-ref="hennessy1983" data-loc="초록"></cite>.</p>
@@ -75,11 +90,21 @@ A1 = add L1, 7       ; 지연 1</code></pre>
       <div class="def"><span class="head">정의 5.2 (ready 집합, 준비 시각)</span>
         <p>일부 연산이 배치된 상태에서, 아직 배치되지 않은 연산 v의 모든 선행 u의 발행 시각이 이미 정해졌고 σ(u) + ℓ(u, v) ≤ t이면 v는 cycle t에 ready라고 한다. cycle t에 ready인 연산의 집합을 ready 집합이라 한다. 선행이 모두 배치된 v에 대해 r(v) = max(0, max<sub>(u, v) ∈ E</sub> (σ(u) + ℓ(u, v)))를 v의 준비 시각이라 한다.</p>
       </div>
+      <figure class="annotated-formula" aria-label="List scheduling 준비 집합과 자원 전이 불변식 해부">
+        <div class="af-title">핵심 식 해부 · Cycle 단위 Top-Down List Scheduling의 두 불변식</div>
+        <div class="af-math"><code>Ready(t) = {v ∈ U | ∀(u,v)∈E, u ∉ U ∧ σ(u) + ℓ(u,v) ≤ t},   ∀r, k: used(r, t + k) + ρ<sub>v</sub>(r, k) ≤ c(r)</code></div>
+        <ol class="af-callouts">
+          <li><span class="af-badge">①</span><div><strong>준비 집합 판정 <code>Ready(t)</code></strong> — 미배치 집합 <code>U</code>의 연산 가운데 모든 선행 <code>u</code>가 이미 발행 시각을 배정받았고 간선 지연이 경과해 cycle <code>t</code>에 <code>(D)</code>를 자동 충족하는 후보들이다.</div></li>
+          <li><span class="af-badge">②</span><div><strong>예약 누적·자동기계 검사 <code>(R)</code></strong> — 우선순위 <code>prio(v)</code> 순서로 후보를 꺼내 현재와 미래 offset <code>t + k</code>의 자원 합이 <code>c(r)</code> 이하일 때만 즉시 발행한다(자원 자동기계에서는 상태 전이 <code>δ<sub>issue</sub>(S, v)</code> 존재 여부와 동치).</div></li>
+          <li><span class="af-badge">③</span><div><strong>non-delay 성질과 greedy-trap</strong> — 자원이 허락하는 ready 후보를 절대 미루지 않으므로 언제나 합법 non-delay 스케줄을 보장하지만, 당장 급하지 않은 연산이 병목 유닛을 선점하면 최적 delay/비탐욕 해(<code>7 cycle</code>) 대신 <code>8 cycle</code>에 갇힐 수 있다.</div></li>
+        </ol>
+      </figure>
       <p>M0는 cycle 1에 L0의 결과를 기다린다. 이처럼 선행은 모두 배치되었지만 준비 시각이 아직 오지 않은 연산을 이 장에서는 <strong>pending</strong>이라고 한다. cycle 2에 ready가 된 M0는 MUL 검사까지 통과해 <strong>배치(scheduled)</strong>된다.</p>
       <p>σ(M0)는 스케줄러가 정한 발행 예정 시각이다. 하드웨어가 M0를 <strong>발행(issue)</strong>하는 실제 시각 σ′(M0)는 <a href="ch03-contract.html#stall">3.3절의 stall 정책</a>에 따라 늦어질 수 있다.</p>
       <p>의존만 계산한 A1의 가장 이른 시각 e(A1)은 2다. 그 계산에서는 L1도 cycle 0에 둘 수 있다고 본다. 실제 시간표에서는 LD 포트 때문에 L1을 1에 놓았으므로 A1의 준비 시각 r(A1)은 3이다.</p>
       <details class="impl"><summary>구현 예: GCC의 ready list와 대기열</summary><p>GCC는 선행이 모두 배치된 연산 중 준비 시각이 지난 것을 ready list에, 아직 지나지 않은 것을 대기열(queue)에 둔다<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · 머리 주석 L46–48"></cite>. 선행의 배치 여부와 지연 경과를 따로 관리하는 것이다.</p></details>
       <div class="algo"><span class="head">알고리즘 5.1 (cycle 단위 top-down list scheduling)</span>
+<p class="algo-strategy"><strong>알고리즘 전략.</strong> cycle <code>t = 0, 1, …</code>를 하나씩 전진시키며 미배치 집합 <code>U</code>에서 의존 지연이 지난 <code>Ready(t)</code>만 추려 우선순위 순으로 자원 배열 <code>used</code>와 충돌하지 않는 연산을 즉시 확정한다.</p>
 <pre><code>입력: G = (V, E), edge 지연 ℓ, 기계 모델 (R, c, ρ), 우선순위 함수 prio
 전제: 모든 v가 빈 기계에 들어간다. 곧 모든 r, k에 대해 ρ<sub>v</sub>(r, k) ≤ c(r)
 U ← V                                        ▷ 아직 배치하지 않은 연산
@@ -97,6 +122,7 @@ return σ</code></pre>
       <p>ready 집합은 cycle마다 한 번만 만든다. edge 지연이 1 이상이면 이번에 배치한 연산의 후행은 빨라도 다음 cycle에 발행할 수 있다.</p>
       <div class="prop"><span class="head">성질 5.2 (list 스케줄의 합법성)</span>
         <p>알고리즘 5.1이 돌려주는 σ는 합법이다. 이 성질은 edge 지연이 1 이상이라는 가정을 쓰지 않는다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> <code>Ready(t)</code> 정의가 배치 시점에 모든 선행 간선의 <code>(D)</code>를 보장하고, 배열 <code>used(r, t′)</code>가 기배치 연산들의 예약 합을 불변식으로 유지해 <code>(R)</code> 위반 후보를 거부함을 보인다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">(D): v는 ready일 때만 배치되므로 모든 선행 u에 대해 σ(v) = t ≥ σ(u) + ℓ(u, v)다. (R): 루프 내내 used(r, t′) = Σ<sub>배치된 w</sub> ρ<sub>w</sub>(r, t′ − σ(w))가 성립한다. 처음에는 양변이 0이고, 예약 단계가 배치한 연산의 몫을 정확히 더하기 때문이다. 검사 단계는 v를 더한 뒤에도 v가 쓰는 모든 (r, t′)에서 이 합이 c(r) 이하임을 확인하고, v가 쓰지 않는 칸은 바뀌지 않는다. 그러므로 끝났을 때의 used는 (R)의 좌변이고, 모든 칸이 c(r) 이하다.</p>
         </details>
@@ -135,14 +161,14 @@ return σ</code></pre>
       <p>n0는 1을, n2는 2를, n1은 n0를 copy한다. 곱셈 n3 = 2 × n2, n4 = n1 × n2, n5 = n2 × n0의 결과는 s0, s1, s2가 y[0], y[1], y[2]에 기록한다. copy는 ADD, 곱셈은 MUL, store는 ST를 쓰며 각 유닛은 하나다.</p>
       <p>n0의 높이는 6, n1과 n2는 5, 곱셈은 각각 4, store는 각각 1이다(예제 4.7). 높이가 같으면 위상 순서의 번호 <strong>rank</strong>(정의 5.3)가 작은 연산을 고른다. 이 예의 rank 순서는 n0, n2, n1, n3, n5, n4, s0, s2, s1이다.</p>
       <p>세 선택을 따라가면 8 cycle이 나온 이유가 보인다. cycle 0에는 높이가 큰 n0가 n2보다 먼저 놓인다. cycle 1에는 높이가 같은 n2와 n1 중 n2가 ADD를 쓰고, cycle 3에는 n5가 n4보다 먼저 MUL을 쓴다. 뒤의 두 선택은 동점일 때 쓰는 rank에서 갈린다.</p>
-      <figure class="diagram frames wide">
+      <figure class="diagram dv2 frames wide">
         <div class="frame" data-caption="cycle 0: ready는 n0(h 6)와 n2(h 5)다. 높이가 큰 n0가 ADD를 가져가고, n2는 ADD가 차 있어 다음 cycle로 넘어간다. 성질 5.5(나)에 따라 이 순간 완료 시간 8 이상이 확정된다.">
           <svg viewBox="0 0 640 224" role="img" aria-label="greedy-trap list scheduling, cycle 0까지 배치한 slot 표">
             <g font-size="12" class="mono muted" text-anchor="middle"><text x="105" y="26">0</text><text x="167" y="26">1</text><text x="229" y="26">2</text><text x="291" y="26">3</text><text x="353" y="26">4</text><text x="415" y="26">5</text><text x="477" y="26">6</text><text x="539" y="26">7</text></g>
             <rect x="74" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 0</tspan>   ready(높이): n0(6) ✓, n2(5) ✗ ADD</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): —</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 1: n0의 결과가 준비되어 n1이 ready에 들어온다. n1과 n2는 높이가 5로 같고, rank가 앞선 n2가 ADD를 가져간다. 임계 경로의 n1이 1 cycle 막힌다.">
@@ -151,8 +177,8 @@ return σ</code></pre>
             <rect x="136" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 1</tspan>   ready(높이): n2(5) ✓, n1(5) ✗ ADD</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): —</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 2: n2의 값을 읽는 곱셈 n3, n5가 ready다. n1은 ADD에, n3은 MUL에 들어가고, n5는 MUL이 차 있어 기다린다. n4는 n1을 기다리므로 아직 ready가 아니다.">
@@ -161,10 +187,10 @@ return σ</code></pre>
             <rect x="198" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 2</tspan>   ready(높이): n1(5) ✓, n3(4) ✓, n5(4) ✗ MUL</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): —</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 3: n4와 n5가 높이 4로 같고 rank가 앞선 n5가 MUL을 가져간다. 임계 경로의 n4가 두 번째로 막힌다. s0은 n3의 지연이 끝나는 5까지 기다린다.">
@@ -173,11 +199,11 @@ return σ</code></pre>
             <rect x="260" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
-            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n5</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
+            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n5</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 3</tspan>   ready(높이): n5(4) ✓, n4(4) ✗ MUL</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): s0 → 5</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 4: n4가 MUL에 들어간다. 세 곱셈이 2, 3, 4를 차지했으므로 마지막 store는 4 + 3 = 7 이전에 발행될 수 없다.">
@@ -186,12 +212,12 @@ return σ</code></pre>
             <rect x="322" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
-            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n5</text>
-            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
+            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n5</text>
+            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 4</tspan>   ready(높이): n4(4) ✓</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): s0 → 5, s2 → 6</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 5: 곱셈의 결과를 기다리던 store가 차례로 ready가 된다. s0이 ST에 들어간다.">
@@ -200,13 +226,13 @@ return σ</code></pre>
             <rect x="384" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
-            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n5</text>
-            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4</text>
-            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s0</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
+            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n5</text>
+            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4</text>
+            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s0</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 5</tspan>   ready(높이): s0(1) ✓</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): s1 → 7, s2 → 6</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 6: s2가 ST에 들어간다. ADD와 MUL은 cycle 5부터 비어 있다.">
@@ -215,14 +241,14 @@ return σ</code></pre>
             <rect x="446" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
-            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n5</text>
-            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4</text>
-            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s0</text>
-            <rect x="450" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="477" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s2</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
+            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n5</text>
+            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4</text>
+            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s0</text>
+            <rect x="450" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="477" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s2</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 6</tspan>   ready(높이): s2(1) ✓</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): s1 → 7</text></g>
           </svg></div>
         <div class="frame" data-caption="cycle 7: s1이 발행되어 cycle 8에 끝난다. 완료 시간 8. 경로 n0 → n1 → n4 → s1의 길이 6에 두 번의 자원 대기(cycle 1과 3)를 더한 값이다(성질 5.4).">
@@ -231,15 +257,15 @@ return σ</code></pre>
             <rect x="508" y="32" width="62" height="106" style="fill:var(--c-hl);fill-opacity:.28"/>
             <g class="grid"><line x1="74" y1="34" x2="74" y2="136"/><line x1="136" y1="34" x2="136" y2="136"/><line x1="198" y1="34" x2="198" y2="136"/><line x1="260" y1="34" x2="260" y2="136"/><line x1="322" y1="34" x2="322" y2="136"/><line x1="384" y1="34" x2="384" y2="136"/><line x1="446" y1="34" x2="446" y2="136"/><line x1="508" y1="34" x2="508" y2="136"/><line x1="570" y1="34" x2="570" y2="136"/><line x1="74" y1="34" x2="570" y2="34"/><line x1="74" y1="68" x2="570" y2="68"/><line x1="74" y1="102" x2="570" y2="102"/><line x1="74" y1="136" x2="570" y2="136"/></g>
             <g font-size="13" font-weight="700"><text x="12" y="56">ADD</text><text x="12" y="90">MUL</text><text x="12" y="124">ST</text></g>
-            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n2</text>
-            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n3</text>
-            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n5</text>
-            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4</text>
-            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s0</text>
-            <rect x="450" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="477" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s2</text>
-            <rect x="512" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="539" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s1</text>
+            <rect x="78" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="105" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+            <rect x="140" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="167" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n2</text>
+            <rect x="202" y="38" width="54" height="26" rx="4" fill="var(--c-add)"/><text x="229" y="56" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+            <rect x="202" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="229" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n3</text>
+            <rect x="264" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="291" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n5</text>
+            <rect x="326" y="72" width="54" height="26" rx="4" fill="var(--c-mul)"/><text x="353" y="90" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4</text>
+            <rect x="388" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="415" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s0</text>
+            <rect x="450" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="477" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s2</text>
+            <rect x="512" y="106" width="54" height="26" rx="4" fill="var(--c-st)"/><text x="539" y="124" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s1</text>
             <g font-size="13"><text x="12" y="166"><tspan font-weight="700">t = 7</tspan>   ready(높이): s1(1) ✓</text><text x="12" y="190">지연을 기다리는 연산(준비 cycle): —</text></g>
             <text x="12" y="214" font-size="13" font-weight="700">완료 시간 7 + 1 = 8</text>
           </svg></div>
@@ -305,6 +331,24 @@ return σ</code></pre>
         <p>후손 수 키도 9다. c0(후손 5)을 먼저 두지만 cycle 3에 k와 c3의 후손 수가 2로 같고, rank가 앞선 k가 ADD를 가져가기 때문이다. 이 프로그램의 rank 순서는 c0, k, c1, k1, k2, c2, c3, m, st다.</p>
       </div>
       <p>어느 키에도 불리한 입력이 있다(표 5.3, 예제 5.2). 실제 구현은 키 여러 개를 <strong>사전식(lexicographic)</strong>으로 비교한다. 첫 기준이 같을 때만 다음 기준을 보는 방식이다. GCC는 임계 경로를 먼저 보고<cite data-ref="gcc-snapshot" data-loc="gcc/haifa-sched.cc · rank_for_schedule"></cite>, LLVM의 할당 전 스케줄러는 레지스터 압력을 지연보다 먼저 본다<cite data-ref="llvm-snapshot" data-loc="MachineScheduler.cpp · GenericScheduler::tryCandidate"></cite>. 5.6절의 반례에서는 우선순위를 어떻게 바꿔도 알고리즘 5.1이 최적에 닿지 못한다.</p>
+
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · ready 대기열 우선순위와 8 cycle 대 7 cycle 갈림점</span>
+        <p>greedy-trap의 아홉 연산에 대해 기본 높이 키 <code>(−h(v), rank)</code>와 직접 후행 우선 키 <code>(−직접 후행 수, −h(v), rank)</code>를 cycle마다 나란히 손계산한다. <code>rank</code> 순서는 <code>n0(0), n2(1), n1(2), n3(3), n5(4), n4(5), s0(6), s2(7), s1(8)</code>이고, 높이는 <code>n0: 6, n1·n2: 5, n3·n4·n5: 4, s0·s1·s2: 1</code>이며, 직접 후행 수는 <code>n2: 3, n0: 2, n1·n3·n4·n5: 1, store: 0</code>이다.</p>
+        <div class="tbl-wrap"><table>
+          <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">두 우선순위 규칙의 cycle별 <code>Ready(t)</code> 정렬과 발행·대기 대조</caption>
+          <thead><tr><th class="num">t</th><th><code>(−h, rank)</code> 대기열 → 발행</th><th>막힌 연산과 원인</th><th><code>(−직접 후행 수, −h, rank)</code> 대기열 → 발행</th><th>갈림점 진단</th></tr></thead>
+          <tbody>
+            <tr><td class="num">0</td><td><code>[n0(6), n2(5)]</code> → <code>{n0}</code></td><td><code>n2</code>: ADD 점유(1/1)</td><td><code>[n2(3,5), n0(2,6)]</code> → <code>{n2}</code></td><td><code>n2</code> 선행 발행으로 곱셈 입구를 1 cycle 앞당김</td></tr>
+            <tr><td class="num">1</td><td><code>[n2(5,1), n1(5,2)]</code> → <code>{n2}</code></td><td><code>n1</code>: 동점 <code>rank</code>에서 밀려 ADD 대기(<code>b<sub>n1</sub> = 1</code>)</td><td><code>[n0(2,6), n3(1,4)]</code> → <code>{n0, n3}</code></td><td>ADD와 MUL 동시 가동, 첫 곱셈 <code>n3</code>가 <code>t = 1</code>에 진입</td></tr>
+            <tr><td class="num">2</td><td><code>[n1(5), n3(4,3), n5(4,4)]</code> → <code>{n1, n3}</code></td><td><code>n5</code>: MUL 점유(1/1), <code>n4</code>는 <code>n1</code> 대기 중</td><td><code>[n5(1,4,4), n1(1,5,2)]</code> → <code>{n1, n5}</code></td><td>왼쪽은 이제야 첫 곱셈 <code>n3</code> 발행, 오른쪽은 둘째 곱셈 <code>n5</code> 발행</td></tr>
+            <tr><td class="num">3</td><td><code>[n5(4,4), n4(4,5)]</code> → <code>{n5}</code></td><td><code>n4</code>: 동점 <code>rank</code>에서 밀려 MUL 대기(<code>b<sub>n4</sub> = 1</code>)</td><td><code>[n4(1,4)]</code> → <code>{n4}</code></td><td>오른쪽은 세 곱셈을 <code>t = 1, 2, 3</code>에 빈틈없이 채움</td></tr>
+            <tr><td class="num">4</td><td><code>[n4(4)]</code> → <code>{n4}</code></td><td><code>s0</code>는 <code>t = 5</code>까지 결과 지연 대기</td><td><code>[s0(0,1)]</code> → <code>{s0}</code></td><td><code>n3@1 + 3 = 4</code>이므로 오른쪽 첫 store <code>s0</code> 발행</td></tr>
+            <tr><td class="num">5–7</td><td><code>t=5:{s0}, t=6:{s2}, t=7:{s1}</code></td><td>임계 경로 <code>6 + 대기 2 = 8 cycle</code></td><td><code>t=5:{s2}, t=6:{s1}</code> (<code>t=7</code> 종료)</td><td>임계 경로 <code>6 + 대기 1(n0@0) = 7 cycle</code> (최적)</td></tr>
+          </tbody>
+        </table></div>
+        <p>손계산에서 드러나듯 <code>1 cycle</code> 차이는 <code>t = 0</code>의 단일 결정에서 확정된다. <code>n0</code>는 높이가 <code>6</code>이지만 당장 여는 후행은 copy <code>n1</code> 하나뿐인 반면, <code>n2</code>는 높이가 <code>5</code>여도 용량 1짜리 병목 유닛 <code>MUL</code>을 세 번 연속 써야 하는 <code>n3, n4, n5</code> 전체의 관문이다(성질 5.5(나)).</p>
+      </div>
+
       <div class="practice"><span class="head">연습 문제 5.3</span>
         <p>greedy-trap에서 키 (−직접 후행 수, −h)는 7을, 키 (−h, −직접 후행 수)는 8을 낸다. 두 키가 갈리는 첫 cycle과 그 이유를 적어라.</p>
       </div>
@@ -336,6 +380,7 @@ return σ</code></pre>
       <p>발행 전이는 후보 연산의 예약을 더하고, 진행 전이는 기준 cycle을 하나 옮긴다. 표 5.4에서 m을 cycle 0에 발행한 뒤 cycle 1이 되면 쓰기 포트 WB의 예약은 2 cycle 뒤에 남아 있어 S(WB, 2) = 1이다. l1도 발행 2 cycle 뒤에 WB를 쓰므로 지금 l1을 넣을 수 없다. cycle을 하나 더 넘기면 m의 같은 예약이 S(WB, 1) = 1로 옮겨 l1이 발행할 수 있다.</p>
       <div class="prop"><span class="head">성질 5.3 (자동기계 검사의 정확성)</span>
         <p>연산들을 발행 cycle이 줄지 않는 순서로 넣는다고 하자. 곧 cycle t에 발행할 연산들의 발행 전이를 차례로 하고, 진행 전이 한 번으로 t + 1로 넘어간다. 이때 모든 발행 전이가 정의되는 것과, 그렇게 얻은 σ가 (R)을 만족하는 것은 동치다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> cycle <code>t</code>의 자동기계 상태 벡터 <code>S(r, k)</code>가 기발행 연산들의 남은 예약량 <code>U(r, t + k)</code>와 정확히 일치한다는 상태 불변식을 발행 전이와 cycle 진행 전이에 대해 귀납으로 증명한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">먼저 cycle t의 상태가 S(r, k) = Σ<sub>발행된 w</sub> ρ<sub>w</sub>(r, t + k − σ(w))라는 불변식을 확인한다. 발행 전이는 새 연산의 몫을 더하고, 진행 전이는 기준 cycle을 하나 옮기므로 두 전이 모두 이 식을 보존한다. 지금 발행하는 연산은 t 이후만 예약하므로(k ≥ 0) t 이전의 cycle에는 영향이 없다. (⇐) σ가 (R)을 만족하면, 어느 발행 전이에서든 S(r, k) + ρ<sub>v</sub>(r, k)는 cycle t + k에서 r을 쓰는 연산 일부의 사용량 합이므로 (R)의 좌변 이하, 곧 c(r) 이하다. (⇒) cycle t′와 자원 r을 고정하고, t′에 r을 쓰는 연산 가운데 가장 나중에 발행 전이를 한 v를 보자. v의 발행 전이는 v를 포함해 그때까지 t′에 r을 쓴 모든 연산의 합이 c(r) 이하임을 확인한다. v 뒤에 발행된 연산은 t′에 r을 쓰지 않으므로 이 합이 곧 (R)의 좌변이다.</p>
         </details>
@@ -349,7 +394,7 @@ return σ</code></pre>
       <div class="example"><span class="head">예제 5.4 (MUL 점유 3의 자동기계)</span>
         <p>곱셈이 MUL을 offset 0, 1, 2에 쓰는 기계에서 다른 자원은 모두 offset 0만 쓰므로 진행 전이 뒤에 남는 정보가 없고, 상태에 남는 것은 MUL 행뿐이다. 그림 5.2는 MUL 행만 그린 자동기계다. 곱셈을 발행하면 상태가 {0, 1, 2}가 되고, 진행할 때마다 {0, 1}, {0}을 거쳐 빈 상태로 돌아온다. 빈 상태가 아닌 세 상태에는 곱셈 발행 전이가 없다. 그래서 곱셈 사이의 간격은 3 이상이다. 예제 루프를 N = 8로 돌리면 첫 곱셈이 cycle 2에, 마지막 곱셈이 2 + 7 × 3 = 23에 발행되고, 덧셈 26, store 27을 거쳐 28에 끝난다. 표 2.1의 28과 같다.</p>
       </div>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 225" role="img" aria-label="곱셈 점유 3인 기계의 MUL 자원 자동기계. 빈 상태에서 곱셈 발행으로 {0,1,2}, 진행으로 {0,1}, {0}을 거쳐 빈 상태로 돌아온다">
           <defs><marker id="ah51" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ink-2)"/></marker></defs>
           <g style="fill:var(--surface);stroke:var(--c-mul);stroke-width:2.5">
@@ -407,31 +452,32 @@ return σ</code></pre>
         <p>모든 edge 지연이 1 이상이라 하자(5.1절의 가정). 합법 스케줄 σ에서 v<sub>k</sub>를 σ(v) + ε(v) = T(σ)인 연산으로 잡고, v<sub>i</sub>에 선행이 있으면 v<sub>i−1</sub>을 준비 시각 r(v<sub>i</sub>)를 정하는 선행으로 잡는다(정의 5.2). 선행이 없는 v<sub>0</sub>에서 멈추면 경로 P = v<sub>0</sub> → … → v<sub>k</sub>와 b<sub>i</sub> = σ(v<sub>i</sub>) − r(v<sub>i</sub>) ≥ 0에 대해</p>
         <div class="math">T(σ) = len(P) + Σ<sub>i</sub> b<sub>i</sub></div>
         <p>이다. len(P)는 정의 4.7의 경로 길이다. σ가 알고리즘 5.1의 결과이면, 구간 [r(v<sub>i</sub>), σ(v<sub>i</sub>))의 모든 cycle t에서 v<sub>i</sub>는 ready였고 검사에 실패했다. 곧 v<sub>i</sub>가 쓰는 어떤 자원과 offset에서, 그때까지 예약된 양에 v<sub>i</sub>의 몫을 더하면 그 자원의 용량을 넘었다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 완료 시간을 달성한 끝 연산에서 시작해 매번 준비 시각 <code>r(v<sub>i</sub>)</code>를 결정한 임계 선행 연산을 거꾸로 추적하면, 전체 시간이 경로 길이와 자원 대기 지연 <code>b<sub>i</sub> = σ(v<sub>i</sub>) − r(v<sub>i</sub>)</code>의 합으로 분해됨을 보인다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">r(v<sub>0</sub>) = 0이고 r(v<sub>i</sub>) = σ(v<sub>i−1</sub>) + ℓ(v<sub>i−1</sub>, v<sub>i</sub>)이므로 σ(v<sub>i</sub>) = σ(v<sub>i−1</sub>) + ℓ(v<sub>i−1</sub>, v<sub>i</sub>) + b<sub>i</sub>다. i = 1부터 k까지 더하고 σ(v<sub>0</sub>) = r(v<sub>0</sub>) + b<sub>0</sub> = b<sub>0</sub>을 쓰면 σ(v<sub>k</sub>) = Σ ℓ(v<sub>i−1</sub>, v<sub>i</sub>) + Σ<sub>i</sub> b<sub>i</sub>이고, 양변에 ε(v<sub>k</sub>)를 더하면 첫 주장이 나온다. 둘째 주장: t ∈ [r(v<sub>i</sub>), σ(v<sub>i</sub>))이면 v<sub>i</sub>의 모든 선행 u는 σ(u) ≤ t − ℓ(u, v<sub>i</sub>) &lt; t에 배치되었고(지연 ≥ 1) σ(u) + ℓ(u, v<sub>i</sub>) ≤ t이므로 v<sub>i</sub>는 cycle t에 ready였다. 그런데도 cycle t에 배치되지 않았으므로 검사에 실패했다. 둘째 주장의 논증은 경로 위에 있지 않은 연산에도 그대로 성립한다.</p>
         </details>
       </div>
       <p>len(P) ≤ h(v<sub>0</sub>) ≤ max h이므로, 완료 시간이 경로 하한을 넘는 양은 경로 하나 위에서 자원 때문에 막힌 cycle의 수를 넘지 않는다. 그림 5.3은 greedy-trap의 두 스케줄을 이렇게 분해한 것이다.</p>
-      <figure class="diagram">
+      <figure class="diagram dv2">
         <svg viewBox="0 0 640 262" role="img" aria-label="list 스케줄과 최적 스케줄을 임계 경로 n0, n1, n4, s1을 따라 분해한 그림. list는 cycle 1과 3에 막히고, 최적은 cycle 0에 한 번 막힌다">
           <g font-size="12" class="mono muted" text-anchor="middle">
             <text x="138" y="26">0</text><text x="194" y="26">1</text><text x="250" y="26">2</text><text x="306" y="26">3</text><text x="362" y="26">4</text><text x="418" y="26">5</text><text x="474" y="26">6</text><text x="530" y="26">7</text><text x="586" y="26">8</text>
           </g>
           <g class="grid"><line x1="110" y1="32" x2="110" y2="208"/><line x1="166" y1="32" x2="166" y2="208"/><line x1="222" y1="32" x2="222" y2="208"/><line x1="278" y1="32" x2="278" y2="208"/><line x1="334" y1="32" x2="334" y2="208"/><line x1="390" y1="32" x2="390" y2="208"/><line x1="446" y1="32" x2="446" y2="208"/><line x1="502" y1="32" x2="502" y2="208"/><line x1="558" y1="32" x2="558" y2="208"/><line x1="614" y1="32" x2="614" y2="208"/></g>
           <text x="8" y="66" font-size="13" font-weight="700">list (8)</text>
-          <rect x="111" y="46" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="138" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
+          <rect x="111" y="46" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="138" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
           <rect x="167" y="46" width="54" height="30" rx="4" style="fill:var(--warn-bg);stroke:var(--bad);stroke-width:2"/><text x="194" y="66" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--bad)">막힘</text>
-          <rect x="223" y="46" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="250" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
+          <rect x="223" y="46" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="250" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
           <rect x="279" y="46" width="54" height="30" rx="4" style="fill:var(--warn-bg);stroke:var(--bad);stroke-width:2"/><text x="306" y="66" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--bad)">막힘</text>
-          <rect x="335" y="46" width="166" height="30" rx="4" fill="var(--c-mul)"/><text x="418" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4 (지연 3)</text>
-          <rect x="503" y="46" width="54" height="30" rx="4" fill="var(--c-st)"/><text x="530" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s1</text>
+          <rect x="335" y="46" width="166" height="30" rx="4" fill="var(--c-mul)"/><text x="418" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4 (지연 3)</text>
+          <rect x="503" y="46" width="54" height="30" rx="4" fill="var(--c-st)"/><text x="530" y="66" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s1</text>
           <g font-size="12" text-anchor="middle"><text x="194" y="94">ADD ← n2</text><text x="306" y="94">MUL ← n5</text></g>
           <text x="8" y="156" font-size="13" font-weight="700">최적 (7)</text>
           <rect x="111" y="136" width="54" height="30" rx="4" style="fill:var(--warn-bg);stroke:var(--bad);stroke-width:2"/><text x="138" y="156" text-anchor="middle" font-size="12" font-weight="700" style="fill:var(--bad)">막힘</text>
-          <rect x="167" y="136" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="194" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n0</text>
-          <rect x="223" y="136" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="250" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n1</text>
-          <rect x="279" y="136" width="166" height="30" rx="4" fill="var(--c-mul)"/><text x="362" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">n4 (지연 3)</text>
-          <rect x="447" y="136" width="54" height="30" rx="4" fill="var(--c-st)"/><text x="474" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:#fff">s1</text>
+          <rect x="167" y="136" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="194" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n0</text>
+          <rect x="223" y="136" width="54" height="30" rx="4" fill="var(--c-add)"/><text x="250" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n1</text>
+          <rect x="279" y="136" width="166" height="30" rx="4" fill="var(--c-mul)"/><text x="362" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">n4 (지연 3)</text>
+          <rect x="447" y="136" width="54" height="30" rx="4" fill="var(--c-st)"/><text x="474" y="156" text-anchor="middle" font-size="13" font-weight="700" style="fill:var(--op-ink)">s1</text>
           <g font-size="12" text-anchor="middle"><text x="138" y="184">ADD ← n2</text></g>
           <rect x="110" y="226" width="22" height="13" rx="2" fill="var(--c-add)"/><text x="138" y="237" font-size="12" class="muted">임계 경로 연산의 지연·extent (합 6)</text>
           <rect x="370" y="226" width="22" height="13" rx="2" style="fill:var(--warn-bg);stroke:var(--bad);stroke-width:1.5"/><text x="398" y="237" font-size="12" class="muted">준비됐지만 자원이 차 있던 cycle</text>
@@ -449,6 +495,7 @@ return σ</code></pre>
       <p>두 시간표의 비교는 7 cycle이 가능한 결과임을 보여 준다. 다음 성질은 가능한 모든 스케줄에서 7 cycle 이상이 필요함을 보인다.</p>
       <div class="prop"><span class="head">성질 5.5 (greedy-trap의 최적값)</span>
         <p>greedy-trap의 모든 합법 스케줄 σ에 대해 (가) T(σ) ≥ 7이고, (나) T(σ) ≥ σ(n2) + 7이다. 따라서 최적 완료 시간은 7이고, n2를 cycle 0에 두지 않는 스케줄은 모두 8 이상이다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 높이 상한 <code>σ(v) ≤ 6 − h(v)</code>로 <code>T = 6</code>을 가정하면 cycle 2의 ADD 유닛에 두 연산이 강제 배정되어 모순임을 보인 뒤, <code>n2</code>가 cycle 0을 놓치면 후행 곱셈·저장 사슬이 최소 <code>8 cycle</code>로 밀림을 계산한다.</p>
         <details class="impl"><summary>증명: 6 cycle이 불가능한 이유</summary>
         <p class="proof">(가) T(σ) = 6인 합법 스케줄이 있다고 하자. 성질 4.4에 따라 모든 v에 대해 σ(v) ≤ 6 − h(v)다. h(n0) = 6이므로 σ(n0) = 0이다. h(n1) = 5이므로 σ(n1) ≤ 1이고, σ(n1) ≥ σ(n0) + 1 = 1이므로 σ(n1) = 1이다. h(n4) = 4이므로 σ(n4) ≤ 2이고, σ(n4) ≥ σ(n1) + 1 = 2이므로 σ(n4) = 2다. n4는 n2의 값도 읽으므로 σ(n2) ≤ σ(n4) − 1 = 1이다. 그런데 n2는 ADD를 쓰는 copy이고, ADD는 cycle 0에 n0가, cycle 1에 n1이 쓰고 있다. n2를 둘 cycle이 없으므로 모순이다. 6 미만은 성질 4.4(T ≥ h(n0) = 6)에 의해 처음부터 불가능하다.</p>
         <p>(나) 곱셈 n3, n4, n5는 모두 n2의 값을 읽으므로 σ(n2) + 1 이후에 발행된다. MUL은 하나이고 곱셈은 MUL을 1 cycle씩 쓰므로 세 곱셈은 서로 다른 세 cycle을 차지하고, 가장 늦은 곱셈은 σ(n2) + 3 이후에 발행된다. 그 곱셈의 결과를 store가 읽으므로 store는 σ(n2) + 6 이후에 발행되고, extent 1을 더하면 T(σ) ≥ σ(n2) + 7이다.</p>
@@ -472,6 +519,7 @@ return σ</code></pre>
       </div>
       <div class="prop"><span class="head">성질 5.6 (list scheduling은 non-delay 스케줄을 만든다)</span>
         <p>모든 edge 지연이 1 이상이면(5.1절의 가정), 우선순위 함수가 무엇이든 알고리즘 5.1(top-down)의 결과는 non-delay 스케줄이다. 따라서 모든 최적 스케줄이 delay 스케줄인 입력에서는 어떤 우선순위로도 알고리즘 5.1이 최적에 닿지 못한다.</p>
+        <p class="proof-strategy"><strong>증명 전략.</strong> 준비 시각 이후 실제로 발행되기 전의 모든 cycle <code>t ∈ [r(v), σ(v))</code>에서 <code>v</code>는 이미 <code>Ready(t)</code>에 들어와 자원 검사를 받았으므로, 미배치 원인은 오직 당시 자원 용량 부족뿐임을 확인한다.</p>
         <details class="impl"><summary>증명</summary>
         <p class="proof">r(v) ≤ t &lt; σ(v)이면 성질 5.4의 둘째 주장에 의해 v는 cycle t에 ready였고 검사에 실패했다. 실패한 검사는 그 시점까지 배치된 연산, 곧 t보다 앞선 cycle의 연산과 cycle t에 v보다 먼저 배치된 연산의 예약에 대한 것이다. 이 연산들은 모두 σ(w) ≤ t를 만족한다. σ(w) ≤ t인 연산을 더 넣으면 used는 줄지 않으므로, σ(w) ≤ t인 연산 전부에 대해서도 v는 t에 들어가지 않는다. 둘째 주장은 첫째 주장에서 바로 나온다.</p>
         </details>
@@ -516,6 +564,15 @@ return σ</code></pre>
           <tr><td>bidirectional</td><td>두 경계 각각</td><td>두 후보를 비교</td><td>두 경계의 상태</td><td>두 끝의 임계 경로를 함께 봄</td><td>LLVM VLIW 스케줄러(Hexagon)</td></tr>
         </tbody>
       </table></div>
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · 레지스터 압력 초과에서 spill 연쇄 대 스케줄 늘리기</span>
+        <p>5.3절의 네 번째 기준인 레지스터 압력이 왜 LLVM 할당 전 스케줄러(<code>GenericScheduler</code>)에서 지연보다 앞서는지 상수 곱-덧셈 <code>N = 8</code> 직선 블록으로 검산한다(자세한 수명 모델은 7.3.1절에서 정식화한다). 물리 레지스터 예산이 <code>8개</code>이고 발행 시점부터 타깃 레지스터를 확보하는 발행 계약이라고 두자.</p>
+        <ol>
+          <li><strong>지연만 본 탐욕 배치(<code>14 cycle</code>, 압력 <code>9 &gt; 8</code>로 할당 실패).</strong> 높이 우선 top-down 스케줄은 <code>L<sub>0</sub>..L<sub>7</sub></code>을 cycle <code>0..7</code>에 연속 발행하고 <code>M<sub>i</sub> = i + 2</code>, <code>A<sub>i</sub> = i + 5</code>, <code>S<sub>i</sub> = i + 6</code>에 둔다. cycle <code>6</code>이 되면 아직 읽히지 않은 <code>L<sub>4</sub>, L<sub>5</sub>, L<sub>6</sub></code>(3개), <code>M<sub>1</sub>..M<sub>4</sub></code>(4개), <code>A<sub>0</sub>, A<sub>1</sub></code>(2개)가 동시에 살아 있어 레지스터 <code>9개</code>가 필요하다.</li>
+          <li><strong>사후 spill이 부르는 연쇄 악화(spill cascade).</strong> 이 시간표를 고정한 채 할당기가 값 <code>v</code>를 메모리에 내리려(spill) 해도, 모든 소비자가 생산자의 완료 cycle에 즉시 값을 읽으므로(<code>u(v) = σ(v) + ℓ(v)</code>) spill store 역시 그 완료 cycle 이전에는 발행될 수 없다. 따라서 <code>v</code>가 차지하던 수명 구간은 단 <code>1 cycle</code>도 줄지 않고 오히려 reload load의 새 수명만 더해진다(성질 7.4). 게다가 cycle <code>0..7</code>에는 이미 <code>LD</code> 슬롯과 <code>bank0</code> 포트가 <code>8/8</code>로 꽉 차 있어 reload load를 끼워 넣는 순간 기존 load와 후행 연산이 연쇄적으로 밀리며 재스케줄과 추가 spill을 유발한다.</li>
+          <li><strong>압력 인식 스케줄 늘리기(<code>15 cycle</code>, spill <code>0건</code>).</strong> 압력이 한계(<code>8개</code>)에 닿은 cycle <code>6</code>에서 새 값을 여는 <code>L<sub>6</sub></code> 발행을 <code>1 cycle</code> 늦춰 <code>L<sub>6</sub>@7, L<sub>7</sub>@8</code>로 미루면(앞선 <code>S<sub>0</sub>, A<sub>0</sub></code> 등이 먼저 수명을 마침), 전 구간의 최대 압력이 <code>8개</code>로 내려간다. 메모리 트래픽과 spill 연쇄 없이 완료 시간을 <code>14 → 15 cycle</code>로 <code>1 cycle</code>만 내주고 합법 할당을 얻는다.</li>
+        </ol>
+      </div>
+
       <div class="practice"><span class="head">연습 문제 5.6</span>
         <p>예제 5.7에서 b의 결과를 store하지 않는다고 하자(곱셈 b의 extent 3은 그대로). non-delay 스케줄의 최소 완료 시간과 최적 완료 시간은 각각 얼마인가?</p>
       </div>
@@ -565,6 +622,17 @@ return σ</code></pre>
         <li><span class="claim">오해: 자원 자동기계를 쓰면 스케줄이 좋아진다.</span> 같은 자원 제약을 검사하고 후보 순서도 같다면 스케줄은 같다. 자동기계는 자원 검사를 빠르게 한다(5.4절).</li>
         <li><span class="claim">오해: 우선순위만 잘 고르면 cycle 단위 top-down list scheduling으로 최적을 얻을 수 있다.</span> 예제 5.7은 MUL을 cycle 0에 비워 두면 8 cycle에 끝난다. 알고리즘 5.1은 그 cycle에 ready인 곱셈을 배치하므로 어떤 우선순위로도 9 cycle보다 줄일 수 없다(성질 5.6).</li>
       </ol>
+
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">흔한 오해와 깨지는 반례 · 기본 블록 List Scheduling</caption>
+        <thead><tr><th>흔한 오해</th><th>숨은 전제와 깨지는 이유</th><th>깨지는 구체적 반례 시간표</th><th>컴파일러 진단과 해법</th></tr></thead>
+        <tbody>
+          <tr><td>임계 경로 높이 <code>h(v)</code> 우선순위는 항상 최소 완료 시간을 낸다</td><td><code>h(v)</code>는 자원 용량이 무한하다는 가정의 경로 길이여서 병목 유닛 대기열을 보지 못한다</td><td>greedy-trap: <code>t = 0</code>에 <code>n0(h = 6)</code>이 ADD를 선점하면 세 곱셈의 관문 <code>n2(h = 5)</code>가 <code>t = 1</code>로 밀려 <code>8 cycle</code>(<code>n2@0</code>이면 <code>7 cycle</code>, 성질 5.5)</td><td>후행 병목 자원 수요나 직접 후행 수를 보조 키로 결합하고 핵심 블록은 14장 정확 탐색과 대조한다</td></tr>
+          <tr><td>선행 연산이 모두 배치되면 후행 연산은 다음 cycle에 곧바로 <code>Ready</code>다</td><td>발행 확정과 결과 가시 시각을 혼동했다. 간선 지연 <code>ℓ(u, v)</code>가 경과하기 전에는 값이 준비되지 않는다</td><td><code>a(ℓ = 3)@0, c(ℓ = 1)@1 → b</code>: <code>t = 2</code>에 <code>b</code>를 발행하면 노출 파이프라인에서 <code>a</code>의 기록(<code>t = 3</code>) 전 옛 레지스터 값을 오독한다</td><td>대기열(pending)과 준비 집합을 분리해 <code>r(b) = max(0 + 3, 1 + 1) = 3</code> 이후에만 <code>Ready(t)</code>로 승격한다(정의 5.2)</td></tr>
+          <tr><td>우선순위 함수만 잘 설계하면 알고리즘 5.1로 항상 최적 시간표를 얻는다</td><td>알고리즘 5.1은 가용 자원과 <code>Ready</code> 후보가 있으면 절대 유휴를 두지 않는 non-delay 스케줄만 만든다(성질 5.6)</td><td>예제 5.7(MUL 점유 3): <code>t = 0</code>에 준비된 <code>b</code>를 즉시 발행하면 MUL이 <code>[0, 3)</code> 묶여 임계 사슬 <code>a@3 → 9 cycle</code>; 최적은 <code>t = 0</code>에 MUL을 비우는 delay 스케줄(<code>a@1, b@4 → 8 cycle</code>)</td><td>점유가 긴 비파이프라인 자원은 역방향(bottom-up)·위상 배치나 delay 후보를 포함한 탐색을 함께 쓴다</td></tr>
+          <tr><td>최단 <code>makespan</code>으로 먼저 스케줄하고 부족한 레지스터는 spill로 처리하면 된다</td><td>완료 직후 소비되는 값은 spill로도 수명이 줄지 않고, 포화된 메모리 슬롯에 reload가 끼어들어 연쇄 지연을 만든다</td><td>상수 곱-덧셈 <code>N = 8</code>(발행 계약, 레지스터 8개): <code>14 cycle</code> 배치는 <code>t = 6</code>에 <code>9개</code>가 살아 있고 <code>LD</code>가 <code>0..7</code> 포화라 spill이 연쇄 재스케줄을 유발한다</td><td>압력 한계 근처에서는 새 생산자(<code>L<sub>6</sub>@7, L<sub>7</sub>@8</code>) 발행을 늦춰 spill 없이 <code>15 cycle</code>에 <code>MaxLive = 8</code>로 맞춘다(7.3.1절)</td></tr>
+        </tbody>
+      </table></div>
 
       <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apA-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="ch08-regions.html">8장</a>에서 다룬다.</p>
       <h2 id="summary">요약</h2>
