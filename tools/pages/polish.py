@@ -2,6 +2,7 @@
 import re
 
 ENABLE_LEAN = False
+MANUSCRIPT_FORMAT = "verso-lean"
 
 ALIAS_SPAN = r'(?:<span\s+id="[^"]+"\s+data-current-passage="[^"]+"></span>\s*)*'
 
@@ -15,7 +16,10 @@ STATEMENT_HEAD = re.compile(
 )
 
 PURE_DISPLAY_MATH_P = re.compile(
-    r'^\s*' + ALIAS_SPAN + r'<code class="math display">.*?</code>\s*$',
+    r'^\s*' + ALIAS_SPAN + r'(?:'
+    r'<(?:code|span)\b[^>]*\bclass="[^"]*\bmath\s+display\b[^"]*"[^>]*>.*?</(?:code|span)>'
+    r'|<math\b[^>]*\bdisplay="block"[^>]*>.*?</math>'
+    r')\s*$',
     re.S,
 )
 
@@ -26,7 +30,7 @@ LEAN_META_P = re.compile(
 )
 
 LEAN_DISCLOSURE = re.compile(
-    r'<details class="reading-detail">(<summary>\s*Lean 4 (?:formalization|형식화)\b)',
+    r'<details class="reading-detail">(<summary>\s*Lean 4(?:\s+(?:formalization|형식화)\b|\s*·))',
 )
 
 REDUNDANT_LEAN_LABEL = re.compile(

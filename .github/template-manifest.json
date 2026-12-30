@@ -2,7 +2,7 @@
   "files": {
     ".copier-answers.yml": {
       "mode": "100644",
-      "sha256": "381aae30a77db2f87b5894337e0a2f2b9bdbdf7cbc6f3947052f1e776b8ee176"
+      "sha256": "ce798ce2fd87a853ebf717c2b31c1f8f99baa8d7f1c4e09a50554b2a04582aa3"
     },
     ".github/CODEOWNERS": {
       "mode": "100644",
@@ -14,27 +14,27 @@
     },
     ".github/check_template_drift.py": {
       "mode": "100644",
-      "sha256": "9c6d4c00f8575fc86c52945cc3e5b4c19bb6c524f11715ba0330f0135e7a3b05"
+      "sha256": "68167713becf8bb7683f07aa34eeae8b1136302f3d0539728da10a6ccb6d68e0"
     },
     ".github/pull_request_template.md": {
       "mode": "100644",
-      "sha256": "5f66c7d3bc92858eb753cee6282e3b7eb84d4f0bf8026000512dd2a6c9a8c2c8"
+      "sha256": "b84462a811bedb3ff6c1d3c0420bb2f07c98fb1506daa3d46c197e6fa0cea2c3"
     },
     "tools/pages/correction.md": {
       "mode": "100644",
-      "sha256": "7a210df778bcd3f53ae11fc11af5073523416055fe86bc28ea4f91e85be70eac"
+      "sha256": "4f19e4b658e9f52fdabbe2a46b9942fba896fd46b0775498cdc47bf78ba0b2e9"
     },
     "tools/pages/polish.py": {
       "mode": "100644",
-      "sha256": "35a036002229bc4d29998011601827982cbd93ab55b9e08f8af01614c1f8f7a0"
+      "sha256": "51457dee4f39e98d01ebd0cc951ffca53fec192c78314411713677da305b557c"
     },
     "tools/pages/textbook-ui.css": {
       "mode": "100644",
-      "sha256": "cecf876750ae25d3f600fb5d0a0f57090fc302d442aeed7f87a596d17fc03646"
+      "sha256": "7a8ac6f53c8c4f511595fd560136be7616089814e38ef22d923b0cb487051111"
     }
   },
   "profile": "html-split",
   "schema_version": 1,
-  "template_commit": "37a8670d1821279e1360e2b17faf85e2fa38b6db",
-  "template_tag": "v0.5.1"
+  "template_commit": "f5cb8019173f06b8cf9f597f8bc769b8b98e4cad",
+  "template_tag": "v0.8.0"
 }

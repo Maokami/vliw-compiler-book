@@ -4,6 +4,7 @@
 
 - [공개 교재](https://maokami.github.io/vliw-compiler-book/) · [독자 이용 안내](https://maokami.github.io/vliw-compiler-book/course/reader-guide.html)
 - [공개 질문·교정 저장소](https://github.com/Maokami/vliw-compiler-book)
+- [교재 시리즈 모음](https://maokami.github.io/)
 
 `course/`가 교재의 기준 원본이다. 본문과 브라우저 위젯의 계산을 함께 관리한다. 최초 이전의 커밋·Artifact 해시·충돌 해결은 [migration.json](docs/migration.json)에 기록했다. 문체는 [BOOKSTYLE.md](course/BOOKSTYLE.md)를 따른다.
 

@@ -90,8 +90,13 @@ class PagesEditionTest(unittest.TestCase):
         self.assertIn('src="assets/intake.js"', output)
         self.assertNotIn("data-intake-endpoint", render("ch01-ilp.html", source, revision))
         self.assertEqual(intake_attributes({"READER_INTAKE_ENDPOINT": endpoint}), "")
+        shared_endpoint = endpoint.replace("vliw-", "pl-")
+        self.assertEqual(
+            intake_attributes({**settings, "READER_INTAKE_ENDPOINT": shared_endpoint}),
+            f' data-intake-endpoint="{shared_endpoint}" data-intake-sitekey="site_test"',
+        )
         with self.assertRaises(ValueError):
-            intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("vliw-", "pl-")})
+            intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("vliw-", "unknown-")})
         with self.assertRaises(ValueError):
             intake_attributes({**settings, "READER_INTAKE_ENDPOINT": endpoint.replace("intake.", "intake-pages.")})
         location = reader_location("ch01-ilp.html", output, revision)
