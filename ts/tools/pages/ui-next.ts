@@ -973,10 +973,18 @@ function makeBtn(label: string, onClick?: (event: MouseEvent) => void, className
     const prefersDark = matchMedia('(prefers-color-scheme: dark)');
     const forcedColors = matchMedia('(forced-colors: active)');
 
-    let mode: ThemeMode = readLocal<ThemeMode>('theme') || 'system';
-    if (!modes.includes(mode)) {
+    const saved = readLocal<ThemeMode>('theme');
+    let mode: ThemeMode;
+    if (saved && modes.includes(saved)) {
+      mode = saved;
+    } else {
       const legacy = (() => { try { return localStorage.getItem('vliw-theme'); } catch { return null; } })();
-      mode = legacy === 'light' || legacy === 'dark' ? legacy : 'system';
+      if (legacy === 'light' || legacy === 'dark') {
+        mode = legacy;
+        saveLocal('theme', legacy);
+      } else {
+        mode = 'system';
+      }
     }
     let syncingAttr = false;
 

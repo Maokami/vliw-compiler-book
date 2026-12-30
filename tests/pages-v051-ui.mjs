@@ -332,6 +332,34 @@ try {
     await page.emulateMedia({ colorScheme: 'light' });
     await page.evaluate(() => document.documentElement.removeAttribute('data-theme'));
 
+    // Verify legacy localStorage vliw-theme='dark' on light OS migrates cleanly to 'dark' instead of 'system'
+    await page.evaluate(() => {
+      localStorage.removeItem('vliw-reader:theme');
+      localStorage.setItem('vliw-theme', 'dark');
+    });
+    await page.reload({ waitUntil: 'load' });
+    const migratedTheme = await page.evaluate(() => ({
+      vnext: localStorage.getItem('vliw-reader:theme'),
+      legacy: localStorage.getItem('vliw-theme'),
+      dataTheme: document.documentElement.getAttribute('data-theme'),
+      textbookDark: document.documentElement.hasAttribute('data-textbook-dark'),
+      label: document.querySelector('.reader-theme')?.textContent?.trim() || '',
+    }));
+    assert.deepEqual(migratedTheme, {
+      vnext: '"dark"',
+      legacy: 'dark',
+      dataTheme: 'dark',
+      textbookDark: true,
+      label: '테마 · 다크',
+    });
+    await page.evaluate(() => {
+      localStorage.removeItem('vliw-reader:theme');
+      localStorage.removeItem('vliw-theme');
+      document.documentElement.removeAttribute('data-theme');
+      document.documentElement.removeAttribute('data-textbook-dark');
+    });
+    await page.reload({ waitUntil: 'load' });
+
     // Verify #choose-passage and #saved-passages inside Tier 4 .study card
     await page.locator('#choose-passage').click();
     await page.locator('[data-passage]').first().click();

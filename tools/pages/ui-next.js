@@ -785,8 +785,11 @@ function makeBtn(label, onClick, className = "") {
     const toggle = makeBtn("", void 0, "reader-theme");
     const prefersDark = matchMedia("(prefers-color-scheme: dark)");
     const forcedColors = matchMedia("(forced-colors: active)");
-    let mode = readLocal("theme") || "system";
-    if (!modes.includes(mode)) {
+    const saved = readLocal("theme");
+    let mode;
+    if (saved && modes.includes(saved)) {
+      mode = saved;
+    } else {
       const legacy = (() => {
         try {
           return localStorage.getItem("vliw-theme");
@@ -794,7 +797,12 @@ function makeBtn(label, onClick, className = "") {
           return null;
         }
       })();
-      mode = legacy === "light" || legacy === "dark" ? legacy : "system";
+      if (legacy === "light" || legacy === "dark") {
+        mode = legacy;
+        saveLocal("theme", legacy);
+      } else {
+        mode = "system";
+      }
     }
     let syncingAttr = false;
     function apply() {
