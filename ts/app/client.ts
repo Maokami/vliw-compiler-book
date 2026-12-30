@@ -105,6 +105,17 @@ async function start(article: HTMLElement): Promise<void> {
   const viewNotes = button('문단 메모 보기', () => { listing(); open(); });
   viewNotes.hidden = true;
   toolbar.append(viewNotes, button('메모 남기기', () => compose('comment')), button('수정 제안', () => compose('proposal')));
+  let pointerStartedInToolbar = true;
+  document.addEventListener('pointerdown', e => {
+    const t = e.target as Node | null;
+    pointerStartedInToolbar = Boolean(t && toolbar.contains(t));
+  }, true);
+  toolbar.addEventListener('click', e => {
+    if (e.detail > 0 && !pointerStartedInToolbar) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  }, true);
   const rail = el('div', undefined, 'note-rail'), preview = el('div', undefined, 'note-preview');
   preview.hidden = true;
   preview.setAttribute('aria-label', '이 문단의 메모');

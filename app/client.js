@@ -71,6 +71,17 @@ async function start(article) {
   });
   viewNotes.hidden = true;
   toolbar.append(viewNotes, button("메모 남기기", () => compose("comment")), button("수정 제안", () => compose("proposal")));
+  let pointerStartedInToolbar = true;
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.target;
+    pointerStartedInToolbar = Boolean(t && toolbar.contains(t));
+  }, true);
+  toolbar.addEventListener("click", (e) => {
+    if (e.detail > 0 && !pointerStartedInToolbar) {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  }, true);
   const rail = el("div", void 0, "note-rail"), preview = el("div", void 0, "note-preview");
   preview.hidden = true;
   preview.setAttribute("aria-label", "이 문단의 메모");
