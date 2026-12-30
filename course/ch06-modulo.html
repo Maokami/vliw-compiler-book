@@ -442,6 +442,24 @@ return 탐색 범위에서 스케줄을 찾지 못함</code></pre>
         <p>예제 6.4를 II = 2에서 돌리면 a를 0, b를 3에 놓은 뒤 a가 축출되어 2로, b가 축출되어 5로, 다시 a가 4로 밀려난다. 예산 BR·|V|번의 배치를 다 쓰면 II = 3으로 넘어가며, 거기서는 a = 0, b = 2로 두 번 만에 끝난다.</p>
         <p>Rau는 1327개 루프에서 BR = 6으로 탐색했을 때 96%가 II = MII를 얻었다고 보고했다. 이 비율은 논문이 사용한 루프와 기계 모델에서 얻은 결과다<cite data-ref="rau1994" data-loc="§4, 표 3·그림 6 (MICRO-27 판)"></cite>.</p>
       </details>
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · MRT (cycle mod II) 충돌 진단과 레지스터 압력 대 II 교환</span>
+        <p>modulo 스케줄러가 현장에서 가장 자주 마주치는 세 가지 실패 양상을 작은 루프 위에서 손으로 따라간다.</p>
+        <p><strong>1. <code>ResMII = RecMII = 2</code>인데 MRT <code>(cycle mod II)</code> 충돌로 <code>II = 2</code>가 깨지는 과정(예제 6.4의 IMS 추적).</strong> 덧셈 <code>a, b</code>가 용량 1인 <code>ADD</code>(지연 2, 점유 1)를 쓰고 간선이 <code>a → b ⟨2, 0⟩</code>, <code>b → a ⟨0, 1⟩</code>인 루프에서 <code>D(ADD) = 2 ⇒ ResMII = 2</code>, 순환 <code>L(C)/D(C) = (2 + 0)/1 ⇒ RecMII = 2</code>이므로 <code>MII = 2</code>에서 시작한다.</p>
+        <div class="tbl-wrap"><table>
+          <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem"><code>II = 2</code>에서 IMS의 MRT 나머지 행 충돌과 축출 반복, 그리고 <code>II = 3</code> 수렴</caption>
+          <thead><tr><th>시도 단계</th><th>대상과 탐색 창 <code>[Estart, MaxTime]</code></th><th><code>q = t mod II</code> 검사</th><th>MRT <code>ADD</code> 행 상태</th><th><code>(D<sub>II</sub>)</code> 후행 검사 · 조치</th></tr></thead>
+          <tbody>
+            <tr><td><code>II = 2</code> · 1</td><td><code>a</code>, 창 <code>[0, 1]</code> → <code>s(a) = 0</code></td><td><code>0 mod 2 = 0</code> 빈칸</td><td><code>[1(a), 0]</code></td><td>통과</td></tr>
+            <tr><td><code>II = 2</code> · 2</td><td><code>b</code>, 창 <code>[0 + 2, 3] = [2, 3]</code></td><td><code>t = 2</code>(<code>q = 0</code>) 충돌 → <code>s(b) = 3</code>(<code>q = 1</code>)</td><td><code>[1(a), 1(b)]</code></td><td>역방향 <code>b → a ⟨0, 1⟩</code> 위반: <code>0 − 3 = −3 &lt; 0 − 2</code> → <code>a</code> 축출</td></tr>
+            <tr><td><code>II = 2</code> · 3</td><td><code>a</code> 재배치, 창 <code>[3 + 0 − 2, 2] = [1, 2]</code></td><td><code>t = 1</code>(<code>q = 1</code>)은 <code>b@3</code>와 충돌 → <code>s(a) = 2</code>(<code>q = 0</code>)</td><td><code>[1(a), 1(b)]</code></td><td>정방향 <code>a → b ⟨2, 0⟩</code> 위반: <code>3 − 2 = 1 &lt; 2</code> → <code>b</code> 축출</td></tr>
+            <tr><td><code>II = 2</code> · 4..BR</td><td><code>b → 5</code>, <code>a → 4</code> … 평행이동 반복</td><td>두 연산의 거리가 <code>2</code>로 묶여 같은 <code>q</code>로 몰림</td><td>충돌 또는 의존 위반 순환</td><td>예산 <code>BR·|V|</code> 소진 후 <code>II ← 3</code>으로 증가</td></tr>
+            <tr><td><code>II = 3</code> · 완료</td><td><code>s(a) = 0</code>, <code>s(b) = 2</code></td><td><code>0 mod 3 = 0</code>, <code>2 mod 3 = 2</code></td><td><code>[1(a), 0, 1(b)] ≤ 1</code></td><td><code>2 − 0 ≥ 2</code> 및 <code>0 − 2 ≥ −3</code> 모두 통과(최소 합법 <code>II = 3</code>)</td></tr>
+          </tbody>
+        </table></div>
+        <p><strong>2. 다중 cycle 점유의 자기 충돌 <code>(s(v) + j) mod II</code>.</strong> 예제 6.3처럼 곱셈 하나 <code>M</code>이 <code>MUL</code>을 offset <code>j ∈ {0, 1, 2}</code> 동안 점유할 때 <code>II = 2, s(M) = 2</code>로 두면 세 offset의 나머지가 <code>(2 + 0, 2 + 1, 2 + 2) mod 2 = (0, 1, 0)</code>이 된다. 발행 cycle만 적는 잘못된 MRT는 행 <code>0</code>을 <code>1</code>로 세지만, 정의 6.3의 정확한 MRT는 <code>MRT(MUL, 0) = 2 &gt; 1</code>을 잡아내어 반복 <code>k + 1</code> 발행(<code>t = 4</code>)과 반복 <code>k</code>의 마지막 점유(<code>2 + 2 = 4</code>) 충돌을 막는다.</p>
+        <p><strong>3. 레지스터 압력 초과에서 루프 안 spill 대 <code>II</code> 늘리기.</strong> 상수 곱-덧셈 <code>II = 1</code>(<code>s = {L: 0, M: 2, A: 5, S: 6}</code>)은 발행 계약에서 수명 합이 <code>3 + 4 + 2 = 9</code>라 <code>MaxLive = 9</code>다(7.1절). 물리 레지스터가 <code>8개</code>인 타깃에서 <code>II = 1</code>을 고집해 본체에 spill store와 reload load를 넣으면, 메모리 명령이 추가되는 순간 <code>LD</code>·<code>ST</code>·<code>bank</code> 수요가 반복당 <code>2</code>로 늘어 <code>ResMII</code> 자체가 <code>1 → 2</code>로 올라간다. 반대로 처음부터 <code>II = 2</code>로 스케줄을 늦추면(6.8.1절과 7.3.1절 표 7.3) spill 명령 하나 없이 <code>MaxLive</code>가 <code>9 → 5</code>(<code>MVE</code> 배수도 <code>4 → 2</code>)로 줄어들어 같은 <code>II = 2</code>에서 메모리 트래픽과 코드 팽창을 함께 피한다.</p>
+      </div>
+
       <div class="practice"><span class="head">연습 문제 6.3</span>
         <p>같은 bank의 예제 루프(예제 6.2)를 II = 2에서 IMS로 손으로 돌려라. 높이는 정의 4.6으로 계산하고(모든 edge의 거리가 0이므로 II와 무관하다), 축출이 일어나는지 확인하라.</p>
       </div>
@@ -627,6 +645,17 @@ return 탐색 범위에서 스케줄을 찾지 못함</code></pre>
         <li><span class="claim">오해: 누산기를 늘리면 언제나 빨라진다.</span> II가 RecMII에 묶일 때만 그렇다. dot 루프는 LD가 ResMII 2를 정하므로 누산기를 나누어도 II가 2 아래로 내려가지 않는다(예제 6.9). 부동소수점이면 결과도 바뀐다(예제 6.10).</li>
         <li><span class="claim">오해: 탐색이 실패하면 그 II는 불가능하다.</span> 위젯에서 stage 상한을 4로 두면 II = 1의 탐색 범위는 [0, 3]이다. A는 cycle 5 이후여야 하므로 이 범위에는 해가 없다. II = 2에서는 [0, 7]로 넓어져 배치할 수 있다. stage 상한이 탐색용이라면 이를 늘려 II = 1도 찾을 수 있다. 기계가 그 상한을 요구한다면 II = 1인 시간표는 쓸 수 없다. 위젯이 보고하는 상태 가운데 <code>no_solution_in_window</code>는 지정한 범위에 해가 없다는 뜻이고, <code>budget_exhausted</code>는 검사 도중 예산을 다 썼다는 뜻이다.</li>
       </ol>
+
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">흔한 오해와 깨지는 반례 · Modulo 예약표와 파이프라인 코드 생성</caption>
+        <thead><tr><th>흔한 오해</th><th>숨은 전제와 깨지는 이유</th><th>깨지는 구체적 반례 시간표</th><th>컴파일러 진단과 해법</th></tr></thead>
+        <tbody>
+          <tr><td><code>MII = max(ResMII, RecMII)</code>에서는 언제나 합법 modulo 스케줄이 존재한다</td><td><code>ResMII</code>는 의존을 빼고 세고 <code>RecMII</code>는 자원 용량을 빼고 세므로 두 제약의 결합 충돌을 보지 못한다</td><td>예제 6.4: <code>a → b ⟨2, 0⟩, b → a ⟨0, 1⟩</code>에서 <code>ResMII = RecMII = 2</code>지만 <code>(D<sub>II</sub>)</code>가 <code>s(b) = s(a) + 2</code>를 강제해 <code>MRT(ADD, s(a) mod 2) = 2 &gt; 1</code> 충돌(최소 해는 <code>II = 3</code>)</td><td><code>MII</code>를 탐색 출발 하한으로만 쓰고 예산 소진이나 불가능 판정 시 <code>II</code>를 1씩 올려 재시도한다(알고리즘 6.1)</td></tr>
+          <tr><td>MRT에는 각 연산의 발행 위치 <code>s(v) mod II</code>만 기록하면 충분하다</td><td>다중 cycle 점유 자원은 발행 이후 offset <code>j &gt; 0</code>에서도 다른 반복과 겹친다</td><td>예제 6.3(MUL 점유 3, <code>II = 2, s(M) = 2</code>): offset <code>0, 1, 2</code>가 <code>(2, 3, 4) mod 2 = (0, 1, 0)</code>으로 접혀 <code>MRT(MUL, 0) = 2 &gt; 1</code> 자기 충돌 발생</td><td>예약표의 모든 비영(non-zero) offset <code>(s(v) + j) mod II</code>를 MRT에 누적한다(정의 6.3)</td></tr>
+          <tr><td>커널이 <code>(D<sub>II</sub>)</code>와 <code>(R<sub>II</sub>)</code>를 통과했으면 표준 prologue·kernel·epilogue를 모든 <code>N ≥ 1</code>에 실행해도 된다</td><td>표준 prologue는 이미 <code>SC − 1</code>개 반복을 시작하므로 <code>N &lt; SC</code>일 때 범위 밖 반복이 발행된다</td><td>6.6.3절 같은 bank 루프(<code>II = 2, SC = 4, s = {L:0, M:2, A:5, S:7}</code>)에서 <code>N = 2</code>: 표준 prologue가 <code>L<sub>2</sub></code>를 초과 발행하거나 표준 epilogue 첫 구간의 store가 잘못 실행된다</td><td>진입 전 <code>N &lt; SC</code> 최소 반복 수 가드로 원본 루프에 우회하거나 stage 술어를 쓰는 kernel-only 코드를 생성한다</td></tr>
+          <tr><td>레지스터가 모자란 <code>II = 1</code> 커널에 spill/reload만 넣으면 <code>II = 1</code> 처리량을 지킬 수 있다</td><td>루프 본체에 추가된 spill store와 reload load 자체가 메모리 유닛·bank·발행 슬롯 수요 <code>D(r)</code>을 늘린다</td><td>상수 곱-덧셈(<code>II = 1</code>, 발행 계약 <code>MaxLive = 9</code>, 레지스터 8개): spill 쌍을 넣는 순간 <code>LD</code>·<code>ST</code>·<code>bank</code> 수요가 <code>2</code>가 되어 <code>ResMII</code>가 <code>1 → 2</code>로 상승한다</td><td>SMS(6.5절)로 먼저 수명을 줄이고, 그래도 레지스터 한계를 넘으면 spill 대신 <code>II</code>를 올려(<code>II = 2, MaxLive = 5</code>) 재스케줄한다(7.6.2절)</td></tr>
+        </tbody>
+      </table></div>
 
       <p>이 장의 계산을 커널 전체에 적용하는 흐름은 <a href="apA-walkthrough.html">부록 A의 종단간 워크스루</a>에서 이어진다. 분기가 있는 영역으로 넓힐 때의 제약은 <a href="ch08-regions.html">8장</a>에서 다룬다.</p>
       <h2 id="summary">요약</h2>

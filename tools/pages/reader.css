@@ -783,8 +783,14 @@ dialog.command-palette::backdrop { background: rgba(9, 18, 28, .45); }
   from, to { outline: 2px solid transparent; }
   50% { outline: 2px solid currentColor; }
 }
-@container main (min-width: 66rem) {
-  .pl-note-badge { display: none; }
+html[data-context-lane-visible] .pl-note-badge {
+  display: none;
+}
+@container main (min-width: 86rem) {
+  main:has(> .context-lane) .pl-note-badge { display: none; }
+}
+@container main (min-width: 71rem) {
+  body.nav-collapsed main:has(> .context-lane) .pl-note-badge { display: none; }
 }
 
 /* Right-gutter floating paragraph toolbar */

@@ -13,12 +13,15 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 
 from print_book import (  # noqa: E402
+    EXTRACT,
     PUBLIC_SITE,
     VOLUMES,
     Article,
     Source,
+    load_article,
     print_link,
     publication_groups,
+    serve,
     volume_filename,
 )
 
@@ -85,6 +88,60 @@ class PrintLinkResolutionTest(unittest.TestCase):
             print_link("https://example.org/spec.pdf", base, articles),
             "https://example.org/spec.pdf",
         )
+
+
+class MultiFramePrintExtractionTest(unittest.TestCase):
+    def test_extract_unhides_all_step_frames_and_renders_step_captions(self):
+        chrome_bin = os.environ.get("CHROME_BIN") or ("/tmp/chromium" if Path("/tmp/chromium").is_file() else "")
+        site = ROOT / "build" / "pages"
+        if not (site / "course" / "ch06-modulo.html").is_file():
+            subprocess.run([sys.executable, "tools/build_pages.py"], cwd=ROOT, check=True)
+        script = f"""
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {{ readFile }} from 'node:fs/promises';
+import path from 'node:path';
+import {{ chromium }} from 'playwright';
+
+const siteDir = {json.dumps(str(site))};
+const extractFn = {EXTRACT};
+const MIME = {{ '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'application/javascript', '.json': 'application/json', '.svg': 'image/svg+xml' }};
+const server = http.createServer(async (req, res) => {{
+  const p = path.join(siteDir, decodeURIComponent((req.url || '/').split('?')[0]));
+  try {{ const buf = await readFile(p); res.writeHead(200, {{ 'content-type': MIME[path.extname(p)] || 'application/octet-stream' }}); res.end(buf); }}
+  catch {{ res.writeHead(404); res.end('Not Found'); }}
+}});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${{server.address().port}}`;
+let browser;
+try {{
+  browser = await chromium.launch({{ headless: true, ...({json.dumps(chrome_bin)} ? {{ executablePath: {json.dumps(chrome_bin)} }} : {{}}) }});
+}} catch (err) {{
+  server.close();
+  if (String(err).includes("Executable doesn't exist")) process.exit(77);
+  throw err;
+}}
+try {{
+  const page = await browser.newPage({{ viewport: {{ width: 800, height: 1100 }} }});
+  await page.route('**/*', route => route.request().url().startsWith(base + '/') ? route.continue() : route.abort());
+  await page.goto(base + '/course/ch06-modulo.html', {{ waitUntil: 'load' }});
+  const result = await page.evaluate(extractFn, {{ key: 'ch06-modulo', label: '6장', cover: false }});
+  assert.ok(!result.markup.includes('style="display: none'), 'frames must not retain inline display:none');
+  assert.ok(!result.markup.includes('class="frame-caption"'), 'interactive single-frame caption must be removed');
+  const count = (result.markup.match(/class="print-frame-caption"/g) || []).length;
+  assert.equal(count, 7, `expected 7 print-frame-caption blocks in ch06 Fig 6.1, got ${{count}}`);
+  for (const s of ['1 / 7', '2 / 7', '3 / 7', '4 / 7', '5 / 7', '6 / 7', '7 / 7', 'cycle 0 (prologue)', 'cycle 6 (kernel)', 'cycle 13 (epilogue의 끝)']) {{
+    assert.ok(result.markup.includes(s), `missing ${{s}}`);
+  }}
+}} finally {{
+  await browser.close();
+  server.close();
+}}
+"""
+        res = subprocess.run(["node", "--input-type=module", "-e", script], cwd=ROOT, capture_output=True, text=True)
+        if res.returncode == 77:
+            self.skipTest("Playwright browser binary not installed")
+        self.assertEqual(res.returncode, 0, res.stderr or res.stdout)
 
 
 @unittest.skipUnless(shutil.which("jq") and shutil.which("bash"), "requires jq and Bash")

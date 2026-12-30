@@ -429,6 +429,27 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
       </div>
       <p>gap 타임라인에서는 live(L<sub>0</sub>, x0) = [0, 14)이고 x0에 쓰는 다른 작업 L<sub>1</sub>의 [4, 8)이 그 안에 있으므로 거부된다. 재사용 의존을 뺀 12장의 정적 계획도 live(L<sub>0</sub>, x0) = [0, 10) 안의 L<sub>2</sub> [8, 12) 때문에 거부된다.</p>
       <p>먼저 완료 토큰으로 생산자의 값이 보인 뒤에 읽는지 확인한다. 그다음 알고리즘 14.3으로 그 값이 마지막 읽기까지 남아 있는지 확인한다. 두 검사는 원래 프로그램에서 정한 생산자와 가시성 규칙을 전제로 한다. 표 14.5에서 두 접근이 동시에 일어나는 경우와 그 사이에 값이 사라지는 경우를 비교한다.</p>
+
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · 독립 예약표 검사(알고리즘 14.1)와 버퍼 버전 수명 검사(알고리즘 14.3)</span>
+        <p>단순 검사가 놓치는 두 가지 실제 컴파일러 버그를 독립 검사기가 잡아내는 과정을 단계별로 손계산한다(첫째 예는 1–7장만 전제하고, 둘째 예는 12–13장의 타일 그래프를 전제한다).</p>
+        <ol>
+          <li><strong>내부 장부 공유 검사가 놓치는 미래 offset 쓰기 포트 충돌(예제 14.1, 1–7장 전제).</strong> 쓰기 포트 <code>WB</code> 용량이 <code>1</code>인 기계에서 곱셈 <code>M</code>(예약: <code>(MUL, 0, 1), (WB, 3, 1)</code>)을 <code>σ(M) = 2</code>에, 덧셈 <code>A</code>(예약: <code>(ADD, 0, 1), (WB, 1, 1)</code>)를 <code>σ(A) = 4</code>에 둔 시간표를 보자. 발행 cycle의 유닛만 보거나 스케줄러가 빠뜨린 장부를 그대로 읽는 검사는 <code>occ[MUL, 2] = 1, occ[ADD, 4] = 1</code>만 보고 통과시킨다. 반면 알고리즘 14.1은 빈 사전에서 예약표를 처음부터 다시 펼친다.
+            <ul>
+              <li><code>v = M (σ = 2)</code>: <code>occ[MUL, 2 + 0] ← 1</code>, <code>occ[WB, 2 + 3] ← 1</code> (곧 <code>occ[WB, 5] = 1</code>).</li>
+              <li><code>v = A (σ = 4)</code>: <code>occ[ADD, 4 + 0] ← 1</code>, <code>occ[WB, 4 + 1] ← 1 + 1 = 2</code> (곧 <code>occ[WB, 5] = 2</code>).</li>
+              <li>용량 대조: <code>occ[WB, 5] = 2 &gt; c(WB) = 1</code>이므로 즉시 <code>"resource WB at cycle 5"</code>를 보고하고 거부한다.</li>
+            </ul>
+          </li>
+          <li><strong>구간 겹침 검사를 통과하는 버퍼 덮어쓰기와 버전 수명 추적(예제 14.5의 <code>gap</code>, 12–13장 전제).</strong> 재사용 간선이 누락된 타임라인 <code>L<sub>0</sub> [0, 4) → x0</code>, <code>L<sub>1</sub> [4, 8) → x0</code>, <code>T<sub>0</sub> [8, 14) ← x0</code>, <code>V<sub>0</sub> [14, 16) ↔ y0</code>, <code>S<sub>0</sub> [16, 19) ← y0</code>, <code>T<sub>1</sub> [19, 25) ← x0</code>을 비교한다. 완료 토큰(<code>4 ≤ 8, 8 ≤ 19</code>), 엔진 비겹침, 같은 버퍼 실행 구간 비겹침(<code>[0, 4)</code>·<code>[4, 8)</code>·<code>[8, 14)</code>·<code>[19, 25)</code> 쌍마다 서로소) 세 검사는 모두 통과한다. 이제 알고리즘 14.3을 한 단계씩 적용한다.
+            <ul>
+              <li><strong>단계 1(버전과 소비자 복원):</strong> 원본 데이터 준비 간선으로부터 <code>readers(L<sub>0</sub>, x0) = {T<sub>0</sub>}</code>, <code>readers(L<sub>1</sub>, x0) = {T<sub>1</sub>}</code>, 출력 버퍼에서는 <code>readers(T<sub>0</sub>, y0) = {V<sub>0</sub>}</code>, <code>readers(V<sub>0</sub>, y0) = {S<sub>0</sub>}</code>다.</li>
+              <li><strong>단계 2(버전 수명 계산):</strong> <code>live(L<sub>0</sub>, x0) = [start(L<sub>0</sub>), end(T<sub>0</sub>)) = [0, 14)</code>, <code>live(T<sub>0</sub>, y0) = [8, 16)</code>, <code>live(V<sub>0</sub>, y0) = [14, 19)</code>다.</li>
+              <li><strong>단계 3(타 쓰기 간섭과 제자리 예외 판정):</strong> <code>y0</code>에서 <code>V<sub>0</sub> [14, 16)</code>는 <code>live(T<sub>0</sub>, y0) = [8, 16)</code>과 겹치지만 <code>V<sub>0</sub></code>가 유일한 소비자(마지막 reader)인 제자리 갱신이므로 허용된다. 반면 <code>x0</code>에서 <code>L<sub>1</sub> ≠ L<sub>0</sub></code>의 실행 구간 <code>[4, 8)</code>은 <code>live(L<sub>0</sub>, x0) = [0, 14)</code>와 <code>[4, 8)</code>에서 겹치고 <code>L<sub>1</sub> ∉ readers(L<sub>0</sub>, x0)</code>이므로 그 자리에서 거부된다.</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+
       <div class="tbl-wrap"><table>
         <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">표 14.5 구간 겹침 검사와 값 수명 검사(알고리즘 14.3)</caption>
         <thead><tr><th>타임라인</th><th class="num">시간표 길이</th><th>구간 겹침 검사</th><th>값 수명 검사</th></tr></thead>
@@ -508,6 +529,17 @@ cumulative(모든 연산, 수요 1, 점유 1, 용량 4)               # issue �
         <li><span class="claim">오해: "optimal"이면 하드웨어에서 가장 빠르다.</span> 최적은 모델 안의 주장이다. 상용 비교에서 정수 계획 스케줄러의 코드는 휴리스틱보다 기하평균 8% 느렸고, 저자들은 그 큰 부분을 모델에 없는 메모리 bank 효과로 설명했다(저자 보고).</li>
         <li><span class="claim">오해: list 결과와 하한의 차이가 휴리스틱의 손실이다.</span> 그 차이에는 하한의 약함도 들어 있다. greedy-trap의 차이 8 − 6 = 2 cycle 가운데 1 cycle은 하한 6이 약해서 생긴 것이고, 결합 하한 7을 쓰면 휴리스틱의 손실은 1 cycle이다.</li>
       </ol>
+
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">흔한 오해와 깨지는 반례 · 스케줄 검증기·의미 보존·최적 탐색</caption>
+        <thead><tr><th>흔한 오해</th><th>숨은 전제와 깨지는 이유</th><th>깨지는 구체적 반례 시간표</th><th>컴파일러 진단과 해법</th></tr></thead>
+        <tbody>
+          <tr><td>같은 버퍼에 접근하는 작업들의 실행 구간 <code>[start, end)</code>가 겹치지만 않으면 값 손상이 없다(12–13장 전제)</td><td>구간 비겹침은 동시 접근만 막을 뿐 생산자 완료부터 소비자 읽기 사이의 보관 기간을 검사하지 않는다</td><td>예제 14.5 <code>gap</code> 타임라인(<code>30 cycle</code>): <code>L<sub>0</sub> [0, 4), L<sub>1</sub> [4, 8), T<sub>0</sub> [8, 14)</code>는 실행 구간이 서로소여서 구간 검사를 통과하나 <code>L<sub>1</sub></code>이 <code>x0</code>의 타일 0(<code>live [0, 14)</code>)을 덮어쓴다</td><td>원본 생산자–소비자 관계를 복원해 버전별 수명 <code>[start(w), max end(readers))</code> 비간섭을 검사한다(알고리즘 14.3)</td></tr>
+          <tr><td>인터록 VLIW용 번역 검증기(<code>translation validator</code>)를 통과한 명령어 묶음열은 노출 파이프라인 기계에서도 안전하다</td><td>순서 기반 기호 실행은 명령어 선후와 병렬 의미만 비교할 뿐 결과가 몇 cycle 뒤에 기록되는지는 보지 않는다</td><td>연습 문제 14.3 · 3장 예제 3.2: <code>L<sub>0</sub>(ℓ = 2)@0</code> 바로 다음 cycle <code>t = 1</code>에 <code>M<sub>0</sub></code>를 둔 코드는 순서상 <code>L<sub>0</sub></code> 뒤 <code>M<sub>0</sub></code>라 순서 검증을 통과하지만 노출 파이프라인에서는 기록 전 옛 값을 읽는다</td><td>노출 파이프라인 검증기는 지연 모델 기반 cycle별 대기 중 쓰기와 기록·읽기 시점까지 기호 상태에 포함해야 한다</td></tr>
+          <tr><td>solver나 완전 탐색기가 제한 시간·예산 안에 목표 <code>II</code>나 <code>H</code>의 해를 못 찾았으면 그 한도는 불가능(<code>infeasible</code>)하다</td><td>예산 소진·시간 초과는 미결 상태(<code>unknown</code>)일 뿐이며, 창 제한 모델의 실패도 창 밖의 합법 해를 배제하지 못한다</td><td>표 14.3 greedy-trap에서 예산 <code>30</code>으로 멈추면 <code>H = 7</code> 해 발견 1 node 전에 <code>budget_exhausted</code>가 나고(실제 <code>H = 7</code> 가능), 6장 stage 상한 <code>2</code>·<code>II = 1</code>의 <code>no_solution_in_window</code>도 창 밖 해(<code>s(S) = 6</code>)를 배제하지 않는다</td><td>탐색 결과를 <code>optimal / feasible / infeasible / unknown</code> 네 상태로 분리하고 사용자 창 제한과 전체 불가능을 구별해 보고한다(정의 14.8)</td></tr>
+          <tr><td>탐색기가 <code>optimal</code>을 보고하고 출력 시간표가 알고리즘 14.1을 통과했으면 최적성 주장까지 검증된 것이다</td><td>알고리즘 14.1은 출력 해의 합법성(상한)만 보장하며, 더 짧은 해가 없다는 하한 주장은 여전히 탐색기 가지치기 코드에 기대고 있다</td><td>14.5절 반례: 탐색기가 <code>h(n0)</code>를 <code>6</code> 대신 <code>7</code>로 잘못 계산하면 <code>H = 7</code>에서 <code>n0</code> 후보를 <code>[0, 0]</code>으로 잘못 잘라 <code>H = 7</code>을 배제하고 합법적인 <code>8 cycle</code> 해를 <code>optimal</code>로 오판한다</td><td>탐색기와 독립된 결합 하한 정리(성질 14.2, <code>LB<sub>ADD</sub> = 7</code>)로 교차 확인하고 손상 실험으로 검사기·탐색기 경계를 함께 시험한다</td></tr>
+        </tbody>
+      </table></div>
 
       <h2 id="summary">요약</h2>
       <ul>

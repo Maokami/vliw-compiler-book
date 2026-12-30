@@ -67,6 +67,26 @@ class CurriculumV2AndPlatformVNextTest(unittest.TestCase):
         kinds = {entry["kind"] for entry in cmd_idx}
         self.assertEqual(kinds, {"chapter", "section", "result", "term"})
 
+    def test_second_pass_core_chapters_have_hand_traces_and_counterexample_tables(self):
+        core_chapters = (
+            "ch05-list.html",
+            "ch06-modulo.html",
+            "ch08-regions.html",
+            "ch10-clusters.html",
+            "ch12-tiles.html",
+            "ch14-trust.html",
+        )
+        for name in core_chapters:
+            with self.subTest(chapter=name):
+                text = (ROOT / "course" / name).read_text(encoding="utf-8")
+                self.assertIn("작은 예로 손계산 따라가기 ·", text)
+                self.assertIn("흔한 오해와 깨지는 반례 ·", text)
+
+    def test_context_lane_container_query_targets_ancestor_layout_not_main_itself(self):
+        css = (ROOT / "tools" / "pages" / "textbook-ui.css").read_text(encoding="utf-8")
+        self.assertRegex(css, r"\.layout\s*\{[^}]*container-type:\s*inline-size;[^}]*container-name:\s*main;")
+        self.assertNotRegex(css, r"\bmain\s*\{[^}]*container-name:\s*main;")
+
 
 if __name__ == "__main__":
     unittest.main()

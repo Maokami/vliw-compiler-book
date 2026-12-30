@@ -117,7 +117,7 @@
   const t = (name) => strings[name][language.value === "en" ? 1 : 0];
   function save() {
     try {
-      sessionStorage.setItem(key(), JSON.stringify({
+      const payload = JSON.stringify({
         subject: subject.value,
         message: message.value,
         language: language.value,
@@ -126,7 +126,14 @@
         quote,
         attempt,
         stale
-      }));
+      });
+      sessionStorage.setItem(key(), payload);
+      try {
+        if (localStorage.getItem(savedDraftKey()) !== null) {
+          localStorage.setItem(savedDraftKey(), payload);
+        }
+      } catch {
+      }
       return true;
     } catch {
       return false;
@@ -140,7 +147,9 @@
         language: language.value,
         revision,
         anchor,
-        quote
+        quote,
+        attempt,
+        stale
       }));
     } catch {
     }
@@ -173,11 +182,11 @@
         if (raw) explicit = JSON.parse(raw);
       } catch {
       }
-      if (!explicit || !explicit.subject?.trim() && !explicit.message?.trim()) continue;
+      if (!explicit || !explicit.subject?.trim() && !explicit.message?.trim() && !explicit.attempt) continue;
       const btn = document.createElement("button");
       btn.type = "button";
       const labelPrefix = m === "question" ? "임시 저장한 질문 이어 쓰기" : "임시 저장한 수정 제안 이어 쓰기";
-      const titlePreview = (explicit.subject || explicit.message || "").trim().slice(0, 42);
+      const titlePreview = (explicit.attempt?.title || explicit.subject || explicit.attempt?.text || explicit.message || "").trim().slice(0, 42);
       btn.textContent = titlePreview ? `${labelPrefix}: ${titlePreview}` : labelPrefix;
       btn.addEventListener("click", () => open({ mode: m }));
       resumeBox.append(btn);
@@ -312,16 +321,19 @@
     const draft = readDraftFor(mode);
     attempt = draft?.attempt;
     stale = Boolean(draft?.stale && draft.revision === revision);
-    if (!detail.anchor && draft?.revision === revision && draft.anchor) {
+    if (attempt) {
+      anchor = attempt.anchor;
+      quote = attempt.quote;
+    } else if (!detail.anchor && draft?.revision === revision && draft.anchor) {
       anchor = draft.anchor;
       quote = draft.quote || "";
     } else {
       anchor = selected.anchor;
       quote = selected.quote;
     }
-    subject.value = draft?.subject || "";
-    message.value = draft?.message || "";
-    language.value = draft?.language === "en" ? "en" : "ko";
+    subject.value = attempt?.title ?? (draft?.subject || "");
+    message.value = attempt?.text ?? (draft?.message || "");
+    language.value = (attempt?.language ?? draft?.language) === "en" ? "en" : "ko";
     consent.checked = Boolean(attempt);
     receipt = void 0;
     guardOpen = false;

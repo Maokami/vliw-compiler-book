@@ -348,6 +348,15 @@ return κ</pre>
       <p>경로 지연을 ℓ<sub>x</sub> = 0으로 두고 배정 순서를 바꾸면 II = 2를 얻는다. 프로그램 순서(Lx, Ly, M, A, Lx′, Ly′, M′, A′)에서는 Ly와 Ly′만 클러스터 1에 간다. M과 M′이 그 값을 하나씩 경로로 읽고, ResMII와 RecMII는 모두 2다.</p>
       <p>두 순서의 차이는 load를 배정할 때 이미 올라 있는 비용이다. 출구 쪽에서 시작하면 A와 A′에서 하한이 2가 된다. 이후 load 두 개를 LD0에 놓아도 하한은 2여서 전달이 필요 없는 클러스터 0을 고른다. 프로그램 순서에서는 Ly를 놓을 때 하한이 아직 1이다. LD0에 놓으면 하한이 2로 오르므로 Ly는 클러스터 1에 간다.</p>
       <p>프로그램 순서(Lx, Ly, M, A)로 펼치지 않은 내적에 적용하면 load 나누기가 나온다(연습 문제 10.4). 알고리즘 10.1은 되돌리지 않는 greedy라 일반으로는 최적을 보장하지 않는다. 또 비용에 없는 것은 보지 못한다. 비용이 같을 때 번호가 작은 클러스터를 고르므로, 상수 곱-덧셈을 두 번 펼친 본체에 프로그램 순서로 적용하면 모든 연산이 클러스터 0에 간다. II는 원소 하나씩 나눈 배정과 같은 2지만 클러스터 0의 레지스터 파일이 두 원소의 값을 모두 담는다. 비용에 레지스터 수가 없기 때문이다.</p>
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · 클러스터 MRT, 피연산자 한도 (P) 위반, 순환 왕복과 파일 압력 진단</span>
+        <p>두 클러스터 예제 기계(<code>K = {0, 1}</code>, 경로 용량 <code>c(x<sub>0→1</sub>) = c(x<sub>1→0</sub>) = 1</code>, 연산당 원격 읽기 한도 <code>m<sub>x</sub> = 1</code>, 이동 지연 <code>ℓ<sub>cp</sub> = 1</code>)에서 컴파일러가 배정과 전달 방식을 고를 때 부딪히는 세 가지 함정을 숫자로 검산한다.</p>
+        <ol>
+          <li><strong><code>II</code>를 아무리 늘려도 풀리지 않는 피연산자 한도 <code>(P)</code> 위반 대 이동 연산 분산.</strong> 예제 10.4의 마지막 단계처럼 <code>M</code>이 클러스터 <code>0</code>에 있고 두 입력 <code>Lx, Ly</code>가 모두 클러스터 <code>1</code>에 놓인 배정을 보자. 전달 방식을 <strong>경로 읽기</strong>로 고정하면 <code>M</code>은 자기 발행 cycle <code>s(M)</code> 한 순간에 원격 피연산자 <code>2개</code>를 동시에 읽어야 한다. 이는 연산당 한도 <code>2 &gt; m<sub>x</sub> = 1</code>과 같은 residue 행의 경로 용량 <code>MRT(x<sub>1→0</sub>, s(M) mod II) ≥ 2 &gt; 1</code>을 동시에 깨뜨리므로 <code>II</code>를 10으로 늘려도 합법 시간표가 없다(<code>operand_violation</code>). 반면 <strong>이동 연산</strong> 방식을 쓰면 <code>II = 2</code>에서 <code>cp(Lx)</code>를 짝수 행(<code>residue 0</code>), <code>cp(Ly)</code>를 홀수 행(<code>residue 1</code>)에 나누어 발행해 <code>MRT(x<sub>1→0</sub>, 0) = 1, MRT(x<sub>1→0</sub>, 1) = 1</code>로 맞추고, <code>M</code>은 클러스터 <code>0</code> 레지스터 파일에서 두 사본을 지역 피연산자로 읽어 <code>II = 2</code>(원소당 <code>1 cycle</code>)에 도달한다.</li>
+          <li><strong>순환 위 왕복 이동이 <code>RecMII</code>를 두 배로 키우는 차분 부등식 검산.</strong> 표 10.3의 누산값 이동(<code>A ∈ 0, A′ ∈ 1</code>)에서 순환 <code>A → cp(A) → A′ → cp(A′) → A</code>의 네 간선에 <code>(D<sub>II</sub>)</code>를 적으면 <code>s(cp(A)) − s(A) ≥ 1</code>, <code>s(A′) − s(cp(A)) ≥ 1</code>, <code>s(cp(A′)) − s(A′) ≥ 1</code>, <code>s(A) − s(cp(A′)) ≥ 1 − 1·II</code>다. 네 식을 더하면 좌변이 <code>0</code>으로 지워져 <code>0 ≥ 4 − II</code>, 곧 <code>II ≥ 4</code>가 강제된다. 여기서 <code>A′</code> 하나만 클러스터 <code>0</code>으로 옮기면(실습 10.1) 순환 <code>A → A′ → A</code>가 클러스터 <code>0</code> 안에 닫혀 <code>RecMII = ⌈(1 + 1)/1⌉ = 2</code>가 되고, 클러스터 간 이동은 순환 밖의 <code>cp(M′)</code> 하나만 남아 <code>II</code>가 <code>4 → 2</code>로 절반이 된다.</li>
+          <li><strong>최소 <code>II</code> 배정의 클러스터별 레지스터 압력 치우침.</strong> 표 10.5의 내적 <code>load 나누기</code>(<code>II = 1</code>)는 재결합 없이 최고 처리량을 내지만, 클러스터 <code>0</code>이 <code>Lx, cp(Ly), M, A</code> 네 값의 겹친 수명을 모두 떠안아 발행 계약 <code>MaxLive</code>가 클러스터 <code>0 / 1</code>에서 <code>12 / 3</code>으로 갈린다. 클러스터당 레지스터가 <code>8개</code>뿐인 기계라면 클러스터 <code>1</code>에 빈 레지스터가 5개 남아도 클러스터 <code>0</code>에서 spill이 터진다. 이때는 <code>II = 2</code> 배정(재결합이 허용되면 <code>누산기 나누기</code>로 <code>7 / 7</code>, 허용되지 않으면 <code>A, A′</code>만 <code>0</code>에 두고 load를 분산)으로 파일별 예산 안에 맞추는 교환이 필요하다.</li>
+        </ol>
+      </div>
+
       <div class="practice"><span class="head">연습 문제 10.4</span>
         <p>펼치지 않은 내적에 알고리즘 10.1을 Lx, Ly, M, A의 순서로 손으로 적용하라. 단계마다 두 클러스터의 (하한, 이동 수)를 적어라.</p>
       </div>
@@ -384,6 +393,17 @@ return κ</pre>
         <li><span class="claim">오해: 공유 자원은 연산 종류에 붙여 두면 클러스터를 나누어도 따로 챙길 필요가 없다.</span> 클러스터마다 연산 종류를 따로 두는 기계 기술에서 bank를 "load"와 "store"라는 종류 이름에만 붙여 두면, 클러스터 1의 load처럼 새로 생긴 종류는 bank를 쓰지 않는 것으로 계산된다. 그런 모델로 계산하면 표 10.2의 두 번째 배정이 II = 1, 원소당 0.5 cycle이라는 틀린 값이 나온다. bank는 메모리에 접근하는 모든 연산의 예약표에 들어가야 한다.</li>
         <li><span class="claim">오해: 두 클러스터를 다 쓰면서 순환에 이동을 두지 않으려면 누산기를 나누는 수밖에 없다.</span> 누산기 나누기는 합산 순서를 바꾼다. 내적에서는 y의 load만 다른 클러스터에 두는 배정이 순서를 지키면서 같은 원소당 1 cycle에 닿는다. 경로 읽기의 지연이 0인 기계라면 누산값을 번갈아 넘겨도 된다.</li>
       </ol>
+
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">흔한 오해와 깨지는 반례 · 클러스터 배정과 파일 간 전달</caption>
+        <thead><tr><th>흔한 오해</th><th>숨은 전제와 깨지는 이유</th><th>깨지는 구체적 반례 시간표</th><th>컴파일러 진단과 해법</th></tr></thead>
+        <tbody>
+          <tr><td>클러스터를 2개로 늘리고 연산을 반씩 나누면 처리량도 2배가 된다</td><td>클러스터별 기능 유닛만 복제될 뿐 공유 메모리 bank 포트는 늘어나지 않는다</td><td>표 10.2 두 번 펼친 상수 곱-덧셈: 원소 하나씩 클러스터 <code>0·1</code>에 나눠 유닛 수요를 <code>1/1</code>로 줄여도 <code>bank0·bank1</code> 수요가 각 <code>2/1</code>이라 <code>II = 2</code>(원소당 <code>1 cycle</code>, 단일 클러스터와 동일)</td><td>합친 기계 <code>M̄</code>의 <code>ResMII<sub>M̄</sub></code>(성질 10.2)로 공유 bank 병목인지 복제 유닛 병목(예: MUL 점유 3)인지 먼저 가른다</td></tr>
+          <tr><td>클러스터마다 유닛 수요만 고르게 나누면 좋은 배정이 나온다</td><td>임계 순환을 여러 클러스터로 쪼개면 왕복 이동 지연 <code>n<sub>cp</sub>·ℓ<sub>cp</sub></code>가 <code>RecMII</code>를 직접 키운다</td><td>표 10.3·예제 10.4 누산값 이동: 원소별로 클러스터 <code>0·1</code>에 고르게 나누면 <code>ResMII = 2</code>지만 <code>A → cp(A) → A′ → cp(A′) → A</code> 순환 때문에 <code>RecMII = II = 4</code>(원소당 <code>2 cycle</code>)로 퇴보한다</td><td>배정 비용의 1차 기준을 <code>max(ResMII, RecMII)</code>로 두어 순환 위의 연산들을 같은 클러스터에 묶는다(알고리즘 10.1)</td></tr>
+          <tr><td>경로 읽기(<code>path read</code>)는 이동 연산(<code>copy</code>)보다 발행 슬롯을 아끼므로 항상 같거나 더 작은 <code>II</code>를 낸다</td><td>경로 읽기는 소비자 발행 cycle에 몰려 <code>m<sub>x</sub></code> 한도 <code>(P)</code>에 걸리지만, 이동 연산은 다른 residue cycle로 경로 예약을 흩을 수 있다</td><td>예제 10.4 출구 순서 배정(<code>m<sub>x</sub> = 1</code>): 경로 방식은 <code>Lx@1</code>이 <code>(P)</code> 위반(<code>∞</code>)으로 막혀 <code>LD0</code> 수요 3(<code>II = 3</code>)에 머무르나, 이동 방식은 <code>cp(Lx)·cp(Ly)</code>로 분산해 <code>II = 2</code>를 얻는다</td><td><code>(P)</code> 한도에 걸리는 원격 피연산자는 이동 연산 <code>cp</code>로 낮추어 다른 cycle에 경로를 예약하게 한다</td></tr>
+          <tr><td>가장 작은 <code>II</code>를 달성한 배정이면 어느 클러스터에 값이 모여도 상관없다</td><td>레지스터 파일도 클러스터마다 나뉘어 있어 한쪽 파일의 <code>MaxLive</code>만 넘쳐도 spill이 발생한다</td><td>표 10.5 내적 load 나누기(<code>II = 1</code>): 발행 계약 <code>MaxLive</code>가 클러스터 <code>0 / 1</code>에서 <code>12 / 3</code>으로 치우쳐 파일당 8개 예산이면 클러스터 <code>0</code>만 할당에 실패한다</td><td>클러스터별 <code>MaxLive</code>를 함께 추적해 연산 묶음을 반대 클러스터로 대칭 이동(연습 문제 10.1)하거나 <code>II = 2</code> 균형 배정과 비교한다</td></tr>
+        </tbody>
+      </table></div>
 
       <h2 id="summary">요약</h2>
       <ul>

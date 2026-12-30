@@ -471,6 +471,21 @@ y[i] = res</code></pre>
         <p><code>if (ptr != 0) x = *ptr;</code>에서 <code>*ptr</code>를 분기 앞으로 올리면, ptr가 null인 실행에서 원래 프로그램에 없던 fault가 생긴다. 값이 결국 쓰이지 않더라도 알린 fault는 관찰 결과(정의 8.1)에 든다. Aho 외는 같은 문제를 poison bit로 다룬다<cite data-ref="aho2006" data-loc="10.2절"></cite>.</p>
         <p>IA-64는 이 load를 연산 둘로 나눈다. 투기 load <code>ld.s</code>는 분기 위에서 실행되며, fault를 내야 할 상황이면 fault 대신 타깃 레지스터의 <strong>NaT(Not a Thing)</strong> bit를 켠다. NaT는 그 값을 쓰는 산술 연산을 따라 전파된다. 원래 load가 있던 자리에는 <code>chk.s</code>를 두어 NaT를 검사하고, 켜져 있으면 load를 투기 없이 다시 실행하는 복구 코드로 분기한다<cite data-ref="itanium-sdm" data-loc="Vol. 1 §4.4.4, pp.1:60–1:61"></cite><cite data-ref="chen2015" data-loc="part 7"></cite><cite data-ref="kaestner2003" data-loc="pp.16–17"></cite>. 분기가 다른 쪽으로 가면 NaT가 켜진 값은 그냥 버려진다. 표 8.7의 셋째 방법이다.</p>
       </div>
+
+      <div class="example"><span class="head">작은 예로 손계산 따라가기 · 술어 승격(predicate promotion)과 가드 너머 이동의 세 가지 함정</span>
+        <p>술어 연산 <code>(p) v</code>에서 술어를 떼어 가드 위로 끌어올리는 술어 승격(예제 8.6)이나 superblock 투기(예제 8.5)가 실행 계약 <code>(S1)–(S4)</code>를 깨뜨리는 세 가지 구체적 실패 시간표를 8장 예제 기계(EQ 기록 모델, <code>LD 2 / MUL 3 / ADD·cmp 1 / ST 1</code>) 위에서 cycle 단위로 대조한다.</p>
+        <div class="tbl-wrap"><table>
+          <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">가드 너머 코드 이동·술어 승격에서 깨지는 세 가지 실행 계약 손계산</caption>
+          <thead><tr><th>함정 유형</th><th>잘못 승격·투기한 시간표</th><th>반례 입력과 cycle별 실행 추적</th><th>깨지는 계약과 올바른 변환</th></tr></thead>
+          <tbody>
+            <tr><td><strong>1. 출구 생존 레지스터 오염</strong> (<code>(S1)</code> 위반)</td><td><code>t=0: val=x[i], k=i+1</code><br><code>t=2: p=val&gt;0, k=val+2</code> (원래 <code>(p)</code> 경로 전용 갱신을 이름 변경 없이 승격)</td><td>입력 <code>x[0] = −2</code> (<code>p = 0</code>): <code>t=1</code>에 기록된 정상 색인 <code>k = 1</code>을 <code>t=3</code>에 승격된 연산이 <code>k = 0</code>으로 덮어써, 루프 탈출·다음 반복의 <code>Out = {k, a, b}</code> 관찰 결과가 틀어진다</td><td><code>k ∈ LiveOut</code>이므로 <code>(S1)</code> 위반. 승격 연산은 새 임시 레지스터 <code>k_pos</code>에 쓰고 <code>(p)</code> 경로 안에서만 반영해야 한다</td></tr>
+            <tr><td><strong>2. 노출 파이프라인 지연 기록 충돌</strong> (<code>(S1)</code> 통과, <code>(S2)</code> 위반)</td><td><code>t=0: val=x[i], k=i+1</code><br><code>t=2: res=val·a, p=val&gt;0</code><br><code>t=3: br !p → B2</code><br><code>t=4(B2): res=val+b</code><br><code>t=5(B2): y[i]=res</code></td><td>입력 <code>x[0] = −2</code> (<code>p = 0</code>): <code>res</code>는 <code>B2</code> 입구에서 죽어 있어 <code>(S1)</code>은 통과하지만, <code>t=2</code>에 발행한 <code>MUL</code>(<code>2 + 3 = 5</code>)과 <code>t=4</code>에 발행한 <code>ADD</code>(<code>4 + 1 = 5</code>)가 둘 다 <code>t=5</code>에 <code>res</code>로 기록해 두 쓰기 충돌이 난다</td><td><code>(S2)</code> 위반. 투기한 곱셈의 타깃 레지스터를 <code>prod</code>로 이름 바꾸기(<code>res → prod</code>)하면 두 경로 모두 충돌 없이 <code>6 cycle</code>이다(표 8.3)</td></tr>
+            <tr><td><strong>3. 예외 유발 load의 무보호 술어 승격</strong> (<code>(S3)</code> 위반)</td><td>원본 <code>p=(ptr!=0); (p) val=*ptr; (p) prod=val·a</code>에서 <code>LD</code> 지연 2를 숨기려고 <code>t=0: val=*ptr, p=(ptr!=0)</code>로 술어를 제거</td><td>입력 <code>ptr = 0</code> (<code>p = 0</code>): <code>p</code>가 <code>t=1</code>에 <code>0</code>으로 확정되기도 전인 <code>t=0</code>에 비투기 load가 널 주소를 읽어 메모리 보호 예외를 즉시 알린다(원래 실행에는 없던 예외 추가)</td><td><code>(S3)</code> 및 정의 8.1·정의 14.4 위반. 순수 산술(<code>prod = val·a</code>)만 승격 가능하며, load는 예외 억제 술어(<code>예외 ∈ nul(load), o<sub>p</sub> = 0</code>)를 유지하거나 <code>ld.s</code> + NaT/<code>(p) chk.s</code>를 써야 한다</td></tr>
+          </tbody>
+        </table></div>
+        <p>세 함정은 같은 교훈으로 모인다. 분기나 술어 가드를 넘어 연산을 위로 올릴 때는 데이터 의존 DAG에 간선이 없다는 확인만으로 끝나지 않으며, <strong>생존 집합(<code>S1</code>) · 노출 파이프라인 기록 시각(<code>S2</code>) · 예외 알림 억제(<code>S3</code>) · 비가역 메모리 부작용 금지(<code>S4</code>)</strong> 네 관문을 모두 통과해야 한다.</p>
+      </div>
+
       <p>데이터 투기에서는 load를 먼저 실행하고, 건너뛴 store가 그 load와 같은 바이트에 썼는지 나중에 검사한다. 검사에 실패하면 load와 그 값을 사용해 먼저 계산한 연산을 다시 실행한다.</p>
       <div class="def"><span class="head">정의 8.16 (데이터 투기, data speculation)</span>
         <p>load v와 프로그램 순서에서 그 앞의 store u가 같은 위치에 접근하는지 컴파일할 때 정해지지 않았는데도(정의 4.4의 may-alias) v를 u보다 먼저 실행하고, u가 실행된 뒤 u가 v의 주소에 썼는지 검사해, 썼다면 v와, v의 값에 직접 또는 다른 연산을 거쳐 의존하면서 검사보다 먼저 실행된 연산을 다시 실행하는 것을 데이터 투기라 한다. 검사하는 연산을 검사(check), 다시 실행하는 코드를 복구 코드(recovery code)라 한다.</p>
@@ -559,6 +574,17 @@ y[i] = res</code></pre>
         <li><span class="claim">오해: 술어 load는 거짓일 때 메모리를 건드리지 않는다.</span> 명세가 nul(v)에 메모리 접근을 넣을 때만 그렇다. 타깃 레지스터 쓰기만 막도록 정할 수도 있고, 술어를 결과를 쓰는 cycle에 읽는 구현은 load가 메모리 접근을 마친 뒤에야 술어를 본다. 그런 명세로 null 검사를 if-conversion하면 원래 없던 fault가 난다(표 8.5).</li>
         <li><span class="claim">오해: 프로파일이 틀려도 trace 스케줄은 손해가 없다.</span> 예제의 superblock 스케줄은 실행 프로파일을 뒤집어도 6.0이지만, 드문 경로 B2의 덧셈이 지연 1이라 분기 뒤에서도 6 cycle 안에 끝나는 덕분이다. 뒤집힌 프로파일로 고른 trace (B0, B2, B3)의 코드에서는 B0→B1→B3이 8 cycle이다. 분기가 cycle 3이므로 곱셈은 cycle 4에 발행되어 7에 결과를 내고, store가 cycle 7이다(실습 8.1). 경로 cycle이 다르면 기대 cycle은 실행할 때의 분기 확률에 따라 달라진다. 그 코드에서 B0→B2→B3은 5 cycle이다. 비교가 cycle 2의 ADD slot을 쓰므로 덧셈은 cycle 3에 발행되어 4에 결과를 내고, store가 cycle 4다. 실행할 때의 Pr(B0, B1)을 q라 하면 T̄(q) = 8q + 5(1 − q) = 5 + 3q다. 실제 실행이 90 : 10이면 7.7로, 올바른 프로파일로 만든 superblock의 6.0보다 1.7 cycle 길고 블록 단위 스케줄의 7.8보다 0.1 cycle 짧을 뿐이다.</li>
       </ol>
+
+      <div class="tbl-wrap"><table>
+        <caption style="caption-side:top;text-align:left;color:var(--ink-3);font-size:14px;padding-bottom:.4rem">흔한 오해와 깨지는 반례 · 전역·영역 스케줄링과 술어 승격</caption>
+        <thead><tr><th>흔한 오해</th><th>숨은 전제와 깨지는 이유</th><th>깨지는 구체적 반례 시간표</th><th>컴파일러 진단과 해법</th></tr></thead>
+        <tbody>
+          <tr><td>측면 출구 입구에서 죽어 있는 레지스터는 투기 연산의 타깃 레지스터로 그대로 써도 된다</td><td>프로그램 순서의 생존 조건 <code>(S1)</code>만 보고 노출 파이프라인의 지연 기록 충돌 <code>(S2)</code>를 빠뜨렸다</td><td>예제 8.5(<code>x[0] = −2</code>): <code>t=2</code>의 투기 곱셈(<code>ℓ = 3</code>)과 <code>t=4</code> 출구 블록 덧셈(<code>ℓ = 1</code>)이 모두 <code>t=5</code>에 <code>res</code>에 기록해 정의되지 않은 값이 저장된다</td><td>투기·승격 연산의 타깃 레지스터를 새 이름(<code>prod</code>)으로 바꾸거나 출구 쓰기보다 먼저 기록 완료됨을 검사한다(성질 8.4)</td></tr>
+          <tr><td>타깃 레지스터 이름만 새것으로 바꾸면 어떤 술어 연산이든 술어를 떼어 승격할 수 있다</td><td>메모리 역참조·나눗셈·장치 접근은 레지스터 이름과 무관하게 예외(<code>S3</code>)나 외부 부작용(<code>S4</code>)을 일으킨다</td><td><code>p = (ptr != 0); (p) val = *ptr</code>에서 술어를 떼어 <code>t=0</code>에 발행하면 <code>ptr = 0</code>일 때 가드 경로 밖에서 메모리 fault가 즉시 알림된다</td><td><code>isSafeToSpeculate</code> 검사로 트랩 가능 연산의 무보호 승격을 막고, 하드웨어가 지원할 때만 <code>ld.s</code> + NaT/<code>chk.s</code>로 변환한다</td></tr>
+          <tr><td>중첩 분기의 안쪽 술어 비교 연산도 바깥 술어가 거짓일 때 무효화(<code>nullify</code>)되면 된다</td><td>술어 생성 연산이 무효화되면 이전 실행에서 켜진 낡은 술어 비트 <code>1</code>이 지워지지 않고 남는다</td><td>중첩 영역(성질 8.5): 이전 반복에서 <code>q = 1</code>이 남은 채 <code>(x[0], a) = (−2, 5)</code> 실행 시 <code>(p) q = (a &gt; 0)</code>이 무효화되어 <code>t=4</code>의 <code>(q) y[0] = b</code>가 오실행된다</td><td>거짓일 때 타깃 술어에 <code>0</code>을 쓰는 unconditional 술어 비교(정의 8.13)를 쓰거나 영역 입구에 술어 초기화 명령을 둔다</td></tr>
+          <tr><td>프로파일 기반 trace·superblock은 프로파일이 빗나가도 원래 블록 스케줄만큼은 빠르다</td><td>비선택 경로는 분기 뒤로 밀리거나 보정 코드가 붙어 컴파일 가정과 반대 입력에서 실행 시간이 길어진다</td><td><code>10 : 90</code> 가정으로 짠 <code>(B0, B2, B3)</code> superblock은 두 경로가 <code>8 · 5 cycle</code>이라 실제 실행이 <code>90 : 10</code>이면 <code>T̄ = 7.7</code>(올바른 superblock <code>6.0</code> 대비 <code>+1.7 cycle</code>)이다</td><td>문턱 확률 <code>θ</code>(알고리즘 8.1)와 수익성 검사로 편향이 확실한 영역만 선택하고 코드 크기 예산 <code>Δmax</code>를 함께 건다</td></tr>
+        </tbody>
+      </table></div>
 
       <h2 id="summary">요약</h2>
       <ul>

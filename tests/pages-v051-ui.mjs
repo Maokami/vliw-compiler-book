@@ -45,7 +45,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const { port } = server.address();
 const base = `http://127.0.0.1:${port}/course`;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, ...(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {}) });
 const report = { viewports: {}, widgets: {}, errors: [] };
 
 try {
@@ -421,6 +421,45 @@ try {
     const queues = page.locator('[data-widget="queues"]').first();
     await queues.getByRole('button', { name: '끝까지' }).click();
     await queues.getByText(/교착|deadlock/i).first().waitFor();
+
+    // 6. On desktop, verify @container main on .layout renders 2-column grid with .context-lane in right rail
+    if (!vp.isMobile) {
+      await page.locator('header.book-header .menu-btn').click(); // nav-collapsed at 1280x900
+      const collapsedGrid = await page.evaluate(() => {
+        const m = document.querySelector('main');
+        const art = document.querySelector('main > article.content.book');
+        const lane = document.querySelector('main > .context-lane');
+        return {
+          mainDisplay: getComputedStyle(m).display,
+          laneDisplay: getComputedStyle(lane).display,
+          artRight: Math.round(art.getBoundingClientRect().right),
+          laneLeft: Math.round(lane.getBoundingClientRect().left),
+        };
+      });
+      assert.equal(collapsedGrid.mainDisplay, 'grid', 'desktop collapsed sidebar: main must be display:grid');
+      assert.equal(collapsedGrid.laneDisplay, 'flex', 'desktop collapsed sidebar: .context-lane must be visible');
+      assert.ok(collapsedGrid.laneLeft >= collapsedGrid.artRight - 1, `context-lane (${collapsedGrid.laneLeft}) must sit right of article (${collapsedGrid.artRight})`);
+      await page.locator('header.book-header .menu-btn').click(); // restore sidebar
+
+      await page.setViewportSize({ width: 1440, height: 900 });
+      const wideGrid = await page.evaluate(() => {
+        const m = document.querySelector('main');
+        const art = document.querySelector('main > article.content.book');
+        const lane = document.querySelector('main > .context-lane');
+        return {
+          mainDisplay: getComputedStyle(m).display,
+          laneDisplay: getComputedStyle(lane).display,
+          artRight: Math.round(art.getBoundingClientRect().right),
+          laneLeft: Math.round(lane.getBoundingClientRect().left),
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        };
+      });
+      assert.equal(wideGrid.mainDisplay, 'grid', '1440px open sidebar: main must be display:grid');
+      assert.equal(wideGrid.laneDisplay, 'flex', '1440px open sidebar: .context-lane must be visible');
+      assert.ok(wideGrid.laneLeft >= wideGrid.artRight - 1, `1440px context-lane (${wideGrid.laneLeft}) must sit right of article (${wideGrid.artRight})`);
+      assert.ok(wideGrid.overflow <= 0, `1440px overflow=${wideGrid.overflow}`);
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+    }
 
     assert.deepEqual(pageErrors, [], `${vp.name}: page errors: ${pageErrors.join('; ')}`);
 

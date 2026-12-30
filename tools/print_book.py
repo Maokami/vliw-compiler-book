@@ -181,6 +181,27 @@ body {
 .print-chapter tr, .print-chapter figure, .print-chapter .annotated-formula {
   break-inside: avoid;
 }
+.print-chapter figure.frames {
+  break-inside: auto;
+}
+.print-chapter figure.frames > .frame {
+  display: block !important;
+  break-inside: avoid;
+  padding: 5pt 0 7pt;
+  border-bottom: .4pt dashed #d3dadc;
+}
+.print-chapter figure.frames > .frame:last-of-type {
+  border-bottom: 0;
+}
+.print-chapter .print-frame-caption {
+  margin-top: 3.5pt;
+  font: 8.6pt/1.42 "Pretendard", "Noto Sans CJK KR", sans-serif;
+  color: #364a58;
+}
+.print-chapter .print-frame-step {
+  font-variant-numeric: tabular-nums;
+  color: #142c3d;
+}
 .print-chapter svg, .print-front svg {
   max-width: 100% !important;
   min-width: 0 !important;
@@ -230,12 +251,33 @@ EXTRACT = r"""
 
   article.querySelectorAll(
     '.reader-tools,.study,.vliw-reader-bar,.reader-jumps,.widget,[data-widget],' +
-    '[data-reservation-demo],.pager,.pdf-banner,.diagram-hint,.frame-bar,' +
+    '[data-reservation-demo],.pager,.pdf-banner,.diagram-hint,.frame-bar,.frame-caption,' +
     '.reading-time,.reader-resume,.reader-local-receipt,.pl-note-badge,' +
     '.passage-actions,.passage-gutter-actions,.term-popover,.xref-preview,' +
     'nav,script'
   ).forEach(el => el.remove());
   for (const details of article.querySelectorAll('details')) details.open = true;
+  for (const fig of article.querySelectorAll('figure.frames')) {
+    const frames = Array.from(fig.querySelectorAll(':scope > .frame'));
+    frames.forEach((frame, index) => {
+      frame.hidden = false;
+      frame.style.removeProperty('display');
+      const captionText = (frame.getAttribute('data-caption') || '').trim();
+      if (captionText && !frame.querySelector(':scope > .print-frame-caption')) {
+        const cap = document.createElement('div');
+        cap.className = 'print-frame-caption';
+        if (!/^\d+\s*\/\s*\d+\b/.test(captionText)) {
+          const step = document.createElement('strong');
+          step.className = 'print-frame-step';
+          step.textContent = `${index + 1} / ${frames.length}`;
+          cap.append(step, ' · ', captionText);
+        } else {
+          cap.textContent = captionText;
+        }
+        frame.append(cap);
+      }
+    });
+  }
 
   const heading = article.querySelector('h1');
   if (!heading) throw Error('Missing printable heading: ' + location.pathname);

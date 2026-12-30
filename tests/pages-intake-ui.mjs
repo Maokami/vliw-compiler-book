@@ -17,7 +17,7 @@ const fallback = await readFile(localName, 'utf8');
 build({READER_INTAKE_ENDPOINT: endpoint, READER_INTAKE_SITEKEY: 'test_site_key'});
 await mkdir('build/qa', {recursive: true});
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_BIN ? { executablePath: process.env.CHROME_BIN } : {});
 try {
   for (const mobile of [false, true]) {
     const size = mobile ? 'mobile' : 'desktop';
@@ -91,15 +91,15 @@ try {
       discussionRequests.push(route.request().url());
       return route.fulfill({status: 404, json: {message: 'Not Found'}});
     });
-    const page = await context.newPage();
+    let page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto(chapter);
-    const visibleForm = page.locator('.reader-intake[open]');
+    let visibleForm = page.locator('.reader-intake[open]');
     const button = visibleForm.locator('[type="submit"]');
     const tapOrClick = locator => mobile ? locator.tap() : locator.click();
-    const discussion = page.locator('#chapter-discussion');
-    const recent = discussion.locator('#chapter-questions');
+    let discussion = page.locator('#chapter-discussion');
+    let recent = discussion.locator('#chapter-questions');
     if (mobile) {
       await page.locator('#choose-passage').tap();
       await page.locator('#overlap-reservations').tap();
@@ -129,20 +129,44 @@ try {
     if (mobile) {
       await visibleForm.getByText(/접수 결과를 확인하지 못했습니다/).waitFor();
       assert.equal(await visibleForm.locator('[name="message"]').isDisabled(), true);
-      await page.reload();
-      await page.locator('.reader-compose [data-compose="correction"]').tap();
+      // Verify P2 fix: saving draft & closing after in-flight loss persists attempt UUID across a brand-new tab!
+      await visibleForm.locator('.intake-close').tap();
+      await visibleForm.locator('.save-close-draft').waitFor();
+      await visibleForm.locator('.save-close-draft').tap();
+      assert.equal(await visibleForm.count(), 0);
+
+      const freshTab = await context.newPage();
+      await page.close();
+      page = freshTab;
+      visibleForm = page.locator('.reader-intake[open]');
+      discussion = page.locator('#chapter-discussion');
+      recent = discussion.locator('#chapter-questions');
+      page.on('pageerror', error => errors.push(error.message));
+      await page.goto(chapter);
+      assert.equal(await page.evaluate(() => sessionStorage.length), 0);
+      const resumeBtn = page.locator('.reader-draft-resume button');
+      await resumeBtn.waitFor();
+      await resumeBtn.tap();
+      await visibleForm.waitFor();
+      assert.equal(await visibleForm.locator('[name="message"]').isDisabled(), true);
       assert.equal(await visibleForm.locator('[name="message"]').inputValue(), '이 표기를 설명해 주세요.');
       assert.match(await visibleForm.locator('.intake-location').getAttribute('href'), /#overlap-reservations$/);
-      assert.equal(await button.textContent(), '이 접수 다시 확인');
+      assert.equal(await visibleForm.locator('[type="submit"]').textContent(), '이 접수 다시 확인');
+      await visibleForm.locator('.intake-challenge[data-language="ko"]').waitFor({state: 'attached'});
+      await visibleForm.locator('[type="submit"]').tap();
+      const freshIssue = visibleForm.getByRole('link', {name: '#18'});
+      await freshIssue.waitFor();
+      assert.equal(await freshIssue.getAttribute('href'), repo + '/issues/18');
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('vliw-composer-draft:'))), false);
     } else {
       await visibleForm.getByText(/submission limit was reached/).waitFor();
       assert.equal(await visibleForm.locator('[name="message"]').isEnabled(), true);
       assert.equal(await visibleForm.locator('[name="message"]').inputValue(), 'Why do these intervals overlap?');
+      await tapOrClick(button);
+      const issue = visibleForm.getByRole('link', {name: '#18'});
+      await issue.waitFor();
+      assert.equal(await issue.getAttribute('href'), repo + '/issues/18');
     }
-    await tapOrClick(button);
-    const issue = visibleForm.getByRole('link', {name: '#18'});
-    await issue.waitFor();
-    assert.equal(await issue.getAttribute('href'), repo + '/issues/18');
     assert.equal(page.url(), chapter);
     assert.equal(requests.length, 2);
     assert.equal(requests[1].language, mobile ? 'ko' : 'en');
