@@ -113,6 +113,10 @@ interface IntakeReceipt {
     keepWriting: ['계속 작성하기', 'Keep writing'],
     saveClose: ['임시 저장하고 닫기', 'Save draft & close'],
     discardClose: ['내용 지우고 닫기', 'Discard & close'],
+    draftSaveFailed: [
+      '브라우저 저장소에 초안을 영구 저장하지 못해 창을 닫지 않았습니다. 작성한 내용을 복사해 두세요.',
+      'Could not save the draft to browser storage, so the form remained open. Copy your text before closing.',
+    ],
   } as const;
   type StringKey = keyof typeof strings;
 
@@ -180,7 +184,7 @@ interface IntakeReceipt {
     }
   }
 
-  function saveExplicitDraft(): void {
+  function saveExplicitDraft(): boolean {
     try {
       localStorage.setItem(savedDraftKey(), JSON.stringify({
         subject: subject.value,
@@ -192,7 +196,10 @@ interface IntakeReceipt {
         attempt,
         stale,
       }));
-    } catch { /* ignore */ }
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function clearExplicitDraft(m: IntakeMode = mode): void {
@@ -398,7 +405,12 @@ interface IntakeReceipt {
 
   saveCloseBtn.addEventListener('click', () => {
     save();
-    saveExplicitDraft();
+    if (!saveExplicitDraft()) {
+      guardOpen = false;
+      notice = 'draftSaveFailed';
+      draw();
+      return;
+    }
     renderDraftResumes();
     guardOpen = false;
     dialog.close();

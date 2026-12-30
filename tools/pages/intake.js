@@ -76,7 +76,11 @@
     guardPending: ["이전 전송의 접수 여부가 아직 확인되지 않았습니다. 지우면 중복 게시 위험을 막는 재확인 정보가 사라집니다.", "The previous submission result is unconfirmed. Discarding removes the duplicate-safe retry token."],
     keepWriting: ["계속 작성하기", "Keep writing"],
     saveClose: ["임시 저장하고 닫기", "Save draft & close"],
-    discardClose: ["내용 지우고 닫기", "Discard & close"]
+    discardClose: ["내용 지우고 닫기", "Discard & close"],
+    draftSaveFailed: [
+      "브라우저 저장소에 초안을 영구 저장하지 못해 창을 닫지 않았습니다. 작성한 내용을 복사해 두세요.",
+      "Could not save the draft to browser storage, so the form remained open. Copy your text before closing."
+    ]
   };
   const form = dialog.querySelector("form");
   const subject = form.elements.namedItem("subject");
@@ -151,7 +155,9 @@
         attempt,
         stale
       }));
+      return true;
     } catch {
+      return false;
     }
   }
   function clearExplicitDraft(m = mode) {
@@ -365,7 +371,12 @@
   });
   saveCloseBtn.addEventListener("click", () => {
     save();
-    saveExplicitDraft();
+    if (!saveExplicitDraft()) {
+      guardOpen = false;
+      notice = "draftSaveFailed";
+      draw();
+      return;
+    }
     renderDraftResumes();
     guardOpen = false;
     dialog.close();
